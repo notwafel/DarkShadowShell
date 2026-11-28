@@ -64,6 +64,9 @@ Item {
         Column {
             id: col
             x: 8 - shape.x; y: 8 - shape.y; width: tmu.width - 16
+            // clip keeps the painting in, not the pointer: the rows are at their full place from the first frame, so
+            // they only take a click once the menu is actually out
+            enabled: tmu.t > 0.5
             spacing: 2
             // the app: its icon in your shape and its name; in a submenu, the way back
             Item {

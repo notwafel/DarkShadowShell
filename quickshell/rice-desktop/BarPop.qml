@@ -39,7 +39,7 @@ Item {
     onKindChanged: { swap.restart() }
     property real cf: 1
     SequentialAnimation { id: swap; NumberAnimation { target: bp; property: "cf"; to: 0; duration: 70 } NumberAnimation { target: bp; property: "cf"; to: 1; duration: 220; easing.type: Easing.OutCubic } }
-    visible: t > 0.01
+    visible: t > 0.001
     width: kind === "music" ? 412 : 330
     Behavior on width { enabled: bp.t > 0.98; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     height: (kind === "weather" ? wxCol.implicitHeight : (kind === "system" ? 228 : (kind === "music" ? musicCol.implicitHeight : calCol.implicitHeight))) + 28
@@ -75,6 +75,9 @@ Item {
     readonly property real dp: { const p = Math.max(0, Math.min(1, (tc - 0.66) / 0.34)); return p * p * (3 - 2 * p) }
     // the island's droplet: 46 px, a round dot
     readonly property real dropD: 46
+    // V7.26: drawn out of the bar like the island and the menus -- a zero-size slit through the 46 px dot into the
+    // card -- so closing is that motion backwards, instead of a dot that fades in and out
+    readonly property real seed: { const p = Math.max(0, Math.min(1, tc / 0.16)); return p * p * (3 - 2 * p) }
     // the bar's near edge is 8 px outside this item (it is placed barH + 8 under the bar, or -height - 8 above a
     // bottom one). The dot touches that edge and the card is flush with it, then the last third pulls 8 px away
     readonly property real attachY: down ? -8 : height + 8
@@ -92,7 +95,7 @@ Item {
         readonly property real letgo: Math.max(0, Math.min(1, (bp.tc - 0.55) / 0.45))
         readonly property real tw: tw0 * Math.pow(1 - letgo, 2.2)
         readonly property real cx: Math.max(4, Math.min(width - 4, bp.ax - bp.x - shape.x))
-        readonly property bool joined: bp.tc > 0.02 && bp.t * 6 > 0.02 && height > 0.05 && tw >= 0.15
+        readonly property bool joined: bp.tc > 0.02 && bp.t > 0.001 && height > 0.05 && tw >= 0.15
         visible: joined
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -117,12 +120,12 @@ Item {
     Item {
         id: shape
         readonly property real cx: bp.ax - bp.x
-        width: bp.dropD + (bp.width - bp.dropD) * bp.openE
-        height: bp.dropD + (bp.height - bp.dropD) * bp.openE
+        width: bp.seed * (bp.dropD + (bp.width - bp.dropD) * bp.openE)
+        height: bp.seed * (bp.dropD + (bp.height - bp.dropD) * bp.openE)
         x: cx + (bp.width / 2 - cx) * bp.openE - width / 2
         y: bp.sy
-        // it lands as the droplet on the bar's edge and fades there over the last frames
-        opacity: Math.min(1, bp.t * 6)
+        // V7.26: opaque from the first frame, the growing shape is the whole animation (no dot fading in or out)
+        opacity: bp.t > 0.001 ? 1 : 0
         clip: true
         Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowPanels; size: Look.shadowSize * 0.8; strength: Look.shadowStrength * bp.openE }
         Rectangle { id: bg; anchors.fill: parent; radius: Look.sq ? 0 : (Math.min(height / 2, bp.dropD / 2 + (24 - bp.dropD / 2) * bp.openE)); color: bp.pal ? bp.pal.surface : "#141414" }

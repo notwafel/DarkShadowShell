@@ -44,3 +44,8 @@ grep -q 'inCard ? (isl.cardMode === name && (isl.big || card.tc > 0.005))' "$isl
   && grep -q 'scale: inCard ? 1 : (act ? 1 : 0.94)' "$isl" \
   && ok "the island's card keeps its content while it closes (the shrink carries it, as opening does)" \
   || bad "the island's card still hides its content before the shape closes, or scales it"
+
+# V7.26: the bar's own cards (right side of the bar: weather, system, date, music) are drawn out of the bar too
+grep -q 'readonly property real seed' "$pop" && ! grep -q 'Math.min(1, bp.t \* 6)' "$pop" \
+  && ok "the bar's own cards are drawn out of the bar, closing is the same motion backwards (no dot fade)" \
+  || bad "the bar's own cards still fade a dot in and out"

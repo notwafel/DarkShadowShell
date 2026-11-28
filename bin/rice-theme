@@ -182,6 +182,9 @@ def user_themes():
         ex = clean_extra(t.get("extra"))
         if ex:
             base["extra"] = ex
+        sn = clean_snapshot(t.get("snapshot"))
+        if sn:
+            base["snapshot"] = sn
         if isinstance(t.get("author"), str):
             base["author"] = t["author"][:40]
         out[k] = base
@@ -285,6 +288,58 @@ def current_extra(k):
     return None
 
 
+# V7.22: a theme saved from a desktop keeps every settings file whole, so sharing it puts back the parts a design
+# alone could not carry (the bar's shadow, the icon theme, the dock's options, the lock screen, ...). Only the files
+# below are allowed in; a file from someone else is checked the same way (known name, a JSON object, small).
+SNAP_FILES = ("bar.json", "desktop.json", "notify.json", "effects.json", "fonts.json", "cursor.json",
+              "minimal.json", "dashboard.json", "hotcorner.json", "lock.json", "rofi.json")
+
+
+def clean_snapshot(s):
+    if not isinstance(s, dict):
+        return {}
+    out = {}
+    for n, v in s.items():
+        if n not in SNAP_FILES or not isinstance(v, dict):
+            continue
+        try:
+            txt = json.dumps(v)
+        except Exception:
+            continue
+        if len(txt) <= 64 * 1024:
+            out[n] = json.loads(txt)
+    return out
+
+
+def snapshot():
+    """every settings file, whole (what a shared theme needs to look the same)"""
+    out = {}
+    for n in SNAP_FILES:
+        p = os.path.join(DIR, n)
+        if not os.path.isfile(p):
+            continue
+        try:
+            j = json.load(open(p))
+        except Exception:
+            continue
+        if isinstance(j, dict):
+            out[n] = j
+    return out
+
+
+def write_snapshot(s):
+    """put the settings files back; the shell watches them, so it follows at once"""
+    for n, v in clean_snapshot(s).items():
+        p = os.path.join(DIR, n)
+        try:
+            os.makedirs(DIR, exist_ok=True)
+            tmp = p + ".tmp"
+            json.dump(v, open(tmp, "w"))
+            os.replace(tmp, p)
+        except OSError:
+            pass
+
+
 def all_themes():
     t = dict(THEMES)
     t.update(user_themes())
@@ -315,6 +370,13 @@ def capture(name):
         wall = open(HOME + "/.cache/hyprquickpaper-current").read().strip()
     except OSError:
         wall = ""
+    # a live wallpaper: keep the video itself, not the one still frame the picture file holds
+    try:
+        lv = open(HOME + "/.cache/rice/live-wallpaper").read().strip()
+    except OSError:
+        lv = ""
+    if lv and os.path.isfile(lv):
+        wall = lv
     d = THEMES["darkshadow"]
     pal = palette()
 
@@ -339,6 +401,7 @@ def capture(name):
     if wall and os.path.isfile(wall):
         t["wallpaper"] = wall
     t["extra"] = capture_extra()
+    t["snapshot"] = snapshot()
     return t
 
 
@@ -693,6 +756,9 @@ def apply(key):
     c = load()
     c["theme"] = key
     save(c)
+    # V7.22: a shared theme carries every settings file whole; put them back first, then the design below refines them
+    if t.get("snapshot"):
+        write_snapshot(t["snapshot"])
     # Settings and the desktop shell (they read settings-app.json)
     set_prefs({"cornerScale": t["corners"], "accentShape": t["shape"], "wavy": t["wavy"], "motion": t["motion"],
                "bounce": t["bounce"]})
@@ -790,7 +856,7 @@ def state():
 # ---------------- V5.03: sharing themes ----------------
 SHARE_DIR = HOME + "/DarkShadow-themes"
 WALLS = HOME + "/.local/share/rice/theme-walls"
-PIC_EXT = (".jpg", ".jpeg", ".png", ".webp")
+PIC_EXT = (".jpg", ".jpeg", ".png", ".webp", ".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
 MAX_FILE = 60 * 1024 * 1024
 REPO_RAW = "https://raw.githubusercontent.com/shadowww-dev/DarkShadowShell/main/"
 
@@ -800,7 +866,16 @@ def slug(name):
 
 
 def picture_ok(data):
-    return data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n" or (data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    """a still picture or a video (a live wallpaper lives in a .dstheme too)"""
+    if data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n" or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return True
+    if data[4:8] == b"ftyp":                       # mp4, mov, m4v
+        return True
+    if data[:4] == b"\x1aE\xdf\xa3":              # webm, mkv
+        return True
+    if data[:4] == b"RIFF" and data[8:12] == b"AVI ":
+        return True
+    return False
 
 
 def export(key, out_dir=SHARE_DIR):
@@ -849,6 +924,9 @@ def store(t, wall_bytes=None, wall_ext=".jpg", wall_path=""):
     ex = clean_extra(t.get("extra"))
     if ex:
         keep["extra"] = ex
+    sn = clean_snapshot(t.get("snapshot"))
+    if sn:
+        keep["snapshot"] = sn
     if wall_bytes:
         os.makedirs(WALLS, exist_ok=True)
         wp = os.path.join(WALLS, key + wall_ext)
@@ -917,7 +995,7 @@ def import_file(path):
             except Exception:
                 sys.exit("Not a theme file (theme.json could not be read)")
             wn = doc.get("wallpaper") if isinstance(doc, dict) else None
-            if isinstance(wn, str) and wn in names and re.match(r"^wallpaper\.(jpg|jpeg|png|webp)$", wn):
+            if isinstance(wn, str) and wn in names and re.match(r"^wallpaper\.(jpg|jpeg|png|webp|mp4|webm|mkv|mov|avi|m4v)$", wn):
                 data = z.read(wn)
                 if picture_ok(data):
                     wall, ext = data, os.path.splitext(wn)[1]

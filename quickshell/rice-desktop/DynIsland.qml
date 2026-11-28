@@ -300,7 +300,8 @@ Item {
     property string cardMode: "media"
     onCardWantChanged: if (cardWant !== "") cardMode = cardWant
     readonly property real cw: cardMode === "notif" ? 440 : 520
-    readonly property real ch: cardMode === "notif" ? 96 : (cardMode === "info" ? 318 : 184)
+    // V7.27: the words need more room than the player, so the card breathes out a little when Lyrics is picked
+    readonly property real ch: cardMode === "notif" ? 96 : (cardMode === "info" ? 318 : (cardMode === "media" && mediaLyr ? 212 : 184))
     readonly property bool cardShown: card.opacity > 0.01
     readonly property Item cardItem: card          // niri: the bar blurs behind it (NiriBlur)
     // the part of the screen it takes (the bar lets the pointer through everywhere else)
@@ -1044,7 +1045,10 @@ Item {
 
         // ---------- the player ----------
         Face {
-            name: "media"; inCard: true; width: 470; height: 184
+            name: "media"; inCard: true; width: 470; height: isl.mediaLyr ? 212 : 184
+            // the shape has the clip; the face grows with it, so the words' blocks move with the card instead of
+            // jumping when the size settles
+            Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             // the player; the words take its place
             Item {
                 id: mediaBody
@@ -1119,7 +1123,7 @@ Item {
                         font.family: Fonts.main; font.pixelSize: 11 }
                 }
                 Item {
-                    x: 18; y: 76; width: parent.width - 36; height: 60
+                    x: 18; y: 76; width: parent.width - 36; height: Math.max(60, parent.height - 76 - 52)
                     LyricLine {
                         anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4
                         visible: Player.has && Lyrics.lines.length > 0
@@ -1217,11 +1221,17 @@ Item {
         scale: inCard ? 1 : (act ? 1 : 0.94)
         visible: opacity > 0.01
         enabled: act
-        // the old face leaves first, then the new one comes in (they never show on top of each other); the card's
-        // face follows the drop instead, so no extra animation on the same property
-        Behavior on opacity { enabled: !inCard; SequentialAnimation {
-            PauseAnimation { duration: fc.act ? 20 : 0 }
-            NumberAnimation { target: fc; property: "opacity"; duration: fc.act ? 170 : 60; easing.type: Easing.Linear } } }
+        // the old face leaves first, then the new one comes in (they never show on top of each other). V7.27: in the
+        // card the faces cross too -- switching Today / System / Music swapped them in one frame while the shape
+        // resized, which read as a cut; the card's clip still carries the text in and out with the shape
+        Behavior on opacity { SequentialAnimation {
+            PauseAnimation { duration: fc.act ? (fc.inCard ? 50 : 20) : 0 }
+            NumberAnimation { target: fc; property: "opacity"
+                duration: fc.act ? 170 : (fc.inCard ? 90 : 60)
+                easing.type: fc.inCard ? Easing.OutCubic : Easing.Linear } } }
+        // a card's face comes up a few pixels into its place, so a swap reads as a motion and not as a swap
+        transform: Translate { y: fc.inCard && !fc.act ? 8 : 0
+            Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
         Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
     }
     component Tab: Item {

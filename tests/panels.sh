@@ -42,6 +42,14 @@ grep -q 'MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.R
   && ok "a click on the card's background keeps the card; only a click beside it closes the island" \
   || bad "a click on the card's background still falls through and closes the island"
 
+# V7.27: right-clicking another tray icon folds the last menu back quickly, then grows the new one from its icon
+tray="$root/quickshell/rice-desktop/TrayMenu.qml"
+grep -q 'function show(it, x) {' "$tray" \
+  && grep -q 'tmu.quick = false; tmu.open = true' "$tray" \
+  && grep -q 'duration: tmu.quick ? 190' "$tray" \
+  && ok "another tray icon's menu takes the old one down first, then animates out of its own icon" \
+  || bad "a tray menu on screen still swaps its rows in one frame for the next app"
+
 # V7.25: the menus are drawn out of the bar like the island (opaque shape), not a dot that fades in/out
 grep -q 'readonly property real seed' "$drop" && ! grep -q 'tc \* 6' "$drop" \
   && ok "the menus are drawn out of the bar, closing is the same motion backwards (no dot fade)" \

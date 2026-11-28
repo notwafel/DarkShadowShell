@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.27: the dock's speed, and a dock that comes back
+- **The dock's show and hide speed is yours.** Settings > Appearance > Dock > Show and hide speed (also in Edit dock, right click on the dock): it slides in, and waits before it goes, at the speed you pick. 100 is at once, 0 is twice as slow as before, and the default is a little quicker than it was (the slide was 260 ms and it waited 700 ms).
+- **The dock comes back.** Pointing at it, at its pin or at its menu brings it out even when a window covers its edge. A dock that hides on hover still hides on hover, and a dock that stays out only steps away behind a window.
+- No other change
+
 ## V7.26: everything since V7.16 -- the closing animations, the notification card, the updater and the dock
 - **Closing is the opening backwards.** The island's cards, the bar's own cards (weather, system, date, music) and the Wi-Fi / Bluetooth / sound / power menus are drawn out of the bar; on the way back their text and icons stay on the card and leave with the shrinking shape, instead of vanishing on the first frame. The island's card used to hide its faces at once, the right-side cards and the tray's app menu faded a dot in and out, and the tray menu scaled and faded its rows before the menu itself moved.
 - **One animation for a notification.** "Send a test" goes through the island like any other notification, so it is not a pop-up plus the island; and the island's notification keeps its text while it closes, so hiding looks like showing reversed.

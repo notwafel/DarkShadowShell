@@ -13,6 +13,8 @@ Item {
     property string fontMsg: ""
     function pick(code) {
         Prefs.setLang(code)
+        // the whole OS follows the language, not only the shell: push the locale to the running session (LANG/LANGUAGE)
+        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-region\" live"])
         if (/^(ja|ko|zh)/.test(code) && !fonts.running) {
             fontMsg = I18n.t("Getting the font for this language…")
             fonts.code = code

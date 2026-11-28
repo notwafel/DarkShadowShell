@@ -15,8 +15,19 @@ Item {
     property real areaW: 1920
     property bool open: false
     property real maxH: 420                    // the most it can be tall: a longer menu scrolls
-    function show(it, x) { item = it; ax = x; stack = []; open = true }
-    function close() { open = false }
+    // V7.27: right-clicking another icon used to swap the rows inside the open menu in one frame -- the last app's
+    // menu never closed and the new one did not animate. Now the one on screen folds back quickly, then the new one
+    // is drawn out of its own icon
+    property var next: null
+    property bool quick: false
+    Timer { id: swapT; interval: 210; onTriggered: {
+        tmu.open = false; tmu.item = tmu.next ? tmu.next.it : tmu.item; tmu.ax = tmu.next ? tmu.next.x : tmu.ax
+        tmu.stack = []; tmu.next = null; tmu.quick = false; tmu.open = true } }
+    function show(it, x) {
+        if (open && it !== item) { next = { it: it, x: x }; quick = true; open = false; swapT.restart(); return }
+        item = it; ax = x; stack = []; quick = false; open = true
+    }
+    function close() { open = false; quick = false; swapT.stop() }
 
     // the menu it shows: the app's menu, or the submenu you went into
     property var stack: []
@@ -28,7 +39,9 @@ Item {
     // V7.26: the bar's menus' motion (DropCard): 520 ms both ways, the shape drawn out of the icon's pill through the
     // 46 px droplet, and closing is that motion backwards. It used to scale (0.86 / 0.6), move and fade, and every
     // row faded on its own, so the entries left before the menu did.
-    Behavior on t { NumberAnimation { duration: Look.lite ? 240 : 520; easing.type: Easing.InOutCubic } }
+    // a swap folds the old menu back in 190 ms; opening is still the full 520 ms motion
+    Behavior on t { NumberAnimation { duration: tmu.quick ? 190 : (Look.lite ? 240 : 520)
+        easing.type: tmu.quick ? Easing.OutCubic : Easing.InOutCubic } }
     readonly property real tc: Math.max(0, t)
     readonly property real openE: { const p = Math.max(0, Math.min(1, (tc - 0.08) / 0.64)); return p * p * (3 - 2 * p) }
     readonly property real dp: { const p = Math.max(0, Math.min(1, (tc - 0.66) / 0.34)); return p * p * (3 - 2 * p) }

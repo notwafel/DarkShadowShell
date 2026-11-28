@@ -1010,6 +1010,11 @@ PanelWindow {
                 : ((bar.lay.left || []).indexOf("island") >= 0 ? zl : ((bar.lay.center || []).indexOf("island") >= 0 ? zc
                 : ((bar.lay.right || []).indexOf("island") >= 0 ? zr : null)))
             partMid: part && part.any && !ghost ? (bar.notch ? body.width / 2 : bar.hug ? Math.round((body.spanOf(part)[0] + body.spanOf(part)[1]) / 2) : Math.round(part.x + part.width / 2)) : -1
+            // V7.24: the middle of each of the bar's three zones (left, middle, right islands), so a notification
+            // can grow out of the pill its Side names; -1 when that zone is empty
+            leftMid: zl.any && !ghost ? Math.round((body.spanOf(zl)[0] + body.spanOf(zl)[1]) / 2) : -1
+            centerMid: zc.any && !ghost ? Math.round((body.spanOf(zc)[0] + body.spanOf(zc)[1]) / 2) : -1
+            rightMid: zr.any && !ghost ? Math.round((body.spanOf(zr)[0] + body.spanOf(zr)[1]) / 2) : -1
         }
 
         // ---------- the tray menu ----------

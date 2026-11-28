@@ -273,6 +273,11 @@ Item {
     // middle). With more modules beside the island the card is centred on that part, so it lines up with the
     // bar instead of hanging off to one side; it always still covers the island
     property real partMid: -1
+    // V7.24: the middle of the bar's left, middle and right zones (Bar.qml), so a notification can grow out of the
+    // pill it is set to rather than only out of this island (-1 = that zone is empty, use this island's own middle)
+    property real leftMid: -1
+    property real centerMid: -1
+    property real rightMid: -1
     // its width in the bar
     readonly property real restW: ghost ? 0 : tw
     width: Math.round(restW); height: bh
@@ -634,7 +639,9 @@ Item {
         readonly property real letgo: Math.max(0, Math.min(1, (card.tc - 0.55) / 0.45))
         readonly property real tw: tw0 * Math.pow(1 - letgo, 2.2)
         // the pill's middle, in the shape's own coordinates (the card can be off-centre when clamped to the screen)
-        readonly property real cx: Math.max(4, Math.min(width - 4, isl.width / 2 - card.x))
+        // V7.24: a notification's strand rises from the pill it grows out of, not from the island the card is drawn in
+        readonly property real cx: Math.max(4, Math.min(width - 4,
+            (isl.noteLook && card.noteMid > 0 ? card.noteMid : isl.x + isl.width / 2) - isl.x - card.x))
         // joined while the strand is still visible at all; a sub-pixel strand counts as gone, and by then the panel
         // already sits away from the pill, so that change cannot be seen
         readonly property bool joined: card.tc > 0.02 && card.gapA > 0.02 && tw >= 0.15
@@ -699,12 +706,15 @@ Item {
         // centred on the island, but always on the screen
         readonly property real want: isl.partMid < 0 || width <= isl.width ? (isl.width - width) / 2
             : Math.max(isl.width - width, Math.min(0, isl.partMid - isl.x - width / 2))
-        // V7.23: a notification follows Settings > Notifications > Side, so it can slide in from the left or the right
-        // of the island instead of only appearing in the middle. It still lands under the island; only the way in and
-        // out moves sideways (middle = 0, no change).
-        readonly property real noteDir: isl.noteLook && isl.nf ? (isl.nf.posX === "left" ? -1 : isl.nf.posX === "right" ? 1 : 0) : 0
-        readonly property real noteSlide: noteDir * Math.min(150, isl.width / 2 + 48) * (1 - Math.min(1, openE))
-        x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, (isl.width - width) / 2 + (want - (isl.width - width) / 2) * Math.min(1, openE) + noteSlide))
+        // V7.24: a notification grows out of the bar pill that Settings > Notifications > Side names -- the bar's
+        // left, middle or right island -- instead of only the middle one. It is where the card stands, not a
+        // sideways slide: the card is centred on that pill and the strand rises from above it. Middle, and every
+        // other card, keep the old place (centred on the island's own part).
+        readonly property real noteMid: !isl.noteLook || !isl.nf ? -1
+            : (isl.nf.posX === "left" ? isl.leftMid : isl.nf.posX === "right" ? isl.rightMid : isl.centerMid)
+        x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width,
+            noteMid > 0 ? (noteMid - isl.x - width / 2)
+            : (isl.width - width) / 2 + (want - (isl.width - width) / 2) * Math.min(1, openE)))
         y: isl.down ? isl.bh + gapA : -height - gapA
         radius: Look.sq ? 0 : (Math.min(height / 2, dropH / 2 + (30 - dropH / 2) * openE))
         color: isl.fill

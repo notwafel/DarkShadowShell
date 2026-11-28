@@ -7,6 +7,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 isl="$root/quickshell/rice-desktop/DynIsland.qml"
 pop="$root/quickshell/rice-desktop/BarPop.qml"
 drop="$root/quickshell/rice-desktop/DropCard.qml"
+bar="$root/quickshell/rice-desktop/Bar.qml"
 n=0
 ok() { n=$((n + 1)); printf 'ok %d - %s\n' "$n" "$1"; }
 bad() { printf 'not ok %d - %s\n' "$n" "$1"; exit 1; }
@@ -23,7 +24,7 @@ grep -q 'width: dc.openW; height: dc.openH' "$drop" && ! grep -q '(dc.openE - 0.
   && ok "the Wi-Fi / Bluetooth / sound / power menus carry their content as the shape grows" \
   || bad "the menus still fade content in once open"
 
-# V7.23: the island's notification card follows Settings > Notifications > Side (left / middle / right)
-grep -q 'noteDir: isl.noteLook && isl.nf' "$isl" && grep -q 'noteSlide' "$isl" \
-  && ok "the island's notification card slides in from the Side that is set (left / middle / right)" \
+# V7.24: the island's notification card grows out of the bar pill that Side names (left / middle / right)
+grep -q 'noteMid: !isl.noteLook || !isl.nf' "$isl" && grep -q 'leftMid: zl.any' "$bar" \
+  && ok "the island's notification card grows out of the bar pill its Side names (left / middle / right)" \
   || bad "the island's notification card ignores the Side setting"

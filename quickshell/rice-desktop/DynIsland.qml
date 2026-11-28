@@ -24,6 +24,12 @@ Item {
     property var bar: null
     property var pal: null                     // NPal of the bar
     property var nf: null                      // Notifs.qml
+    // V7.20: a notification in the island follows Settings > Notifications (theme, transparency, text size), so the
+    // Theme and Text size controls reach the island too, not only the pop-ups.
+    NPal { id: notePalObj; theme: isl.nf ? isl.nf.theme : "shell"; alpha: isl.nf ? isl.nf.popupAlpha : 0.9 }
+    readonly property var notePal: notePalObj
+    readonly property bool noteLook: cardMode === "notif"
+    readonly property int noteFs: nf ? (nf.fontSize || 13) : 13
     readonly property int bh: bar ? bar.barH : 38
     readonly property bool down: !bar || !bar.atBottom     // grows downwards (bar at the top)
     readonly property var cfg: bar ? bar.bc : ({})
@@ -259,7 +265,7 @@ Item {
     property string faceNow: pillMode
     onPillModeChanged: { faceNow = ""; swapT.restart() }
     Timer { id: swapT; interval: 70; onTriggered: isl.faceNow = isl.pillMode }
-    property color fill: pal ? pal.surface : "#141414"
+    property color fill: noteLook ? notePal.surface : (pal ? pal.surface : "#141414")
     property bool flatRest: false
     property real areaW: 1920                    // how wide the bar is (the card stays inside it)
     // V6.01: the middle of the bar part the island sits in (in the bar's coordinates; -1 = the island's own
@@ -962,7 +968,7 @@ Item {
             Item {
                 id: nIc
                 x: 16; y: 16; width: 46; height: 46
-                Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333"
+                Blob { anchors.fill: parent; kind: Look.shape; color: isl.notePal ? isl.notePal.container : "#333"
                     SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" && !Look.lite } }
                 Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
                     source: { const n = isl.note; if (!n) return ""
@@ -970,26 +976,26 @@ Item {
                         return Icons.get((n.appName || "dialog-information").toLowerCase(), true) }
                     visible: status === Image.Ready }
                 MIcon { anchors.centerIn: parent; size: 20; filled: true; name: "notifications"; glyph: ""; visible: nImg.status !== Image.Ready
-                    color: isl.pal ? isl.pal.inkContainer : "white" }
+                    color: isl.notePal ? isl.notePal.inkContainer : "white" }
             }
             Column {
                 x: 74; y: 14; width: parent.width - 74 - 46; spacing: 2
-                Text { text: isl.note ? (isl.note.appName || "Notification") : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11 }
+                Text { text: isl.note ? (isl.note.appName || "Notification") : ""; color: isl.notePal ? isl.notePal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: isl.noteFs - 2 }
                 Text { width: parent.width; elide: Text.ElideRight; text: isl.note ? (isl.note.summary || "") : ""
-                    color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    color: isl.notePal ? isl.notePal.fg : "white"; font.family: Fonts.main; font.pixelSize: isl.noteFs + 1; font.weight: Font.DemiBold }
                 Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
-                    text: isl.note ? String(isl.note.body || "").replace(/<[^>]*>/g, "") : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
+                    text: isl.note ? String(isl.note.body || "").replace(/<[^>]*>/g, "") : ""; color: isl.notePal ? isl.notePal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: isl.noteFs - 1 }
             }
             // how long it stays, as a wave that runs out
             WavyLine { x: 74; y: parent.height - 22; width: parent.width - 74 - 20; height: 14
                 value: isl.noteLeft; handle: false; moving: true; thick: 3
-                color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444" }
+                color: isl.notePal ? isl.notePal.primary : "white"; track: isl.notePal ? isl.notePal.track : "#444" }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                 onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
             Rectangle {
                 anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : (14)
-                color: xm.containsMouse ? (isl.pal ? isl.pal.cardHi : "#444") : "transparent"
-                MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa" }
+                color: xm.containsMouse ? (isl.notePal ? isl.notePal.cardHi : "#444") : "transparent"
+                MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.notePal ? isl.notePal.dim : "#aaa" }
                 MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: { if (isl.note && isl.nf) isl.nf.dismiss(isl.note); isl.note = null } }
             }

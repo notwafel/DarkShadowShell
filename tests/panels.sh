@@ -28,3 +28,13 @@ grep -q 'width: dc.openW; height: dc.openH' "$drop" && ! grep -q '(dc.openE - 0.
 grep -q 'noteMid: !isl.noteLook || !isl.nf' "$isl" && grep -q 'leftMid: zl.any' "$bar" \
   && ok "the island's notification card grows out of the bar pill its Side names (left / middle / right)" \
   || bad "the island's notification card ignores the Side setting"
+
+# V7.25: the menus are drawn out of the bar like the island (opaque shape), not a dot that fades in/out
+grep -q 'readonly property real seed' "$drop" && ! grep -q 'tc \* 6' "$drop" \
+  && ok "the menus are drawn out of the bar, closing is the same motion backwards (no dot fade)" \
+  || bad "the menus still fade a dot in and out instead of drawing the card out of the bar"
+
+# V7.25: the island's notification uses the shell/island palette, not the Notifications Theme (that is for pop-ups)
+grep -q 'theme: "shell"; alpha: isl.pal' "$isl" && ! grep -q 'nf ? isl.nf.theme' "$isl" \
+  && ok "the island's notification is the same color as the bar panels, not the pop-up theme" \
+  || bad "the island's notification still takes the Notifications Theme color"

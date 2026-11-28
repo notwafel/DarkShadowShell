@@ -36,8 +36,11 @@ Item {
     readonly property real dp: { const p = Math.max(0, Math.min(1, (tc - 0.66) / 0.34)); return p * p * (3 - 2 * p) }
     // the droplet: the card at its smallest, as the island's card starts (46 px, a round dot)
     readonly property real dropD: 46
-    readonly property real w: dropD + (openW - dropD) * openE
-    readonly property real h: dropD + (openH - dropD) * openE
+    // V7.25: drawn out of the bar like the island's card -- a zero-size slit through the 46 px dot into the card -- so
+    // closing is that motion backwards, instead of a dot that fades out (the old V7.15 look)
+    readonly property real seed: { const p = Math.max(0, Math.min(1, tc / 0.16)); return p * p * (3 - 2 * p) }
+    readonly property real w: seed * (dropD + (openW - dropD) * openE)
+    readonly property real h: seed * (dropD + (openH - dropD) * openE)
     readonly property real x0: Math.max(12, Math.min(dc.width - openW - 12, ax - openW / 2))
     // the bar's own edges are in BarSvc (the menus are other windows and cannot read the bar)
     readonly property real barLo: BarSvc.barInset
@@ -51,10 +54,9 @@ Item {
     // where the content sits in the window once the card is open (the shape moves over it)
     readonly property real hx: side ? (atRight ? width - sideSpace - openW - 8 : sideSpace + 8) : x0
     readonly property real hy: side ? sideTop : restY
-    visible: t > 0.01
-    // V7.15: it lands on the module as a small pill and fades into the bar over the last frames, as the island does;
-    // without it the last pill (and the pop when the card was let go) sat under the bar instead of in it
-    opacity: Math.min(1, tc * 6)
+    // V7.25: opaque from the first frame, the growing shape is the whole animation (no dot fading in or out)
+    visible: t > 0.001
+    opacity: tc > 0.001 ? 1 : 0
     Behavior on openH { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
     // ---------- the strand: the card is one shape with the bar until it lets go ----------

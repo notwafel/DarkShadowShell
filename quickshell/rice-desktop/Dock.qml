@@ -84,14 +84,17 @@ Scope {
 
     // 0 = hidden, 1 = shown; the window stays until the slide is over
     property real t: reveal ? 1 : 0
-    // V7.27: Settings > Dock > Show and hide speed. 50 is the old timing (260 ms slide, 700 ms before it goes);
-    // above it the slide is shorter and the wait is shorter too, 100 is at once, 0 twice as slow as the old one
+    // V7.27: Settings > Appearance > Dock > Show and hide speed, the slide both ways. 50 is the old 260 ms, 100 is at
+    // once and 0 twice as slow
     readonly property real speedK: {
         const s = dc.speed !== undefined ? Number(dc.speed) : 65
         return Math.max(0, Math.min(2, 2 - s / 50))
     }
     readonly property int slideMs: Math.round(260 * speedK)
-    readonly property int waitMs: Math.round(700 * speedK)
+    // V7.27: it goes as soon as the pointer leaves it, as macOS does -- the slider is the slide, not a wait before it.
+    // The 60 ms only stops a leave reported for one frame while the pointer moves from the card to the window (and
+    // back), which would start the slide and pull the dock back right after
+    readonly property int hideWaitMs: 60
     Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }
 
     property bool initDone: false
@@ -105,7 +108,7 @@ Scope {
     }
     // it only hides when the pointer is really off the dock (a stray "exited" while the dock grows or while an icon
     // is clicked made it hide and come back over and over)
-    Timer { id: hideTimer; interval: dock.waitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    Timer { id: hideTimer; interval: dock.hideWaitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
     // the windows on this workspace, for "Hide when an app covers it" (Hyprland: hyprctl clients gives their place)
     Process {
         id: winP

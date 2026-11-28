@@ -205,7 +205,7 @@ Item {
             }
             SliderRow {
                 label: I18n.t("Show and hide speed")
-                desc: I18n.t("How fast the dock slides in, and how long it waits before it goes")
+                desc: I18n.t("How fast the dock slides in and out; it goes as soon as the pointer leaves it")
                 from: 0; to: 100; step: 5
                 value: Number(page.dv("speed", 65))
                 dflt: 65

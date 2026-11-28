@@ -1,7 +1,7 @@
 # Changelog
 
 ## V7.27: the dock's speed, and a dock that comes back
-- **The dock's show and hide speed is yours.** Settings > Appearance > Dock > Show and hide speed (also in Edit dock, right click on the dock): it slides in, and waits before it goes, at the speed you pick. 100 is at once, 0 is twice as slow as before, and the default is a little quicker than it was (the slide was 260 ms and it waited 700 ms).
+- **The dock's show and hide speed is yours.** Settings > Appearance > Dock > Show and hide speed (also in Edit dock, right click on the dock): the slide in and out at the speed you pick. 100 is at once, 0 is twice as slow as before, the default is a little quicker than it was. And it goes as soon as the pointer leaves it, as macOS does -- it used to sit there a second before it started.
 - **The dock comes back.** Pointing at it, at its pin or at its menu brings it out even when a window covers its edge. A dock that hides on hover still hides on hover, and a dock that stays out only steps away behind a window.
 - No other change
 

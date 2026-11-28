@@ -18,7 +18,7 @@ grep -q 'readonly property bool reserve: on && dc.reserve !== false && (!autoHid
 grep -q 'const open = pinned || hovering || apps.open || edit.open || editing' "$dock" \
   && grep -q 'if (open) return true' "$dock" \
   && ok "the pin and the pointer hold the dock out, even behind a window" || bad "the pin or the pointer no longer brings the dock back"
-grep -q 'hideTimer; interval: dock.waitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
+grep -q 'hideTimer; interval: dock.hideWaitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
   && ok "the dock stays while the pointer is on its app menu" || bad "the app menu does not keep the dock out"
 # V7.26: a window over the dock's edge makes it step away with Infinite Desktop off too
 grep -q 'readonly property bool coverable: on && hideOver && Wm.hypr' "$dock" \
@@ -40,9 +40,9 @@ grep -q 'if (dock.hideable && !edit.open) hideTimer.restart()' "$dock" \
 # V7.27: Settings > Dock > Show and hide speed: one slider for the slide and the wait before it goes
 grep -q 'readonly property int slideMs: Math.round(260 \* speedK)' "$dock" \
   && grep -q 'Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }' "$dock" \
-  && grep -q 'Timer { id: hideTimer; interval: dock.waitMs' "$dock" \
-  && ok "the speed slider moves the slide and the wait before the dock hides" \
-  || bad "the dock's show and hide speed is still fixed at 260 and 700"
+  && grep -q 'readonly property int hideWaitMs: 60' "$dock" \
+  && ok "the speed slider moves the slide, and the dock goes as soon as the pointer leaves it" \
+  || bad "the dock still waits before it hides, or its slide is still fixed at 260"
 grep -q '"speed": 65' "$root/bin/desktop-set" \
   && grep -q 'cmd == "dock" and a\[2\] == "speed"' "$root/bin/desktop-set" \
   && grep -q 'dock", "speed", Math.round(x)' "$root/quickshell/rice-settings/InterfacePage.qml" \

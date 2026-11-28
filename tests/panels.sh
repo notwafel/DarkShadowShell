@@ -38,3 +38,9 @@ grep -q 'readonly property real seed' "$drop" && ! grep -q 'tc \* 6' "$drop" \
 grep -q 'theme: "shell"; alpha: isl.pal' "$isl" && ! grep -q 'nf ? isl.nf.theme' "$isl" \
   && ok "the island's notification is the same color as the bar panels, not the pop-up theme" \
   || bad "the island's notification still takes the Notifications Theme color"
+
+# V7.26: a card's face stays while the card shrinks, so its text leaves with the shape, not before it
+grep -q 'inCard ? (isl.cardMode === name && (isl.big || card.tc > 0.005))' "$isl" \
+  && grep -q 'scale: inCard ? 1 : (act ? 1 : 0.94)' "$isl" \
+  && ok "the island's card keeps its content while it closes (the shrink carries it, as opening does)" \
+  || bad "the island's card still hides its content before the shape closes, or scales it"

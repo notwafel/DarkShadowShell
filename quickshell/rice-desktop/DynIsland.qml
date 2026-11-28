@@ -58,7 +58,8 @@ Item {
     property bool infoOpen: false
     property string infoTab: "today"           // today | system
     property bool mediaLyr: false              // the player shows the words of the song instead
-    onBigChanged: if (!big) mediaLyr = false
+    // V7.26: the words/player choice is reset when the card has finished closing, not on the first frame of the
+    // close: it used to swap the card's content back to the player while the card was still shrinking
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
     readonly property string cardWant: note ? "notif"
         : (infoOpen || hoverToday ? "info" : ((pinned || hoverOpen) && Player.has && !ghost ? "media" : ""))
@@ -677,7 +678,7 @@ Item {
         // it is the island growing: at 0 it sits exactly on the island, at 1 it is the card beside the bar
         // (a container transform: size, place and corners morph together, with a little overshoot)
         property real t: isl.big ? 1 : 0
-        onTChanged: if (t < 0.01 && !isl.big) { isl.cardMode = ""; isl.shownNote = null }
+        onTChanged: if (t < 0.01 && !isl.big) { isl.cardMode = ""; isl.shownNote = null; isl.mediaLyr = false }
         // V7.11: 520 ms, in and out. The droplet is connected to the island by the bridge above, widens into the
         // panel while it stays connected, and the bridge pinches at the end (it lets go). InOutCubic: still start,
         // soft landing
@@ -1180,14 +1181,17 @@ Item {
         id: fc
         property string name: ""
         property bool inCard: false
-        readonly property bool act: inCard ? (isl.big && isl.cardMode === name) : isl.faceNow === name
+        // V7.26: a card's face stays until the card has finished closing, so its text leaves with the shrinking
+        // shape instead of vanishing on the first frame (opening already draws it in with the shape's clip)
+        readonly property bool act: inCard ? (isl.cardMode === name && (isl.big || card.tc > 0.005)) : isl.faceNow === name
         x: Math.round((parent.width - width) / 2)
         y: isl.down ? 0 : Math.round(parent.height - height)
         // it comes in once the shape has (nearly) grown to it, so it is never seen cut. V7.07: in the card the clip
         // reveals it as the card unrolls (height grows), so it is opaque and gets drawn out from the top, not faded
         opacity: inCard ? (act ? 1 : 0)
             : (act && parent.width >= width * 0.82 && parent.height >= height * 0.82 ? 1 : 0)
-        scale: act ? 1 : 0.94
+        // a card's face does not rescale: the shape's clip is the whole motion (scaling it shrank the text)
+        scale: inCard ? 1 : (act ? 1 : 0.94)
         visible: opacity > 0.01
         enabled: act
         // the old face leaves first, then the new one comes in (they never show on top of each other); the card's

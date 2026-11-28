@@ -74,8 +74,8 @@ Item {
         { t: "Forest Radio", a: "Pines", c1: "#a8d672", c2: "#e6d36a" }
     ]
     property int song: 0
-    readonly property color k1: page.v("cover", true) ? songs[song].c1 : M3.primary
-    readonly property color k2: page.v("cover", true) ? songs[song].c2 : M3.tertiary
+    readonly property color k1: page.v("cover", false) ? songs[song].c1 : M3.primary
+    readonly property color k2: page.v("cover", false) ? songs[song].c2 : M3.tertiary
     property color c1: k1
     property color c2: k2
     Behavior on c1 { ColorAnimation { duration: 700; easing.type: Easing.InOutCubic } }
@@ -145,8 +145,12 @@ Item {
             // the bar
             Rectangle {
                 id: mbar
-                x: 16; y: 14; width: parent.width - 32; height: 38; radius: M3.sq ? 0 : 19
-                color: Qt.rgba(0, 0, 0, 0.38)
+                // 1:1 with the real bar: its own height, transparency and colour, and an island only if it has one
+                readonly property int bh: page.bq.height ? page.bq.height : 38
+                readonly property real bop: page.bq.opacity !== undefined ? page.bq.opacity : 0.72
+                readonly property bool hasIsland: page.bq.island_dynamic !== false
+                x: 16; y: 14; width: parent.width - 32; height: bh; radius: M3.sq ? 0 : Math.min(bh / 2, 26)
+                color: Qt.rgba(M3.surface.r, M3.surface.g, M3.surface.b, bop)
                 Row { x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 7
                     Repeater { model: 4; delegate: Rectangle { anchors.verticalCenter: parent.verticalCenter; width: index === 1 ? 24 : 8; height: 8; radius: M3.sq ? 0 : 4
                         color: index === 1 ? page.c1 : Qt.rgba(1, 1, 1, 0.3) } } }
@@ -154,10 +158,11 @@ Item {
                 Rectangle {
                     id: misl
                     anchors.centerIn: parent
-                    width: 132; height: 28; radius: M3.sq ? 0 : 14
+                    visible: mbar.hasIsland
+                    width: 132; height: Math.round(mbar.bh * 0.74); radius: M3.sq ? 0 : height / 2
                     color: M3.surface
                     Rectangle { anchors.fill: parent; anchors.margins: -2 - 3 * page.beat; radius: M3.sq ? 0 : height / 2; color: "transparent"
-                        border.width: 1.5 + 1.5 * page.beat; border.color: page.c1; opacity: page.v("island", true) ? 0.15 + 0.75 * page.beat : 0 }
+                        border.width: 1.5 + 1.5 * page.beat; border.color: page.c1; opacity: page.v("island", false) ? 0.15 + 0.75 * page.beat : 0 }
                     Row { anchors.centerIn: parent; spacing: 8
                         Rectangle { width: 16; height: 16; radius: M3.sq ? 0 : 8; anchors.verticalCenter: parent.verticalCenter
                             gradient: Gradient { GradientStop { position: 0; color: page.c1 } GradientStop { position: 1; color: page.c2 } } }
@@ -169,8 +174,9 @@ Item {
                     readonly property string st: page.v("bar", "liquid")
                     readonly property string sz: page.v("bar_size", "medium")
                     anchors.left: misl.right; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                    visible: page.vizOnBar
                     width: st === "liquid" ? (sz === "small" ? 56 : sz === "wide" ? 150 : 96) : (st === "dots" ? (sz === "small" ? 7 : sz === "wide" ? 16 : 11) * 10 : (sz === "small" ? 8 : sz === "wide" ? 18 : 12) * 6)
-                    height: 24
+                    height: Math.round(mbar.bh * (st === "liquid" ? 0.64 : 0.5))
                     LiquidWave { id: barLiq; anchors.fill: parent; visible: mviz.st === "liquid"; mode: "center"; points: 20; gain: 1.3; floor: 0.07; fillA: 0.95; c1: page.c1; c2: page.c2 }
                     Repeater {
                         model: mviz.st === "bars" ? (mviz.sz === "small" ? 8 : mviz.sz === "wide" ? 18 : 12) : 0
@@ -204,7 +210,7 @@ Item {
             }
             T { anchors.right: parent.right; anchors.rightMargin: 20; y: 88; width: parent.width - 330; horizontalAlignment: Text.AlignRight
                 wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkDim
-                text: page.v("cover", true) ? I18n.t("Every song brings its own colors") : I18n.t("Your theme's colors") }
+                text: page.v("cover", false) ? I18n.t("Every song brings its own colors") : I18n.t("Your theme's colors") }
         }
         T { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkDim
             text: I18n.t("A song plays on the stage above, so you can see what each switch does. On your desktop it all rests while nothing plays, under windows and in Light mode.") }
@@ -212,10 +218,10 @@ Item {
         // ---------- colors ----------
         SectionTitle { text: I18n.t("The music's colors"); sub: I18n.t("While music plays, the bar, the island, the dock, the control center and the widgets take the colors of its cover. A few seconds after it stops your theme comes back.") }
         ToggleRow { label: I18n.t("Colors from the cover"); desc: I18n.t("Every song brings its own colors; they flow in slowly")
-            dflt: true; checked: page.v("cover", true) !== false; onToggled: function(x) { page.setv("cover", x ? "on" : "off") } }
+            dflt: false; checked: page.v("cover", false) === true; onToggled: function(x) { page.setv("cover", x ? "on" : "off") } }
         ToggleRow { label: I18n.t("Window borders too"); desc: I18n.t("Hyprland. Not when you picked your own border colors")
-            enabled: page.v("cover", true) !== false; opacity: enabled ? 1 : 0.45
-            dflt: true; checked: page.v("borders", true) !== false; onToggled: function(x) { page.setv("borders", x ? "on" : "off") } }
+            enabled: page.v("cover", false) === true; opacity: enabled ? 1 : 0.45
+            dflt: false; checked: page.v("borders", false) === true; onToggled: function(x) { page.setv("borders", x ? "on" : "off") } }
 
         // ---------- the bar ----------
         SectionTitle { text: I18n.t("Visualizer on the bar"); sub: I18n.t("The music on your bar, while it plays.") }
@@ -245,7 +251,7 @@ Item {
             from: 6; to: 40; step: 1; unit: " %"; dflt: 16; value: Math.round(page.v("edge_height", 0.16) * 100)
             onCommitted: function(x) { page.setv("edge_height", (Math.round(x) / 100).toFixed(2)) } }
         ToggleRow { label: I18n.t("The island breathes"); desc: I18n.t("Its edge glows softly with the beat while music plays")
-            dflt: true; checked: page.v("island", true) !== false; onToggled: function(x) { page.setv("island", x ? "on" : "off") } }
+            dflt: false; checked: page.v("island", false) === true; onToggled: function(x) { page.setv("island", x ? "on" : "off") } }
         ToggleRow { label: I18n.t("Lock screen ring"); desc: I18n.t("A liquid ring around the cover on the lock screen (a line over it in the Cards style)")
             dflt: true; checked: page.v("lock", true) !== false; onToggled: function(x) { page.setv("lock", x ? "on" : "off") } }
         T { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkDim

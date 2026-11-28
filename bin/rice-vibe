@@ -26,8 +26,8 @@ HOME = os.path.expanduser("~")
 CFG = HOME + "/.config/rice/vibe.json"
 TRY = HOME + "/.cache/rice/vibe-try"
 FLAG = HOME + "/.cache/rice/vibe-border"
-DEF = {"cover": True, "borders": True, "bar": "liquid", "bar_size": "medium", "edge": False, "edge_style": "glow",
-       "edge_height": 0.16, "island": True, "beat": True, "lock": True, "weather": False, "weather_mode": "live",
+DEF = {"cover": False, "borders": False, "bar": "liquid", "bar_size": "medium", "edge": False, "edge_style": "glow",
+       "edge_height": 0.16, "island": False, "beat": True, "lock": True, "weather": False, "weather_mode": "live",
        "lyrics": False, "lyrics_size": "medium"}
 BOOL = {"cover", "borders", "edge", "island", "beat", "lock", "weather", "lyrics"}
 KINDS = ["rain", "snow", "storm", "fog", "petals", "fireflies"]
@@ -74,6 +74,10 @@ def set_key(k, v):
             sys.exit("rice-vibe set edge_height 0.06..0.4")
     else:
         sys.exit(__doc__)
+    # turning the cover colors on brings the window borders with them (they read the cover's colors); the borders can
+    # still be switched off on their own afterwards, and this does not touch them again until the cover is turned on
+    if k == "cover" and j.get("cover") is True:
+        j["borders"] = True
     save(j)
 
 

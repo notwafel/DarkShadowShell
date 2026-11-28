@@ -45,8 +45,11 @@ Scope {
     readonly property bool reveal: {
         if (!on || Infinite.hideUi) return false
         const open = pinned || hovering || apps.open || edit.open || editing
-        if (coverable) return !covered || open
-        return !autoHide || open
+        // V7.26: the covering rule is for a dock that stays out (no hover-to-reveal). A dock that hides on hover still
+        // hides on hover -- the covering check also being true by default kept it out all the time and the strip that
+        // brings it back never showed
+        if (autoHide) return open
+        return !(coverable && covered)
     }
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),
     // windows keep away from it, like they do from the bar (an open browser ends above it, not under it)
@@ -112,7 +115,7 @@ Scope {
             dock.winRects = out
         } }
     }
-    Timer { interval: 450; repeat: true; running: dock.coverable; onTriggered: if (!winP.running) winP.running = true }
+    Timer { interval: 450; repeat: true; running: dock.coverable && !dock.autoHide; onTriggered: if (!winP.running) winP.running = true }
     // V5.01: the pointer on the dock's own card, its apps and modules included. A module or an icon with its own
     // hover took the hover from dockMouse (it lies under the card): the dock hid under the pointer and came back,
     // over and over, when you went from an empty spot of the dock onto an icon

@@ -1,5 +1,21 @@
 # Changelog
 
+## V7.26: everything since V7.16 -- the closing animations, the notification card, the updater and the dock
+- **Closing is the opening backwards.** The island's cards, the bar's own cards (weather, system, date, music) and the Wi-Fi / Bluetooth / sound / power menus are drawn out of the bar; on the way back their text and icons stay on the card and leave with the shrinking shape, instead of vanishing on the first frame. The island's card used to hide its faces at once, the right-side cards and the tray's app menu faded a dot in and out, and the tray menu scaled and faded its rows before the menu itself moved.
+- **One animation for a notification.** "Send a test" goes through the island like any other notification, so it is not a pop-up plus the island; and the island's notification keeps its text while it closes, so hiding looks like showing reversed.
+- **The island's notification is a bar card.** It uses the bar's own surface (not the pop-up theme, which stays for the pop-ups and the control center) and it grows out of the bar pill its Side names: left, middle or right.
+- **The tray's app menu moves like the Wi-Fi menu.** It comes out of the icon's pill as the same droplet into the card, with the same surface and glass line, and closes the same way.
+- **The dock steps away behind a window without Infinite Desktop.** "Hide when an app covers it" used to need Infinite Desktop on; a browser or Steam laid over the dock's edge made it stay out.
+- **An update is a full update again.** Every update runs the installer in a terminal: `sudo pacman -Syu` (or your package manager's full upgrade), Flatpak and Snap, then the shell's own files. A `NO_UPGRADE` left in the session can no longer skip the system upgrade, and a system update that fails now says so instead of carrying on quietly.
+- **Checks are once a day, and the version moves.** A check from Settings or the island's About tab shows the answer there, without a popup seconds after a push; the background check is the one that notifies. The version now follows the releases again (it had stayed on V7.16).
+- **Infinite Desktop keeps windows where you left them.** Turning it off never leaves a floating window off screen; turning it on restores the canvas; a workspace you switch to joins it; the task switcher glides the canvas to the window it picks; SUPER + ALT drag follows the pointer every 4 ms on high-refresh screens.
+- **The language setting reaches the whole system.** Picking a language sets the OS locale too, not only the shell's text.
+- **Appearance is tidier.** The colors sit inside Themes with the theme cards, importing a theme opens a file picker and a shared theme carries the whole look (a live wallpaper is the .mov itself); cursor packs and the old Colors tab are gone; fonts are picked from the installed ones.
+- **The login wallpaper is the same every time by default**, and fastfetch prints once whether it is on or off.
+- **The dock's preview is the real dock**, and its media player and now-playing text start off in a fresh config.
+- **The desktop's moving parts start calm.** The Vibe cover colors, window borders and the island's breath start off, and borders follow the cover when it is turned on.
+- No other change
+
 ## V7.16: the island's date has no outline, a calmer Music module, a smoother Infinite Desktop
 - **The island's date pill has no outline.** The 1 px line drawn over the island read as a second edge; it is gone, the island shows through a touch more now and the pill is a little taller and wider so the row has room to breathe
 - **The bar's Music card content moves with the card.** It ran its own 760 ms stagger, so it was the only card still moving after the shape had finished opening; it now follows the card's open curve like Weather, System and Date, and its glass line is drawn only once it is clearly away, never across the strand

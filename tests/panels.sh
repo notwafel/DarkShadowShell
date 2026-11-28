@@ -29,6 +29,19 @@ grep -q 'noteMid: !isl.noteLook || !isl.nf' "$isl" && grep -q 'leftMid: zl.any' 
   && ok "the island's notification card grows out of the bar pill its Side names (left / middle / right)" \
   || bad "the island's notification card ignores the Side setting"
 
+# V7.27: a notification on screen yields when the island is asked for, so the Side setting cannot lock the island
+grep -q 'function dropNote()' "$isl" \
+  && grep -q 'hoverToday = false; dropNote()' "$isl" \
+  && grep -q 'if (note && hov.hovered)' "$isl" \
+  && grep -q 'if (isl.infoOpen || isl.pinned || isl.hovering) return' "$isl" \
+  && ok "a notification yields to the island (its card, its pointer); it cannot take over an open one" \
+  || bad "a notification still wins the island's card, whatever its Side, or takes over an open island"
+
+# V7.27: a click inside a card keeps it -- a hole in its background must not read as a click beside it
+grep -q 'MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }' "$isl" \
+  && ok "a click on the card's background keeps the card; only a click beside it closes the island" \
+  || bad "a click on the card's background still falls through and closes the island"
+
 # V7.25: the menus are drawn out of the bar like the island (opaque shape), not a dot that fades in/out
 grep -q 'readonly property real seed' "$drop" && ! grep -q 'tc \* 6' "$drop" \
   && ok "the menus are drawn out of the bar, closing is the same motion backwards (no dot fade)" \

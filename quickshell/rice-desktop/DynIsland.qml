@@ -78,7 +78,10 @@ Item {
     property bool ghost: false
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
     readonly property bool sticky: big && (infoOpen || pinned)
-    function closeCards() { infoOpen = false; pinned = false; hoverOpen = false; hoverToday = false }
+    // V7.27: a notification on screen goes with any other card: a click beside it (or the island asked for its
+    // own card) dismisses it, instead of leaving it there until its wave runs out
+    function dropNote() { if (note) { noteRun.stop(); note = null } }
+    function closeCards() { infoOpen = false; pinned = false; hoverOpen = false; hoverToday = false; dropNote() }
     // Another window taking the focus closes the opened card. Opening the card takes the keyboard, so the window
     // that had it (Settings, a browser) lets it go: that is not "another window" and must not close the card again
     // (it did: with any window open the card closed as soon as it opened).
@@ -92,6 +95,10 @@ Item {
         }
     }
     function openInfo(tab, toggle) {
+        // V7.27: asking for the island's own card while a notification shows opens it; the notification yields. The
+        // notification used to win the card every time, so with the side set to right (the card drawn far from the
+        // pill) clicking the island looked like it did nothing at all
+        dropNote()
         // a click on the card the pointer already opened keeps it (it turns into a pinned one), instead of closing it
         const wasHover = hoverToday
         hoverToday = false
@@ -118,6 +125,9 @@ Item {
         ignoreUnknownSignals: true
         function onShowed(n) {
             if (isl.ghost || !isl.on("island_notifs")) return
+            // V7.27: the island you are using keeps its card; a notification does not take it over (it still shows
+            // beside the bar as a pop-up)
+            if (isl.infoOpen || isl.pinned || isl.hovering) return
             isl.note = n; isl.shownNote = n; bump.restart()
             noteRun.stop(); isl.noteLeft = 1; noteRun.duration = isl.noteLife; noteRun.start()
         }
@@ -306,6 +316,15 @@ Item {
     // click is not needed; V7.14 only opened the player, so with nothing playing the pointer did nothing at all)
     onHoveringChanged: {
         if (hovering) { closeT.stop(); pinT.stop()
+            // V7.27: the pointer coming to the island asks for the island, not for the notification standing there
+            // (pointing at the pill only paused the notification's wave, so with the side set to right the card stood
+            // far away, stayed forever, and the island never opened). Hovering the notification card still holds it
+            if (note && hov.hovered) {
+                dropNote()
+                if (Player.has && on("island_hover")) hoverOpen = true
+                else if (dynamic) hoverToday = true
+                return
+            }
             if (!big && !ghost) { if (Player.has && on("island_hover")) openT.restart(); else if (dynamic && !Player.has) todayT.restart() } }
         else { openT.stop(); todayT.stop(); closeT.restart(); if (pinned || infoOpen) pinT.restart() }
     }
@@ -726,6 +745,10 @@ Item {
         opacity: tc > 0.001 ? 1 : 0
         clip: true
         HoverHandler { id: hovC }
+        // V7.27: a click inside the card keeps it. The card has holes (its background, the gaps between its blocks),
+        // and a click there fell through to the bar's click-away area and closed the island; only a click beside
+        // the card should do that
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }
         // the glass edge and one sweep of light: a plain dark rectangle reads as a panel, not as glass
         Rectangle {
             anchors.fill: parent; radius: parent.radius

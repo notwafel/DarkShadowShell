@@ -24,9 +24,10 @@ Item {
     property var bar: null
     property var pal: null                     // NPal of the bar
     property var nf: null                      // Notifs.qml
-    // V7.20: a notification in the island follows Settings > Notifications (theme, transparency, text size), so the
-    // Theme and Text size controls reach the island too, not only the pop-ups.
-    NPal { id: notePalObj; theme: isl.nf ? isl.nf.theme : "shell"; alpha: isl.nf ? isl.nf.popupAlpha : 0.9 }
+    // V7.25: the island's notification uses the shell/island palette -- the same surface as the bar's menus and the
+    // island itself -- so it is not a different color. The Notifications Theme is for the pop-ups and the control
+    // centre (as Settings says), not the island. The text size still follows Settings.
+    NPal { id: notePalObj; theme: "shell"; alpha: isl.pal ? isl.pal.alpha : 0.9 }
     readonly property var notePal: notePalObj
     readonly property bool noteLook: cardMode === "notif"
     readonly property int noteFs: nf ? (nf.fontSize || 13) : 13

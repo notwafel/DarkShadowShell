@@ -30,8 +30,15 @@ grep -q 'if (autoHide) return false' "$dock" \
   && ok "a dock that stays out hides only behind a window; one that hides on hover still hides" \
   || bad "the covering rule keeps the dock out forever, or never hides it"
 grep -q 'running: dock.coverable && !dock.autoHide' "$dock" \
+  && grep -q 'Timer { interval: 450; repeat: true; running: dock.coverable' "$dock" \
   && ok "hyprctl is only polled when the dock stays out behind windows" \
   || bad "the dock polls hyprctl every 450 ms even while it hides on hover"
+# V7.27: a window opening, moving or floating away is read at once, not at the next 450 ms poll
+grep -q '^import Quickshell.Hyprland$' "$dock" \
+  && grep -q 'function onRawEvent(event)' "$dock" \
+  && grep -q "id: winPoke; interval: 40" "$dock" \
+  && ok "the dock listens to Hyprland, so a window at its edge is noticed at once" \
+  || bad "the dock still waits up to 450 ms for the next window read"
 # V7.22: the hide timer restarts whenever the dock can hide, so hovering cannot latch true when only "hide behind an
 # app" is on (then the dock worked a few times and never stepped away again)
 grep -q 'if (dock.hideable && !edit.open) hideTimer.restart()' "$dock" \

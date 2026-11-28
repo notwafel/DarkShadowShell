@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
@@ -127,6 +128,18 @@ Scope {
             dock.winRects = out
         } }
     }
+    // V7.27: Hyprland says when a window opens, moves, floats or changes workspace, so the read happens right then
+    // instead of waiting for the poll -- the dock steps away at once, not up to 450 ms later. The poll stays as the net
+    // for an event it missed (a window that was already there when the dock started, a reload). niri gets the poll.
+    Connections {
+        target: Wm.hypr ? Hyprland : null
+        function onRawEvent(event) {
+            if (!dock.coverable || dock.autoHide) return
+            if (event === "mousepos" || event === "movecursor" || event === "activewindow") return
+            winPoke.restart()
+        }
+    }
+    Timer { id: winPoke; interval: 40; onTriggered: if (!winP.running) winP.running = true }
     Timer { interval: 450; repeat: true; running: dock.coverable && !dock.autoHide; onTriggered: if (!winP.running) winP.running = true }
     // V5.01: the pointer on the dock's own card, its apps and modules included. A module or an icon with its own
     // hover took the hover from dockMouse (it lies under the card): the dock hid under the pointer and came back,

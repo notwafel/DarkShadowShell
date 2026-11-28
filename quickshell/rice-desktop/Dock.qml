@@ -92,10 +92,10 @@ Scope {
         return Math.max(0, Math.min(2, 2 - s / 50))
     }
     readonly property int slideMs: Math.round(260 * speedK)
-    // V7.27: it goes as soon as the pointer leaves it, as macOS does -- the slider is the slide, not a wait before it.
-    // The 60 ms only stops a leave reported for one frame while the pointer moves from the card to the window (and
-    // back), which would start the slide and pull the dock back right after
-    readonly property int hideWaitMs: 60
+    // V7.27: it goes as soon as the pointer leaves it, as macOS does. The small wait (Settings > Appearance > Dock >
+    // Wait before it hides, 0 = at once) only stops a leave reported for one frame while the pointer moves from the
+    // card to the window and back, which would start the slide and pull the dock back right after
+    readonly property int hideWaitMs: dc.hideWait !== undefined ? Math.max(0, Math.min(1000, Math.round(Number(dc.hideWait)))) : 60
     Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }
 
     property bool initDone: false
@@ -322,7 +322,10 @@ Scope {
     PanelWindow {
         screen: Mon.screen
         id: dockWin
-        visible: dock.on && (dock.reveal || dock.t > 0.01)
+        // V7.27: the window stays mapped while the dock is on, so showing it is only the slide -- before, it was
+        // mapped the moment you touched the edge, and the compositor took a moment to put it up, so it felt late.
+        // Hidden, its input region is empty (goneRegion), so clicks and the 3 px edge strip still go through
+        visible: dock.on
         color: "transparent"
         anchors {
             bottom: dock.edge === "bottom" || (dock.vert && dock.style === "full")
@@ -337,12 +340,18 @@ Scope {
         readonly property real grow: dock.mag > 0 ? Math.ceil(2.2 * dock.cell * dock.mag) : 0
         implicitWidth: dock.style === "full" ? (dock.vert ? panel.width + popOut : 0) : (dock.vert ? panel.width + 18 + popOut : panel.width - dock.extraSum + 24 + grow)
         implicitHeight: dock.style === "full" ? (dock.vert ? 0 : panel.height + popOut) : (dock.vert ? panel.height - dock.extraSum + 24 + grow : panel.height + 18 + popOut)
-        // only the dock itself takes clicks then (not the room around it for the growing apps)
-        mask: dock.mag > 0 ? magRegion : null
+        // only the dock itself takes clicks then (not the room around it for the growing apps); out of sight it takes
+        // none at all, so the strip under it and the window behind it get the pointer
+        readonly property bool down: dock.reveal || dock.t > 0.01
+        mask: !down ? goneRegion : (dock.mag > 0 ? magRegion : null)
         Region { id: magRegion; item: panel }
-        exclusionMode: dock.reserve ? ExclusionMode.Normal : ExclusionMode.Ignore
+        Item { id: gone; width: 0; height: 0 }
+        Region { id: goneRegion; item: gone }
+        // it reserves room only while it is out (a hidden dock that keeps the edge to itself would sit over the window
+        // that made it step away)
+        exclusionMode: dock.reserve && down ? ExclusionMode.Normal : ExclusionMode.Ignore
         // the panel's width across and its 10 px from the edge
-        exclusiveZone: dock.reserve ? dock.thick + (dock.style === "full" ? 0 : 10) : 0
+        exclusiveZone: dock.reserve && down ? dock.thick + (dock.style === "full" ? 0 : 10) : 0
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-dock"
         // niri: blur behind the dock while it is out (Hyprland blurs this layer with its own rule)

@@ -650,6 +650,9 @@ Item {
                 Slide { label: Tr.t("Show and hide speed"); unit: " %"; lo: 0; hi: 100; value: secDock.d.speed !== undefined ? Number(secDock.d.speed) : 65
                     onMoved: function(v) { ep.dk.preview("speed", Math.round(v / 5) * 5) }
                     onDone: function(v) { ep.dk.setKey("speed", Math.round(v / 5) * 5) } }
+                Slide { label: Tr.t("Wait before it hides"); unit: " ms"; lo: 0; hi: 1000; value: secDock.d.hideWait !== undefined ? Number(secDock.d.hideWait) : 60
+                    onMoved: function(v) { ep.dk.preview("hideWait", Math.round(v / 20) * 20) }
+                    onDone: function(v) { ep.dk.setKey("hideWait", Math.round(v / 20) * 20) } }
                 Slide { label: Tr.t("Magnify under the pointer"); unit: " %"; lo: 0; hi: 100; value: secDock.d.magnify !== undefined ? Number(secDock.d.magnify) : 0
                     onMoved: function(v) { ep.dk.preview("magnify", Math.round(v / 5) * 5) }
                     onDone: function(v) { ep.dk.setKey("magnify", Math.round(v / 5) * 5) } }

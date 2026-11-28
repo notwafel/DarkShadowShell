@@ -47,9 +47,22 @@ grep -q 'if (dock.hideable && !edit.open) hideTimer.restart()' "$dock" \
 # V7.27: Settings > Dock > Show and hide speed: one slider for the slide and the wait before it goes
 grep -q 'readonly property int slideMs: Math.round(260 \* speedK)' "$dock" \
   && grep -q 'Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }' "$dock" \
-  && grep -q 'readonly property int hideWaitMs: 60' "$dock" \
-  && ok "the speed slider moves the slide, and the dock goes as soon as the pointer leaves it" \
+  && grep -q 'readonly property int hideWaitMs: dc.hideWait !== undefined' "$dock" \
+  && ok "the speed slider moves the slide, and the wait before it hides is your own" \
   || bad "the dock still waits before it hides, or its slide is still fixed at 260"
+# V7.27: the window stays mapped and takes no input while it is out of sight, so showing it is only the slide
+grep -q 'visible: dock.on' "$dock" \
+  && grep -q 'mask: !down ? goneRegion : (dock.mag > 0 ? magRegion : null)' "$dock" \
+  && grep -q 'Region { id: goneRegion; item: gone }' "$dock" \
+  && grep -q 'exclusionMode: dock.reserve && down ? ExclusionMode.Normal : ExclusionMode.Ignore' "$dock" \
+  && ok "the dock window waits mapped and out of the way, so it appears without the compositor's pause" \
+  || bad "the dock window is still unmapped while hidden, so showing it waits for the compositor"
+grep -q '"speed": 65, "hideWait": 60' "$root/bin/desktop-set" \
+  && grep -q 'cmd == "dock" and a\[2\] == "hideWait"' "$root/bin/desktop-set" \
+  && grep -q 'dock", "hideWait", Math.round(x)' "$root/quickshell/rice-settings/InterfacePage.qml" \
+  && grep -q 'ep.dk.setKey("hideWait", Math.round(v / 20) \* 20)' "$root/quickshell/rice-desktop/EditPanel.qml" \
+  && ok "the wait before it hides is a dock setting too, shown in Settings and Edit dock" \
+  || bad "the wait before it hides cannot be set from Settings"
 grep -q '"speed": 65' "$root/bin/desktop-set" \
   && grep -q 'cmd == "dock" and a\[2\] == "speed"' "$root/bin/desktop-set" \
   && grep -q 'dock", "speed", Math.round(x)' "$root/quickshell/rice-settings/InterfacePage.qml" \

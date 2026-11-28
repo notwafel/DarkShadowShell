@@ -211,6 +211,15 @@ Item {
                 dflt: 65
                 onCommitted: function(x) { page.ctl.dset("dock", "speed", Math.round(x)) }
             }
+            SliderRow {
+                label: I18n.t("Wait before it hides")
+                desc: I18n.t("A moment before the slide starts, so it does not flash when the pointer skims the edge; 0 is at once")
+                from: 0; to: 1000; step: 20
+                value: Number(page.dv("hideWait", 60))
+                dflt: 60
+                unit: " ms"
+                onCommitted: function(x) { page.ctl.dset("dock", "hideWait", Math.round(x)) }
+            }
             ToggleRow {
                 label: I18n.t("Hide when an app covers it")
                 desc: I18n.t("The dock stays out on the empty desktop and steps away once a window reaches its edge")

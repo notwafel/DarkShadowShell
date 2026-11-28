@@ -53,6 +53,7 @@ Item {
     property bool hoverToday: false            // the info card, opened by pointing at the island (nothing playing)
     property bool pinned: false                // the player, opened from the info card
     property var note: null                    // the notification it shows
+    property var shownNote: null               // V7.24: kept while the card closes, so its text does not blink out
     property bool infoOpen: false
     property string infoTab: "today"           // today | system
     property bool mediaLyr: false              // the player shows the words of the song instead
@@ -115,7 +116,7 @@ Item {
         ignoreUnknownSignals: true
         function onShowed(n) {
             if (isl.ghost || !isl.on("island_notifs")) return
-            isl.note = n; bump.restart()
+            isl.note = n; isl.shownNote = n; bump.restart()
             noteRun.stop(); isl.noteLeft = 1; noteRun.duration = isl.noteLife; noteRun.start()
         }
     }
@@ -668,7 +669,7 @@ Item {
         // it is the island growing: at 0 it sits exactly on the island, at 1 it is the card beside the bar
         // (a container transform: size, place and corners morph together, with a little overshoot)
         property real t: isl.big ? 1 : 0
-        onTChanged: if (t < 0.01 && !isl.big) isl.cardMode = ""
+        onTChanged: if (t < 0.01 && !isl.big) { isl.cardMode = ""; isl.shownNote = null }
         // V7.11: 520 ms, in and out. The droplet is connected to the island by the bridge above, widens into the
         // panel while it stays connected, and the bridge pinches at the end (it lets go). InOutCubic: still start,
         // soft landing
@@ -969,14 +970,14 @@ Item {
         // ---------- a notification ----------
         Face {
             name: "notif"; inCard: true; width: 440; height: 96
-            readonly property var n: isl.note
+            readonly property var n: isl.shownNote
             Item {
                 id: nIc
                 x: 16; y: 16; width: 46; height: 46
                 Blob { anchors.fill: parent; kind: Look.shape; color: isl.notePal ? isl.notePal.container : "#333"
                     SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" && !Look.lite } }
                 Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
-                    source: { const n = isl.note; if (!n) return ""
+                    source: { const n = isl.shownNote; if (!n) return ""
                         if (n.appIcon && n.appIcon !== "") return n.appIcon.indexOf("/") === 0 ? "file://" + n.appIcon : Icons.get(n.appIcon, true)
                         return Icons.get((n.appName || "dialog-information").toLowerCase(), true) }
                     visible: status === Image.Ready }
@@ -985,11 +986,11 @@ Item {
             }
             Column {
                 x: 74; y: 14; width: parent.width - 74 - 46; spacing: 2
-                Text { text: isl.note ? (isl.note.appName || "Notification") : ""; color: isl.notePal ? isl.notePal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: isl.noteFs - 2 }
-                Text { width: parent.width; elide: Text.ElideRight; text: isl.note ? (isl.note.summary || "") : ""
+                Text { text: isl.shownNote ? (isl.shownNote.appName || "Notification") : ""; color: isl.notePal ? isl.notePal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: isl.noteFs - 2 }
+                Text { width: parent.width; elide: Text.ElideRight; text: isl.shownNote ? (isl.shownNote.summary || "") : ""
                     color: isl.notePal ? isl.notePal.fg : "white"; font.family: Fonts.main; font.pixelSize: isl.noteFs + 1; font.weight: Font.DemiBold }
                 Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
-                    text: isl.note ? String(isl.note.body || "").replace(/<[^>]*>/g, "") : ""; color: isl.notePal ? isl.notePal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: isl.noteFs - 1 }
+                    text: isl.shownNote ? String(isl.shownNote.body || "").replace(/<[^>]*>/g, "") : ""; color: isl.notePal ? isl.notePal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: isl.noteFs - 1 }
             }
             // how long it stays, as a wave that runs out
             WavyLine { x: 74; y: parent.height - 22; width: parent.width - 74 - 20; height: 14

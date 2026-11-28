@@ -16,8 +16,8 @@ bad() { printf 'not ok %d - %s\n' "$n" "$1"; exit 1; }
 grep -q 'readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)' "$dock" \
   && ok "a dock that hides on hover reserves no room" || bad "the dock still reserves room while it hides"
 grep -q 'const open = pinned || hovering || apps.open || edit.open || editing' "$dock" \
-  && grep -q 'if (autoHide) return open' "$dock" \
-  && ok "the pin holds the dock out" || bad "the pin no longer holds the dock out"
+  && grep -q 'if (open) return true' "$dock" \
+  && ok "the pin and the pointer hold the dock out, even behind a window" || bad "the pin or the pointer no longer brings the dock back"
 grep -q 'hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
   && ok "the dock stays while the pointer is on its app menu" || bad "the app menu does not keep the dock out"
 # V7.26: a window over the dock's edge makes it step away with Infinite Desktop off too
@@ -25,9 +25,10 @@ grep -q 'readonly property bool coverable: on && hideOver && Wm.hypr' "$dock" \
   && ok "the dock hides behind a covering window without Infinite Desktop" \
   || bad "the dock only hides behind a window with Infinite Desktop on"
 # ...but a dock that hides on hover still hides on hover: the covering rule is for one that stays out
-grep -q 'return !(coverable && covered)' "$dock" \
-  && ok "a dock that stays out hides only behind a covering window" \
-  || bad "the covering rule never hides the dock, or hides it with no window over it"
+grep -q 'if (autoHide) return false' "$dock" \
+  && grep -q 'return !(coverable && covered)' "$dock" \
+  && ok "a dock that stays out hides only behind a window; one that hides on hover still hides" \
+  || bad "the covering rule keeps the dock out forever, or never hides it"
 grep -q 'running: dock.coverable && !dock.autoHide' "$dock" \
   && ok "hyprctl is only polled when the dock stays out behind windows" \
   || bad "the dock polls hyprctl every 450 ms even while it hides on hover"

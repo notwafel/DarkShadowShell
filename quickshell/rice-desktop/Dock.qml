@@ -45,10 +45,11 @@ Scope {
     readonly property bool reveal: {
         if (!on || Infinite.hideUi) return false
         const open = pinned || hovering || apps.open || edit.open || editing
-        // V7.26: the covering rule is for a dock that stays out (no hover-to-reveal). A dock that hides on hover still
-        // hides on hover -- the covering check also being true by default kept it out all the time and the strip that
-        // brings it back never showed
-        if (autoHide) return open
+        // V7.26: pointing at it, its pin or its menus always bring it back, even behind a window (the edge strip sets
+        // hovering); then: a dock that hides on hover hides, and one that stays out only steps away behind a window.
+        // The covering check being true by default used to keep the dock out all the time and the strip never showed
+        if (open) return true
+        if (autoHide) return false
         return !(coverable && covered)
     }
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),

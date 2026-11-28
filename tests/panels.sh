@@ -49,3 +49,10 @@ grep -q 'inCard ? (isl.cardMode === name && (isl.big || card.tc > 0.005))' "$isl
 grep -q 'readonly property real seed' "$pop" && ! grep -q 'Math.min(1, bp.t \* 6)' "$pop" \
   && ok "the bar's own cards are drawn out of the bar, closing is the same motion backwards (no dot fade)" \
   || bad "the bar's own cards still fade a dot in and out"
+
+# V7.26: the tray's app menu moves like the Wi-Fi menu (shape out of the icon, closing backwards), no scale fade
+grep -q 'readonly property real seed' "$root/quickshell/rice-desktop/TrayMenu.qml" \
+  && ! grep -q 'opacity: Math.min(1, t \* 1.6)' "$root/quickshell/rice-desktop/TrayMenu.qml" \
+  && ! grep -q 'xScale: 0.86' "$root/quickshell/rice-desktop/TrayMenu.qml" \
+  && ok "the tray's app menu is drawn out of the icon like the Wi-Fi menu, and closes the same way" \
+  || bad "the tray's app menu still scales and fades instead of drawing out of the icon"

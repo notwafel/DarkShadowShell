@@ -111,9 +111,6 @@ Scope {
     // V6.80: a volume or brightness pop-up (rice-media, swayosd-like: one that replaces itself) takes the place of
     // the last one instead of piling up, and is not kept in the list: holding a key made dozens of them
     function osdLike(n) { const a = String(n.appName || ""); return a === "rice-media" || a === "swayosd" }
-    // Settings > Notifications > Send a test: it pops up as set (Side, Theme, size), not in the island, so the
-    // controls can be checked right there even while the island shows the rest
-    function isTest(n) { return String(n.appName || "") === "DarkShadow Test" }
     function arrive(n) {
         if (osdLike(n)) {
             for (let i = 0; i < pops.length; i++) {
@@ -137,7 +134,9 @@ Scope {
         }
         if (nfy.dnd && !urgent(n)) return
         nfy.showed(n)
-        if (islandTakes && !urgent(n) && !isTest(n)) {
+        // V7.24: the test notification goes through the island like every other one, so it is one animation,
+        // not the island card plus a separate pop-up
+        if (islandTakes && !urgent(n)) {
             Quickshell.execDetached(["bash", "-c", "SWAYNC_APP_NAME=\"$1\" \"$HOME/.local/bin/rice-sound\" notify", "_", n.appName || ""])
             return
         }

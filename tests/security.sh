@@ -500,26 +500,26 @@ for a, b, newer in vectors:
     assert sh == py, ("they disagree", a, b)
 PYV
 
-# ---- rice-update update: AUR alone does not move the shell update to a terminal
-mkdir -p "$tmp/upd/home/.local/bin"
-cat >"$tmp/upd/home/.local/bin/rice-care" <<'EOS'
-#!/usr/bin/env bash
-printf '%s\n' "$UPDATES_JSON"
-EOS
-chmod +x "$tmp/upd/home/.local/bin/rice-care"
-HOME="$tmp/upd/home" python3 - "$root/bin/rice-update" <<'PYC' && ok "rice-update update: AUR is not a reason for a terminal, packages are" \
-  || bad "rice-update update counts AUR as updateable"
+# ---- rice-update update: it always runs the full installer (pacman -Syu, Flatpak, Snap), never a silent
+# background refresh that skips the packages. The old fallback checked rice-care first; a stale pacman
+# database (no pacman-contrib) said "nothing pending" and the update then left system packages and Flatpak old.
+mkdir -p "$tmp/updbg/home"
+HOME="$tmp/updbg/home" python3 - "$root/bin/rice-update" <<'PYC' && ok "update always asks for a terminal, never the --no-packages background fallback" \
+  || bad "update can still fall back to the background --no-packages path"
 import importlib.machinery, importlib.util, os, sys
-os.environ["UPDATES_JSON"] = '{"updateable":0,"managers":[{"id":"aur","count":5,"manual":true}]}'
-loader = importlib.machinery.SourceFileLoader("ru", sys.argv[1])
-spec = importlib.util.spec_from_loader("ru", loader)
+loader = importlib.machinery.SourceFileLoader("rubg", sys.argv[1])
+spec = importlib.util.spec_from_loader("rubg", loader)
 m = importlib.util.module_from_spec(spec)
 loader.exec_module(m)
-assert m.packages_pending() == 0, m.packages_pending()
-os.environ["UPDATES_JSON"] = '{"updateable":2,"managers":[{"id":"pacman","count":2}]}'
-assert m.packages_pending() == 2
-os.environ["UPDATES_JSON"] = '{"managers":[{"id":"pacman","count":3},{"id":"aur","count":5,"manual":true}]}'
-assert m.packages_pending() == 3
+os.makedirs(m.CACHE, exist_ok=True)
+assert not hasattr(m, "packages_pending"), "the slow package check (and its silent fallback) is still there"
+calls = []
+m.terminal_update = lambda extra=None: (calls.append(list(extra or [])), True)[1]
+guis = []
+m.gui = lambda a: (guis.append(list(a)), 3)[1]
+assert m.update_all([]) == 0 and calls == [[]], calls
+assert guis == [], "update with no flag took the background path"
+assert m.update_all(["--gui", "--no-packages"]) == 3 and guis == [["--no-packages"]], guis
 PYC
 
 # ---- rice-update gui: a terminal that closed (or finished but still waits at "Press Enter") must not block Update
@@ -620,7 +620,6 @@ spec = importlib.util.spec_from_loader("ru5", loader)
 m = importlib.util.module_from_spec(spec)
 loader.exec_module(m)
 os.makedirs(m.CACHE, exist_ok=True)
-m.packages_pending = lambda: (_ for _ in ()).throw(AssertionError("the package check ran"))
 calls = []
 m.terminal_update = lambda extra=None: (calls.append(list(extra or [])), True)[1]
 assert m.update_all(["--terminal"]) == 0

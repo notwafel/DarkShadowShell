@@ -3,8 +3,8 @@ import Quickshell.Io
 import QtQuick
 
 // Settings > Update Center: your version, the newest one on GitHub and what is new in it, and the update itself,
-// right here: no terminal. rice-update gui runs the installer in the background (it keeps going when Settings
-// reloads with its new files) and this page reads what it does, live, from ~/.cache/rice/update-live.log.
+// which runs in a terminal with every step shown. It keeps going when Settings reloads with its new files, and
+// this page reads what it does, live, from ~/.cache/rice/update-live.log.
 Item {
     id: page
     property var ctl
@@ -175,7 +175,8 @@ Item {
         }
     }
     // the button press: the update starts, and after a reload Settings comes back to this page by itself
-    // the same call from here and from the About tab: rice-update decides terminal (packages wait) or background
+    // the same call from here and from the About tab: rice-update update --terminal, which shows every step and
+    // asks for the password there
     function update() {
         if (page.running) return
         page.inTerminal = true

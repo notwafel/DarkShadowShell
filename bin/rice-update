@@ -11,8 +11,9 @@
                             system's packages (Arch, Fedora, Gentoo, Flatpak, Snap ...) in a terminal when any
                             wait (the password belongs there). AUR is not updated here: install.sh upgrades only
                             what the shell needs
-  rice-update gui           update in the background for Settings > Update Center (no terminal): the steps go to
-                            ~/.cache/rice/update-live.log, the state to ~/.cache/rice/update-live.json
+  rice-update gui           refresh the shell files in the background (no terminal, no packages): the steps go to
+                            ~/.cache/rice/update-live.log, the state to ~/.cache/rice/update-live.json. The Update
+                            Center uses `update`, which runs the full update in a terminal
   rice-update whatsnew [VERSION]   JSON: what is new in this version (or VERSION), from the CHANGELOG
                             ("show": true the first time Settings opens after an update)
   rice-update whatsnew-seen        Settings showed it: not again for this version
@@ -440,8 +441,9 @@ def finish(t0, code, was):
 
 
 def gui(args):
-    """the update without a terminal: install.sh --update --yes --no-packages, detached from Settings (the update
-    puts new Settings files in place, so Settings reloads in the middle; this keeps running and Settings reads on)"""
+    """the quiet background refresh, shell files only: install.sh --update --yes --no-packages, so it never asks
+    for a password, and it cannot update system packages, Flatpak or Snap. `rice-update update` does that in a
+    terminal and is what the Update Center uses; this stays for a caller that has no terminal."""
     os.makedirs(CACHE, exist_ok=True)
     # two clicks (Settings and the Update Center at once) started two installers: one at a time
     lk = open(CACHE + "/update.lock", "w")
@@ -497,40 +499,24 @@ def gui(args):
     os._exit(0)
 
 
-def packages_pending():
-    """updates waiting in the system's packages, Flatpak or Snap: those need the password, so they run in a terminal.
-    AUR is shown in Settings but never updated here (only the packages the shell itself needs, and install.sh does
-    that). The check may take minutes (emerge, dnf): the timeout covers the slowest one."""
-    b = HOME + "/.local/bin/rice-care"
-    if not os.access(b, os.X_OK):
-        return 0
-    try:
-        r = subprocess.run([b, "updates"], capture_output=True, text=True, timeout=600)
-        d = json.loads((r.stdout.strip().splitlines() or ["{}"])[-1])
-        if isinstance(d.get("updateable"), int):
-            return d["updateable"]
-        return sum(int(m.get("count") or 0) for m in d.get("managers") or [] if not m.get("manual"))
-    except Exception:
-        return 0
-
-
 def update_all(args):
-    """one action for both places that show updates: a terminal when packages wait, else the quiet GUI update.
-    V6.99: the places that already know say which (--terminal / --gui), so a click no longer waits for the package
-    check first: it can take minutes (checkupdates, flatpak, snap, AUR), and the button looked dead all that time."""
+    """one action for both places that show updates. It always runs the full installer in a terminal, so the system's
+    packages (pacman -Syu, dnf/zypper/apt, Flatpak, Snap), the shell's own packages and its apps are all updated, and
+    the password belongs in a terminal. It used to fall back to the quiet background update (install.sh
+    --no-packages) when the package check found nothing; that check cannot see a stale pacman database (no
+    pacman-contrib), so the fallback skipped pacman -Syu and Flatpak and those apps stayed old. --gui stays for an
+    explicit shell-files-only background refresh; the Update Center and the island always send --terminal."""
     args = list(args)
-    want = "--terminal" if "--terminal" in args else ("--gui" if "--gui" in args else "")
+    want = "--terminal" if "--terminal" in args else ("--gui" if "--gui" in args else "--terminal")
     args = [a for a in args if a not in ("--terminal", "--gui")]
     if want == "--gui":
         return gui(args)
-    if want == "--terminal" or packages_pending() > 0:
-        if not terminal_update(args):
-            # V6.97: no terminal opened: say it failed instead of showing an update in a terminal that is not there
-            t0 = int(time.time())
-            open(LIVE_LOG, "w").write("    \u2718 No terminal could be opened. Run  rice-update  in one to apply it.\n")
-            put_live(state="failed", code=1, started=t0, ended=t0, pid=0, was=installed())
-        return 0
-    return gui(args)
+    if not terminal_update(args):
+        # V6.97: no terminal opened: say it failed instead of showing an update in a terminal that is not there
+        t0 = int(time.time())
+        open(LIVE_LOG, "w").write("    \u2718 No terminal could be opened. Run  rice-update  in one to apply it.\n")
+        put_live(state="failed", code=1, started=t0, ended=t0, pid=0, was=installed())
+    return 0
 
 
 def body(st):

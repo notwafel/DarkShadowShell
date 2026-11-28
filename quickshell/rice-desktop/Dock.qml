@@ -334,7 +334,9 @@ Scope {
                 dock.over = q.x >= 0 && q.y >= 0 && q.x <= panel.width && q.y <= panel.height
                 dock.magnifyAt(dock.vert ? m.y : m.x)
             }
-            onExited: { dock.over = dock.overPanelItems; if (dock.autoHide && !edit.open) hideTimer.restart() }
+            // V7.22: the timer also runs when the dock only hides behind an app (hover-to-reveal off): before, hovering
+            // latched true there, so once you had pointed at the dock it never stepped away again
+            onExited: { dock.over = dock.overPanelItems; if (dock.hideable && !edit.open) hideTimer.restart() }
         }
 
         Rectangle {
@@ -346,7 +348,7 @@ Scope {
                     dock.overPanelItems = hovered
                     dock.over = hovered
                     if (hovered) { hideTimer.stop(); if (dock.reveal) dock.hovering = true }
-                    else if (dock.autoHide && !edit.open && !dockMouse.containsMouse) hideTimer.restart()
+                    else if (dock.hideable && !edit.open && !dockMouse.containsMouse) hideTimer.restart()
                 }
                 // the magnifying follows the pointer over the icons and modules too
                 onPointChanged: if (hovered && dock.mag > 0) { const q = panel.mapToItem(dockMouse, point.position.x, point.position.y); dock.magnifyAt(dock.vert ? q.y : q.x) }

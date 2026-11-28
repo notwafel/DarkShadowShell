@@ -82,27 +82,34 @@ Item {
 
                 Item {
                     id: mockDock
+                    // 1:1 with the real dock (Dock.qml): tile = icon, cell = tile + 12, thick = tile + 26, the gap from
+                    // the dock, radius capped at 26, 10 px from the edge, and pills / full / background as set. Scaled
+                    // by 0.82 so the stage holds a real-looking dock.
+                    readonly property real scale: 0.82
                     readonly property bool enabled: page.dv("enabled", false) === true
                     readonly property string pos: { const p = page.dv("position", "bottom"); return p === "left" || p === "right" ? p : "bottom" }
                     readonly property bool vert: pos === "left" || pos === "right"
-                    readonly property bool pills: page.dv("style", "floating") === "pills"
-                    readonly property bool full: page.dv("style", "floating") === "full"
-                    readonly property real isz: Math.max(20, Math.min(38, Number(page.dv("iconSize", 34)) * 0.82))
+                    readonly property string style: page.dv("style", "floating")
+                    readonly property bool pills: style === "pills"
+                    readonly property bool full: style === "full"
+                    readonly property real tile: Math.max(24, Math.min(64, Number(page.dv("iconSize", 34)))) * scale
+                    readonly property real gap: Math.max(0, Math.min(24, Number(page.dv("gap", 6)))) * scale
+                    readonly property real cell: tile + 12 * scale
+                    readonly property real thick: tile + 26 * scale
+                    readonly property real margin: full ? 0 : 10 * scale
                     readonly property int n: Math.max(3, Math.min(6, page.pins.length > 0 ? page.pins.length : 6))
-                    readonly property real gap: 6
-                    readonly property real pad: 9
-                    readonly property real len: n * isz + (n - 1) * gap + pad * 2
-                    readonly property real thick2: isz + pad * 2
+                    readonly property real len: n * cell + (n - 1) * gap + 20 * scale
+                    readonly property bool bare: page.dv("background", true) === false || pills
                     visible: enabled
-                    width: vert ? thick2 : (full ? parent.width : len)
-                    height: vert ? (full ? parent.height : len) : thick2
-                    x: pos === "right" ? parent.width - width : (pos === "left" ? 0 : (parent.width - width) / 2)
-                    y: pos === "bottom" ? parent.height - height : (pos === "top" ? 0 : (parent.height - height) / 2)
+                    width: vert ? thick : (full ? parent.width : len)
+                    height: vert ? (full ? parent.height : len) : thick
+                    x: pos === "right" ? parent.width - width - margin : (pos === "left" ? margin : (parent.width - width) / 2)
+                    y: pos === "bottom" ? parent.height - height - margin : (pos === "top" ? margin : (parent.height - height) / 2)
                     Rectangle {
                         anchors.fill: parent
-                        radius: M3.sq ? 0 : (full ? 0 : (pills ? 10 : thick2 / 2))
-                        color: page.dv("background", true) === false ? "transparent" : Qt.rgba(0.1, 0.1, 0.11, Number(page.dv("opacity", 0.78)))
-                        border.width: page.dv("background", true) === false ? 0 : 1
+                        radius: M3.sq ? 0 : (full ? 0 : Math.min(thick / 2, 26 * scale))
+                        color: mockDock.bare ? "transparent" : Qt.rgba(0.1, 0.1, 0.11, Number(page.dv("opacity", 0.78)))
+                        border.width: mockDock.bare || mockDock.full ? 0 : 1
                         border.color: Qt.rgba(1, 1, 1, 0.07)
                     }
                     Grid {
@@ -111,16 +118,22 @@ Item {
                         spacing: mockDock.gap
                         Repeater {
                             model: mockDock.n
-                            delegate: Rectangle {
-                                width: mockDock.isz; height: mockDock.isz
-                                radius: M3.sq ? 0 : (mockDock.pills ? 9 : 7)
-                                color: mockDock.pills ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                            // an app slot: cell along the dock, the tile centred in it (like the real item)
+                            delegate: Item {
+                                width: mockDock.vert ? mockDock.thick - 12 * mockDock.scale : mockDock.cell
+                                height: mockDock.vert ? mockDock.cell : mockDock.thick - 12 * mockDock.scale
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: mockDock.isz - (mockDock.pills ? 8 : 0); height: width
-                                    radius: M3.sq ? 0 : (mockDock.pills ? 6 : 7)
-                                    color: ["#e06c75", "#61afef", "#e5c07b", "#98c379", "#c678dd", "#56b6c2"][index % 6]
-                                    opacity: 0.92
+                                    width: mockDock.tile; height: width
+                                    radius: M3.sq ? 0 : (mockDock.pills ? 9 : 7)
+                                    color: mockDock.pills ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: mockDock.tile - (mockDock.pills ? 8 : 0); height: width
+                                        radius: M3.sq ? 0 : (mockDock.pills ? 6 : 7)
+                                        color: ["#e06c75", "#61afef", "#e5c07b", "#98c379", "#c678dd", "#56b6c2"][index % 6]
+                                        opacity: 0.92
+                                    }
                                 }
                             }
                         }

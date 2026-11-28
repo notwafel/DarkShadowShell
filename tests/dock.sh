@@ -20,6 +20,11 @@ grep -q 'const open = pinned || hovering || apps.open || edit.open || editing' "
   && ok "the pin holds the dock out" || bad "the pin no longer holds the dock out"
 grep -q 'hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
   && ok "the dock stays while the pointer is on its app menu" || bad "the app menu does not keep the dock out"
+# V7.22: the hide timer restarts whenever the dock can hide, so hovering cannot latch true when only "hide behind an
+# app" is on (then the dock worked a few times and never stepped away again)
+grep -q 'if (dock.hideable && !edit.open) hideTimer.restart()' "$dock" \
+  && grep -q 'else if (dock.hideable && !edit.open && !dockMouse.containsMouse) hideTimer.restart()' "$dock" \
+  && ok "the dock hides again after hovering when a window covers it" || bad "hovering still latches the dock out"
 grep -q '^import Quickshell.Io$' "$dock" \
   && ok "the dock imports the Process type it uses" || bad "the dock uses Process without Quickshell.Io"
 grep -q 'am.overPanel = hovered' "$apps" && ok "the app menu reports the pointer on its card" || bad "overPanel is not wired"
@@ -50,3 +55,11 @@ out="$(HOME="$t/home" XDG_DATA_DIRS="$t/a:$t/b" XDG_DATA_HOME="$t/none" "$root/b
 on="$(printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["dock"]["media"], d["dock"]["nowText"], d["rev"])')"
 [ "$on" = "False False 2" ] && ok "an old dock config starts with media and now text off" || bad "the old dock config was not migrated: $on"
 grep -q '"media": false' "$t/home/.config/rice/desktop.json" && ok "the migration is written back for the dock" || bad "the migrated config was not saved"
+
+# V7.22: the Settings preview is the real dock's geometry (cell = tile + 12, thick = tile + 26, radius capped at 26,
+# 10 px from the edge), so it matches the dock in every style
+grep -q 'cell: tile + 12 \* scale' "$page" \
+  && grep -q 'thick: tile + 26 \* scale' "$page" \
+  && grep -q 'Math.min(thick / 2, 26 \* scale)' "$page" \
+  && grep -q 'margin: full ? 0 : 10 \* scale' "$page" \
+  && ok "the dock preview uses the real dock's geometry" || bad "the preview drifts from the real dock"

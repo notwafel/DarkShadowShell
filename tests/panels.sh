@@ -22,3 +22,8 @@ grep -q 'opacity: bp.cf' "$pop" && ! grep -q '(bp.openE - 0.45)' "$pop" \
 grep -q 'width: dc.openW; height: dc.openH' "$drop" && ! grep -q '(dc.openE - 0.45)' "$drop" \
   && ok "the Wi-Fi / Bluetooth / sound / power menus carry their content as the shape grows" \
   || bad "the menus still fade content in once open"
+
+# V7.23: the island's notification card follows Settings > Notifications > Side (left / middle / right)
+grep -q 'noteDir: isl.noteLook && isl.nf' "$isl" && grep -q 'noteSlide' "$isl" \
+  && ok "the island's notification card slides in from the Side that is set (left / middle / right)" \
+  || bad "the island's notification card ignores the Side setting"

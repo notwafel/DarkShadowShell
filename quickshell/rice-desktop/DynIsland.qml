@@ -698,7 +698,12 @@ Item {
         // centred on the island, but always on the screen
         readonly property real want: isl.partMid < 0 || width <= isl.width ? (isl.width - width) / 2
             : Math.max(isl.width - width, Math.min(0, isl.partMid - isl.x - width / 2))
-        x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, (isl.width - width) / 2 + (want - (isl.width - width) / 2) * Math.min(1, openE)))
+        // V7.23: a notification follows Settings > Notifications > Side, so it can slide in from the left or the right
+        // of the island instead of only appearing in the middle. It still lands under the island; only the way in and
+        // out moves sideways (middle = 0, no change).
+        readonly property real noteDir: isl.noteLook && isl.nf ? (isl.nf.posX === "left" ? -1 : isl.nf.posX === "right" ? 1 : 0) : 0
+        readonly property real noteSlide: noteDir * Math.min(150, isl.width / 2 + 48) * (1 - Math.min(1, openE))
+        x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, (isl.width - width) / 2 + (want - (isl.width - width) / 2) * Math.min(1, openE) + noteSlide))
         y: isl.down ? isl.bh + gapA : -height - gapA
         radius: Look.sq ? 0 : (Math.min(height / 2, dropH / 2 + (30 - dropH / 2) * openE))
         color: isl.fill

@@ -522,6 +522,16 @@ assert guis == [], "update with no flag took the background path"
 assert m.update_all(["--gui", "--no-packages"]) == 3 and guis == [["--no-packages"]], guis
 PYC
 
+# ---- V7.26: a NO_UPGRADE left in the session cannot skip the system upgrade, and only the daily check notifies
+python3 - "$root/bin/rice-update" <<'PYC' && ok "an update always runs the system upgrade, and only the daily check sends the popup" \
+  || bad "a stray NO_UPGRADE can skip pacman -Syu, or a check from a page still notifies"
+import re, sys
+src = open(sys.argv[1]).read()
+assert 'for k in ("NO_UPGRADE", "SKIP_PKGS"):' in src, "a stray NO_UPGRADE is still passed to the installer"
+calls = re.findall(r"^\s+maybe_notify\(st\)", src, re.M)
+assert len(calls) == 1, "a check from a page (not the daily one) still notifies"
+PYC
+
 # ---- rice-update gui: a terminal that closed (or finished but still waits at "Press Enter") must not block Update
 mkdir -p "$tmp/upd2/home"
 HOME="$tmp/upd2/home" python3 - "$root/bin/rice-update" <<'PYC' && ok "a closed or finished update terminal stops blocking the next Update" \

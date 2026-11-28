@@ -430,8 +430,10 @@ step_packages() {
         # has to go ("geocode-glib-2 -> world/geocode-glib: remove geocode-glib-common?"). --noconfirm says no to
         # that and the update fails; --ask=4 says yes to removing the conflicting package (Artix's wiki does the same)
         ask=(); [ "$DISTRO_ID" = artix ] && ask=(--ask=4)
-        live "Updating your system first (Arch needs this before new packages)" sudo pacman -Syu --noconfirm "${ask[@]}" ||
-          { [ "$DISTRO_ID" = artix ] && warn "On Artix a package from Arch can clash with Artix's own one: run  sudo pacman -Syu  and answer Y to replacing it and y to removing the old part, then run the installer again."; }
+        if ! live "Updating your system first (Arch needs this before new packages)" sudo pacman -Syu --noconfirm "${ask[@]}"; then
+          [ "$DISTRO_ID" = artix ] && warn "On Artix a package from Arch can clash with Artix's own one: run  sudo pacman -Syu  and answer Y to replacing it and y to removing the old part, then run the installer again."
+          warn "The system update (sudo pacman -Syu) did not finish, so the rest of your packages are still old. See $LOG, run  sudo pacman -Syu  yourself, then  ./install.sh --update  again."
+        fi
       fi
       task "Checking where each package comes from" pkg_check
       pkg_load

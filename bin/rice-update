@@ -613,13 +613,17 @@ def watch():
                 seen = mtime(STATE)
                 maybe_notify(st)
             else:
-                # the About tab of the dashboard (or rice-update check) found something: tell right away
+                # a check from the About tab or Settings found something: the page shows it, and the next daily check
+                # takes its time as the new "last" (V7.26: it used to notify at once, so every push became a popup
+                # seconds later even though checks are once a day)
                 m = mtime(STATE)
                 if m and m != seen:
                     seen = m
-                    st = json.load(open(STATE))
-                    last = max(last, float(st.get("checked") or 0))
-                    maybe_notify(st)
+                    try:
+                        st = json.load(open(STATE))
+                        last = max(last, float(st.get("checked") or 0))
+                    except (OSError, ValueError):
+                        pass
         except Exception:
             pass
         time.sleep(TICK)
@@ -649,6 +653,10 @@ def run(args):
     env = dict(os.environ)
     for k in ("RICE_GUI", "NO_COLOR", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE"):
         env.pop(k, None)   # a terminal the Update Center opened must ask, not act like the background update
+    # V7.26: a NO_UPGRADE left in the session (from an older --no-upgrade run, or a shell profile) silently turned the
+    # system upgrade off, so an update installed only the shell's own packages. The flag belongs to this run only.
+    for k in ("NO_UPGRADE", "SKIP_PKGS"):
+        env.pop(k, None)
     live_run = os.environ.get("RICE_LIVE") == "1"
     env.pop("RICE_LIVE", None)
     t0 = int(time.time())

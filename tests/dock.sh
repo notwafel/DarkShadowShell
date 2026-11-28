@@ -18,7 +18,7 @@ grep -q 'readonly property bool reserve: on && dc.reserve !== false && (!autoHid
 grep -q 'const open = pinned || hovering || apps.open || edit.open || editing' "$dock" \
   && grep -q 'if (open) return true' "$dock" \
   && ok "the pin and the pointer hold the dock out, even behind a window" || bad "the pin or the pointer no longer brings the dock back"
-grep -q 'hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
+grep -q 'hideTimer; interval: dock.waitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
   && ok "the dock stays while the pointer is on its app menu" || bad "the app menu does not keep the dock out"
 # V7.26: a window over the dock's edge makes it step away with Infinite Desktop off too
 grep -q 'readonly property bool coverable: on && hideOver && Wm.hypr' "$dock" \
@@ -37,6 +37,18 @@ grep -q 'running: dock.coverable && !dock.autoHide' "$dock" \
 grep -q 'if (dock.hideable && !edit.open) hideTimer.restart()' "$dock" \
   && grep -q 'else if (dock.hideable && !edit.open && !dockMouse.containsMouse) hideTimer.restart()' "$dock" \
   && ok "the dock hides again after hovering when a window covers it" || bad "hovering still latches the dock out"
+# V7.27: Settings > Dock > Show and hide speed: one slider for the slide and the wait before it goes
+grep -q 'readonly property int slideMs: Math.round(260 \* speedK)' "$dock" \
+  && grep -q 'Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }' "$dock" \
+  && grep -q 'Timer { id: hideTimer; interval: dock.waitMs' "$dock" \
+  && ok "the speed slider moves the slide and the wait before the dock hides" \
+  || bad "the dock's show and hide speed is still fixed at 260 and 700"
+grep -q '"speed": 65' "$root/bin/desktop-set" \
+  && grep -q 'cmd == "dock" and a\[2\] == "speed"' "$root/bin/desktop-set" \
+  && grep -q 'dock", "speed", Math.round(x)' "$root/quickshell/rice-settings/InterfacePage.qml" \
+  && grep -q 'ep.dk.setKey("speed", Math.round(v / 5) \* 5)' "$root/quickshell/rice-desktop/EditPanel.qml" \
+  && ok "the speed is a dock setting, stored as a number and shown in Settings" \
+  || bad "the speed cannot be set from Settings, or is stored as on/off"
 grep -q '^import Quickshell.Io$' "$dock" \
   && ok "the dock imports the Process type it uses" || bad "the dock uses Process without Quickshell.Io"
 grep -q 'am.overPanel = hovered' "$apps" && ok "the app menu reports the pointer on its card" || bad "overPanel is not wired"

@@ -84,7 +84,15 @@ Scope {
 
     // 0 = hidden, 1 = shown; the window stays until the slide is over
     property real t: reveal ? 1 : 0
-    Behavior on t { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    // V7.27: Settings > Dock > Show and hide speed. 50 is the old timing (260 ms slide, 700 ms before it goes);
+    // above it the slide is shorter and the wait is shorter too, 100 is at once, 0 twice as slow as the old one
+    readonly property real speedK: {
+        const s = dc.speed !== undefined ? Number(dc.speed) : 65
+        return Math.max(0, Math.min(2, 2 - s / 50))
+    }
+    readonly property int slideMs: Math.round(260 * speedK)
+    readonly property int waitMs: Math.round(700 * speedK)
+    Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }
 
     property bool initDone: false
     // Settings > Dock > Pinned at startup: at the start, and at once when you switch it (V4.95; before, it waited for the
@@ -97,7 +105,7 @@ Scope {
     }
     // it only hides when the pointer is really off the dock (a stray "exited" while the dock grows or while an icon
     // is clicked made it hide and come back over and over)
-    Timer { id: hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    Timer { id: hideTimer; interval: dock.waitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
     // the windows on this workspace, for "Hide when an app covers it" (Hyprland: hyprctl clients gives their place)
     Process {
         id: winP

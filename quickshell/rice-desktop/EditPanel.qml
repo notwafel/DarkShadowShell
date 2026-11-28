@@ -647,6 +647,9 @@ Item {
                     value: Math.round((1 - (secDock.d.opacity !== undefined ? Number(secDock.d.opacity) : 0.78)) * 100)
                     onMoved: function(v) { ep.dk.preview("opacity", (1 - Math.round(v) / 100).toFixed(2)) }
                     onDone: function(v) { ep.dk.setKey("opacity", (1 - Math.round(v) / 100).toFixed(2)) } }
+                Slide { label: Tr.t("Show and hide speed"); unit: " %"; lo: 0; hi: 100; value: secDock.d.speed !== undefined ? Number(secDock.d.speed) : 65
+                    onMoved: function(v) { ep.dk.preview("speed", Math.round(v / 5) * 5) }
+                    onDone: function(v) { ep.dk.setKey("speed", Math.round(v / 5) * 5) } }
                 Slide { label: Tr.t("Magnify under the pointer"); unit: " %"; lo: 0; hi: 100; value: secDock.d.magnify !== undefined ? Number(secDock.d.magnify) : 0
                     onMoved: function(v) { ep.dk.preview("magnify", Math.round(v / 5) * 5) }
                     onDone: function(v) { ep.dk.setKey("magnify", Math.round(v / 5) * 5) } }

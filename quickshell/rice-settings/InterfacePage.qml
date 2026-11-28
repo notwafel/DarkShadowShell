@@ -203,6 +203,14 @@ Item {
                 dflt: true; checked: page.dv("hover", true) === true
                 onToggled: function(v) { page.ctl.dset("dock", "hover", v ? "on" : "off") }
             }
+            SliderRow {
+                label: I18n.t("Show and hide speed")
+                desc: I18n.t("How fast the dock slides in, and how long it waits before it goes")
+                from: 0; to: 100; step: 5
+                value: Number(page.dv("speed", 65))
+                dflt: 65
+                onCommitted: function(x) { page.ctl.dset("dock", "speed", Math.round(x)) }
+            }
             ToggleRow {
                 label: I18n.t("Hide when an app covers it")
                 desc: I18n.t("The dock stays out on the empty desktop and steps away once a window reaches its edge")

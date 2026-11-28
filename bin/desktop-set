@@ -59,6 +59,8 @@ DEFAULTS = {
     "dock": {"enabled": False, "position": "bottom", "background": True, "hover": True, "pinnedStartup": False,
              "media": False, "nowText": False, "pinButton": False, "appsButton": True, "tint": False, "shade": True, "appMenu": True,
              "opacity": 0.78, "blur": True, "reserve": True, "hideOver": True,
+             # V7.27: how fast it slides in and how long it waits before hiding (50 = the old timing, 100 = at once)
+             "speed": 65,
              # V4.87: the dock's look (its editor: right click on the dock > Edit dock)
              "style": "floating", "iconSize": 34, "gap": 6, "iconShape": "",
              # V4.92: its modules and the magnifying under the pointer (0 = off .. 100 % bigger)
@@ -370,6 +372,11 @@ def main(a):
             if bad:
                 die("dock mods: a list of " + ",".join(DOCK_MODS))
             c["dock"]["mods"] = list(dict.fromkeys(l))
+        elif cmd == "dock" and a[2] == "speed":
+            try:
+                c["dock"]["speed"] = int(max(0, min(100, float(a[3]))))
+            except ValueError:
+                die("dock speed: 0-100")
         elif cmd == "dock" and a[2] == "magnify":
             try:
                 c["dock"]["magnify"] = int(max(0, min(100, float(a[3]))))

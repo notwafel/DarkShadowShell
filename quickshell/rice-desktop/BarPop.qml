@@ -142,7 +142,9 @@ Item {
             id: cont
             x: -shape.x; y: -shape.y
             width: bp.width; height: bp.height
-            opacity: Math.max(0, (bp.openE - 0.45) / 0.55) * bp.cf
+            // V7.22: the content is on the card from the first frame and the shape's clip draws it out as it grows,
+            // instead of fading in once the card was already open (cf still cross-fades when the kind changes)
+            opacity: bp.cf
 
     // ---------- music ----------
     MusicPop {

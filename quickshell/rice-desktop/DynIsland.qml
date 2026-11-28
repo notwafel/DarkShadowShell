@@ -1168,7 +1168,7 @@ Item {
         y: isl.down ? 0 : Math.round(parent.height - height)
         // it comes in once the shape has (nearly) grown to it, so it is never seen cut. V7.07: in the card the clip
         // reveals it as the card unrolls (height grows), so it is opaque and gets drawn out from the top, not faded
-        opacity: inCard ? (act ? card.openE : 0)
+        opacity: inCard ? (act ? 1 : 0)
             : (act && parent.width >= width * 0.82 && parent.height >= height * 0.82 ? 1 : 0)
         scale: act ? 1 : 0.94
         visible: opacity > 0.01

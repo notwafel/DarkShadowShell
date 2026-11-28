@@ -114,7 +114,9 @@ Item {
             id: host
             x: dc.hx - shape.x; y: dc.hy - shape.y
             width: dc.openW; height: dc.openH
-            opacity: Math.max(0, (dc.openE - 0.45) / 0.55)
+            // V7.22: the content is on the card from the first frame and the shape's clip draws it out as it grows,
+            // instead of fading in once the card was already open
+            opacity: 1
         }
         // the glass line: only once the card is clearly away, so no line is ever drawn across the join
         Rectangle {

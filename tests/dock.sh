@@ -20,6 +20,10 @@ grep -q 'const open = pinned || hovering || apps.open || edit.open || editing' "
   && ok "the pin holds the dock out" || bad "the pin no longer holds the dock out"
 grep -q 'hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
   && ok "the dock stays while the pointer is on its app menu" || bad "the app menu does not keep the dock out"
+# V7.26: a window over the dock's edge makes it step away with Infinite Desktop off too
+grep -q 'readonly property bool coverable: on && hideOver && Wm.hypr' "$dock" \
+  && ok "the dock hides behind a covering window without Infinite Desktop" \
+  || bad "the dock only hides behind a window with Infinite Desktop on"
 # V7.22: the hide timer restarts whenever the dock can hide, so hovering cannot latch true when only "hide behind an
 # app" is on (then the dock worked a few times and never stepped away again)
 grep -q 'if (dock.hideable && !edit.open) hideTimer.restart()' "$dock" \

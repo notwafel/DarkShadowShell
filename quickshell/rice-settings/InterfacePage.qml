@@ -205,7 +205,7 @@ Item {
             }
             ToggleRow {
                 label: I18n.t("Hide when an app covers it")
-                desc: I18n.t("With Infinite Desktop on, the dock stays out on the empty desktop and steps away once a window reaches its edge")
+                desc: I18n.t("The dock stays out on the empty desktop and steps away once a window reaches its edge")
                 dflt: true; checked: page.dv("hideOver", true) === true
                 onToggled: function(v) { page.ctl.dset("dock", "hideOver", v ? "on" : "off") }
             }

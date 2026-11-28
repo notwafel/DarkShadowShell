@@ -19,11 +19,11 @@ Scope {
     property bool hovering: false
     readonly property bool on: dc.enabled === true
     readonly property bool autoHide: dc.hover !== false
-    // V7.21 Settings > Dock > Hide when an app covers it: with Infinite Desktop on, the dock stays out on the empty
-    // desktop and steps away once a window reaches its edge (the bar and dock get out of the way while you move the
-    // canvas anyway). With Infinite off the old hover-to-reveal is the only rule.
+    // V7.21 Settings > Dock > Hide when an app covers it: the dock stays out on the empty desktop and steps away once
+    // a window reaches its edge. V7.26: it no longer needs Infinite Desktop on -- without it a window laid over the
+    // dock's edge (a browser, Steam) simply never made the dock step away.
     property bool hideOver: dc.hideOver !== false
-    readonly property bool coverable: on && hideOver && Infinite.on && Infinite.here && Wm.hypr
+    readonly property bool coverable: on && hideOver && Wm.hypr
     readonly property bool hideable: autoHide || coverable
     property var winRects: []
     readonly property bool covered: {

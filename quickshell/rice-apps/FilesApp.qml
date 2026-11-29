@@ -563,7 +563,7 @@ Item {
             id: body
             anchors.top: bar.bottom
             anchors.left: parent.left
-            anchors.right: det.left
+            anchors.right: parent.right
             anchors.bottom: status.top
             FilesView { id: view_; fa: files; anchors.fill: parent }
             // nothing here
@@ -599,7 +599,9 @@ Item {
             }
             Fab {
                 id: fab
-                anchors.right: parent.right; anchors.rightMargin: 20
+                // V7.42: the details pane lies over the files now, so the New button keeps clear of its width
+                // instead of staying under it
+                anchors.right: parent.right; anchors.rightMargin: 20 + det.width
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 16
                 visible: files.mode === "folder"
                 icon: "add"

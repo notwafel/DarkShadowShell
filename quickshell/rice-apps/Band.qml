@@ -73,10 +73,14 @@ MouseArea {
             b.pick()
         }
     }
+    // the box sits above the files (this MouseArea is under them, so it only takes the empty space): a sibling in
+    // the content item, not a child of this z:-1 item, or it was painted under the icons
     Rectangle {
+        parent: b.parent
+        z: 1
         visible: b.on
         x: Math.min(b.a.x, b.p.x)
-        y: Math.min(b.a.y, b.p.y) - b.y
+        y: Math.min(b.a.y, b.p.y)
         width: Math.abs(b.p.x - b.a.x)
         height: Math.abs(b.p.y - b.a.y)
         radius: Theme.sq ? 0 : (6)

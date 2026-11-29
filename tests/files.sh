@@ -213,6 +213,21 @@ grep -q 'visible: menu.open' "$ov" && grep -q 'onPressed: ov.closeMenu()' "$ov" 
   && ok "the menu goes away on any click and reopens where you clicked" \
   || bad "the menu stays up on a left click, or reopens at a stale place"
 
+# V7.42: the box you drag on the empty space was drawn by a z:-1 item, so the icons were painted over it
+grep -q 'parent: b.parent' "$root/quickshell/rice-apps/Band.qml" \
+  && grep -q '^        z: 1' "$root/quickshell/rice-apps/Band.qml" \
+  && ok "the drag box is drawn above the files, not under them" \
+  || bad "the drag box is still hidden under the icons"
+
+# V7.42: opening the details pane used to shrink the grid, so every file was re-placed each frame and hopped. The
+# pane now lies over the files (with its own backing), so the grid never reflows; the New button keeps its width
+grep -q 'anchors.right: parent.right' "$root/quickshell/rice-apps/FilesApp.qml" \
+  && grep -q 'anchors.rightMargin: 20 + det.width' "$root/quickshell/rice-apps/FilesApp.qml" \
+  && grep -q 'Rectangle { anchors.fill: parent; color: d.fa.alpha < 1' "$root/quickshell/rice-apps/FilesDetails.qml" \
+  && ! grep -q 'onDetailsChanged' "$root/quickshell/rice-apps/Cell.qml" \
+  && ok "opening the details pane leaves the files in place (no hopping)" \
+  || bad "the details pane still shrinks the grid and the files hop"
+
 # V7.42: the frost is ours now, so Menu blur strength is the blur itself, not a tint on the compositor's
 grep -q 'blur: sf.amount' "$sc" && grep -q 'amount: ov.blurAmount' "$ov" \
   && grep -q 'Menu blur strength' "$page" \

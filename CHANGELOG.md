@@ -1,7 +1,11 @@
 # Changelog
 
+## V7.47: the Files menu is blurred by the compositor, like the dock's menu
+- **The Files right-click menu now lives on its own layer surface** (`rice-files-menu`), so Hyprland blurs the real backdrop behind the card - the files under it included - instead of the app taking a screen still. This is the same route the dock's menu already used (`rice-dock-edit-blur`), which is why that one always looked frosted.
+- The rule is written by `desktop-set dock-blur` into `rice-dock.lua` (so an update brings it), and goes from `ignore_alpha = 0.3` with the card at 0.62. If the rule is missing, the menu writes it once by itself.
+- The in-window screen still stays as the fallback outside Hyprland, and "Frost the menus" / "Menu blur strength" in Settings > Applications > Files still apply.
+
 ## V7.46: the Files frost is drawn again, and the Control Center cards are the VPN row's glass
-- **The Files right-click menu gets the compositor's blur, on a layer of its own** (the way the dock's menu already does): Hyprland blurs the real backdrop behind the card, the files under it included, instead of the app taking a screen still. The still stays as the fallback outside Hyprland.
 - **The Files right-click menu has its blur back**: the screen still was captured into an item marked invisible, so the blur read a blank frame - the menu kept its tint and showed the sharp tiles under it. The capture is now rendered and hidden only after (hideSource), so the blur has the real screen in it.
 - **The Control Center cards are literally the VPN row's glass**: a low tint of the key color on the panel instead of a lighter grey slab, so the blurred screen reads through every card. Light mode and gaming mode keep the solid cards.
 - The panel keeps its own transparency (Settings > Notifications > Control center); the cards no longer stack a second opaque layer on top of it.

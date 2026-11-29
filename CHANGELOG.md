@@ -1,5 +1,18 @@
 # Changelog
 
+## V7.44: menus that stay put, Settings that open at once, widgets on every screen
+- **The details pane sits beside the files again**, not over them; the selection box is a child of the view and picks the tiles it touches (no more arithmetic that put the selection a column off), so it is drawn above them.
+- **Menu blur strength and the Files glass take effect at once**: Settings writes files.json and an open Files watches it, instead of reading it only at start. The menu fades rather than scales (the screen crop cannot follow a growing card), and every opening drops the old screen still, so the previous backdrop never flashes.
+- **The dock and desktop right-click menus are frosted** (0.72, with their own Hyprland blur rules) rather than nearly solid grey slabs.
+- **The Control Center is see-through**: its cards follow the surface's transparency, and a VPN that is up names its relay (Mullvad, or an nmcli VPN).
+- **Settings opens at its saved size immediately** (it waited for the size before showing, instead of opening big and shrinking) and preloads at login by default, so SUPER + U is not a two second wait; "lazy on" still frees the memory.
+- **The Infinite Desktop drag no longer steps window to window**: Hyprland's window move animation stays on, short, for the whole drag.
+- **Widgets can be on every screen**, each screen with its own set and its own places (Settings > Monitors > Widgets on every screen, the screen row in Settings > Desktop). Auto-hide follows the screen a window is on.
+
+## V7.43: the Files glass can be made lighter or darker
+- **Background brightness and Inside panel brightness** in Settings > Applications > Files (0-2, 1 keeps the theme's color): the window's own glass and the darker blocks inside it move apart, so one can be lifted without the other.
+- The Files settings start folded behind their own header in Settings > Applications.
+
 ## V7.42: the Files menus behave, and their frost is the real screen
 - **The menu frosts the composited screen under the window.** Hyprland knows where the window sits on its monitor, so the menu takes one still of the screen at that spot: the desktop and any app behind Files are in it, blurred for real, with no popup involved. Elsewhere the app's own still stays as the fallback.
 - **Menu blur strength is a real blur now** (0: sharp through a light tint, 1: heavy frost), not a tint on a blur the compositor chose.

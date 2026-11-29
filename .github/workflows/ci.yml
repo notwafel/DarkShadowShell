@@ -32,6 +32,9 @@ jobs:
       - name: Dock
         run: |
           bash tests/dock.sh
+      - name: Files, the shell's app
+        run: |
+          bash tests/files.sh
       - name: Gentoo installer
         run: |
           bash tests/gentoo.sh

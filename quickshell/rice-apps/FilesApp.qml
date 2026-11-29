@@ -37,6 +37,11 @@ Item {
     property real mx: 0
     property real my: 0
     property bool prefsLoaded: false
+    // V7.28 Settings > Applications > Files: its own glass and the darker blocks (the top bar's field, the list
+    // header, the details preview), apart from the island's. 1 / 1 is how it looks without touching them
+    property real alpha: 1
+    property real panel: 1
+    function pc(c) { return panel < 1 ? Theme.alpha(c, panel) : c }
     readonly property bool rail: width < 880
     readonly property var model: mode === "folder" && query === "" ? fm : lm
     readonly property int count: model === fm ? fm.count : lm.count
@@ -48,7 +53,10 @@ Item {
             if (j.view) view = j.view
             if (j.sort) sortBy = j.sort
             rev = j.rev === true
-            hidden = j.hidden === true
+            // V7.28: hidden files are on by default now; an older prefs file that says nothing gets them on
+            hidden = j.hidden !== false
+            alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 1
+            panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
             if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
             details = j.details === true
             starred = j.starred || []
@@ -65,7 +73,7 @@ Item {
         view_.forceActiveFocus()
     }
     function savePrefs() { if (prefsLoaded) saveT.restart() }
-    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred }) }
+    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred, alpha: files.alpha, panel: files.panel }) }
     onViewChanged: savePrefs()
     onSortByChanged: { savePrefs(); if (model === lm) fill(listNow()) }
     onRevChanged: { savePrefs(); if (model === lm) fill(listNow()) }
@@ -539,7 +547,7 @@ Item {
         anchors.top: parent.top; anchors.topMargin: 8
         anchors.bottom: parent.bottom; anchors.bottomMargin: 8
         radius: Theme.sq ? 0 : (Theme.rXL)
-        color: Theme.surfaceLow
+        color: files.alpha < 1 ? Theme.alpha(Theme.surfaceLow, files.alpha) : Theme.surfaceLow
         clip: true
 
         FilesBar { id: bar; fa: files; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top }
@@ -561,7 +569,7 @@ Item {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 112; height: 112; radius: Theme.sq ? 0 : (40)
-                    color: Theme.surfaceC
+                    color: files.pc(Theme.surfaceC)
                     rotation: 8
                     Ic { anchors.centerIn: parent; rotation: -8; size: 52; color: Theme.primary
                          name: files.mode === "trash" ? "delete" : (files.mode === "search" || files.query !== "" ? "search_off" : (files.mode === "recent" ? "schedule" : (files.mode === "starred" ? "star" : "folder_open"))) }
@@ -577,7 +585,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 24
                 width: 44; height: 44; radius: Theme.sq ? 0 : (22)
-                color: Theme.surfaceHigh
+                color: files.pc(Theme.surfaceHigh)
                 visible: files.loading
                 Ic { anchors.centerIn: parent; name: "progress_activity"; color: Theme.primary
                      RotationAnimation on rotation { running: files.loading; from: 0; to: 360; duration: 900; loops: Animation.Infinite } }

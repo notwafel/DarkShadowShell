@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Files, the shell's app: hidden files on by default (and an older config moved to it once), its own glass and the
+# darker blocks setting, and a drawer that reads like this desktop, not Android. Reads the QML as text and runs the
+# helper on a throwaway HOME, no Quickshell needed.
+set -Euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+app="$root/quickshell/rice-apps/FilesApp.qml"
+side="$root/quickshell/rice-apps/FilesSide.qml"
+nav="$root/quickshell/rice-apps/NavItem.qml"
+helper="$root/bin/rice-apps-helper"
+page="$root/quickshell/rice-settings/ApplicationsPage.qml"
+shell="$root/quickshell/rice-settings/shell.qml"
+n=0
+ok() { n=$((n + 1)); printf 'ok %d - %s\n' "$n" "$1"; }
+bad() { printf 'not ok %d - %s\n' "$n" "$1"; exit 1; }
+
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+export HOME="$T" XDG_CONFIG_HOME="$T/.config"
+
+# V7.28: hidden files are on unless the config says otherwise, and the app keeps the two glass values when it saves
+grep -q 'hidden = j.hidden !== false' "$app" \
+  && grep -q 'alpha: files.alpha, panel: files.panel' "$app" \
+  && ok "Files shows hidden files unless told otherwise, and a save keeps its glass" \
+  || bad "Files still defaults hidden off, or wipes the glass on save"
+
+# an older Files config (no v, hidden off) is moved to the new defaults once, keeping its view and sort
+mkdir -p "$T/.config/rice/apps"
+printf '{"view":"list","sort":"date","hidden":false}' > "$T/.config/rice/apps/files.json"
+python3 "$helper" migrate >/dev/null
+python3 - "$T/.config/rice/apps/files.json" <<'PYT' && ok "an older Files config gets hidden files on, its view and sort kept" || bad "the migration lost the old Files config"
+import json, sys
+j = json.load(open(sys.argv[1]))
+assert j["hidden"] is True and j["v"] == 2, j
+assert j["view"] == "list" and j["sort"] == "date", j
+assert j["alpha"] == 1 and j["panel"] == 1, j
+PYT
+# and running it again changes nothing
+python3 "$helper" migrate | grep -q '"changed": false' \
+  && ok "the migration is done once" \
+  || bad "the migration runs again and again"
+
+# V7.28: the app has its own transparency and inside panels, and Settings has the page for them
+grep -q 'property real alpha: 1' "$app" && grep -q 'property real panel: 1' "$app" \
+  && grep -q 'Theme.alpha(Theme.surface, loader.item.alpha)' "$root/quickshell/rice-apps/shell.qml" \
+  && grep -q 'files.pc(Theme.surfaceC)' "$app" \
+  && grep -q '"alpha", 1' "$page" && grep -q '"panel", 1' "$page" \
+  && grep -q 'idx: 47' "$shell" && grep -q 'pages: \[47\]' "$shell" \
+  && ok "Files takes its own glass and inside panels, set in Settings > Applications" \
+  || bad "Files has no glass of its own, or Settings has no page for it"
+
+# the drawer and its places read like this desktop: a card, a soft rounded selection, not a Material pill
+grep -q 'radius: Theme.sq ? 0 : (Theme.rXL)' "$side" \
+  && grep -q 'Theme.alpha(Theme.primary, 0.18)' "$nav" \
+  && grep -q 'Theme.rM' "$nav" \
+  && ok "the Files drawer is a card with a soft rounded selection" \
+  || bad "the Files drawer still looks like the Android drawer"

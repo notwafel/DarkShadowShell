@@ -35,7 +35,7 @@ Item {
             Rectangle {
                 width: parent.width; height: width * 0.78
                 radius: Theme.sq ? 0 : (Theme.rL)
-                color: Theme.surfaceC
+                color: d.fa.pc(Theme.surfaceC)
                 FileTile {
                     anchors.centerIn: parent
                     width: parent.width * 0.72; height: width * 0.86

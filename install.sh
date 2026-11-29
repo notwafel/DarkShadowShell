@@ -983,6 +983,7 @@ refresh_look() {
   command -v hyprlock >/dev/null 2>&1 && t "$BIN/rice-lock" apply
   t "$BIN/rice-rofi" apply
   [ -x "$BIN/rice-bar" ] && t bash -c "\"$BIN/rice-bar\" migrate && \"$BIN/rice-bar\" start"
+  [ -x "$BIN/rice-apps-helper" ] && t "$BIN/rice-apps-helper" migrate   # V7.28: Files shows hidden files, takes its own glass
   t "$BIN/rice-hotcorner" apply     # takes the old hot corner blur rule out of your Hyprland config
   remove_old_parts
   [ -x "$BIN/desktop-set" ] && t "$BIN/desktop-set" dock-blur
@@ -1016,6 +1017,7 @@ step_finish() {
     command -v hyprlock >/dev/null 2>&1 && task "Lock screen and idle timers" t "$BIN/rice-lock" apply
     task "Launcher and bar blur" t "$BIN/rice-rofi" apply
     [ -x "$BIN/rice-bar" ] && task "DarkShadow bar (Waybar stays off)" t bash -c "\"$BIN/rice-bar\" migrate && \"$BIN/rice-bar\" start"
+    [ -x "$BIN/rice-apps-helper" ] && task "Files: hidden files on, its own glass" t "$BIN/rice-apps-helper" migrate
     task "Remove the old hot corner rule" t "$BIN/rice-hotcorner" apply
     remove_old_parts
     [ -x "$BIN/desktop-set" ] && task "Dock and widget blur" t "$BIN/desktop-set" dock-blur

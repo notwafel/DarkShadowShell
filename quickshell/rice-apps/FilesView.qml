@@ -137,7 +137,7 @@ FocusScope {
         header: Rectangle {
             z: 3
             width: list.width; height: 40
-            color: Theme.surfaceLow
+            color: fview.fa.pc(Theme.surfaceLow)
             Row {
                 anchors.fill: parent
                 Col { text: "Name"; key: "name"; width: parent.width - list.cDate - list.cSize; leftPad: 56 }

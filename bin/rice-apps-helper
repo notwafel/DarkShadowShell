@@ -20,6 +20,7 @@
   rice-apps-helper exif FILE                  a picture's size, camera and the time it was taken
   rice-apps-helper icons [DIR]                the apps' icons in the wallpaper's colors (~/.local/share/icons/hicolor)
   rice-apps-helper prefs APP get | prefs APP set JSON
+  rice-apps-helper migrate                    bring an older config of the apps up to date (run by the installer)
 """
 import concurrent.futures as cf
 import configparser
@@ -1138,6 +1139,33 @@ def prefs(app, op, val=None):
     out({"ok": True})
 
 
+def migrate():
+    """V7.28: Files shows hidden files by default and takes its own glass. An older prefs file (no "v") is moved
+    to that once; it keeps the view, sort, zoom and stars it already had."""
+    f = CONF + "/apps/files.json"
+    try:
+        j = json.load(open(f))
+        if not isinstance(j, dict):
+            j = {}
+    except Exception:
+        j = {}
+    try:
+        new = float(j.get("v") or 0) >= 2
+    except (TypeError, ValueError):
+        new = False
+    if new:
+        out({"ok": True, "changed": False})
+        return
+    j["hidden"] = True
+    j.setdefault("alpha", 1)
+    j.setdefault("panel", 1)
+    j["v"] = 2
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    json.dump(j, open(f + ".tmp", "w"), indent=1)
+    os.replace(f + ".tmp", f)
+    out({"ok": True, "changed": True})
+
+
 def main():
     a = sys.argv[1:]
     if not a:
@@ -1203,6 +1231,8 @@ def main():
         icons(a[1] if len(a) > 1 else None)
     elif c == "prefs" and len(a) >= 3:
         prefs(a[1], a[2], a[3] if len(a) > 3 else None)
+    elif c == "migrate":
+        migrate()
     else:
         print(__doc__)
         sys.exit(2)

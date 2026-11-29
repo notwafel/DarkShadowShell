@@ -17,7 +17,8 @@ ShellRoot {
         implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : 1200)
         implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "player" ? 720 : 760)
         minimumSize: Qt.size(root.app === "player" ? 400 : 560, 420)
-        color: Theme.surface
+        // Files carries its own transparency (Settings > Applications > Files); Photos and the Player stay solid
+        color: root.app === "files" && loader.item && loader.item.alpha < 1 ? Theme.alpha(Theme.surface, loader.item.alpha) : Theme.surface
         visible: true
         onVisibleChanged: if (!visible) Qt.quit()
         // the Player's "fill the window" also makes the window fullscreen (newer Quickshell has this)

@@ -180,6 +180,29 @@ HOME="$tmp/hs/home" PATH="$tmp/hs/bin:$PATH" NIRI_SOCKET= HYPRLAND_INSTANCE_SIGN
 hs="$tmp/hs/home/.config/hypr/rice-settings.lua"
 grep -q 'café' "$hs" && ok "a bind command keeps its accent" || bad "the accent was escaped or lost"
 grep -q '\\u00e9' "$hs" && bad "the Lua file has a \u escape" || ok "no \u escape in the Lua file"
+# ---- hypr-set blur-migrate: the old blocky blur is replaced once; a value picked later stays; rev is remembered
+bl_home="$tmp/hs/home"
+bl_json="$bl_home/.config/rice/hypr.json"
+bhm() { HOME="$bl_home" PATH="$tmp/hs/bin:$PATH" NIRI_SOCKET= HYPRLAND_INSTANCE_SIGNATURE= XDG_CURRENT_DESKTOP= \
+  python3 "$root/bin/hypr-set" blur-migrate >/dev/null 2>&1; }
+printf '%s' '{"opts":{"decoration.blur.size":3,"decoration.blur.passes":1}}' >"$bl_json"
+bhm
+python3 - "$bl_json" <<'PYB' && ok "the old blocky blur is replaced by a small radius with more passes" || bad "blur-migrate did not tune the blur"
+import json,sys
+s=json.load(open(sys.argv[1]))
+o=s["opts"]
+assert o["decoration.blur.size"]==1 and o["decoration.blur.passes"]==4, o
+assert o["decoration.blur.popups"] is True and o["decoration.blur.new_optimizations"] is True, o
+assert s.get("blurRev")==1, s
+PYB
+printf '%s' '{"opts":{"decoration.blur.size":2},"blurRev":1}' >"$bl_json"
+bhm
+python3 - "$bl_json" <<'PYB' && ok "a blur you pick afterwards is left alone (migrated only once)" || bad "blur-migrate overwrote a later choice"
+import json,sys
+s=json.load(open(sys.argv[1]))
+assert s["opts"]["decoration.blur.size"]==2, s
+PYB
+
 # ---- rice-sddm: an update's new theme files are noticed (not only its .qml), so the installer puts them in
 mkdir -p "$tmp/sd/theme/user" "$tmp/sd/repo/sddm/darkshadow-shell" "$tmp/sd/home/.config/rice"
 printf '%s\n' 'import QtQuick' >"$tmp/sd/theme/Main.qml"

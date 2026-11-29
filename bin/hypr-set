@@ -1176,6 +1176,32 @@ def cmd_kbd_remember():
     print("Keyboard layout kept: " + k["layouts"])
 
 
+# V7.50: what the shell shipped before was a big single blur pass: blocky edges ("meh"), and more work per frame than
+# a tiny radius with several passes, which blends the backdrop into one smooth field. Everyone gets these once; a
+# value you pick afterwards in Settings > Hyprland > Blur stays yours (blurRev is bumped).
+BLUR_TUNED = {
+    "decoration.blur.size": 1, "decoration.blur.passes": 4, "decoration.blur.noise": 0.0,
+    "decoration.blur.vibrancy": 0.17, "decoration.blur.xray": False, "decoration.blur.ignore_opacity": True,
+    # popups are the menus drawn by a window or a layer (the Files one included): without this they stay sharp
+    "decoration.blur.popups": True, "decoration.blur.new_optimizations": True,
+}
+
+
+def cmd_blur_migrate():
+    """the tuned blur, once: rev 0 (an older config, or none) is moved, a later choice of yours is left alone"""
+    s = load()
+    try:
+        rev = int(s.get("blurRev") or 0)
+    except (TypeError, ValueError):
+        rev = 0
+    if rev >= 1:
+        return
+    s["opts"].update(BLUR_TUNED)
+    s["blurRev"] = 1
+    save(s)
+    cmd_reload()
+
+
 def cmd_regen():
     """Writes rice-settings.lua again from hypr.json (after an update put the shipped one in its place)"""
     if os.path.exists(ST):
@@ -1211,7 +1237,8 @@ def main(a):
     if len(a) < 2:
         die("usage: hypr-set state|set|border-mode|border-color|anim-enabled|anim-speed|anim-style|binds|bind-add|bind-del|"
             "autostart|autostart-add|autostart-del|autostart-toggle|monitors|monitor-apply|monitor-keep|"
-            "monitor-revert|monitor-layout|monitor-set|reload|reset-all|kbd-state|kbd-set|kbd-options|kbd-next")
+            "monitor-revert|monitor-layout|monitor-set|reload|reset-all|kbd-state|kbd-set|kbd-options|kbd-next|"
+            "blur-migrate")
     c, r = a[1], a[2:]
     table = {
         "state": (0, cmd_state), "set": (2, cmd_set), "border-mode": (1, cmd_border_mode),
@@ -1227,6 +1254,7 @@ def main(a):
         "kbd-state": (0, cmd_kbd_state), "kbd-set": (1, cmd_kbd_set), "kbd-options": (1, cmd_kbd_options),
         "kbd-next": (0, cmd_kbd_next), "shadow-intensity": (1, cmd_shadow_intensity),
         "kbd-variants": (1, cmd_kbd_variants), "monitor-guard": (1, cmd_monitor_guard),
+        "blur-migrate": (0, cmd_blur_migrate),
     }
     if c not in table or len(r) != table[c][0]:
         die("bad command or arguments: " + c)

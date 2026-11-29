@@ -690,6 +690,8 @@ step_configs() {
   for d in $(config_dirs); do
     task "$(pretty_dir "$d")  ->  ~/.config/$d" copy_tree "$ROOT/config/$d" "$HOME/.config/$d"
   done
+  # V7.50: the blur everyone had was a big blocky pass: a small radius with more passes once (smoother, less work)
+  has_hypr && task "Blur: a small radius with more passes (smoother, and cheaper to draw)" python3 "$ROOT/bin/hypr-set" blur-migrate
   # your Settings for Hyprland (layout, gaps, keys ...) are written again over the file the update brought
   has_hypr && task "Your Hyprland settings" python3 "$ROOT/bin/hypr-set" regen
   has_hypr && make_user_lua

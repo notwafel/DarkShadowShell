@@ -38,3 +38,7 @@ pcall(hl.layer_rule, { name = "rice-frame-noanim", match = { namespace = "rice-f
 -- the frame round the screen (Settings > Bar styles > Frame) blurs like the bar and does not slide in
 pcall(hl.layer_rule, { name = "rice-frame-blur", match = { namespace = "rice-frame" }, blur = true, ignore_alpha = 0.25 })
 pcall(hl.layer_rule, { name = "rice-frame-noanim", match = { namespace = "rice-frame" }, no_anim = true })
+
+-- V7.39: the Files right-click menu lives on its own layer, so the blur behind it is the real backdrop (another app
+-- behind the Files window included), not the window's own tiles
+pcall(hl.layer_rule, { name = "rice-files-menu-blur", match = { namespace = "rice-files-menu" }, blur = true, ignore_alpha = 0.25, no_anim = true })

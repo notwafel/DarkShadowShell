@@ -8,7 +8,7 @@ Item {
     objectName: "overlay"
     anchors.fill: parent
     z: 1000
-    readonly property bool modal: menu.open || dlg.open
+    readonly property bool modal: menu.open || dlg.open || (layerMenu !== null && layerMenu.opened)
     property var back: null           // what had the keyboard before a menu or a dialog took it
     // V7.31: Files is see-through; its menus were still solid. The window hands its own alpha here, so a menu is
     // the same glass as the app and the compositor's blur shows behind both
@@ -19,6 +19,9 @@ Item {
     property bool blurMenu: false
     property real blurAmount: 0.85      // 0..1: how hard the still behind a menu is blurred
     property Item shot: null
+    // V7.39: Hyprland can only blur the real backdrop of a layer surface, never inside a window, so (there) the menu
+    // is handed to MenuSurface, which is its own layer with a blur rule. Elsewhere the in-window frost below is used
+    property Item layerMenu: null
     Component.onCompleted: Ui.host = ov
     function keep() { back = Window.activeFocusItem }
     function giveBack() { if (back) { try { back.forceActiveFocus() } catch (e) { } } back = null }
@@ -40,13 +43,22 @@ Item {
         menuW = Math.ceil(w) + 12 + 12 + 22 + 12 + 24
         let p = src ? src.mapToItem(ov, mx || 0, my !== undefined ? my : src.height) : Qt.point(mx, my)
         menu.ox = p.x; menu.oy = p.y
+        if (layerMenu && blurMenu && shot !== null) {
+            layerMenu.host = ov
+            layerMenu.popup(items, menuW)
+            return
+        }
         keep()
         menu.cur = -1
         menu.open = true
         menu.forceActiveFocus()
         Qt.callLater(frMenu.refresh)
     }
-    function closeMenu() { if (menu.open) { menu.open = false; giveBack() } }
+    function closeMenu() {
+        if (layerMenu && layerMenu.opened) layerMenu.close()
+        if (menu.open) { menu.open = false; giveBack() }
+    }
+    function layerMenuClosed() { giveBack() }
     MouseArea {
         anchors.fill: parent
         visible: menu.open

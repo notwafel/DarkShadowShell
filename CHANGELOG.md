@@ -1,5 +1,8 @@
 # Changelog
 
+## V7.35: the update shows every changed file, by folder
+- **See exactly what an update changes.** The confirmation before an update used to print only the files that need sudo (`install.sh`, `install/`, `bin/`), so a normal update looked like "2 files changed" when the config and shell files changed too. It now lists them by folder (`bin/`, `bin/<sub>/`, `config/hypr/`, `quickshell/rice-apps/` ...), and says "no sudo needed" unless `install.sh` or `install/` actually change. Your settings and dotfiles are kept.
+
 ## V7.34: the update warning tells the truth about sudo
 - **The "maybe sudo" warning only shows when install.sh actually changed.** It used to say "changes install.sh or the scripts it runs, with your files and maybe sudo" even when only one or two `bin/` scripts changed, which read as scary and wrong. Now a change to `install.sh` / `install/lib` / `install/patches` keeps that warning, and a `bin/`-only change says "shell scripts the installer runs (no sudo needed)". The terminal question stays for both (a changed script still runs without you seeing it otherwise).
 

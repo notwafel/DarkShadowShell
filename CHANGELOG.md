@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.48: the Files menu is a popup, so Hyprland's own popup blur does the work
+- **The Files right-click menu is a real popup window of the app now** (an xdg_popup anchored to the Files window). Hyprland's `decoration:blur:popups` already blurs those - it is the same setting that makes the dock's and every other app's right-click menus frosted - so the blur is the compositor's, not a screen still.
+- That popup blur was on all along (`decoration.blur.popups = true` in `hyprland.lua`); a menu drawn *inside* the window could never get it, because the compositor only blurs what is behind a surface, and inside the window the file tiles sit in front of the wallpaper. This is why the dock's menus were fine and the Files one was not.
+- V7.47's `rice-files-menu` layer and its `rice-files-menu-blur` rule are gone again (no extra rule to deploy). Outside Hyprland the in-window screen still is the fallback, and "Frost the menus" / "Menu blur strength" in Settings > Applications > Files still apply.
+
 ## V7.47: the Files menu is blurred by the compositor, like the dock's menu
 - **The Files right-click menu now lives on its own layer surface** (`rice-files-menu`), so Hyprland blurs the real backdrop behind the card - the files under it included - instead of the app taking a screen still. This is the same route the dock's menu already used (`rice-dock-edit-blur`), which is why that one always looked frosted.
 - The rule is written by `desktop-set dock-blur` into `rice-dock.lua` (so an update brings it), and goes from `ignore_alpha = 0.3` with the card at 0.62. If the rule is missing, the menu writes it once by itself.

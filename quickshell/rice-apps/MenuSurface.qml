@@ -1,44 +1,38 @@
 import Quickshell
-import Quickshell.Wayland
 import QtQuick
 
-// V7.46: the Files menu on its own layer surface, the way the dock's menu already works. A window can never blur
-// what is behind an element inside it, and a screen capture proved unreliable (a blank still left the tiles sharp).
-// Over Hyprland this layer gets its own blur rule (desktop-set writes rice-files-menu-blur), so the compositor blurs
-// the real backdrop: the files under it, another app behind the window, the desktop. Outside Hyprland Overlay keeps
-// its in-window frost.
-PanelWindow {
+// V7.48: the Files right-click menu is a real popup window (an xdg_popup of the app's window), because that is what
+// Hyprland's `decoration:blur:popups` blurs - the same setting that makes the dock's menus frosted. A menu drawn
+// inside the window can never be: the compositor only blurs what is behind a surface, and inside the window the
+// tiles are in front of the wallpaper. Drawn on Hyprland only; elsewhere Overlay.qml keeps its in-window frost.
+PopupWindow {
     id: win
     property var host: null            // the Overlay that opened it (closes and runs back through it)
+    property var holder: null          // the app's window: the popup is anchored to it
     property var items: []
     property real cardW: 220
-    property real mx: 0                // the click, in this screen's own coordinates
-    property real my: 0
+    property real ox: 0                // where the click is, in the app window's own coordinates
+    property real oy: 0
     property int cur: -1
     property bool opened: false
-    property real t: 0
-    property string wantScreen: ""
-    readonly property var scr: pick(Quickshell.screens, wantScreen)
-    readonly property real sw: scr ? scr.width : 1920
-    readonly property real sh: scr ? scr.height : 1080
-    function pick(l, n) {
-        if (!l || l.length === 0) return null
-        if (n !== "") for (let i = 0; i < l.length; i++) if (l[i].name === n) return l[i]
-        return l[0]
-    }
-    Behavior on t { NumberAnimation { duration: win.opened ? 160 : 120 } }
-    onOpenedChanged: t = opened ? 1 : 0
 
-    // the rule lives in rice-dock.lua (desktop-set); write it once if an older config is still around
-    Component.onCompleted: if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
-        Quickshell.execDetached(["bash", "-c", "grep -q rice-files-menu \"$HOME/.config/hypr/rice-dock.lua\" 2>/dev/null || \"$HOME/.local/bin/desktop-set\" dock-blur"])
+    readonly property real rowsH: { let h = 0; for (let i = 0; i < items.length; i++) h += items[i].sep ? 9 : 44; return h }
+    width: Math.max(200, Math.min(420, cardW))
+    height: rowsH + 12
+    anchor.window: holder
+    anchor.rect.x: ox
+    anchor.rect.y: oy
+    // a click outside or the compositor puts it away by itself, and then the shell has to let the keys go too
+    visible: opened
+    onVisibleChanged: if (!visible && opened) { opened = false; const h = host; host = null; if (h) Qt.callLater(function() { h.menuClosed() }) }
+    color: "transparent"
+    grabFocus: true
 
-    function open(list, screenName, x, y, w) {
+    function open(list, x, y, w) {
         items = list.filter(function(i) { return i && (i.sep || i.text) })
-        wantScreen = screenName || ""
-        mx = x; my = y; cardW = w; cur = -1
+        ox = x; oy = y; cardW = w; cur = -1
         opened = true
-        Qt.callLater(keyRoot.forceActiveFocus)
+        Qt.callLater(card.forceActiveFocus)
     }
     function close() {
         if (!opened) return
@@ -61,42 +55,19 @@ PanelWindow {
         }
     }
 
-    visible: opened || t > 0.01
-    screen: scr
-    color: "transparent"
-    anchors { top: true; left: true; right: true; bottom: true }
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "rice-files-menu"
-    WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: win.close() }
-    Item {
-        id: keyRoot
-        focus: win.opened
+    Rectangle {
+        id: card
+        anchors.fill: parent
+        focus: true
         Keys.onEscapePressed: win.close()
         Keys.onDownPressed: win.step(1)
         Keys.onUpPressed: win.step(-1)
         Keys.onReturnPressed: if (win.cur >= 0) win.run(win.items[win.cur])
-    }
-
-    Rectangle {
-        id: card
-        readonly property real h: col.implicitHeight + 12
-        readonly property bool toLeft: win.mx + width + 8 > win.sw
-        readonly property bool up: win.my + h + 16 > win.sh
-        width: Math.max(200, Math.min(win.sw - 16, 420, win.cardW))
-        height: h
-        x: Math.max(8, Math.min(win.sw - width - 8, toLeft ? win.mx - width : win.mx))
-        y: Math.max(8, Math.min(win.sh - height - 8, up ? win.my - height : win.my + 4))
         radius: Theme.sq ? 0 : (Theme.rL)
         // the compositor's blur is the glass; the card only tints it, so the alpha stays low enough for it to show
         color: Theme.alpha(Theme.surfaceHigh, 0.62)
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
-        opacity: win.t
-        scale: 0.96 + 0.04 * win.t
-        transformOrigin: toLeft ? (up ? Item.BottomRight : Item.TopRight) : (up ? Item.BottomLeft : Item.TopLeft)
-        MouseArea { anchors.fill: parent }
 
         Column {
             id: col

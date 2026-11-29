@@ -200,15 +200,16 @@ grep -q 'ScreencopyView {' "$sc" \
   && ok "the menu blurs the real screen behind the window, another app included" \
   || bad "the menu still blurs only the app's own scene (no backdrop blur)"
 
-# V7.46: over Hyprland the menu is its own layer (the dock's menu already gets the compositor's blur that way), so
-# what is behind the card is blurred by Hyprland; the in-window still is only the fallback elsewhere
+# V7.48: the menu is a real popup window of the app, and Hyprland's decoration:blur:popups (already on) blurs it, the
+# same setting that frosts the dock's menus; the in-window still is only the fallback elsewhere
 ms="$root/quickshell/rice-apps/MenuSurface.qml"
-grep -q 'WlrLayershell.namespace: "rice-files-menu"' "$ms" \
-  && grep -q 'layerMenu.open(items' "$ov" \
-  && grep -q 'rice-files-menu-blur' "$root/bin/desktop-set" \
-  && grep -q 'rice-files-menu-blur' "$root/config/hypr/rice-dock.lua" \
-  && ok "the Files menu gets the compositor's real blur on its own layer (like the dock's menu)" \
-  || bad "the Files menu still has no compositor blur behind it"
+grep -q 'PopupWindow {' "$ms" \
+  && grep -q 'anchor.window: holder' "$ms" \
+  && grep -q 'layerMenu.open(items, p.x, p.y, menuW)' "$ov" \
+  && grep -q 'decoration = { blur = { popups = true' "$root/config/hypr/hyprland.lua" \
+  && ! grep -q 'rice-files-menu' "$root/bin/desktop-set" \
+  && ok "the Files menu is a popup, blurred by the compositor like the dock's menus" \
+  || bad "the Files menu is not a popup, so Hyprland cannot blur behind it"
 
 # the still is one frame of the monitor, placed under the menu exactly where the window sits on it
 grep -q 'return { x: t.lastIpcObject.at\[0\] - m.x, y: t.lastIpcObject.at\[1\] - m.y' "$ov" \

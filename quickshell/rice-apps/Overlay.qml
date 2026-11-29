@@ -26,9 +26,11 @@ Item {
     // the Files window included, and Menu blur strength is a real blur here. Elsewhere the in-app still is used
     property string winTitle: ""
     property var scrGeo: null
-    // V7.46: over Hyprland the menu is its own layer surface, with its own blur rule (rice-files-menu), the way the
-    // dock's menu already gets the compositor's blur. Null elsewhere, and then the in-window frost below is used
+    // V7.48: over Hyprland the menu is a real popup window of the app (an xdg_popup), because that is what
+    // decoration:blur:popups blurs - the same setting that makes the dock's menus frosted. Null elsewhere, and then
+    // the in-window frost below is used
     property var layerMenu: null
+    readonly property bool popupMenu: ov.layerMenu !== null && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== ""
     function screenNamed(name) {
         const l = Quickshell.screens
         for (let i = 0; i < l.length; i++) if (l[i].name === name) return l[i]
@@ -73,10 +75,10 @@ Item {
         let p = src ? src.mapToItem(ov, mx || 0, my !== undefined ? my : src.height) : Qt.point(mx, my)
         menu.ox = p.x; menu.oy = p.y
         scrGeo = blurMenu ? geometryForMenu() : null
-        // the real backdrop: a layer of its own, so Hyprland blurs what is under the card (another app included)
-        if (layerMenu && blurMenu && scrGeo) {
+        // the real backdrop: a popup of our own, so Hyprland blurs what is under the card (another app included)
+        if (popupMenu && blurMenu) {
             layerMenu.host = ov
-            layerMenu.open(items, scrGeo.screen ? scrGeo.screen.name : "", scrGeo.x + p.x, scrGeo.y + p.y, menuW)
+            layerMenu.open(items, p.x, p.y, menuW)
             keep()
             return
         }
@@ -91,7 +93,7 @@ Item {
         if (layerMenu && layerMenu.opened) { layerMenu.close(); return }
         if (menu.open) { menu.open = false; giveBack() }
     }
-    // the layer menu put itself away (a click outside, Escape, the compositor): let go of the keys too
+    // the popup menu put itself away (a click outside, Escape, the compositor): let go of the keys too
     function menuClosed() { giveBack() }
     // a click on another app or the desktop takes the focus away, and the menu has to go with it (a window cannot
     // hear clicks outside itself)

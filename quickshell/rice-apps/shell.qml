@@ -59,6 +59,6 @@ ShellRoot {
         }
     }
 
-    // V7.46: the Files menu on a layer of its own, so the compositor blurs the real backdrop behind it
-    MenuSurface { id: layerMenu }
+    // V7.48: the Files menu as a popup of this window, so Hyprland's popup blur puts the real backdrop behind it
+    MenuSurface { id: layerMenu; holder: win }
 }

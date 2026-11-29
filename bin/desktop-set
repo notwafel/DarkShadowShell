@@ -257,9 +257,6 @@ def dock_blur(c):
     # Settings > Notifications > "Blur behind the control center" could not turn it off
     text += ('hl.layer_rule({\n    name  = "rice-dock-edit-blur",\n    match = { namespace = "rice-dock-edit" },\n'
              '    blur = true,\n    ignore_alpha = 0.3,\n    no_anim = true,\n})\n')
-    # V7.46: the Files right-click menu, on its own layer (the same glass as the dock's menu)
-    text += ('hl.layer_rule({\n    name  = "rice-files-menu-blur",\n    match = { namespace = "rice-files-menu" },\n'
-             '    blur = true,\n    ignore_alpha = 0.3,\n    no_anim = true,\n})\n')
     if c.get("gamebar", {}).get("blur", True):
         text += ('hl.layer_rule({\n    name  = "rice-gamebar-blur",\n    match = { namespace = "rice-gamebar" },\n'
                  '    blur = true,\n    ignore_alpha = 0.3,\n})\n')

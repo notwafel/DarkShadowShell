@@ -19,13 +19,17 @@ wake() {
 # it then starts when you open it (a second or two slower). Since V4.84 that is the default: keeping it ready is
 # your choice (~/.config/rice/settings-keep, "lazy off")
 KEEP="$HOME/.config/rice/settings-keep"
-lazy() { [ ! -e "$KEEP" ]; }
+LAZY="$HOME/.config/rice/settings-lazy"
+# V7.43: keeping it ready is the default now (SUPER + U at once); "lazy on" still frees the 300 MB.
+# An older install has neither file and was lazy: it gets the new default once.
+if [ ! -e "$KEEP" ] && [ ! -e "$LAZY" ]; then mkdir -p "$HOME/.config/rice"; : >"$KEEP"; fi
+lazy() { [ -e "$LAZY" ]; }
 if [ "${1:-}" = lazy ]; then
   case "${2:-state}" in
-    on)  rm -f "$KEEP" "$HOME/.config/rice/settings-lazy"
+    on)  mkdir -p "$HOME/.config/rice"; : >"$LAZY"; rm -f "$KEEP"
          # the hidden one that waits is closed now (an open window is left alone: it is the one you are using)
          [ -e "$P" ] && { pkill -f "quickshell/rice-settings"; rm -f "$P"; } ;;
-    off) mkdir -p "$HOME/.config/rice"; : >"$KEEP"; rm -f "$HOME/.config/rice/settings-lazy" ;;
+    off) mkdir -p "$HOME/.config/rice"; : >"$KEEP"; rm -f "$LAZY" ;;
   esac
   lazy && echo on || echo off
   exit 0

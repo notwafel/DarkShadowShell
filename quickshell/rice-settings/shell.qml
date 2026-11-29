@@ -31,18 +31,20 @@ FloatingWindow {
         onExited: if (win.sizeAgain) { win.sizeAgain = false; running = true }
     }
     Timer { id: unpin; interval: 1200; onTriggered: win.pin = false }
-    Timer { interval: 600; running: true; onTriggered: win.applySize() }
+    Timer { interval: 220; running: true; onTriggered: win.applySize() }
     Timer { id: sizeSoon; interval: 120; onTriggered: win.applySize() }
     Connections { target: Prefs; function onSizeChanged() { sizeSoon.restart() } }
     color: "transparent"
     // RICE_SETTINGS_HIDDEN=1 (rice-settings preload, at login): it starts hidden and waits, so the first opening is
     // instant too
     readonly property bool startHidden: Quickshell.env("RICE_SETTINGS_HIDDEN") === "1"
-    visible: !startHidden
+    visible: !startHidden && Prefs.configRead
     // Closed, Settings waits hidden (rice-settings wakes it through ~/.cache/rice/settings-show), so opening it again
     // is instant. It stays ready; only in Light mode it quits after three minutes, to free the memory.
     // ~/.cache/rice/settings-parked: it is waiting.
     property bool parked: false
+    // V7.44: the first moment (before the saved size is read) is not "closed": parking then also armed the quit timer
+    property bool everShown: false
     function park() {
         parked = true
         if (flat) parkT.restart()
@@ -51,7 +53,8 @@ FloatingWindow {
     }
     onVisibleChanged: {
         Prefs.shown = visible
-        if (!visible) park()
+        if (visible) everShown = true
+        if (!visible) { if (everShown) park(); return }
         else if (parked) {
             parked = false; parkT.stop()
             Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""])
@@ -544,7 +547,7 @@ FloatingWindow {
         goingBack = true; page = p; goingBack = false
     }
     onPageChanged: { if (!goingBack && prevPage !== page) { const h = hist.concat([prevPage]); hist = h.slice(-30) } navFrom(prevPage, page); prevPage = page; openFor(page); const n = Object.assign({}, lastIn); n[railOf(page)] = page; lastIn = n }
-    Component.onCompleted: { openFor(page); Prefs.shown = !startHidden; if (startHidden) park() }
+    Component.onCompleted: { openFor(page); Prefs.shown = !startHidden && Prefs.configRead; if (startHidden) park() }
 
     readonly property string hyprTool: home + "/.local/bin/hypr-set"
     property var hv: ({})

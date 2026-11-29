@@ -40,7 +40,9 @@ Item {
             visible: !n.rail && n.usage >= 0
             x: 12; width: 34; height: 34
             radius: Theme.sq ? 0 : (Theme.rS)
-            anchors.verticalCenter: parent.verticalCenter
+            // V7.31: the square follows the icon (both sit on the top row); before, the icon was moved up inside a
+            // square that stayed centred, so the little drive icons read as drifting up
+            anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -9
             color: Theme.alpha(n.on ? Theme.primary : Theme.ink, n.on ? 0.22 : 0.07)
         }
         Ic { id: ic; name: n.icon; size: n.usage >= 0 && !n.rail ? 20 : 22; color: n.on ? Theme.primary : Theme.inkVar
@@ -75,7 +77,7 @@ Item {
         Item {
             visible: !n.rail && n.usage >= 0
             x: 56; width: parent.width - x - 14; height: 22
-            anchors.top: parent.verticalCenter; anchors.topMargin: 5
+            anchors.top: parent.verticalCenter; anchors.topMargin: 9
             Rectangle { y: 0; width: parent.width; height: 3; radius: Theme.sq ? 0 : (2); color: Theme.alpha(Theme.inkVar, 0.16)
                 Rectangle { width: parent.width * Math.max(0.02, n.usage); height: 3; radius: Theme.sq ? 0 : (2)
                             color: n.usage > 0.9 ? Theme.error : Theme.primary } }

@@ -151,14 +151,16 @@ hl.config({
         },
 
         blur = {
-            enabled   = true,
-            size      = 8,
-            passes    = 3,
-            -- V7.32: xray back on. With it off each window behind a see-through one was blurred on its own and the
-            -- overlaps read as tiles; xray blurs the wallpaper only, one smooth field, no patches. Turn it off in
-            -- Settings > Hyprland > Blur if you would rather blur the windows behind (and accept the tiles)
-            xray      = true,
-            vibrancy  = 0.1696,
+            enabled        = true,
+            -- V7.33: smooth like a CSS backdrop blur. The tiles were the blur being too weak/blocky (8 px, 3
+            -- passes): a bigger radius and more passes blend it into one soft field. xray off so the windows behind
+            -- a see-through one are blurred too, and ignore_opacity so a very see-through window still blurs fully
+            size           = 12,
+            passes         = 4,
+            xray           = false,
+            ignore_opacity = true,
+            noise          = 0.01,
+            vibrancy       = 0.1696,
         },
     },
 

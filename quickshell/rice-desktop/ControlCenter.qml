@@ -46,7 +46,9 @@ PanelWindow {
     onOpenChanged: { t = open ? 1 : 0; if (open) refresh() }
 
     // ---------- colors: Settings > Notifications > Theme and Transparency ----------
-    NPal { id: pal; theme: cc.nf ? cc.nf.theme : "shell"; alpha: cc.nf ? Math.min(1, cc.nf.ccAlpha + 0.08) : 0.9 }
+    // V7.27: the control center takes the bar's own palette, like the Wi-Fi and Bluetooth menus under the bar --
+    // it used to follow Notifications > Theme, so it could read as another shell next to them
+    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(1, cc.nf.ccAlpha + 0.08) : 0.9 }
     readonly property color primary: pal.primary
     readonly property color inkPrimary: pal.inkPrimary
     readonly property color container: pal.container
@@ -185,8 +187,9 @@ PanelWindow {
         property bool on: false
         signal clicked()
         height: 70
-        radius: Look.sq ? 0 : (tm.pressed ? 14 : (on ? 22 : 35))
-        color: on ? cc.primary : (tm.containsMouse ? cc.cardHi : cc.card)
+        // V7.27: the island's tab pill: clear inside the strip, solid in the key color when it is on
+        radius: Look.sq ? 0 : (tm.pressed ? 16 : 20)
+        color: on ? cc.primary : (tm.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
         scale: tm.pressed ? 0.95 : 1
         Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.8 } }
         Behavior on color { ColorAnimation { duration: 160 } }
@@ -379,30 +382,40 @@ PanelWindow {
                         label: cc.btDev !== "" ? cc.btDev : Tr.t("Bluetooth"); sub: cc.sv.bluetooth === true ? (cc.btDev !== "" ? Tr.t("Connected") : Tr.t("On")) : Tr.t("Off")
                         onClicked: cc.flip("bluetooth"); onMore: { cc.open = false; cc.bin(["rice-bluetooth", String(Math.round(cc.width - 300))]) } }
                 }
-                Grid {
+                // V7.27: the switches sit in one strip, as the island's Today / System tabs do -- a soft panel with
+                // the on ones as solid pills inside it, instead of a grid of separate grey cards
+                Rectangle {
                     width: parent.width
-                    columns: 4
-                    spacing: 8
+                    height: grid.implicitHeight + 8
+                    radius: Look.sq ? 0 : 24
+                    color: Qt.rgba(cc.card.r, cc.card.g, cc.card.b, 0.38)
                     opacity: cc.stg(4); transform: Translate { y: (1 - cc.stg(4)) * 22 }
-                    readonly property real tw: (width - 3 * 8) / 4
-                    Tile { width: parent.tw; icon: "do_not_disturb_on"; glyph: ""; label: Tr.t("Do Not Disturb"); on: cc.nf && cc.nf.shellMode ? cc.nf.dnd : cc.sv.dnd === true; onClicked: cc.flip("dnd") }
-                    Tile { width: parent.tw; icon: "nightlight"; glyph: ""; label: Tr.t("Night light"); on: cc.sv.nightlight === true; onClicked: cc.flip("nightlight") }
-                    Tile { width: parent.tw; icon: "coffee"; glyph: ""; label: Tr.t("Keep awake"); on: cc.sv.awake === true; onClicked: cc.flip("awake") }
-                    Tile { width: parent.tw; icon: "airplanemode_active"; glyph: ""; label: Tr.t("Airplane"); on: cc.sv.airplane === true; onClicked: cc.flip("airplane") }
-                    Tile { width: parent.tw; icon: "screenshot_region"; glyph: ""; label: Tr.t("Screenshot"); onClicked: { cc.open = false; shotT.restart() } }
-                    Tile { width: parent.tw; icon: cc.recording ? "stop_circle" : "radio_button_checked"; glyph: ""; label: cc.recording ? cc.recTime : Tr.t("Record"); on: cc.recording
-                        onClicked: { cc.bin(["rice-hotcorner", "record", cc.recording ? "stop" : "full"]); if (cc.recording) cc.recording = false; else cc.open = false } }
-                    Tile { width: parent.tw
-                        readonly property string p: cc.sv.profile || ""
-                        visible: !!(cc.sv.have && cc.sv.have.powerprofilesctl === true)
-                        icon: p === "performance" ? "bolt" : (p === "power-saver" ? "eco" : "balance"); glyph: ""
-                        label: p === "performance" ? Tr.t("High") : (p === "power-saver" ? Tr.t("Low") : Tr.t("Medium")); on: p === "performance"
-                        onClicked: {
-                            const next = p === "power-saver" ? "balanced" : (p === "balanced" ? "performance" : "power-saver")
-                            const n = Object.assign({}, cc.sv); n.profile = next; cc.sv = n
-                            cc.bin(["rice-services", "profile", next]); again.restart()
-                        } }
-                    Tile { width: parent.tw; icon: "terminal"; glyph: ""; label: Tr.t("Terminal"); onClicked: { cc.open = false; cc.sh("kitty >/dev/null 2>&1 &") } }
+                    Grid {
+                        id: grid
+                        x: 4; y: 4
+                        width: parent.width - 8
+                        columns: 4
+                        spacing: 4
+                        readonly property real tw: (width - 3 * 4) / 4
+                        Tile { width: parent.tw; icon: "do_not_disturb_on"; glyph: ""; label: Tr.t("Do Not Disturb"); on: cc.nf && cc.nf.shellMode ? cc.nf.dnd : cc.sv.dnd === true; onClicked: cc.flip("dnd") }
+                        Tile { width: parent.tw; icon: "nightlight"; glyph: ""; label: Tr.t("Night light"); on: cc.sv.nightlight === true; onClicked: cc.flip("nightlight") }
+                        Tile { width: parent.tw; icon: "coffee"; glyph: ""; label: Tr.t("Keep awake"); on: cc.sv.awake === true; onClicked: cc.flip("awake") }
+                        Tile { width: parent.tw; icon: "airplanemode_active"; glyph: ""; label: Tr.t("Airplane"); on: cc.sv.airplane === true; onClicked: cc.flip("airplane") }
+                        Tile { width: parent.tw; icon: "screenshot_region"; glyph: ""; label: Tr.t("Screenshot"); onClicked: { cc.open = false; shotT.restart() } }
+                        Tile { width: parent.tw; icon: cc.recording ? "stop_circle" : "radio_button_checked"; glyph: ""; label: cc.recording ? cc.recTime : Tr.t("Record"); on: cc.recording
+                            onClicked: { cc.bin(["rice-hotcorner", "record", cc.recording ? "stop" : "full"]); if (cc.recording) cc.recording = false; else cc.open = false } }
+                        Tile { width: parent.tw
+                            readonly property string p: cc.sv.profile || ""
+                            visible: !!(cc.sv.have && cc.sv.have.powerprofilesctl === true)
+                            icon: p === "performance" ? "bolt" : (p === "power-saver" ? "eco" : "balance"); glyph: ""
+                            label: p === "performance" ? Tr.t("High") : (p === "power-saver" ? Tr.t("Low") : Tr.t("Medium")); on: p === "performance"
+                            onClicked: {
+                                const next = p === "power-saver" ? "balanced" : (p === "balanced" ? "performance" : "power-saver")
+                                const n = Object.assign({}, cc.sv); n.profile = next; cc.sv = n
+                                cc.bin(["rice-services", "profile", next]); again.restart()
+                            } }
+                        Tile { width: parent.tw; icon: "terminal"; glyph: ""; label: Tr.t("Terminal"); onClicked: { cc.open = false; cc.sh("kitty >/dev/null 2>&1 &") } }
+                    }
                 }
                 Timer { id: shotT; interval: 450; onTriggered: cc.bin(["rice-hotcorner", "shot", "region"]) }
 

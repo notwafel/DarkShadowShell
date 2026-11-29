@@ -36,7 +36,13 @@ Item {
     transform: Translate { x: nc.popup ? (1 - nc.et) * (nc.fromRight ? 70 : -70) : 0 }
 
     // how long it stays
-    readonly property int life: n && n.expireTimeout > 0 ? Math.max(3000, n.expireTimeout) : (nf ? nf.timeout * 1000 : 6000)
+    // V7.31: Settings > Notifications > Time on screen now actually applies. An app that asks for a longer timeout
+    // is cut to it; one that asks for less keeps its own (a 2 s row is honoured, not pushed to 3 s)
+    readonly property int life: {
+        const user = nf ? nf.timeout * 1000 : 6000
+        const app = n && n.expireTimeout > 0 ? n.expireTimeout : 0
+        return Math.max(2000, app > 0 ? Math.min(app, user) : user)
+    }
     readonly property bool waits: nc.popup && !nc.out && !hov.hovered && !(nc.urgent && (!nf || nf.sticky))
     property real remain: 1
     NumberAnimation { id: lifeAnim; target: nc; property: "remain"; to: 0; duration: nc.life }

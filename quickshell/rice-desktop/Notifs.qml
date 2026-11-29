@@ -39,8 +39,10 @@ Scope {
     readonly property string theme: v("colors", "shell")
     readonly property real popupAlpha: v("popup_opacity", 0.85)
     readonly property real ccAlpha: v("opacity", 0.8)
-    readonly property string posX: v("pos_x", "right")
-    readonly property string posY: v("pos_y", "top")
+    // V7.31: take only the three known sides. Anything else (an old value, a stray space) left the window with no
+    // horizontal anchor, and Quickshell then put it in the middle even though Settings said right
+    readonly property string posX: { const x = String(v("pos_x", "right")).trim().toLowerCase(); return x === "left" || x === "center" ? x : "right" }
+    readonly property string posY: { const y = String(v("pos_y", "top")).trim().toLowerCase(); return y === "bottom" ? y : "top" }
     readonly property int popW: v("popup_width", 380)
     readonly property int timeout: v("timeout", 6)
     readonly property bool sticky: v("critical_sticky", true)
@@ -189,8 +191,10 @@ Scope {
         id: popWin
         visible: nfy.shellMode && nfy.pops.length > 0
         color: "transparent"
-        anchors { top: nfy.posY === "top"; bottom: nfy.posY === "bottom"; right: nfy.posX === "right"; left: nfy.posX === "left" }
+        // right unless left/middle was chosen: an unknown side can never fall back to the middle again
+        anchors { top: nfy.posY === "top"; bottom: nfy.posY === "bottom"; right: nfy.posX !== "left" && nfy.posX !== "center"; left: nfy.posX === "left" }
         margins { top: 50; bottom: 10; left: 4; right: 4 }
+        width: nfy.popW + 40
         implicitWidth: nfy.popW + 40
         implicitHeight: Math.max(10, popCol.implicitHeight + 40)
         exclusionMode: ExclusionMode.Ignore

@@ -54,10 +54,13 @@ grep -q 'cardMode === "media" && mediaLyr ? 212 : 184' "$isl" \
 
 # V7.28: the island's own glass and the darker blocks inside it are two settings, apart from the bar's transparency
 ip="$root/quickshell/rice-settings/IslandPage.qml"
-grep -q '"island_alpha": 0.86, "island_panel": 0.38' "$root/bin/rice-bar" \
+grep -q '"island_alpha": 0.72, "island_panel": 0.38' "$root/bin/rice-bar" \
   && grep -q 'island_alpha' "$ip" && grep -q 'island_panel' "$ip" \
-  && grep -q 'bar.bc.island_alpha' "$bar" \
+  && grep -q 'bc.island_alpha' "$bar" \
   && grep -q 'readonly property real panelA' "$isl" \
+  && grep -q 'readonly property color panelC' "$isl" \
+  && grep -q 'pal.container.r' "$isl" \
+  && grep -q 'readonly property color islGlass' "$bar" \
   && ok "the island's glass and the blocks inside it are separate settings (Dynamic island > Glass)" \
   || bad "the island's transparency is still tied to the bar, or the inside panel has no setting"
 

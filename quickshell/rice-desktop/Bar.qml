@@ -171,6 +171,13 @@ PanelWindow {
     readonly property color dim: goo ? gp.dim : Qt.rgba(0.965, 0.961, 0.957, 0.66)
     readonly property color line: goo ? "transparent" : Qt.rgba(1, 1, 1, 0.09)
     readonly property real alpha: Look.flat ? 1 : (bc.opacity !== undefined ? bc.opacity : 0.72)
+    // V7.29: the island follows the bar's transparency unless its own slider says otherwise (it used to be made 0.14
+    // more solid, so the middle looked solid next to the sides). A touch of the theme's tonal color in its glass,
+    // so it is not a grey slab over a colored wallpaper
+    readonly property real islA: Look.flat ? 1 : (bc.island_alpha !== undefined ? Number(bc.island_alpha) : alpha)
+    readonly property color islGlass: Qt.rgba(0.86 * gp.surface.r + 0.14 * gp.container.r,
+                                              0.86 * gp.surface.g + 0.14 * gp.container.g,
+                                              0.86 * gp.surface.b + 0.14 * gp.container.b, islA)
     readonly property color bg: Look.sq ? gp.minSurface : (goo ? gp.surface : Qt.rgba(0.05, 0.05, 0.05, alpha))
     readonly property real gap: hug ? 3 : (floating ? 8 : 0)
     property string cfgText: ""
@@ -1003,8 +1010,8 @@ PanelWindow {
             areaW: body.width
             // V7.28: the island's own transparency, apart from the bar's (Settings > Dynamic island > Glass). It falls
             // back to the bar's value, so a config from before this keeps the look it had
-            fill: bar.notch ? notchBg.fill : (bar.hug ? body.hpill : (bar.goo ? gp.surface
-                : Qt.rgba(bar.bg.r, bar.bg.g, bar.bg.b, Look.flat ? 1 : Math.min(1, bar.bc.island_alpha !== undefined ? Number(bar.bc.island_alpha) : bar.alpha + 0.14))))
+            fill: bar.notch ? notchBg.fill : (bar.hug ? body.hpill : (bar.goo ? bar.islGlass
+                : Qt.rgba(bar.bg.r, bar.bg.g, bar.bg.b, bar.islA)))
             // at rest it only casts a shadow when it stands alone (not inside the notch or a pill with modules)
             flatRest: bar.notch || !bar.islAlone
             readonly property real cx: bar.islSlot ? bar.islSlot.bx + bar.islSlot.width / 2 : body.width / 2

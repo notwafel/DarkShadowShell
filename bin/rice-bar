@@ -27,7 +27,7 @@ DEFAULTS = {"enabled": True, "style": "dynamic", "position": "top", "height": 38
             "seconds": False, "opacity": 0.72, "ws_style": "dots", "logo": "auto", "autohide": False, "shadow": True,
             "island_dynamic": True, "island_hover": True, "island_volume": True, "island_ws": True, "island_notifs": True, "tray_size": 18,
             "island_date": True, "island_weather": True, "island_charge": True, "island_off": False, "island_tab": "today", "island_close": 4,
-            "island_alpha": 0.86, "island_panel": 0.38,
+            "island_alpha": 0.72, "island_panel": 0.38,
             "logo_color": "default", "title_icon": "right", "edge_frame": True, "logo_move": False,
             "ws_anim": "bouncy", "frame_width": 8}
 CHOICES = {"style": ("flat", "island", "islands", "pills", "notch", "dynamic", "edge", "frame", "floating"), "position": ("top", "bottom", "left", "right"),

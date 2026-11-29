@@ -179,7 +179,7 @@ Item {
         SectionTitle { text: I18n.t("Glass"); sub: I18n.t("How solid the island and the blocks inside it are. Lower is more see-through; blur sits behind when blur is on.") }
         SliderRow { label: I18n.t("Island transparency"); desc: I18n.t("The island itself, apart from the bar's own transparency")
             from: 0.3; to: 1; step: 0.02; decimals: 2
-            dflt: 0.86; value: page.v("island_alpha", 0.86)
+            dflt: 0.72; value: page.v("island_alpha", 0.72)
             onCommitted: function(x) { page.setv("island_alpha", x.toFixed(2)) } }
         SliderRow { label: I18n.t("Inside panel"); desc: I18n.t("The darker blocks the data sits on: the tabs, the date, the update card")
             from: 0; to: 0.9; step: 0.02; decimals: 2

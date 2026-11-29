@@ -1,5 +1,11 @@
 # Changelog
 
+## V7.30: quieter auto-hide, drives that read, every monitor yours
+- **The widgets hide only when a window takes the screen.** On the Infinite Desktop every window floats, so any floating window counted before: a normal window made the widgets vanish while the desktop was still around it. They now stay until a window covers 90% of the screen (or is full screen), and they fade out in 130 ms instead of 200.
+- **Drives in Files are cards, not another folder row.** A drive gets its own soft card with a tinted icon square, how full it is in a percentage, a slim bar and the free space under the name. The drawer's section headings are quiet labels now, not a shouted row.
+- **The desktop menu works on every monitor.** Right click any screen and it opens there; the menu follows that screen, not only the shell's. On a monitor the widgets are not on, **Widgets here** moves them to that monitor and opens the widget editor there, so the widgets are arranged on any screen without going through Settings (Settings > Monitors > Desktop widgets still does it too).
+- **The launcher can leave things out.** Settings > Launcher > Search results: **Files from your home** and **Search the web** can both be turned off (`rice-rofi set files|web off`). Nothing else changes: apps, calculations, conversions and emoji stay.
+
 ## V7.29: color in the island, windows that open in the middle
 - **The island's glass is the bar's glass again.** The middle of the bar took the bar's transparency plus 0.14, so it was the one solid piece next to two see-through sides. It now follows the bar's Transparency by default (the Island transparency slider still overrides it), and the blocks the data sits on take your wallpaper's tonal color instead of grey: a pink theme gives a pink island, not grey cards (Settings > Bar & launcher > Dynamic island > Glass sets how strong).
 - **Files has glass.** It opens a little see-through now (Settings > Applications > Files > Transparency, 0.90 by default), so Hyprland's blur shows behind it like the other apps; set it to 1 for the old solid look.

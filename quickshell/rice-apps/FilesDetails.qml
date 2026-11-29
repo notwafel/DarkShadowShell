@@ -12,7 +12,10 @@ Item {
     property var info: ({})
     property var ex: ({})
     onPathChanged: if (width > 0) load()
-    onWidthChanged: if (width > 0 && info.path !== path) load()
+    // V7.32: the pane's width animates; loading on every width change ran a helper each frame and the animation
+    // stuttered. Wait for the width to settle, then load the details once
+    onWidthChanged: loadT.restart()
+    Timer { id: loadT; interval: 90; onTriggered: if (d.width > 0 && d.info.path !== d.path) d.load() }
     function load() {
         info = ({}); ex = ({})
         if (path === "") return

@@ -212,3 +212,11 @@ p = json.load(sys.stdin)
 assert p["screen"] == "DP-1" and p["x"] == 1500 and p["y"] == 300, p
 ' && ok "the menu knows the click on the right monitor" \
   || bad "the menu cannot place itself at the click"
+
+# V7.40: Hyprland only blurs a window that asks for it; the Files window asks now, so the desktop and the other apps
+# behind its glass (and through the menu's transparent card) are blurred instead of sharp
+grep -q 'rice-files-glass-blur' "$root/lua/rice-desktop.lua" \
+  && grep -q 'match = { title = "^Files' "$root/lua/rice-desktop.lua" \
+  && grep -q 'blur = true' "$root/lua/rice-desktop.lua" \
+  && ok "the Files window asks Hyprland for the blur behind it" \
+  || bad "the Files window still gets no backdrop blur"

@@ -1,5 +1,9 @@
 # Changelog
 
+## V7.40: the Files window asks Hyprland to blur behind it
+- **Why another app stayed sharp through the menu.** Hyprland only blurs a window that asks for it, and the Files window never did: it was see-through, but the desktop and the windows behind it were not blurred, so wherever the menu (or the window) was transparent you saw them sharp. A window rule now gives the Files window its backdrop blur.
+- The right-click menu stays on its own layer (V7.39), so the blur you see through it is the real backdrop.
+
 ## V7.39: the Files menu blurs the real thing (another app behind it too)
 - **The right-click menu is now its own surface in Hyprland.** A window can only blur what is behind the whole window, never what is behind an element inside it, so the menu used to blur the file tiles and a window behind the Files window stayed sharp through it. The menu is now a layer surface with its own blur rule (`rice-files-menu`), so the compositor blurs the actual backdrop: another app, the desktop, anything.
 - Still in Settings > Applications > Files: **Frost the menus** and **Menu blur strength**.

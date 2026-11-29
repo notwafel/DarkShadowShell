@@ -282,3 +282,12 @@ assert g["media"]["enabled"] is False and h["media"]["enabled"] is True
 assert d["screens"]["HDMI-A-1"]["clock"]["enabled"] is False   # its clock starts off too
 PY
 rm -rf "$tmpw"
+
+# V7.45: the desktop widgets keep their layer surfaces mapped and only fade the content, so going fullscreen no longer
+# unmaps every layer in the middle of the transition (that crashed Qt's Wayland client: the black blink); a hidden
+# widget still takes no clicks
+grep -q 'visible: active$' "$ww" \
+  && ! grep -q 'visible: active && fk > 0.01' "$ww" \
+  && grep -q 'w.passive || w.editing || w.hidden || w.fk <= 0.01' "$ww" \
+  && ok "a fullscreen keeps the widget surfaces mapped; a hidden widget still takes no clicks" \
+  || bad "a fullscreen still unmaps every widget layer and can crash the shell"

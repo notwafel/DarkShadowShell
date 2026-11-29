@@ -111,7 +111,10 @@ PanelWindow {
         }
     }
 
-    visible: active && fk > 0.01
+    // V7.45: the surface stays mapped while the widget is on, and only its content fades (hidden -> fk 0). Hiding the
+    // whole window on every auto-hide unmapped the layer in the middle of a fullscreen transition, which crashed Qt's
+    // Wayland client the same way the wallpaper canvas did (QWaylandWindow::calculateExposure, seen on NVIDIA)
+    visible: active
     color: "transparent"
     readonly property bool full: editing
     readonly property int pad: 56                  // room around the widget for its shadow and the way in
@@ -131,7 +134,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: (keys && !editing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // only the widget itself takes clicks; the visualizer (passive) and widgets in the editor take none,
     // so whatever is under them (other widgets, the desktop) stays clickable
-    mask: Region { item: (w.passive || w.editing) ? nothing : holder }
+    mask: Region { item: (w.passive || w.editing || w.hidden || w.fk <= 0.01) ? nothing : holder }
     // niri: the blurred wallpaper behind the card (Settings > Widgets > Blur; Hyprland blurs this layer with a rule)
     // only behind the widget's cards (Card.qml): widgets drawn as a shape (the clock, the gauges ...) get no square
     // of blur around them, and a widget made of a few cards gets it behind each card

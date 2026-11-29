@@ -82,23 +82,22 @@ update_guard() {
     warn "new installer started because RICE_TRUST_UPDATE=1"
     return 0
   fi
-  # V7.34: say which kind of code changed. install.sh and the files it runs may touch your files and ask for sudo;
-  # the bin scripts are run by it but only as you, so a bin-only update says "no sudo" instead of warning about the
-  # password. The question stays for both (a changed script still runs without you seeing it otherwise).
-  local inst scr
-  inst="$(git -C "$ROOT" diff --stat "$old" "$new" -- install.sh install/lib install/patches 2>/dev/null)"
-  scr="$(git -C "$ROOT" diff --stat "$old" "$new" -- bin 2>/dev/null)"
-  if [ -n "$inst" ]; then
-    warn "This update changes install.sh or the files it runs, with your files and maybe sudo:"
-    printf '%s\n' "$inst" | sed 's/^/      /'
-    if [ -n "$scr" ]; then
-      info "It also changes shell scripts the installer runs (no sudo):"
-      printf '%s\n' "$scr" | sed 's/^/      /'
-    fi
+  # V7.35: say which kind of code changed, and list EVERY changed file grouped by its folder (bin/, quickshell/...).
+  # Only install.sh and the files under install/ run with your files and ask for sudo; everything else (bin scripts,
+  # config, quickshell ...) runs as you, so an update without install/ says "no sudo" instead of warning about the
+  # password. The question stays for both: a changed script must be seen before it runs.
+  if git -C "$ROOT" diff --quiet "$old" "$new" -- install.sh install/lib install/patches 2>/dev/null; then
+    warn "This update changes the shell's own files (no sudo needed):"
   else
-    warn "This update changes shell scripts the installer runs (no sudo needed):"
-    printf '%s\n' "$scr" | sed 's/^/      /'
+    warn "This update changes install.sh or the files it runs, with your files and maybe sudo:"
   fi
+  # git prints paths sorted, so a folder's files stay together; print one header per folder
+  git -C "$ROOT" diff --name-status "$old" "$new" 2>/dev/null | awk -F'\t' '
+    { p = $2; d = p; sub(/\/[^\/]*$/, "", d); if (d == p) d = "."
+      if (d != last) { print "      " (d == "." ? "(top level)" : d "/"); last = d }
+      printf "        %s  %s\n", $1, p }'
+  local total; total="$(git -C "$ROOT" diff --name-only "$old" "$new" 2>/dev/null | wc -l | tr -d ' ')"
+  [ "${total:-0}" -gt 0 ] && printf '      %s file(s) change; your settings and dotfiles are kept.\n' "$total"
   if [ ! -t 0 ] || [ -n "${RICE_GUI:-}" ]; then
     # from Settings > Update Center: a terminal opens with rice-update, which shows this and asks (nothing moves here)
     local mark="$HOME/.cache/rice/update-terminal" now last=0

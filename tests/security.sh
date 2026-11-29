@@ -111,6 +111,8 @@ ok "refuses a changed bin script without a terminal"
 out="$(update_guard "$new" "$scripts" </dev/null 2>&1 || true)"
 case "$out" in *"no sudo needed"*) ok "a bin-only change says no sudo is needed" ;; *) bad "no bin-only summary" ;; esac
 case "$out" in *"maybe sudo"*) bad "a bin-only change still warns about sudo" ;; *) ok "a bin-only change does not warn about sudo" ;; esac
+case "$out" in *"bin/"*"rice-doctor"*) ok "the summary lists the changed file under its bin/ folder" ;; *) bad "no per-folder file list" ;; esac
+case "$out" in *"file(s) change"*) ok "the summary counts the changed files" ;; *) bad "no changed-file count" ;; esac
 
 # ---- the question comes before the pull: a refused update leaves the files as they were
 git clone -q "$ROOT" "$tmp/clone"

@@ -560,7 +560,7 @@ Item {
                 id: viz
                 key: "visualizer"
                 order: 4
-                readonly property var w: ep.root && ep.root.wins["visualizer"] ? ep.root.wins["visualizer"] : null
+                readonly property var w: ep.root && ep.root.winOf("visualizer") ? ep.root.winOf("visualizer") : null
                 readonly property bool vOn: ep.root ? ep.root.enabledOf("visualizer") : false
                 icon: "graphic_eq"; glyph: ""; title: Tr.t("Visualizer")
                 sub: vOn ? ((viz.w && viz.w.flp ? Tr.t("Top") : Tr.t("Bottom")) + "  ·  " + (ep.root ? ep.root.styleOf("visualizer") : "")) : Tr.t("Off")

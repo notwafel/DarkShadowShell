@@ -5,7 +5,8 @@ import QtQuick
 // Widget editor: pick widgets from the bar at the bottom, drag them, pull a corner to resize,
 // change style and opacity under the selected one. Esc or Done to finish.
 PanelWindow {
-    screen: Mon.widgetScreen
+    // V7.45: open on the screen the editor was started from ("Edit widgets" on a second monitor edits that monitor)
+    screen: ed.root && ed.root.es ? ed.root.es : Mon.widgetScreen
     id: ed
     property var root
     property string sel: ""
@@ -15,7 +16,7 @@ PanelWindow {
     readonly property var cat: root ? root.allWidgets : []
     // V4.93: a widget of a family (Music, Weather, System, Date) shows the family's styles
     readonly property var selInfo: root && sel !== "" ? root.infoOf(sel) : null
-    readonly property var selWin: sel !== "" && root && root.wins[sel] ? root.wins[sel] : null
+    readonly property var selWin: sel !== "" && root && root.winOf(sel) ? root.winOf(sel) : null
     // a widget you are dragging (or resizing) that comes over the panel on the left: the panel slides away
     readonly property bool panelAway: !!selWin && selWin.dragging && selWin.px < leftRoom + 20 + 300 + 30
     // a dock on the left edge stays in sight next to the panel (V4.89: the panel has the dock's tab now)
@@ -87,7 +88,7 @@ PanelWindow {
         model: ed.root ? ed.root.allWidgets : []
         delegate: Item {
             id: fr
-            readonly property var w: ed.root.wins[modelData.id] || null
+            readonly property var w: ed.root.winOf(modelData.id) || null
             readonly property bool on: ed.root.enabledOf(modelData.id) && w !== null
             readonly property bool picked: ed.sel === modelData.id
             visible: on

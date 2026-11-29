@@ -252,7 +252,8 @@ grep -q 'page.ctl.dset("widget", modelData.key, card.on ? "off" : "on", page.tar
   && ok "the widget cards switch one screen's set at a time" \
   || bad "a widget switched on in Settings still goes to every screen"
 
-# and for real: the first write for a screen copies the main set, the next ones stay on that screen
+# and for real: a screen starts empty (every widget and the clock off, not a copy of the main set), then keeps its
+# own places, and the main set is left alone
 tmpw="$(mktemp -d)"
 mkdir -p "$tmpw/.local/bin"
 printf '#!/bin/sh\nexit 0\n' > "$tmpw/.local/bin/rice-desktop"; chmod +x "$tmpw/.local/bin/rice-desktop"
@@ -260,14 +261,15 @@ HOME="$tmpw" "$root/bin/desktop-set" widget weather on >/dev/null 2>&1
 HOME="$tmpw" "$root/bin/desktop-set" pos weather 40 370 >/dev/null 2>&1
 HOME="$tmpw" "$root/bin/desktop-set" --screen HDMI-A-1 widget media on >/dev/null 2>&1
 HOME="$tmpw" "$root/bin/desktop-set" --screen HDMI-A-1 pos weather 120 30 >/dev/null 2>&1
-python3 - "$tmpw" <<'PY' && ok "a screen's first write copies the main set, then keeps its own places" \
+python3 - "$tmpw" <<'PY' && ok "a screen starts empty, then keeps its own places, and the main set is untouched" \
   || bad "desktop-set --screen writes into the main set"
 import json, sys
 d = json.load(open(sys.argv[1] + "/.config/rice/desktop.json"))
 g, h = d["widgets"], d["screens"]["HDMI-A-1"]["widgets"]
-assert g["weather"]["x"] == 40 and g["weather"]["y"] == 370
+assert g["weather"]["enabled"] is True and g["weather"]["x"] == 40 and g["weather"]["y"] == 370
 assert h["weather"]["x"] == 120 and h["weather"]["y"] == 30
+assert h["weather"]["enabled"] is False          # a screen starts empty
 assert g["media"]["enabled"] is False and h["media"]["enabled"] is True
-assert d["screens"]["HDMI-A-1"]["clock"]["enabled"] is True
+assert d["screens"]["HDMI-A-1"]["clock"]["enabled"] is False   # its clock starts off too
 PY
 rm -rf "$tmpw"

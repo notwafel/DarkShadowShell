@@ -13,20 +13,22 @@ ShellRoot {
     // the screen the shell lives on (Settings > System > Screen > Main screen)
     // the widgets' screen (Settings > Monitors > Widgets on: the main one unless you chose another)
     readonly property var scr: Mon.widgetScreen
-    readonly property int sw: scr ? scr.width : 1920
-    readonly property int sh: scr ? scr.height : 1080
+    // V7.45: the screen the editor edits: the one it was opened on ("editScreen"), else the widgets' screen
+    readonly property var es: (cfg.editing === true && cfg.editScreen) ? Mon.pick(Quickshell.screens, cfg.editScreen) : scr
+    readonly property int sw: es ? es.width : 1920
+    readonly property int sh: es ? es.height : 1080
     readonly property string placement: cfg.clock && cfg.clock.placement ? cfg.clock.placement : "draggable"
 
     // V7.44: a screen can have its own set and its own places (Settings > Monitors > Widgets on every screen): its
     // entry in desktop.json ("screens") wins, a screen without one follows the widgets' screen as before
     function scEntry(n) { return cfg.screens && cfg.screens[n] ? cfg.screens[n] : null }
     function wc(id, n) {
-        const p = scEntry(n || (scr ? scr.name : ""))
+        const p = scEntry(n || (es ? es.name : ""))
         const w = p && p.widgets ? p.widgets[id] : null
         return w || (cfg.widgets && cfg.widgets[id] ? cfg.widgets[id] : ({}))
     }
     function clockCfg(n) {
-        const p = scEntry(n || (scr ? scr.name : ""))
+        const p = scEntry(n || (es ? es.name : ""))
         return p && p.clock ? p.clock : (cfg.clock || ({}))
     }
     function on(id, n) { return id === "clock" ? clockCfg(n).enabled === true : wc(id, n).enabled === true }
@@ -36,9 +38,15 @@ ShellRoot {
         for (let i = 0; i < wScreens.length; i++) if (on(id, wScreens[i].name)) l.push(wScreens[i])
         return l
     }
-    function editScrArgs() { return scr && scEntry(scr.name) ? ["--screen", scr.name] : [] }
-    function savePos(id, x, y) {
-        Quickshell.execDetached([home + "/.local/bin/desktop-set"].concat(editScrArgs(), ["pos", id, String(x), String(y)]))
+    // V7.45: a side screen with no arrangement of its own gets one on the first write (desktop-set starts it empty),
+    // so the editor and a drag stay on the screen they were made on
+    function editScrArgs(n) {
+        const m = n || (es ? es.name : "")
+        if (!m) return []
+        return (scEntry(m) || m !== (scr ? scr.name : "")) ? ["--screen", m] : []
+    }
+    function savePos(id, x, y, n) {
+        Quickshell.execDetached([home + "/.local/bin/desktop-set"].concat(editScrArgs(n), ["pos", id, String(x), String(y)]))
     }
 
     // ---------------- widget editor ----------------
@@ -98,9 +106,13 @@ ShellRoot {
     function infoOf(id) { const f = famOf(id); if (f !== "") return catalog.filter(function(c) { return c.id === f })[0]; return rawInfo(id) }
     // the widget of a family that is on ("" when none)
     function memberOn(k) { const l = families[k] || []; for (let i = 0; i < l.length; i++) if (on(l[i][1])) return l[i][1]; return "" }
-    property var wins: ({})
-    function reg(id, w) { const n = Object.assign({}, wins); n[id] = w; wins = n }
-    function unreg(id) { if (!wins[id]) return; const n = Object.assign({}, wins); delete n[id]; wins = n }
+    // V7.45: one window per widget per screen (the widgets can be on every screen): keyed by id and screen name, so
+    // the editor uses the windows of the screen it was opened on, not always the widgets' own one
+    property var winMap: ({})
+    function winKey(id, n) { return id + "::" + n }
+    function reg(id, n, w) { const k = winKey(id, n); if (winMap[k] === w) return; const m = Object.assign({}, winMap); m[k] = w; winMap = m }
+    function unreg(id, n, w) { const k = winKey(id, n); if (!winMap[k] || winMap[k] !== w) return; const m = Object.assign({}, winMap); delete m[k]; winMap = m }
+    function winOf(id) { return winMap[winKey(id, es ? es.name : "")] || null }
     function ds(args) {
         const a = args.map(function(x) { return String(x) })
         // the widgets' own commands go to this screen's arrangement when it has one; the rest (dock, menus) stay global
@@ -115,35 +127,42 @@ ShellRoot {
             if (mid !== "date") { const m = families[f].filter(function(x) { return x[1] === mid })[0]; return m ? m[0] : families[f][0][0] }
             id = "date"                 // the date: its shape is its own style
         }
-        const w = wins[id]
+        const w = winOf(id)
         if (w && w.sty) return w.sty
         if (id !== "clock" && wc(id).style) return wc(id).style
         return id === "clock" ? (clockCfg().style ? clockCfg().style : "expressive") : (id === "visualizer" ? "bars" : (id === "gauge" ? "pentagon" : (id === "date" ? "flower" : "")))
     }
     // the second choice of a widget (visualizer color, clock font)
     function optOf(id, key, dflt, n) {
-        const w = wins[id]
+        const w = winOf(id)
         if (id === "clock") return clockCfg(n)[key] ? clockCfg(n)[key] : dflt
         if (w && key === "color" && n === undefined && w.vcolor) return w.vcolor
         return wc(id, n)[key] ? wc(id, n)[key] : dflt
     }
     function setOpt(id, key, v) {
-        const w = wins[id]
+        const w = winOf(id)
         if (w && key === "color") w.vcolor = v
         patch(id, (function() { const o = {}; o[key] = v; return o })())
         wset(id, key, v)
     }
     // optimistic local change, the file follows a moment later
-    function patch(id, obj) {
+    function patch(id, obj, n) {
         const c = JSON.parse(JSON.stringify(cfg))
-        const p = c.screens && scr ? c.screens[scr.name] : null
+        const name = n || (es ? es.name : "")
+        let p = c.screens && name ? c.screens[name] : null
+        // a screen starts empty, the same as desktop-set --screen (so a side screen does not get a copy of the main set)
+        if (!p && name && scr && name !== scr.name) {
+            p = { clock: { enabled: false }, widgets: {} }
+            c.screens = c.screens || {}
+            c.screens[name] = p
+        }
         if (id === "clock") { if (p) p.clock = Object.assign(p.clock || {}, obj); else c.clock = Object.assign(c.clock || {}, obj) }
         else if (p) { p.widgets = p.widgets || {}; p.widgets[id] = Object.assign(p.widgets[id] || {}, obj) }
         else { c.widgets = c.widgets || {}; c.widgets[id] = Object.assign(c.widgets[id] || {}, obj) }
         cfg = c
     }
     function saveGeom(id) {
-        const w = wins[id]
+        const w = winOf(id)
         if (!w) return
         const free = id === "visualizer"
         patch(id, free ? { x: Math.round(w.px), y: Math.round(w.py), w: Math.round(w.fw), h: Math.round(w.fh) }
@@ -159,7 +178,7 @@ ShellRoot {
             if (!to) return id
             const cur = families[id] ? memberOn(id) : id
             if (to[1] !== cur && cur !== "") {
-                const cw = wins[cur], g = wc(cur)
+                const cw = winOf(cur), g = wc(cur)
                 const x = cw ? Math.round(cw.px) : g.x, y = cw ? Math.round(cw.py) : g.y
                 removeWidget(cur, true)
                 patch(to[1], { enabled: true, x: x, y: y })
@@ -169,7 +188,7 @@ ShellRoot {
             if (to[1] === "date") { const dw = wins.date; if (dw) dw.sty = v; patch("date", { style: v }); wset("date", "style", v) }
             return to[1]
         }
-        const w = wins[id]
+        const w = winOf(id)
         if (w) w.sty = v
         if (id === "clock") { patch("clock", { style: v }); ds(["clock", "style", v]) }
         else { patch(id, { style: v }); wset(id, "style", v) }
@@ -179,7 +198,7 @@ ShellRoot {
     // "date"; without raw that one called itself without end and no widget of those families could be added)
     function addWidget(id, raw) {
         if (!raw && families[id]) { if (memberOn(id) === "") addWidget(families[id][0][1], true); return }
-        const w = wins[id]
+        const w = winOf(id)
         let geo = {}
         if (w && id !== "visualizer" && !(id === "clock" ? (cfg.clock && cfg.clock.x !== undefined) : (wc(id).x !== undefined))) {
             // a new widget lands in the middle of the screen
@@ -195,7 +214,7 @@ ShellRoot {
         else { patch(id, { enabled: false }); ds(["widget", id, "off"]) }
     }
     function resetWidget(id) {
-        const w = wins[id]
+        const w = winOf(id)
         ds(["reset-widget", id])
         if (w) { w.sc = 1; w.op = 1; w.bgv = 1; w.flp = false; w.px = w.defX; w.py = w.defY; w.fw = w.defW; w.fh = w.defH }
     }
@@ -416,9 +435,9 @@ ShellRoot {
             readonly property var cc: root.clockCfg(modelData.name)
             wc: root.placement === "draggable" ? cc : ({})
             draggable: root.placement === "draggable"
-            editing: root.editing && modelData === root.scr
+            editing: root.editing && modelData === root.es
             hidden: root.hideOn(modelData.name)
-            active: cc.enabled === true && (cc.onlyLocked !== true || root.locked || (root.editing && modelData === root.scr))
+            active: cc.enabled === true && (cc.onlyLocked !== true || root.locked || (root.editing && modelData === root.es))
             bw: modelData.width
             bh: modelData.height
             cw: clk.natW
@@ -426,9 +445,9 @@ ShellRoot {
             // never moved: in the middle, a little above the center of the screen
             defX: root.placement === "draggable" || clk.fx < 0 ? Math.round((modelData.width - cw) / 2) : Math.round(Math.max(30, Math.min(modelData.width - cw - 30, clk.fx * modelData.width - cw / 2)))
             defY: root.placement === "draggable" || clk.fy < 0 ? Math.round(modelData.height * 0.23) : Math.round(Math.max(60, Math.min(modelData.height - ch - 30, clk.fy * modelData.height - ch / 2)))
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg("clock", clockWin)
-            Component.onDestruction: if (root.wins["clock"] === clockWin) root.unreg("clock")
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg("clock", modelData.name, clockWin)
+            Component.onDestruction: root.unreg("clock", modelData.name, clockWin)
             ClockWidget {
                 id: clk
                 anchors.fill: parent
@@ -451,11 +470,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: weatherWin
-            wid: "weather"; wc: root.wc("weather", modelData.name); active: root.on("weather", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "weather"; wc: root.wc("weather", modelData.name); active: root.on("weather", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 300; ch: 120; defX: 40; defY: 370
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, weatherWin)
-            Component.onDestruction: if (root.wins[wid] === weatherWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, weatherWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, weatherWin)
             WeatherWidget { anchors.fill: parent; pal: weatherWin.pal; running: root.on("weather", modelData.name) && !root.hideOn(modelData.name); bg: weatherWin.bgv }
         }
     }
@@ -466,11 +485,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: mediaWin
-            wid: "media"; wc: root.wc("media", modelData.name); active: root.on("media", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "media"; wc: root.wc("media", modelData.name); active: root.on("media", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 400; ch: 120; defX: modelData.width - 440; defY: 60
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, mediaWin)
-            Component.onDestruction: if (root.wins[wid] === mediaWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, mediaWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, mediaWin)
             MediaWidget { anchors.fill: parent; pal: mediaWin.pal; bg: mediaWin.bgv; running: root.on("media", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -481,11 +500,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: calWin
-            wid: "calendar"; wc: root.wc("calendar", modelData.name); active: root.on("calendar", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "calendar"; wc: root.wc("calendar", modelData.name); active: root.on("calendar", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 340; ch: 340; defX: modelData.width - 380; defY: 200
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, calWin)
-            Component.onDestruction: if (root.wins[wid] === calWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, calWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, calWin)
             CalendarWidget { anchors.fill: parent; pal: calWin.pal; bg: calWin.bgv }
         }
     }
@@ -496,11 +515,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: userWin
-            wid: "usercard"; wc: root.wc("usercard", modelData.name); active: root.on("usercard", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "usercard"; wc: root.wc("usercard", modelData.name); active: root.on("usercard", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 340; ch: 120; defX: modelData.width - 380; defY: 560
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, userWin)
-            Component.onDestruction: if (root.wins[wid] === userWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, userWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, userWin)
             UserCard { anchors.fill: parent; pal: userWin.pal; bg: userWin.bgv }
         }
     }
@@ -511,11 +530,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: resWin
-            wid: "resources"; wc: root.wc("resources", modelData.name); active: root.on("resources", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "resources"; wc: root.wc("resources", modelData.name); active: root.on("resources", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 160; ch: 380; defX: 40; defY: modelData.height - 440
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, resWin)
-            Component.onDestruction: if (root.wins[wid] === resWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, resWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, resWin)
             ResourcesWidget { anchors.fill: parent; pal: resWin.pal; running: root.on("resources", modelData.name) && !root.hideOn(modelData.name); bg: resWin.bgv }
         }
     }
@@ -526,11 +545,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: batWin
-            wid: "battery"; wc: root.wc("battery", modelData.name); active: root.on("battery", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "battery"; wc: root.wc("battery", modelData.name); active: root.on("battery", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 280; ch: 110; defX: 40; defY: 520
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, batWin)
-            Component.onDestruction: if (root.wins[wid] === batWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, batWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, batWin)
             BatteryWidget { anchors.fill: parent; pal: batWin.pal; running: root.on("battery", modelData.name) && !root.hideOn(modelData.name); bg: batWin.bgv }
         }
     }
@@ -542,11 +561,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: todoWin
-            wid: "todo"; wc: root.wc("todo", modelData.name); active: root.on("todo", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name); keys: true; typing: todoW.typing
+            wid: "todo"; wc: root.wc("todo", modelData.name); active: root.on("todo", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name); keys: true; typing: todoW.typing
             bw: modelData.width; bh: modelData.height; cw: 330; ch: 390; defX: 440; defY: 200
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, todoWin)
-            Component.onDestruction: if (root.wins[wid] === todoWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, todoWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, todoWin)
             TodoWidget { id: todoW; anchors.fill: parent; pal: todoWin.pal; running: root.on("todo", modelData.name) && !root.hideOn(modelData.name); bg: todoWin.bgv }
         }
     }
@@ -557,11 +576,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: focusWin
-            wid: "focus"; wc: root.wc("focus", modelData.name); active: root.on("focus", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "focus"; wc: root.wc("focus", modelData.name); active: root.on("focus", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 260; ch: 300; defX: 800; defY: 200
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, focusWin)
-            Component.onDestruction: if (root.wins[wid] === focusWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, focusWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, focusWin)
             FocusWidget {
                 anchors.fill: parent; pal: focusWin.pal; bg: focusWin.bgv
                 focusMin: root.wc("focus", modelData.name).focus !== undefined ? root.wc("focus", modelData.name).focus : 25
@@ -576,11 +595,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: notesWin
-            wid: "notes"; wc: root.wc("notes", modelData.name); active: root.on("notes", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name); keys: true; typing: notesW.typing
+            wid: "notes"; wc: root.wc("notes", modelData.name); active: root.on("notes", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name); keys: true; typing: notesW.typing
             bw: modelData.width; bh: modelData.height; cw: 300; ch: 260; defX: 800; defY: 540
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, notesWin)
-            Component.onDestruction: if (root.wins[wid] === notesWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, notesWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, notesWin)
             NotesWidget { id: notesW; anchors.fill: parent; pal: notesWin.pal; bg: notesWin.bgv }
         }
     }
@@ -592,11 +611,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: gaugeWin
-            wid: "gauge"; wc: root.wc("gauge", modelData.name); active: root.on("gauge", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "gauge"; wc: root.wc("gauge", modelData.name); active: root.on("gauge", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 220; ch: 220; defX: 40; defY: 140
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, gaugeWin)
-            Component.onDestruction: if (root.wins[wid] === gaugeWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, gaugeWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, gaugeWin)
             GaugeWidget { anchors.fill: parent; pal: gaugeWin.pal; bg: gaugeWin.bgv; running: root.on("gauge", modelData.name) && !root.hideOn(modelData.name)
                 shape: gaugeWin.sty !== "" ? gaugeWin.sty : (root.wc("gauge", modelData.name).style || "pentagon")
                 metric: root.optOf("gauge", "metric", "cpu", modelData.name) }
@@ -609,11 +628,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: dateWin
-            wid: "date"; wc: root.wc("date", modelData.name); active: root.on("date", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "date"; wc: root.wc("date", modelData.name); active: root.on("date", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 190; ch: 190; defX: 290; defY: 140
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, dateWin)
-            Component.onDestruction: if (root.wins[wid] === dateWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, dateWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, dateWin)
             DateWidget { anchors.fill: parent; pal: dateWin.pal; bg: dateWin.bgv; running: root.on("date", modelData.name) && !root.hideOn(modelData.name)
                 shape: dateWin.sty !== "" ? dateWin.sty : (root.wc("date", modelData.name).style || "flower") }
         }
@@ -625,11 +644,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: skyWin
-            wid: "sky"; wc: root.wc("sky", modelData.name); active: root.on("sky", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "sky"; wc: root.wc("sky", modelData.name); active: root.on("sky", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 220; ch: 220; defX: 40; defY: 60
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, skyWin)
-            Component.onDestruction: if (root.wins[wid] === skyWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, skyWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, skyWin)
             SkyWidget { anchors.fill: parent; pal: skyWin.pal; bg: skyWin.bgv; running: root.on("sky", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -640,11 +659,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: nowringWin
-            wid: "nowring"; wc: root.wc("nowring", modelData.name); active: root.on("nowring", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "nowring"; wc: root.wc("nowring", modelData.name); active: root.on("nowring", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 210; ch: 210; defX: 380; defY: 380
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, nowringWin)
-            Component.onDestruction: if (root.wins[wid] === nowringWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, nowringWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, nowringWin)
             NowRingWidget { anchors.fill: parent; pal: nowringWin.pal; bg: nowringWin.bgv; running: root.on("nowring", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -655,11 +674,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: playerWin
-            wid: "player"; wc: root.wc("player", modelData.name); active: root.on("player", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "player"; wc: root.wc("player", modelData.name); active: root.on("player", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 320; ch: 380; defX: modelData.width - 360; defY: modelData.height - 470
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, playerWin)
-            Component.onDestruction: if (root.wins[wid] === playerWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, playerWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, playerWin)
             PlayerWidget { anchors.fill: parent; pal: playerWin.pal; bg: playerWin.bgv; running: root.on("player", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -670,11 +689,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: playpillWin
-            wid: "playpill"; wc: root.wc("playpill", modelData.name); active: root.on("playpill", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "playpill"; wc: root.wc("playpill", modelData.name); active: root.on("playpill", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 430; ch: 150; defX: 440; defY: modelData.height - 240
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, playpillWin)
-            Component.onDestruction: if (root.wins[wid] === playpillWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, playpillWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, playpillWin)
             PlayPillWidget { anchors.fill: parent; pal: playpillWin.pal; bg: playpillWin.bgv; running: root.on("playpill", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -685,11 +704,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: lyricsWin
-            wid: "lyrics"; wc: root.wc("lyrics", modelData.name); active: root.on("lyrics", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "lyrics"; wc: root.wc("lyrics", modelData.name); active: root.on("lyrics", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 320; ch: 320; defX: 40; defY: modelData.height - 420
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, lyricsWin)
-            Component.onDestruction: if (root.wins[wid] === lyricsWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, lyricsWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, lyricsWin)
             LyricsWidget { anchors.fill: parent; pal: lyricsWin.pal; bg: lyricsWin.bgv; running: root.on("lyrics", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -700,11 +719,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: wpillsWin
-            wid: "wpills"; wc: root.wc("wpills", modelData.name); active: root.on("wpills", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "wpills"; wc: root.wc("wpills", modelData.name); active: root.on("wpills", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 260; ch: 290; defX: 80; defY: 420
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, wpillsWin)
-            Component.onDestruction: if (root.wins[wid] === wpillsWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, wpillsWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, wpillsWin)
             WeatherPillsWidget { anchors.fill: parent; pal: wpillsWin.pal; bg: wpillsWin.bgv; running: root.on("wpills", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -715,11 +734,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: progressWin
-            wid: "progress"; wc: root.wc("progress", modelData.name); active: root.on("progress", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "progress"; wc: root.wc("progress", modelData.name); active: root.on("progress", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 300; ch: 214; defX: 1500; defY: 420
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, progressWin)
-            Component.onDestruction: if (root.wins[wid] === progressWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, progressWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, progressWin)
             ProgressWidget { anchors.fill: parent; pal: progressWin.pal; bg: progressWin.bgv; running: root.on("progress", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -730,11 +749,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: storageWin
-            wid: "storage"; wc: root.wc("storage", modelData.name); active: root.on("storage", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "storage"; wc: root.wc("storage", modelData.name); active: root.on("storage", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 330; ch: 76; defX: 660; defY: 440
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, storageWin)
-            Component.onDestruction: if (root.wins[wid] === storageWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, storageWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, storageWin)
             StorageWidget { anchors.fill: parent; pal: storageWin.pal; bg: storageWin.bgv; running: root.on("storage", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -745,11 +764,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: trioWin
-            wid: "trio"; wc: root.wc("trio", modelData.name); active: root.on("trio", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "trio"; wc: root.wc("trio", modelData.name); active: root.on("trio", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 330; ch: 104; defX: 660; defY: 530
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, trioWin)
-            Component.onDestruction: if (root.wins[wid] === trioWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, trioWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, trioWin)
             TrioWidget { anchors.fill: parent; pal: trioWin.pal; bg: trioWin.bgv; running: root.on("trio", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -760,11 +779,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: forecastWin
-            wid: "forecast"; wc: root.wc("forecast", modelData.name); active: root.on("forecast", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "forecast"; wc: root.wc("forecast", modelData.name); active: root.on("forecast", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: 360; ch: 240; defX: modelData.width - 400; defY: 90
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, forecastWin)
-            Component.onDestruction: if (root.wins[wid] === forecastWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, forecastWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, forecastWin)
             ForecastWidget { anchors.fill: parent; pal: forecastWin.pal; bg: forecastWin.bgv; running: root.on("forecast", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -775,12 +794,12 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: musicWin
-            wid: "music"; wc: root.wc("music", modelData.name); active: root.on("music", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "music"; wc: root.wc("music", modelData.name); active: root.on("music", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             // it grows when you open the lyrics
             bw: modelData.width; bh: modelData.height; cw: 420; ch: Math.ceil(musW.wantH); defX: 40; defY: modelData.height - 520
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, musicWin)
-            Component.onDestruction: if (root.wins[wid] === musicWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, musicWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, musicWin)
             MusicCardWidget { id: musW; anchors.fill: parent; pal: musicWin.pal; bg: musicWin.bgv; running: root.on("music", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -791,11 +810,11 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: datepillWin
-            wid: "datepill"; wc: root.wc("datepill", modelData.name); active: root.on("datepill", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "datepill"; wc: root.wc("datepill", modelData.name); active: root.on("datepill", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             bw: modelData.width; bh: modelData.height; cw: Math.max(160, Math.ceil(dpW.wantW)); ch: 52; defX: 40; defY: 300
-            onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, datepillWin)
-            Component.onDestruction: if (root.wins[wid] === datepillWin) root.unreg(wid)
+            onMoved: function(id, x, y) { root.savePos(id, x, y, modelData.name) }
+            Component.onCompleted: root.reg(wid, modelData.name, datepillWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, datepillWin)
             DatePillWidget { id: dpW; anchors.fill: parent; pal: datepillWin.pal; bg: datepillWin.bgv; running: root.on("datepill", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
@@ -806,12 +825,12 @@ ShellRoot {
             required property var modelData
             scr: modelData
             id: vizWin
-            wid: "visualizer"; wc: root.wc("visualizer", modelData.name); active: root.on("visualizer", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            wid: "visualizer"; wc: root.wc("visualizer", modelData.name); active: root.on("visualizer", modelData.name); editing: root.editing && modelData === root.es; hidden: root.hideOn(modelData.name)
             free: true; passive: true
             bw: modelData.width; bh: modelData.height
             defW: modelData.width; defH: 180; defX: 0; defY: modelData.height - 180
-            Component.onCompleted: if (modelData === root.scr) root.reg(wid, vizWin)
-            Component.onDestruction: if (root.wins[wid] === vizWin) root.unreg(wid)
+            Component.onCompleted: root.reg(wid, modelData.name, vizWin)
+            Component.onDestruction: root.unreg(wid, modelData.name, vizWin)
             VizWidget { anchors.fill: parent; running: root.on("visualizer", modelData.name) && !root.hideOn(modelData.name) && !Look.lite; style: vizWin.sty !== "" ? vizWin.sty : "bars"; flip: vizWin.flp; pal: vizWin.pal; colorMode: vizWin.vcolor !== "" ? vizWin.vcolor : "accent"
                 nBars: Number(root.optOf("visualizer", "bars", 64, modelData.name)); shape: root.optOf("visualizer", "shape", "square", modelData.name); spacing: root.optOf("visualizer", "gap", "normal", modelData.name)
                 gain: Number(root.optOf("visualizer", "gain", "1.4", modelData.name)) }

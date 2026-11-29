@@ -414,13 +414,17 @@ Scope {
                                 { a: "darkshadow-music", k: ["music"], n: "Music", c: "\"$HOME/.local/bin/rice-app\" music" },
                                 { a: "darkshadow-photos", k: ["photos"], n: "Photos", c: "\"$HOME/.local/bin/rice-app\" photos" },
                                 { a: "", i: "screenshot_region", g: 0xF0E51, n: "Screenshot", c: "sleep 0.3; \"$HOME/.local/bin/screenshot\"" },
-                                { a: "", i: "widgets", g: 0xF072C, n: "Edit widgets", c: "\"$HOME/.local/bin/desktop-set\" edit on" },
+                                // V7.45: the editor opens on the screen the menu is on, not always the widgets' own one
+                                { a: "", i: "widgets", g: 0xF072C, n: "Edit widgets",
+                                  c: "\"$HOME/.local/bin/desktop-set\"" + (dm.here !== "" ? " --screen \"" + dm.here + "\"" : "") + " edit on" },
                                 { a: "", i: "settings", g: 0xF0493, n: "Settings", c: "\"$HOME/.local/bin/rice-settings\" 0" }
                             ]
                             const ws = Mon.widgetScreen
-                            if (dm.here !== "" && ws && dm.here !== String(ws.name))
+                            // with the widgets on every screen this screen already has its own set: moving the main one
+                            // here would take the widgets off the other screens
+                            if (!Mon.widgetsAll && dm.here !== "" && ws && dm.here !== String(ws.name))
                                 l.push({ a: "", i: "widgets", g: 0xF072C, n: "Widgets here",
-                                          c: "\"$HOME/.local/bin/rice-screens\" widgets \"" + dm.here + "\" && sleep 0.6 && \"$HOME/.local/bin/desktop-set\" edit on" })
+                                          c: "\"$HOME/.local/bin/rice-screens\" widgets \"" + dm.here + "\" && sleep 0.6 && \"$HOME/.local/bin/desktop-set\" --screen \"" + dm.here + "\" edit on" })
                             return l
                         }
                         delegate: Shortcut {

@@ -25,9 +25,11 @@ Item {
     function refresh() { if (sf.screen) cap.captureFrame() }
     onScreenChanged: if (screen) Qt.callLater(refresh)
 
+    // V7.46: the capture has to be a rendered item for the source below to see it; a hidden one gave a blank still
+    // (the menu kept its tint but lost the blur). hideSource keeps the frame out of the scene while it is rendered
     ScreencopyView {
         id: cap
-        visible: false
+        visible: true
         captureSource: sf.screen
         live: false
         paintCursor: false
@@ -37,6 +39,7 @@ Item {
     ShaderEffectSource {
         id: ss
         sourceItem: cap
+        hideSource: true
         sourceRect: Qt.rect(sf.winX + sf.area.x, sf.winY + sf.area.y, sf.area.width, sf.area.height)
         live: true
         visible: false

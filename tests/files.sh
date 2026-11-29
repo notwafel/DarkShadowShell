@@ -191,6 +191,7 @@ cnt=$(grep -c '^default test-editor.desktop text/' "$T/xdglog")
 sc="$root/quickshell/rice-apps/ScreenFrost.qml"
 grep -q 'ScreencopyView {' "$sc" \
   && grep -q 'captureSource: sf.screen' "$sc" \
+  && grep -q 'hideSource: true' "$sc" \
   && grep -q 'sourceRect: Qt.rect(sf.winX + sf.area.x, sf.winY + sf.area.y' "$sc" \
   && grep -q 'Hyprland.activeToplevel' "$ov" \
   && grep -q 'Hyprland.toplevels.values' "$ov" \

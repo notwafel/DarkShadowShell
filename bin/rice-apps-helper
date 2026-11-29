@@ -759,6 +759,76 @@ def set_default(did, p):
     out({"ok": rc == 0, "mime": m, "error": er.strip()})
 
 
+# ---------------------------------------------------------------- default apps (Settings > Applications)
+# Like GNOME's Default Applications: a few everyday kinds, each with the apps that can open it. The answer is
+# whatever xdg-mime reports, so it is the same list your other apps see.
+DEF_CATS = [
+    ("web", "Web browser", "public", ["x-scheme-handler/https", "text/html"]),
+    ("mail", "Email", "mail", ["x-scheme-handler/mailto"]),
+    ("files", "Files", "folder", ["inode/directory"]),
+    ("music", "Music", "audiotrack", ["audio/mpeg", "audio/flac"]),
+    ("video", "Video", "movie", ["video/mp4"]),
+    ("photo", "Photos", "image", ["image/png", "image/jpeg"]),
+    ("text", "Text editor", "description", ["text/plain"]),
+    ("pdf", "PDF", "picture_as_pdf", ["application/pdf"]),
+    ("archive", "Archives", "folder_zip", ["application/zip"]),
+]
+
+
+def all_desktop():
+    res, seen = [], set()
+    for d in desktop_dirs():
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            if not n.endswith(".desktop") or n in seen:
+                continue
+            seen.add(n)
+            e = read_desktop(os.path.join(d, n))
+            if not e or e.get("Hidden") == "true" or (e.get("NoDisplay", "false") == "true" and not n.startswith("darkshadow-")):
+                continue
+            res.append((n, os.path.join(d, n), e))
+    return res
+
+
+def mime_default(m):
+    if not shutil.which("xdg-mime"):
+        return ""
+    rc, o, _ = run(["xdg-mime", "query", "default", m], 3)
+    return o.strip() if rc == 0 else ""
+
+
+def defapps(a):
+    if len(a) >= 2:
+        mime, did = a[0], a[1]
+        rc, _, er = run(["xdg-mime", "default", did, mime], 5)
+        out({"ok": rc == 0, "mime": mime, "default": did, "error": (er or "").strip()})
+        return
+    ents = all_desktop()
+    cats = []
+    for key, name, icon, mimes in DEF_CATS:
+        dflt = ""
+        for m in mimes:
+            dflt = mime_default(m)
+            if dflt:
+                break
+        cands, seen = [], set()
+        for n, f, e in ents:
+            if n in seen:
+                continue
+            ms = [x for x in e.get("MimeType", "").split(";") if x]
+            ok = any((m in ms or m.split("/")[0] + "/*" in ms or ("x-scheme-handler/" in m and m in ms)) for m in mimes)
+            if not ok:
+                continue
+            seen.add(n)
+            cands.append({"id": n, "name": e.get("Name", n), "default": n == dflt})
+        cands.sort(key=lambda x: (not x["default"], x["name"].lower()))
+        cats.append({"key": key, "name": name, "icon": icon, "mime": mimes[0], "default": dflt, "apps": cands})
+    out({"cats": cats})
+
+
 # ---------------------------------------------------------------- libraries
 
 def walk_media(roots, kinds, depth=7, limit=30000):
@@ -1231,6 +1301,8 @@ def main():
         launch(a[1], a[2:])
     elif c == "default" and len(a) == 3:
         set_default(a[1], a[2])
+    elif c == "defapps":
+        defapps(a[1:])
     elif c == "photos":
         photos()
     elif c in ("music", "videos"):

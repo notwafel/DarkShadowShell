@@ -252,11 +252,11 @@ def dock_blur(c):
     # Gaming mode and Light mode turn Hyprland's blur off altogether, so it is solid then
     text += ('hl.layer_rule({\n    name  = "rice-deskmenu-blur",\n    match = { namespace = "rice-deskmenu" },\n'
              '    blur = true,\n    ignore_alpha = 0.3,\n    no_anim = true,\n})\n')
-    # the dock's own right-click menu and the control center: the same frosted glass as the desktop menu
+    # the dock's own right-click menu: the same frosted glass as the desktop menu.
+    # V7.46: the control center's rule lives in rice-notify.lua only: two owners wrote the same rule name, so
+    # Settings > Notifications > "Blur behind the control center" could not turn it off
     text += ('hl.layer_rule({\n    name  = "rice-dock-edit-blur",\n    match = { namespace = "rice-dock-edit" },\n'
              '    blur = true,\n    ignore_alpha = 0.3,\n    no_anim = true,\n})\n')
-    text += ('hl.layer_rule({\n    name  = "rice-cc-blur",\n    match = { namespace = "rice-cc" },\n'
-             '    blur = true,\n    ignore_alpha = 0.1,\n    no_anim = true,\n})\n')
     if c.get("gamebar", {}).get("blur", True):
         text += ('hl.layer_rule({\n    name  = "rice-gamebar-blur",\n    match = { namespace = "rice-gamebar" },\n'
                  '    blur = true,\n    ignore_alpha = 0.3,\n})\n')

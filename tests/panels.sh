@@ -205,8 +205,8 @@ grep -q 'property color card: Look.flat ? pal.card : Qt.rgba(pal.primary.r, pal.
   && grep -q '"m=$(mullvad status' "$cc" \
   && grep -q 'cc.vpn = v' "$cc" \
   && grep -q 'Tr.t("VPN on")' "$cc" \
-  && grep -q 'rice-cc-blur' "$root/bin/desktop-set" \
-  && grep -q 'rice-cc-blur' "$root/config/hypr/rice-dock.lua" \
+  && grep -q '"rice-cc", c\["blur"\], 0.2' "$root/bin/rice-notify" \
+  && ! grep -q 'rice-cc-blur' "$root/bin/desktop-set" \
   && ok "the control center is see-through, blurred behind, and names the VPN and its relay" \
   || bad "the control center cards stay solid, or a VPN never shows"
 

@@ -24,6 +24,9 @@ PanelWindow {
     readonly property real alpha: rs.transparency === false ? 1 : (rs.opacity !== undefined ? rs.opacity : 0.82)
     readonly property bool icons: rs.icons !== false
     readonly property int nlines: rs.lines ? rs.lines : 8
+    // V7.30: Settings > Launcher > Search results: whether it looks at your files and offers the web
+    readonly property bool filesOn: rs.files !== false
+    readonly property bool webOn: rs.web !== false
     readonly property string ff: Fonts.main
     readonly property bool mat: true
     NPal { id: lpal; theme: "shell"; alpha: Math.max(0.6, ln.alpha) }
@@ -161,10 +164,10 @@ PanelWindow {
             out.push({ kind: "app", name: list[i].e.name, sub: list[i].e.genericName || list[i].e.comment || "", entry: list[i].e, id: list[i].e.id })
         // files in your home (rice-find files), after a few letters; "/" in front: only files
         const fq = query.trim().replace(/^\//, "").trim()
-        if (fq === filesFor) for (let i = 0; i < files.length; i++)
+        if (ln.filesOn && fq === filesFor) for (let i = 0; i < files.length; i++)
             out.push({ kind: "file", name: files[i].name, sub: files[i].where, path: files[i].path, dir: files[i].dir })
-        if (q !== "") out.push({ kind: "web", name: Tr.t("Search the web for") + " \"" + query.trim() + "\"", sub: "DuckDuckGo", q: query.trim() })
-        if (query.trim().indexOf("/") === 0) { for (let i = out.length - 1; i >= 0; i--) if (out[i].kind !== "file") out.splice(i, 1) }
+        if (ln.webOn && q !== "") out.push({ kind: "web", name: Tr.t("Search the web for") + " \"" + query.trim() + "\"", sub: "DuckDuckGo", q: query.trim() })
+        if (ln.filesOn && query.trim().indexOf("/") === 0) { for (let i = out.length - 1; i >= 0; i--) if (out[i].kind !== "file") out.splice(i, 1) }
         results = out
         resetScroll()
         cur = 0

@@ -64,6 +64,17 @@ grep -q '"island_alpha": 0.72, "island_panel": 0.38' "$root/bin/rice-bar" \
   && ok "the island's glass and the blocks inside it are separate settings (Dynamic island > Glass)" \
   || bad "the island's transparency is still tied to the bar, or the inside panel has no setting"
 
+# V7.30: the launcher's results can leave files and the web out (Settings > Launcher > Search results)
+rp="$root/quickshell/rice-settings/RofiPage.qml"
+ln="$root/quickshell/rice-desktop/Launcher.qml"
+grep -q '"files": True, "web": True' "$root/bin/rice-rofi" \
+  && grep -q '"transparency", "blur", "icons", "files", "web"' "$root/bin/rice-rofi" \
+  && grep -q 'I18n.t("Files from your home")' "$rp" && grep -q 'I18n.t("Search the web")' "$rp" \
+  && grep -q 'readonly property bool filesOn' "$ln" && grep -q 'readonly property bool webOn' "$ln" \
+  && grep -q 'ln.filesOn && fq === filesFor' "$ln" && grep -q 'ln.webOn && q !== ""' "$ln" \
+  && ok "the launcher can leave files and the web out of its results (Settings > Launcher > Search results)" \
+  || bad "the launcher always searches files and the web"
+
 # V7.30: the widgets hide when a window takes (nearly) the whole screen -- 90% on the Infinite Desktop, where every
 # window floats -- and they go quickly
 grep -q 'cover_frac(c, rect) < 0.90' "$root/bin/rice-busy" \

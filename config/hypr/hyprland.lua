@@ -152,8 +152,11 @@ hl.config({
 
         blur = {
             enabled   = true,
-            size      = 12,
-            passes    = 2,
+            size      = 8,
+            passes    = 3,
+            -- V7.29: blur the wallpaper, not the windows behind a see-through one: two layers of blur on top of each
+            -- other read as tiles. Off in Settings > Hyprland > Blur if you want windows blurred too
+            xray      = true,
             vibrancy  = 0.1696,
         },
     },

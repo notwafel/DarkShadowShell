@@ -2,8 +2,9 @@
 # rice-settings          open the Settings app, or close it when it is open
 # rice-settings preload  start it hidden (at login), so it opens at once
 # rice-settings PAGE     open it on a page (a number: 0 Home, 2 DarkShadow bar, 7 Launcher, 8 Theme, 10 Notifications ...)
-# Closed, Settings waits hidden (Light mode or "lazy": it quits after three minutes) (~/.cache/rice/settings-parked), so opening it again is instant:
-# it is woken through ~/.cache/rice/settings-show ("TIME PAGE", "TIME -" or "TIME hide").
+# Closed, Settings waits hidden for a minute (~/.cache/rice/settings-parked), so opening it again right away is
+# instant; after that it quits and the next open starts it. It is woken through ~/.cache/rice/settings-show
+# ("TIME PAGE", "TIME -" or "TIME hide"). V7.50: it is never kept ready between sessions - that cost ~300 MB.
 C="$HOME/.cache/rice"
 P="$C/settings-parked"
 mkdir -p "$C"
@@ -15,23 +16,14 @@ wake() {
   for _ in 1 2 3 4 5 6 7 8; do [ -e "$P" ] || return 0; sleep 0.1; done
   return 1
 }
-# rice-settings lazy on|off|state: do not keep Settings ready in the background (it takes about 300 MB of memory);
-# it then starts when you open it (a second or two slower). Since V4.84 that is the default: keeping it ready is
-# your choice (~/.config/rice/settings-keep, "lazy off")
-KEEP="$HOME/.config/rice/settings-keep"
-LAZY="$HOME/.config/rice/settings-lazy"
-# V7.43: keeping it ready is the default now (SUPER + U at once); "lazy on" still frees the 300 MB.
-# An older install has neither file and was lazy: it gets the new default once.
-if [ ! -e "$KEEP" ] && [ ! -e "$LAZY" ]; then mkdir -p "$HOME/.config/rice"; : >"$KEEP"; fi
-lazy() { [ -e "$LAZY" ]; }
+# V7.50: Settings is never kept ready in the background any more (the old "Keep Settings ready" switch cost ~300 MB
+# for a one-second faster open). An older install that had it on is moved here once: the switch's file is removed,
+# and nothing reads it again. The command stays for older scripts: it answers "on" and changes nothing.
+rm -f "$HOME/.config/rice/settings-keep"
 if [ "${1:-}" = lazy ]; then
-  case "${2:-state}" in
-    on)  mkdir -p "$HOME/.config/rice"; : >"$LAZY"; rm -f "$KEEP"
-         # the hidden one that waits is closed now (an open window is left alone: it is the one you are using)
-         [ -e "$P" ] && { pkill -f "quickshell/rice-settings"; rm -f "$P"; } ;;
-    off) mkdir -p "$HOME/.config/rice"; : >"$KEEP"; rm -f "$LAZY" ;;
-  esac
-  lazy && echo on || echo off
+  # a Settings that waits hidden right now is closed, so the memory is freed at once (an open window is left alone)
+  [ -e "$P" ] && [ -z "${2:-}" -o "${2:-}" = "state" -o "${2:-}" = "on" ] && { pkill -f "quickshell/rice-settings"; rm -f "$P"; }
+  echo on
   exit 0
 fi
 # rice-settings park: a Flatpak app was installed (or taken away): close the running Settings, so it is started
@@ -43,16 +35,8 @@ if [ "${1:-}" = park ]; then
   rm -f "$P"
   exit 0
 fi
-# rice-settings preload (at login): Settings starts hidden and waits, so even the first opening is instant.
-# Not in Light mode (it keeps memory free there), nor when you chose "lazy".
-if [ "${1:-}" = preload ]; then
-  alive && exit 0
-  [ -e "$C/flat" ] && exit 0
-  lazy && exit 0
-  rm -f "$P"
-  RICE_SETTINGS_HIDDEN=1 setsid -f qs -n -p "$HOME/.config/quickshell/rice-settings" >/dev/null 2>&1
-  exit 0
-fi
+# V7.50: "preload" (keeping Settings hidden from login) is gone with the switch; older configs still call it.
+if [ "${1:-}" = preload ]; then exit 0; fi
 # Flatpak apps: their .desktop files live in flatpak's exports (the same dirs rice-desktop adds for the launcher)
 fp_add() { case ":${XDG_DATA_DIRS}:" in *":$1:"*) ;; *) [ -d "$1" ] && XDG_DATA_DIRS="${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}$1" ;; esac; }
 [ -n "${XDG_DATA_DIRS:-}" ] || XDG_DATA_DIRS="/usr/local/share:/usr/share"

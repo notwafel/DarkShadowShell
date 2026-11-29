@@ -88,10 +88,8 @@ def main(a):
     total = sum(r["mem"] for r in out)
     tips = []
     home = os.path.expanduser("~")
-    if any(r["name"].startswith("Settings") for r in out) and not os.path.exists(home + "/.config/rice/settings-keep"):
+    if any(r["name"].startswith("Settings") for r in out):
         tips.append("Settings is open or closing; it quits by itself a minute after you close it.")
-    if os.path.exists(home + "/.config/rice/settings-keep"):
-        tips.append("Settings waits in the background (about 300 MB): Settings > Desktop > Performance > Keep Settings ready: off.")
     if not os.path.exists(home + "/.cache/rice/lite"):
         tips.append("A laptop or an older graphics card: Settings > Desktop > Performance > Light mode (no blur, no shadows).")
     try:
@@ -112,9 +110,6 @@ def main(a):
         fixes.append({"id": "live", "text": "A live wallpaper plays a video all the time.", "label": "Use a still picture",
                       "frees": mem_of("mpvpaper"),
                       "cmd": ["bash", "-c", "f=$(cat \"$HOME/.cache/hyprquickpaper-current\" 2>/dev/null) && [ -f \"$f\" ] && \"$HOME/.local/bin/rice-walls\" set \"$f\""]})
-    if os.path.exists(home + "/.config/rice/settings-keep"):
-        fixes.append({"id": "keep", "text": "Settings waits in memory to open at once.", "label": "Start it when I open it",
-                      "frees": mem_of("Settings"), "cmd": [bin_ + "rice-settings", "lazy", "on"]})
     if not os.path.exists(home + "/.cache/rice/lite"):
         fixes.append({"id": "lite", "text": "Light mode: no blur, no see-through, no shadows. Best on laptops and older graphics.",
                       "label": "Light mode on", "frees": 0, "cmd": [bin_ + "rice-effects", "lite", "on"]})

@@ -213,18 +213,21 @@ grep -q 'property color card: Look.flat ? pal.card : Qt.rgba(pal.primary.r, pal.
 # V7.44: Settings does not show before the saved size is read (it opened big, then shrank), and that first hidden
 # moment is not treated as a closed window (which armed the quit timer)
 s="$root/quickshell/rice-settings/shell.qml"; pr="$root/quickshell/rice-settings/Prefs.qml"
-grep -q 'property bool configRead: false' "$pr" && grep -q 'visible: !startHidden && Prefs.configRead' "$s" \
+grep -q 'property bool configRead: false' "$pr" && grep -q 'visible: Prefs.configRead' "$s" \
   && grep -q 'property bool everShown: false' "$s" && grep -q 'if (everShown) park()' "$s" \
   && ok "Settings shows at its saved size, and waiting for it does not park it" \
   || bad "Settings still opens big and shrinks, or parks itself while loading"
 
-# V7.44: keeping Settings ready is the default (SUPER + U opens at once); "lazy on" still frees the memory, and an
-# older install with neither file moves to the new default once
-grep -q 'LAZY="$HOME/.config/rice/settings-lazy"' "$root/bin/rice-settings" \
-  && grep -q 'if \[ ! -e "$KEEP" \] && \[ ! -e "$LAZY" \]' "$root/bin/rice-settings" \
-  && grep -q 'lazy() { \[ -e "$LAZY" \]; }' "$root/bin/rice-settings" \
-  && ok "Settings keeps itself ready at login (a lazy install gets the new default once)" \
-  || bad "Settings still starts cold on every SUPER + U"
+# V7.50: Settings is never kept ready in the background: the ~300 MB it waited with cost more than the second it
+# saved. The switch is gone, an older install's settings-keep is removed, and preload does nothing
+grep -q 'rm -f "$HOME/.config/rice/settings-keep"' "$root/bin/rice-settings" \
+  && grep -q 'if \[ "${1:-}" = preload \]; then exit 0; fi' "$root/bin/rice-settings" \
+  && grep -q 'echo on' "$root/bin/rice-settings" \
+  && ! grep -q 'settings-keep' "$root/quickshell/rice-settings/shell.qml" \
+  && ! grep -q 'Keep Settings ready' "$root/quickshell/rice-settings/DesktopPage.qml" \
+  && grep -q 'parkT.restart()' "$s" \
+  && ok "Settings quits after you close it (no 300 MB kept ready between sessions)" \
+  || bad "Settings still waits in memory in the background"
 
 # V7.45: a parked (hidden) Settings must not ask Hyprland to resize (the dispatch landed on the focused app, so every
 # app opened at Settings' size). Only a shown Settings asks, and the size script ignores a Settings Hyprland lists but

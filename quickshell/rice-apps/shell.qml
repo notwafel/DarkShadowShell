@@ -17,8 +17,10 @@ ShellRoot {
         implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : 1200)
         implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "player" ? 720 : 760)
         minimumSize: Qt.size(root.app === "player" ? 400 : 560, 420)
-        // Files carries its own transparency (Settings > Applications > Files); Photos and the Player stay solid
-        color: root.app === "files" && loader.item && loader.item.alpha < 1 ? Theme.alpha(Theme.surface, loader.item.alpha) : Theme.surface
+        // V7.32: Files draws its own glass card; the window itself is clear so the card is the only dark layer (it
+        // used to stack its colour under the card: darker than it should be, and the blur behind barely showed).
+        // Photos and the Player stay solid
+        color: root.app === "files" ? "transparent" : Theme.surface
         visible: true
         onVisibleChanged: if (!visible) Qt.quit()
         // the Player's "fill the window" also makes the window fullscreen (newer Quickshell has this)

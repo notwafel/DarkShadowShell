@@ -168,13 +168,16 @@ grep -q '"weatherOff": False' "$root/bin/desktop-set" && grep -q 'cmd == "weathe
   && ok "the weather on the desktop can auto-off like the widgets" \
   || bad "the weather on the desktop has no auto-off switch"
 
-# V7.32: xray is back on -- blurring each window behind read as tiles; xray is one smooth field
-grep -q 'xray      = true' "$root/config/hypr/hyprland.lua" \
-  && ok "blur is one smooth field again, not tiles (xray on)" \
-  || bad "blur still blurs each window behind (tiles)"
+# V7.33: blur is smoothed (bigger radius, more passes) so it reads like a CSS backdrop blur, not blocks
+grep -q 'size           = 12' "$root/config/hypr/hyprland.lua" \
+  && grep -q 'passes         = 4' "$root/config/hypr/hyprland.lua" \
+  && grep -q 'ignore_opacity = true' "$root/config/hypr/hyprland.lua" \
+  && ok "blur is a smooth backdrop blur (12 px, 4 passes, ignores opacity)" \
+  || bad "blur is still the weak blocky one (8 px, 3 passes)"
 
-# V7.32: Alt + Tab raises the picked window above the other floating windows
-grep -q 'hyprctl", "dispatch", "bringactivetotop' "$root/bin/rice-taskview" \
+# V7.33: Alt + Tab raises the picked window (Lua dispatcher first, since the legacy one is gone on the Lua build)
+grep -q 'hl.dsp.window.bring_to_top' "$root/bin/rice-taskview" \
+  && grep -q 'alterzorder' "$root/bin/rice-taskview" \
   && ok "Alt + Tab brings the picked window to the front" \
   || bad "Alt + Tab focuses a window but leaves it under the others"
 

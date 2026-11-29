@@ -31,21 +31,32 @@ python3 "$helper" migrate >/dev/null
 python3 - "$T/.config/rice/apps/files.json" <<'PYT' && ok "an older Files config gets hidden files on, its view and sort kept" || bad "the migration lost the old Files config"
 import json, sys
 j = json.load(open(sys.argv[1]))
-assert j["hidden"] is True and j["v"] == 2, j
+assert j["hidden"] is True and j["v"] == 3, j
 assert j["view"] == "list" and j["sort"] == "date", j
-assert j["alpha"] == 0.9 and j["panel"] == 1, j
+assert j["alpha"] == 0.72 and j["panel"] == 1, j
 PYT
 # and running it again changes nothing
 python3 "$helper" migrate | grep -q '"changed": false' \
   && ok "the migration is done once" \
   || bad "the migration runs again and again"
 
+# V7.33: a config from the old (v2) default has its nearly-solid 0.9 glass opened to 0.72 once
+mkdir -p "$T/.config/rice/apps"
+printf '{"view":"grid","hidden":true,"alpha":0.9,"panel":1,"v":2}' > "$T/.config/rice/apps/files.json"
+python3 "$helper" migrate >/dev/null
+python3 - "$T/.config/rice/apps/files.json" <<'PYT2' && ok "an old Files config gets its glass opened (0.9 -> 0.72) once" || bad "the old glass was left nearly solid"
+import json, sys
+j = json.load(open(sys.argv[1]))
+assert j["v"] == 3 and abs(j["alpha"] - 0.72) < 0.001, j
+assert j["view"] == "grid" and j["hidden"] is True, j
+PYT2
+
 # V7.28: the app has its own transparency and inside panels, and Settings has the page for them
-grep -q 'property real alpha: 0.9' "$app" && grep -q 'property real panel: 1' "$app" \
+grep -q 'property real alpha: 0.72' "$app" && grep -q 'property real panel: 1' "$app" \
   && grep -q 'Theme.alpha(Theme.surfaceLow, files.alpha)' "$app" \
   && grep -q 'color: root.app === "files" ? "transparent"' "$root/quickshell/rice-apps/shell.qml" \
   && grep -q 'files.pc(Theme.surfaceC)' "$app" \
-  && grep -q '"alpha", 0.9' "$page" && grep -q '"panel", 1' "$page" \
+  && grep -q '"alpha", 0.72' "$page" && grep -q '"panel", 1' "$page" \
   && grep -q 'idx: 47' "$shell" && grep -q 'pages: \[47\]' "$shell" \
   && ok "Files takes its own glass and inside panels, set in Settings > Applications" \
   || bad "Files has no glass of its own, or Settings has no page for it"
@@ -93,7 +104,7 @@ grep -q 'anchors.fill: parent; anchors.margins: 3' "$seg" && grep -q 'radius: Th
 
 # V7.31: the menus are the same glass as the app
 ov="$root/quickshell/rice-apps/Overlay.qml"
-grep -q 'property real glass: 1' "$ov" && grep -q 'Theme.alpha(Theme.surfaceC, ov.glass)' "$ov" \
+grep -q 'property real glass: 1' "$ov" && grep -q 'Theme.alpha(Theme.surfaceHigh, ov.glass)' "$ov" \
   && grep -q 'Overlay { glass: root.app === "files"' "$root/quickshell/rice-apps/shell.qml" \
   && ok "the Files menus (right click, the three dots) are see-through like the window" \
   || bad "the Files menus are still solid blocks"

@@ -243,7 +243,7 @@ def check(offline=False):
     ahead = getattr(latest, "ahead", 0)
     out = {"installed": have, "latest": new or have, "update": newer or ahead > 0,
            "changes": ahead, "commit": getattr(latest, "sha", ""),
-           "news": news(getattr(latest, "log", ""), new or have)[:4],
+           "news": news(getattr(latest, "log", ""), new or have)[:12],
            "checked": int(time.time()),
            # a failed fetch used to be dropped whenever any version was known, so the page showed the last
            # version it had seen (the stale branch) as a fresh answer: "Check for updates" looked dead
@@ -520,17 +520,17 @@ def update_all(args):
 
 
 def mdline(s):
-    """a CHANGELOG line for the notice: its **bold**, `code` and *italic* become markup the notification shows"""
-    s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-    s = re.sub(r"`(.+?)`", r"<tt>\1</tt>", s)
-    s = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<i>\1</i>", s)
-    return s
+    """a CHANGELOG line for the notification: plain text. The popup (the island, the notification centre) does not
+    render markup the same way everywhere, and literal <b> tags read worse than no bold, so the ** / ` / * markers
+    are dropped here (the rich version is drawn in the island and Update Center, where the QML turns it into markup)"""
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
+    s = re.sub(r"`(.+?)`", r"\1", s)
+    return re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"\1", s)
 
 
 def body(st):
     v = st["latest"]
-    head = "<b>Update V%s</b>" % v
+    head = "Update V%s" % v
     if st.get("installed") and st["installed"] != v:
         head += "  ·  you have V%s" % st["installed"]
     elif st.get("changes"):
@@ -720,7 +720,7 @@ def whatsnew(ver=None):
             title = title[:1].upper() + title[1:]
             continue
         if found and line.startswith("- "):
-            items.append(md_line(line[2:].strip()))
+            items.append(line[2:].strip())
     try:
         seen = open(SEEN).read().strip()
     except OSError:

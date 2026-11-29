@@ -35,6 +35,13 @@ Item {
     // about 40 steps make an update; the bar never says it is done before it is
     readonly property real progress: finished ? 1 : Math.min(0.95, doneCount / 42)
 
+    // V7.36: the changelog is markdown; render bold and code instead of the raw ** / ` markers
+    function md(x) {
+        let t = String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+        t = t.replace(/`([^`]+)`/g, "<font face='monospace'>$1</font>")
+        return t.replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>")
+    }
     function fmtTime(s) {
         s = Math.max(0, s)
         const m = Math.floor(s / 60)
@@ -424,7 +431,7 @@ Item {
                     color: M3.surfaceC
                     Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: M3.sq ? 0 : (4); color: M3.primary }
                     T { id: nw; x: 34; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48; wrapMode: Text.WordWrap
-                        font.pixelSize: 13; text: modelData.replace(/\*\*/g, "") }
+                        textFormat: Text.StyledText; font.pixelSize: 13; text: page.md(modelData) }
                 }
             }
             Btn { text: I18n.t("All changes on GitHub"); sym: "open_in_new"; icon: ""; variant: "text"

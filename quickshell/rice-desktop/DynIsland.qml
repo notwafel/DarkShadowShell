@@ -221,6 +221,14 @@ Item {
         stdout: StdioCollector { onStreamFinished: if (text.trim() !== "") isl.osName = text.trim() }
     }
     property var up: ({ installed: "", latest: "", update: false, news: [], checked: 0 })
+    // V7.36: the changelog line under "Update Vx is ready" is markdown; show it as rich text (bold, code) instead
+    // of the raw ** and ` markers
+    function md(x) {
+        let t = String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+        t = t.replace(/`([^`]+)`/g, "<font face='monospace'>$1</font>")
+        return t.replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>")
+    }
     property var pk: ({})            // rice-care updates: the same package state Update Center shows
     property bool checking: false
     readonly property int pkgTotal: (isl.pk && isl.pk.updateable) || 0
@@ -951,7 +959,8 @@ Item {
                             color: isl.up.update || isl.pkgTotal > 0 ? (fInfo.pp ? fInfo.pp.inkContainer : "white") : (fInfo.pp ? fInfo.pp.fg : "white")
                             font.family: Fonts.main; font.pixelSize: 15; font.weight: Font.DemiBold }
                         Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap
-                            text: isl.up.update && isl.up.news && isl.up.news.length > 0 ? isl.up.news[0] : (isl.checking ? Tr.t("Asking GitHub ...") : Tr.t("Checked ") + isl.ago(isl.up.checked))
+                            textFormat: Text.StyledText
+                            text: isl.up.update && isl.up.news && isl.up.news.length > 0 ? isl.md(isl.up.news[0]) : (isl.checking ? Tr.t("Asking GitHub ...") : Tr.t("Checked ") + isl.ago(isl.up.checked))
                             color: fInfo.pp ? fInfo.pp.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
                         Text { visible: isl.pkgTotal > 0 || isl.pkgLine() !== ""; width: parent.width; elide: Text.ElideRight
                             text: isl.pkgLine()

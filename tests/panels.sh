@@ -75,6 +75,14 @@ grep -q '"files": True, "web": True' "$root/bin/rice-rofi" \
   && ok "the launcher can leave files and the web out of its results (Settings > Launcher > Search results)" \
   || bad "the launcher always searches files and the web"
 
+# V7.30: a right click opens the desktop menu on every monitor, and "Widgets here" moves the widgets to that monitor
+grep -q 'model: Quickshell.screens' "$root/quickshell/rice-desktop/DeskMenu.qml" \
+  && grep -q 'dm.show(m.x, m.y, modelData)' "$root/quickshell/rice-desktop/DeskMenu.qml" \
+  && grep -q 'n: "Widgets here"' "$root/quickshell/rice-desktop/DeskMenu.qml" \
+  && grep -Fq 'widgets \"" + dm.here' "$root/quickshell/rice-desktop/DeskMenu.qml" \
+  && ok "the desktop menu opens on every monitor, and the widgets can be moved to that monitor from it" \
+  || bad "the desktop menu (or the widget editor) only works on the main screen"
+
 # V7.30: the widgets hide when a window takes (nearly) the whole screen -- 90% on the Infinite Desktop, where every
 # window floats -- and they go quickly
 grep -q 'cover_frac(c, rect) < 0.90' "$root/bin/rice-busy" \

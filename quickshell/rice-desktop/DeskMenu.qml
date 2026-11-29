@@ -14,6 +14,10 @@ Scope {
     property bool open: false
     property real px: 0                       // where it was opened (in the screen)
     property real py: 0
+    // V7.30: the screen the menu opened on. It used to be the shell's screen only, so a right click on any other
+    // monitor did nothing; the whole desktop of every monitor opens it now
+    property var scr: Mon.screen
+    property string here: ""                  // that screen's connector name ("Widgets here")
     // Material 3 motion, like the control center: t runs evenly in time and every part eases on its own.
     // In: the card unfolds out of the pointer on emphasized-decelerate (a long, soft landing) with a slight
     // spring in size, its corners settle, then the rows come in one after another from below.
@@ -46,9 +50,11 @@ Scope {
 
     NPal { id: pal; theme: "shell"; alpha: 0.8 }
 
-    function show(x, y) {
+    function show(x, y, s) {
         if (editing) return
         px = x; py = y
+        scr = s || Mon.screen
+        here = scr ? String(scr.name) : ""
         if (shown && open) return
         shown = true
         goT.restart()
@@ -103,26 +109,31 @@ Scope {
         onFired: function(l) {
             if (dm.shown) { dm.close(); return }
             const s = Mon.screen
-            dm.show(s ? s.width / 2 - 170 : 600, s ? s.height / 2 - 260 : 300)
+            dm.show(s ? s.width / 2 - 170 : 600, s ? s.height / 2 - 260 : 300, s)
         }
     }
 
-    // ---------- the right-click catcher: the whole desktop, under every window, over the wallpaper ----------
-    PanelWindow {
-        screen: Mon.screen
-        color: "transparent"
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        // Bottom: under the windows and under the desktop widgets (made after it), over the wallpaper
-        WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.namespace: "rice-desktop-click"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton | Qt.LeftButton
-            onPressed: function(m) {
-                if (m.button === Qt.RightButton) dm.show(m.x, m.y)
-                else if (dm.shown) dm.close()
+    // ---------- the right-click catcher: the whole desktop, on every screen, under every window, over the wallpaper ----------
+    // (a panel per monitor: a right click anywhere on any screen opens the menu there)
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            color: "transparent"
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            // Bottom: under the windows and under the desktop widgets (made after it), over the wallpaper
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "rice-desktop-click"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton | Qt.LeftButton
+                onPressed: function(m) {
+                    if (m.button === Qt.RightButton) dm.show(m.x, m.y, modelData)
+                    else if (dm.shown) dm.close()
+                }
             }
         }
     }
@@ -236,7 +247,7 @@ Scope {
     // ---------- the menu ----------
     PanelWindow {
         id: win
-        screen: Mon.screen
+        screen: dm.scr
         visible: dm.shown
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
@@ -393,16 +404,25 @@ Scope {
                     spacing: 2
                     readonly property real cw: (width - 3 * spacing) / 4
                     Repeater {
-                        model: [
-                            { a: "darkshadow-files", k: ["files"], n: "Files", c: "\"$HOME/.local/bin/rice-app\" files" },
-                            { a: "utilities-terminal", k: ["terminal"], n: "Terminal", c: "\"$HOME/.local/bin/rice-term\"" },
-                            { a: "web-browser", k: [], n: "Browser", c: "b=\"$(xdg-settings get default-web-browser 2>/dev/null)\"; [ -n \"$b\" ] && gtk-launch \"${b%.desktop}\" || xdg-open https://duckduckgo.com" },
-                            { a: "darkshadow-music", k: ["music"], n: "Music", c: "\"$HOME/.local/bin/rice-app\" music" },
-                            { a: "darkshadow-photos", k: ["photos"], n: "Photos", c: "\"$HOME/.local/bin/rice-app\" photos" },
-                            { a: "", i: "screenshot_region", g: 0xF0E51, n: "Screenshot", c: "sleep 0.3; \"$HOME/.local/bin/screenshot\"" },
-                            { a: "", i: "widgets", g: 0xF072C, n: "Widgets", c: "\"$HOME/.local/bin/desktop-set\" edit on" },
-                            { a: "", i: "settings", g: 0xF0493, n: "Settings", c: "\"$HOME/.local/bin/rice-settings\" 0" }
-                        ]
+                        // V7.30: on a monitor the widgets are not on, "Widgets here" moves them to this screen and
+                        // opens the editor there, so widgets are arranged on any monitor, not only in Settings
+                        model: {
+                            const l = [
+                                { a: "darkshadow-files", k: ["files"], n: "Files", c: "\"$HOME/.local/bin/rice-app\" files" },
+                                { a: "utilities-terminal", k: ["terminal"], n: "Terminal", c: "\"$HOME/.local/bin/rice-term\"" },
+                                { a: "web-browser", k: [], n: "Browser", c: "b=\"$(xdg-settings get default-web-browser 2>/dev/null)\"; [ -n \"$b\" ] && gtk-launch \"${b%.desktop}\" || xdg-open https://duckduckgo.com" },
+                                { a: "darkshadow-music", k: ["music"], n: "Music", c: "\"$HOME/.local/bin/rice-app\" music" },
+                                { a: "darkshadow-photos", k: ["photos"], n: "Photos", c: "\"$HOME/.local/bin/rice-app\" photos" },
+                                { a: "", i: "screenshot_region", g: 0xF0E51, n: "Screenshot", c: "sleep 0.3; \"$HOME/.local/bin/screenshot\"" },
+                                { a: "", i: "widgets", g: 0xF072C, n: "Edit widgets", c: "\"$HOME/.local/bin/desktop-set\" edit on" },
+                                { a: "", i: "settings", g: 0xF0493, n: "Settings", c: "\"$HOME/.local/bin/rice-settings\" 0" }
+                            ]
+                            const ws = Mon.widgetScreen
+                            if (dm.here !== "" && ws && dm.here !== String(ws.name))
+                                l.push({ a: "", i: "widgets", g: 0xF072C, n: "Widgets here",
+                                          c: "\"$HOME/.local/bin/rice-screens\" widgets \"" + dm.here + "\" && sleep 0.6 && \"$HOME/.local/bin/desktop-set\" edit on" })
+                            return l
+                        }
                         delegate: Shortcut {
                             required property var modelData
                             required property int index

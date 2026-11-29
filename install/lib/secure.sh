@@ -82,8 +82,23 @@ update_guard() {
     warn "new installer started because RICE_TRUST_UPDATE=1"
     return 0
   fi
-  warn "This update changes install.sh or the scripts it runs, with your files and maybe sudo:"
-  git -C "$ROOT" diff --stat "$old" "$new" -- install.sh install/lib install/patches bin 2>/dev/null | sed 's/^/      /'
+  # V7.34: say which kind of code changed. install.sh and the files it runs may touch your files and ask for sudo;
+  # the bin scripts are run by it but only as you, so a bin-only update says "no sudo" instead of warning about the
+  # password. The question stays for both (a changed script still runs without you seeing it otherwise).
+  local inst scr
+  inst="$(git -C "$ROOT" diff --stat "$old" "$new" -- install.sh install/lib install/patches 2>/dev/null)"
+  scr="$(git -C "$ROOT" diff --stat "$old" "$new" -- bin 2>/dev/null)"
+  if [ -n "$inst" ]; then
+    warn "This update changes install.sh or the files it runs, with your files and maybe sudo:"
+    printf '%s\n' "$inst" | sed 's/^/      /'
+    if [ -n "$scr" ]; then
+      info "It also changes shell scripts the installer runs (no sudo):"
+      printf '%s\n' "$scr" | sed 's/^/      /'
+    fi
+  else
+    warn "This update changes shell scripts the installer runs (no sudo needed):"
+    printf '%s\n' "$scr" | sed 's/^/      /'
+  fi
   if [ ! -t 0 ] || [ -n "${RICE_GUI:-}" ]; then
     # from Settings > Update Center: a terminal opens with rice-update, which shows this and asks (nothing moves here)
     local mark="$HOME/.cache/rice/update-terminal" now last=0

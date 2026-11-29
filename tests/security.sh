@@ -108,6 +108,9 @@ git -C "$ROOT" -c user.name=t -c user.email=t@t commit -qm scripts
 scripts="$(git -C "$ROOT" rev-parse HEAD)"
 WAYLAND_DISPLAY= RICE_GUI=1 update_guard "$new" "$scripts" </dev/null && bad "started a changed bin script from Settings"
 ok "refuses a changed bin script without a terminal"
+out="$(update_guard "$new" "$scripts" </dev/null 2>&1 || true)"
+case "$out" in *"no sudo needed"*) ok "a bin-only change says no sudo is needed" ;; *) bad "no bin-only summary" ;; esac
+case "$out" in *"maybe sudo"*) bad "a bin-only change still warns about sudo" ;; *) ok "a bin-only change does not warn about sudo" ;; esac
 
 # ---- the question comes before the pull: a refused update leaves the files as they were
 git clone -q "$ROOT" "$tmp/clone"

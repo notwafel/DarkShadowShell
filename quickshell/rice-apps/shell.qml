@@ -52,6 +52,7 @@ ShellRoot {
             }
             Overlay { glass: root.app === "files" && loader.item ? loader.item.alpha : 1
                 blurMenu: root.app === "files" && loader.item ? loader.item.menuBlur !== false : false
+                blurAmount: root.app === "files" && loader.item ? loader.item.menuBlurAmount : 0.85
                 shot: root.app === "files" ? loader.item : null }
         }
     }

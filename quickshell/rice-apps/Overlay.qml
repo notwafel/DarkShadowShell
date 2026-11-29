@@ -17,6 +17,7 @@ Item {
     // tiles had nothing blurred under it (the tiles themselves). `shot` is the app's own scene: a menu or a dialog
     // takes one still of it and blurs that, so it reads frosted like the bar's cards do
     property bool blurMenu: false
+    property real blurAmount: 0.85      // 0..1: how hard the still behind a menu is blurred
     property Item shot: null
     Component.onCompleted: Ui.host = ov
     function keep() { back = Window.activeFocusItem }
@@ -82,12 +83,12 @@ Item {
             anchors.fill: parent
             from: ov.shot
             area: Qt.rect(menu.x, menu.y, menu.width, menu.height)
-            tint: 0.46
+            amount: ov.blurAmount
+            tint: 0.6 - 0.2 * ov.blurAmount
             rad: Theme.sq ? 0 : (Theme.rL)
             z: -1
             visible: ov.blurMenu && ov.shot !== null && menu.visible
         }
-        Rectangle { anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 4; anchors.bottomMargin: -6; radius: Theme.sq ? 0 : (parent.radius + 2); color: Qt.rgba(0, 0, 0, 0.28); z: -2 }
         Keys.onEscapePressed: ov.closeMenu()
         Keys.onDownPressed: step(1)
         Keys.onUpPressed: step(-1)
@@ -198,7 +199,8 @@ Item {
             anchors.fill: parent
             from: ov.shot
             area: Qt.rect(dlg.x, dlg.y, dlg.width, dlg.height)
-            tint: 0.6
+            amount: ov.blurAmount
+            tint: 0.68 - 0.18 * ov.blurAmount
             rad: Theme.sq ? 0 : (Theme.rXL)
             z: -1
             visible: ov.blurMenu && ov.shot !== null && dlg.visible
@@ -338,6 +340,7 @@ Item {
         id: fr
         property Item from: null
         property rect area: Qt.rect(0, 0, 1, 1)
+        property real amount: 0.85
         property real tint: 0.5
         property real rad: 0
         function refresh() { ss.scheduleUpdate() }
@@ -345,7 +348,7 @@ Item {
             id: ss
             sourceItem: fr.from
             sourceRect: fr.area
-            live: false
+            live: true
             visible: false
         }
         Item {
@@ -359,8 +362,8 @@ Item {
             anchors.fill: parent
             source: ss
             blurEnabled: true
-            blur: 0.8
-            blurMax: 48
+            blur: fr.amount
+            blurMax: 64
             maskEnabled: true
             maskSource: msk
             maskThresholdMin: 0.5

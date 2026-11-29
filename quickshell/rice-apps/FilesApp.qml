@@ -42,11 +42,17 @@ Item {
     // around it, so Hyprland's blur shows behind it
     property real alpha: 0.72
     property real panel: 1
+    // V7.43: how light the window's own glass and the darker blocks in it are (Settings > Applications > Files):
+    // 1 keeps the theme's color, above it turns toward white, below it toward black
+    property real bright: 1
+    property real panelBright: 1
     // V7.36: frost what is behind the right-click menu and the dialogs (the app's own scene, blurred); off leaves
     // them as flat tinted glass. Settings > Applications > Files
     property bool menuBlur: true
     property real menuBlurAmount: 0.85
-    function pc(c) { return panel < 1 ? Theme.alpha(c, panel) : c }
+    function shade(c, k) { return k === 1 ? c : (k > 1 ? Theme.mix(c, "#ffffff", Math.min(1, k - 1)) : Theme.mix(c, "#000000", Math.min(1, 1 - k))) }
+    function glass(c) { const s = shade(c, bright); return alpha < 1 ? Theme.alpha(s, alpha) : s }
+    function pc(c) { const s = shade(c, panelBright); return panel < 1 ? Theme.alpha(s, panel) : s }
     readonly property bool rail: width < 880
     readonly property var model: mode === "folder" && query === "" ? fm : lm
     readonly property int count: model === fm ? fm.count : lm.count
@@ -62,6 +68,8 @@ Item {
             hidden = j.hidden !== false
             alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.72
             panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
+            bright = j.bright !== undefined ? Math.max(0, Math.min(2, Number(j.bright))) : 1
+            panelBright = j.panelBright !== undefined ? Math.max(0, Math.min(2, Number(j.panelBright))) : 1
             menuBlur = j.menuBlur !== false
             menuBlurAmount = j.menuBlurAmount !== undefined ? Math.max(0, Math.min(1, Number(j.menuBlurAmount))) : 0.85
             if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
@@ -80,7 +88,7 @@ Item {
         view_.forceActiveFocus()
     }
     function savePrefs() { if (prefsLoaded) saveT.restart() }
-    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred, alpha: files.alpha, panel: files.panel, menuBlur: files.menuBlur, menuBlurAmount: files.menuBlurAmount }) }
+    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred, alpha: files.alpha, panel: files.panel, bright: files.bright, panelBright: files.panelBright, menuBlur: files.menuBlur, menuBlurAmount: files.menuBlurAmount }) }
     onViewChanged: savePrefs()
     onSortByChanged: { savePrefs(); if (model === lm) fill(listNow()) }
     onRevChanged: { savePrefs(); if (model === lm) fill(listNow()) }
@@ -554,7 +562,7 @@ Item {
         anchors.top: parent.top; anchors.topMargin: 8
         anchors.bottom: parent.bottom; anchors.bottomMargin: 8
         radius: Theme.sq ? 0 : (Theme.rXL)
-        color: files.alpha < 1 ? Theme.alpha(Theme.surfaceLow, files.alpha) : Theme.surfaceLow
+        color: files.glass(Theme.surfaceLow)
         clip: true
 
         FilesBar { id: bar; fa: files; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top }

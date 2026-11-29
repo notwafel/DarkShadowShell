@@ -13,7 +13,7 @@ Item {
         anchors.fill: parent
         anchors.margins: 8
         radius: Theme.sq ? 0 : (Theme.rXL)
-        color: side.fa && side.fa.alpha < 1 ? Theme.alpha(Theme.surfaceLow, side.fa.alpha) : Theme.surfaceLow
+        color: side.fa ? side.fa.glass(Theme.surfaceLow) : Theme.surfaceLow
     }
 
     Flickable {

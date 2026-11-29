@@ -53,7 +53,7 @@ PYT2
 
 # V7.28: the app has its own transparency and inside panels, and Settings has the page for them
 grep -q 'property real alpha: 0.72' "$app" && grep -q 'property real panel: 1' "$app" \
-  && grep -q 'Theme.alpha(Theme.surfaceLow, files.alpha)' "$app" \
+  && grep -q 'color: files.glass(Theme.surfaceLow)' "$app" \
   && grep -q 'color: root.app === "files" ? "transparent"' "$root/quickshell/rice-apps/shell.qml" \
   && grep -q 'files.pc(Theme.surfaceC)' "$app" \
   && grep -q '"alpha", 0.72' "$page" && grep -q '"panel", 1' "$page" \

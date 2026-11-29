@@ -311,11 +311,11 @@ function RI.zoom(dir)
     RI.zoom_to(dir > 0 and RI.z * f or RI.z / f)
 end
 
--- while the canvas is dragged with the mouse, Hyprland's own windowMove animation would chase each 16 ms target and
--- lag behind it (the windows moved in visible steps). It is turned off for the drag and put back afterwards
+-- V7.44: the drag keeps Hyprland's windowMove animation on, only very short: each 4 ms target is interpolated over
+-- 10 ms, so the windows glide instead of stepping from whole pixel to whole pixel. It is put back when the drag ends.
 local liveMove = false
 local function live_anim(on)
-    pcall(hl.animation, { leaf = "windowsMove", enabled = not on, speed = 3, bezier = "quick" })
+    pcall(hl.animation, { leaf = "windowsMove", enabled = true, speed = on and 1 or 3, bezier = "quick" })
 end
 
 -- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end (RI.save)

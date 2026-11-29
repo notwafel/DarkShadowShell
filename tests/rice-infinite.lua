@@ -204,8 +204,8 @@ if POLL then
     check(timer.ms == 4, "while the keys are held the pointer is followed every 4 ms")
     move(540)
     check(math.abs(RiceInfinite.ox - ox - 40) < 0.001, "the pointer moves the canvas with it")
-    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == false,
-        "the window move animation is off while the canvas is dragged")
+    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true
+        and anims[#anims].speed == 1, "the window move animation is short but on while the canvas is dragged")
     local live = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/rice-infinite.live")
     local t = live and live:read("a") or ""
     if live then live:close() end
@@ -239,8 +239,8 @@ if POLL then
 
     -- letting go writes the place down and tells the shell
     let_go()
-    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true,
-        "the window move animation is back after the drag")
+    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true
+        and anims[#anims].speed == 3, "the window move animation is back after the drag")
     local st = io.open(os.getenv("HOME") .. "/.config/rice/infinite.state")
     local stt = st and st:read("a") or ""
     if st then st:close() end

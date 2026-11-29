@@ -20,19 +20,10 @@ Item {
     readonly property bool ready: cap.hasContent
 
     // a still, not a feed: every time the menu opens it takes a fresh frame of the screen (a stale one would show
-    // the windows as they were at the first right click). V7.44: the old frame is dropped first, so hasContent going
-    // false hides this still and the in-app frost stands in until the new frame of this opening is ready
-    function refresh() { if (sf.screen) grabT.restart() }
-    Timer {
-        id: grabT
-        interval: 1
-        onTriggered: {
-            if (!sf.screen) return
-            cap.captureSource = null
-            cap.captureSource = sf.screen
-        }
-    }
-    onScreenChanged: if (screen) refresh()
+    // the windows as they were at the first right click). `live` is false, so only captureFrame() takes one: setting
+    // captureSource again is not a capture (V7.44 lost the frame that way and the menu fell back to the app's own still)
+    function refresh() { if (sf.screen) cap.captureFrame() }
+    onScreenChanged: if (screen) Qt.callLater(refresh)
 
     ScreencopyView {
         id: cap

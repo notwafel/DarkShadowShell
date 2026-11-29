@@ -245,6 +245,7 @@ grep -q 'watchChanges: true' "$app" && grep -q 'onFileChanged: reload()' "$app" 
 # blur behind its corners for the whole animation. The old screen frame is dropped when a menu opens (never stale)
 grep -q 'V7.44: the frost is a crop of the screen' "$ov" \
   && ! grep -qE 'scale: open \? 1 : 0\.9$' "$ov" \
-  && grep -q 'cap.captureSource = null' "$sc" \
+  && grep -q 'cap.captureFrame()' "$sc" \
+  && ! grep -q 'cap.captureSource = null' "$sc" \
   && ok "the menu fades, and its screen still is this opening's, not the last one" \
   || bad "the menu still scales over a frozen crop, or shows the previous menu's backdrop"

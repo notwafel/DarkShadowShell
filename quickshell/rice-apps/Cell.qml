@@ -23,7 +23,10 @@ Item {
     readonly property bool cut: fa.cutSet[filePath] === true
     readonly property string kind: Theme.kind(fileName, fileIsDir)
     readonly property bool dropOn: da.containsDrag && !(selected && da.drag.source)
-    readonly property real tileW: width - 28
+    // V7.45: the picture keeps the size you chose in Settings > Applications > Files (zoom). The cell still divides the
+    // width into whole columns, but the tile no longer follows that width: a pixel of window resize used to resize
+    // every icon with it
+    readonly property real tileW: Math.max(40, fa.zoom - 28)
     function want() { if (kind === "video" || kind === "pdf") fv.needThumb(filePath) }
     // V4.93: it pops in when a folder opens (one after another, from the top left of what you see)
     property real pop: 1
@@ -46,7 +49,7 @@ Item {
         anchors.fill: parent
         anchors.margins: 4
         radius: Theme.sq ? 0 : (Theme.rL)
-        color: c.selected ? Theme.secondaryContainer : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
+        color: c.selected ? Theme.alpha(Theme.secondaryContainer, 0.4) : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
         border.width: c.dropOn ? 2 : 0
         border.color: Theme.primary
         Behavior on color { ColorAnimation { duration: 120 } }

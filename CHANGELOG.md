@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.50: the shell stops paying for memory it does not need, and the blur is fixed for everyone
+- **Settings is never kept ready in the background any more.** The "Keep Settings ready" switch (on by default since V7.43) held a hidden Quickshell in memory - about 300 MB - for a one-second faster open. It is gone from Settings > Desktop > Performance, an older install's `settings-keep` is removed once, `preload` does nothing, and a parked Settings quits a minute after you close it. This is the same for everyone, because 300 MB for one second is a bad trade.
+- **The blur is the smooth one now, for everyone, once.** The old look was a big single pass: blocky edges and more work per frame than a tiny radius with several passes, which blends the backdrop into one soft field for less. `hypr-set blur-migrate` writes the tuned values (size 1, passes 4, no noise, popups and `new_optimizations` on) into `hypr.json` once; a value you pick afterwards in Settings > Hyprland > Blur stays yours.
+- **One weather fetch for the whole desktop**: Forecast, Weather, Sky and the Pills widget read `BarSvc.wx` instead of each starting its own `rice-weather` and keeping its own half-hour timer.
+- **One clock for the date widgets** (`Clock.qml`): Calendar, user card, date, progress, date pill, the dock's clock, the side bar and the sky read a single minute-aligned tick instead of a timer each - the date pill was waking every second to change nothing 59 times out of 60.
+- **One tick for the canvas waves and gauges** (`Tick.qml`): WavyLine, WavyArc and the gauge's liquid and ring share one 50 ms tick that runs only while something is actually animating.
+
 ## V7.49: a live wallpaper stops holding 200 MB of packets, and the whole shell's audit
 - **mpvpaper's demuxer buffer is capped** (`demuxer-max-bytes=64MiB`, `demuxer-max-back-bytes=16MiB`, no donation). mpv's defaults are 150 MiB forward + 50 MiB back, and a wallpaper never seeks: that was most of a live wallpaper's memory. Decode, FPS, resolution and quality are untouched, and `hwdec=auto-safe` is still there.
 - **`docs/PERF-AUDIT.md`**: process map before/after, every duplicated system query with file:line, the QML timer/animation inventory, and the verified mpvpaper/mpv architecture (one mpv handle per process, `ALL` already decodes once for every output, so two instances would only decode twice).

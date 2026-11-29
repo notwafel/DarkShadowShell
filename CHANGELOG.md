@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.42: the Files menus behave, and their frost is the real screen
+- **The menu frosts the composited screen under the window.** Hyprland knows where the window sits on its monitor, so the menu takes one still of the screen at that spot: the desktop and any app behind Files are in it, blurred for real, with no popup involved. Elsewhere the app's own still stays as the fallback.
+- **Menu blur strength is a real blur now** (0: sharp through a light tint, 1: heavy frost), not a tint on a blur the compositor chose.
+- **Every menu goes away on any click in the window, and when another app takes focus** (clicking the desktop or another window included). It reopens exactly where you clicked.
+- **The three-dots menu closes like every other menu**; so does the one opened next to a file (it no longer reappears in the top-left corner).
+- **The drag box is drawn above the icons**, not behind them.
+- **The details pane lies over the files** (with its own backing), so opening it with the info button or Alt+Enter no longer reflows the grid and makes the folders hop; the New button follows the pane.
+- V7.41's popups are gone: a popup places itself once, when it is shown, and reopening it came back at the old spot or at 0,0. The menu is a plain overlay again, with the screen as its backdrop.
+
 ## V7.41: the Files menu is a popup, so the blur is real this time
 - **The menu is now a real popup (xdg-popup) hung on the Files window.** A window can never blur what is behind an element inside it, and a layer surface only gets blur where a compositor rule says so, which is what kept failing: another app behind the Files window stayed perfectly sharp through the menu.
 - **Popups are blurred by the compositor itself.** Hyprland blurs the actual backdrop behind a popup (no rule to rely on), rounded to the popup, so the app or the desktop behind the menu is blurred too. Turning it on is now in the shell's own config, so an update cannot lose it: `decoration:blur:popups`.

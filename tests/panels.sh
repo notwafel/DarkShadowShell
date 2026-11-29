@@ -168,12 +168,21 @@ grep -q '"weatherOff": False' "$root/bin/desktop-set" && grep -q 'cmd == "weathe
   && ok "the weather on the desktop can auto-off like the widgets" \
   || bad "the weather on the desktop has no auto-off switch"
 
-# V7.33: blur is smoothed (bigger radius, more passes) so it reads like a CSS backdrop blur, not blocks
-grep -q 'size           = 12' "$root/config/hypr/hyprland.lua" \
+# V7.36: the smooth, CSS-like glass is a TINY radius (1 px) with 4 passes, not a big single blur (that tiles)
+grep -q 'size           = 1' "$root/config/hypr/hyprland.lua" \
   && grep -q 'passes         = 4' "$root/config/hypr/hyprland.lua" \
   && grep -q 'ignore_opacity = true' "$root/config/hypr/hyprland.lua" \
-  && ok "blur is a smooth backdrop blur (12 px, 4 passes, ignores opacity)" \
-  || bad "blur is still the weak blocky one (8 px, 3 passes)"
+  && grep -q 'xray           = false' "$root/config/hypr/hyprland.lua" \
+  && ok "blur is the smooth small-radius glass (1 px, 4 passes, xray off)" \
+  || bad "blur is still the big blocky one"
+
+# V7.36: the update description (Dynamic Island + Update Center + What's new) renders the changelog markdown
+grep -q 'textFormat: Text.StyledText' "$root/quickshell/rice-desktop/DynIsland.qml" \
+  && grep -q 'isl.md(isl.up.news\[0\])' "$root/quickshell/rice-desktop/DynIsland.qml" \
+  && grep -q 'text: page.md(modelData)' "$root/quickshell/rice-settings/UpdatePage.qml" \
+  && grep -q 'text: wn.md(modelData)' "$root/quickshell/rice-settings/WhatsNew.qml" \
+  && ok "the update description shows the changelog as markdown (bold, code)" \
+  || bad "the update description still shows raw ** and backticks"
 
 # V7.33: Alt + Tab raises the picked window (Lua dispatcher first, since the legacy one is gone on the Lua build)
 grep -q 'hl.dsp.window.bring_to_top' "$root/bin/rice-taskview" \

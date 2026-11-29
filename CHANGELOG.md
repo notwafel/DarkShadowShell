@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.36: the right glass look, and a changelog you can actually read
+- **Blur that looks like CSS glass, by default.** A big blur radius with few passes reads as blocky tiles over several windows. The smooth look is a tiny radius with more passes, so the default is now **size 1, 4 passes, X-ray off** (blurs the windows behind a see-through one too). Settings > Hyprland > Blur still tunes it.
+- **The update description shows the changelog as markdown.** "Update Vx is ready" under the Dynamic Island, and the What's new list in Update Center, used to show the raw `**bold**` and `` `code` `` markers. They are rendered as bold and monospace now, and Update Center lists up to 12 lines instead of 4.
+- **A plain notification.** The desktop notification's text was carrying HTML tags; it is plain text now, so it reads cleanly.
+
 ## V7.35: the update shows every changed file, by folder
 - **See exactly what an update changes.** The confirmation before an update used to print only the files that need sudo (`install.sh`, `install/`, `bin/`), so a normal update looked like "2 files changed" when the config and shell files changed too. It now lists them by folder (`bin/`, `bin/<sub>/`, `config/hypr/`, `quickshell/rice-apps/` ...), and says "no sudo needed" unless `install.sh` or `install/` actually change. Your settings and dotfiles are kept.
 

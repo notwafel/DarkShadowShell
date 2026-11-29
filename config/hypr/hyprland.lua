@@ -154,10 +154,10 @@ hl.config({
             enabled   = true,
             size      = 8,
             passes    = 3,
-            -- V7.31: blur what is behind a see-through window (other windows too). xray blurred only the wallpaper,
-            -- so an app behind a transparent one stayed sharp and the glass looked fake. Turn xray on in
-            -- Settings > Hyprland > Blur on a slow GPU
-            xray      = false,
+            -- V7.32: xray back on. With it off each window behind a see-through one was blurred on its own and the
+            -- overlaps read as tiles; xray blurs the wallpaper only, one smooth field, no patches. Turn it off in
+            -- Settings > Hyprland > Blur if you would rather blur the windows behind (and accept the tiles)
+            xray      = true,
             vibrancy  = 0.1696,
         },
     },

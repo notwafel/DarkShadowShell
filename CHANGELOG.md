@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.37: fluid Files, frosted menus, and your own default apps
+- **The files glide instead of jumping.** Opening or closing the details pane (the **i** button) animates the window width; the tiles used to snap to their new cells on every frame. They now slide into place, and a new folder still pops in as before.
+- **Every place animates.** Home to Recent (and Starred, the trash, a search) only changed the mode, not the folder, so it had no animation at all while Desktop to Home did. All of them come in the same way now.
+- **The menus and the dialogs are frosted.** Right-clicking in Files used to put a flat, dark menu over the tiles: a window cannot blur what is inside itself. The menu and the confirm dialogs now take one still of the app behind them and blur that, so they read like the bar's cards. The grey "Delete forever" box is the same glass now, with a lighter shade behind it.
+- **A switch for it.** Settings > Applications > Files > **Frost the menus**: off leaves them as flat tinted glass, for anyone who wants the cheapest option.
+- **Settings > Applications > Default apps.** Like GNOME: one choice per kind (Web browser, Email, Files, Music, Video, Photos, Text editor, PDF, Archives), with every installed app that opens it. It writes through `xdg-mime`, so the rest of the system follows.
+
 ## V7.36: the right glass look, and a changelog you can actually read
 - **Blur that looks like CSS glass, by default.** A big blur radius with few passes reads as blocky tiles over several windows. The smooth look is a tiny radius with more passes, so the default is now **size 1, 4 passes, X-ray off** (blurs the windows behind a see-through one too). Settings > Hyprland > Blur still tunes it.
 - **The update description shows the changelog as markdown.** "Update Vx is ready" under the Dynamic Island, and the What's new list in Update Center, used to show the raw `**bold**` and `` `code` `` markers. They are rendered as bold and monospace now, and Update Center lists up to 12 lines instead of 4.

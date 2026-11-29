@@ -57,7 +57,7 @@ grep -q 'property real alpha: 0.72' "$app" && grep -q 'property real panel: 1' "
   && grep -q 'color: root.app === "files" ? "transparent"' "$root/quickshell/rice-apps/shell.qml" \
   && grep -q 'files.pc(Theme.surfaceC)' "$app" \
   && grep -q '"alpha", 0.72' "$page" && grep -q '"panel", 1' "$page" \
-  && grep -q 'idx: 47' "$shell" && grep -q 'pages: \[47\]' "$shell" \
+  && grep -q 'idx: 47' "$shell" && grep -q 'pages: \[47, 48\]' "$shell" \
   && ok "Files takes its own glass and inside panels, set in Settings > Applications" \
   || bad "Files has no glass of its own, or Settings has no page for it"
 
@@ -108,3 +108,55 @@ grep -q 'property real glass: 1' "$ov" && grep -q 'Theme.alpha(Theme.surfaceHigh
   && grep -q 'Overlay { glass: root.app === "files"' "$root/quickshell/rice-apps/shell.qml" \
   && ok "the Files menus (right click, the three dots) are see-through like the window" \
   || bad "the Files menus are still solid blocks"
+
+# V7.36: opening the details pane animates the window width; the tiles glide to their new cells instead of jumping,
+# and the pop-in of a new folder is left alone (the Behaviour only turns on after the first layout)
+grep -q 'Behavior on x { enabled: c.laid' "$root/quickshell/rice-apps/Cell.qml" \
+  && grep -q 'Behavior on y { enabled: c.laid' "$root/quickshell/rice-apps/Cell.qml" \
+  && grep -q 'Behavior on x { enabled: c.laid' "$root/quickshell/rice-apps/Line.qml" \
+  && grep -q 'Qt.callLater(function() { c.laid = true })' "$root/quickshell/rice-apps/Cell.qml" \
+  && ok "the files glide when the details pane resizes the window" \
+  || bad "the files still jump to their new cells"
+
+# V7.36: Home <-> Recent only changes the mode, so it had no animation; every place animates now
+fv="$root/quickshell/rice-apps/FilesView.qml"
+grep -q 'function onModeChanged()' "$fv" && grep -q 'enterA.restart()' "$fv" \
+  && ok "Home <-> Recent slides in like every other place" \
+  || bad "switching to Recent still has no animation"
+
+# V7.36: the menus and the dialogs take a still of the app behind them and blur it (the compositor cannot blur
+# inside a window), and the Files settings can turn that frost off
+grep -q 'component Frosted: Item' "$ov" && grep -q 'blurEnabled: true' "$ov" \
+  && grep -q 'sourceItem: fr.from' "$ov" \
+  && grep -q 'blurMenu: root.app === "files"' "$root/quickshell/rice-apps/shell.qml" \
+  && grep -q 'menuBlur: files.menuBlur' "$app" \
+  && grep -q 'Frost the menus' "$page" \
+  && ok "the right-click menu and the dialogs are frosted, with a switch in Settings" \
+  || bad "the menus are still flat glass or the frost has no setting"
+
+# V7.36: the delete-forever dialog was a grey slab with a heavy scrim; it is the same glass as the menus now
+grep -q 'Theme.alpha("#000000", 0.28)' "$ov" \
+  && grep -q 'color: ov.blurMenu && ov.shot ? "transparent" : Theme.surfaceHigh' "$ov" \
+  && ok "the confirm dialogs are glass, not a grey slab" \
+  || bad "the confirm dialogs are still grey"
+
+# V7.36: Settings > Applications > Default apps: the everyday kinds, each with the apps that can open it, and the
+# choice goes through xdg-mime (the same list the rest of the system reads)
+mkdir -p "$T/.local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Test Browser\nExec=true %%u\nMimeType=x-scheme-handler/https;text/html;\n' > "$T/.local/share/applications/test-browser.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Test Editor\nExec=true %%F\nMimeType=text/plain;\n' > "$T/.local/share/applications/test-editor.desktop"
+python3 "$helper" defapps | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+cat = {c["key"]: c for c in d["cats"]}
+assert cat["web"]["apps"][0]["id"] == "test-browser.desktop", cat["web"]
+assert cat["text"]["apps"][0]["id"] == "test-editor.desktop", cat["text"]
+assert cat["files"]["name"] == "Files", cat["files"]["name"]
+' && ok "the default apps list finds a browser for links and an editor for text" \
+  || bad "the default apps list does not pair apps with their kinds"
+dpage="$root/quickshell/rice-settings/DefaultAppsPage.qml"
+grep -q 'defapps' "$dpage" && grep -q 'page.pick(cat.modelData.mime, modelData.id)' "$dpage" \
+  && grep -q 'idx: 48; cur: win.page; page: Component { DefaultAppsPage' "$shell" \
+  && grep -q 'pages: \[47, 48\]' "$shell" \
+  && ok "Default apps is a page in Settings > Applications and sets the choice" \
+  || bad "the Default apps page is not wired into Settings"

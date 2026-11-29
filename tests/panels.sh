@@ -168,10 +168,15 @@ grep -q '"weatherOff": False' "$root/bin/desktop-set" && grep -q 'cmd == "weathe
   && ok "the weather on the desktop can auto-off like the widgets" \
   || bad "the weather on the desktop has no auto-off switch"
 
-# V7.31: blur follows what is behind a see-through window, not only the wallpaper
-grep -q 'xray      = false' "$root/config/hypr/hyprland.lua" \
-  && ok "blur reads the windows behind a see-through app (xray off)" \
-  || bad "blur still only reads the wallpaper"
+# V7.32: xray is back on -- blurring each window behind read as tiles; xray is one smooth field
+grep -q 'xray      = true' "$root/config/hypr/hyprland.lua" \
+  && ok "blur is one smooth field again, not tiles (xray on)" \
+  || bad "blur still blurs each window behind (tiles)"
+
+# V7.32: Alt + Tab raises the picked window above the other floating windows
+grep -q 'hyprctl", "dispatch", "bringactivetotop' "$root/bin/rice-taskview" \
+  && ok "Alt + Tab brings the picked window to the front" \
+  || bad "Alt + Tab focuses a window but leaves it under the others"
 
 # V7.31: Steam hover cards keep their place and the pointer; the pointer can be given back after a stream
 grep -q 's.x < 1100 or s.y < 700' "$root/lua/rice-infinite.lua" \

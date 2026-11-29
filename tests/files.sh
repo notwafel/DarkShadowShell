@@ -42,7 +42,8 @@ python3 "$helper" migrate | grep -q '"changed": false' \
 
 # V7.28: the app has its own transparency and inside panels, and Settings has the page for them
 grep -q 'property real alpha: 0.9' "$app" && grep -q 'property real panel: 1' "$app" \
-  && grep -q 'Theme.alpha(Theme.surface, loader.item.alpha)' "$root/quickshell/rice-apps/shell.qml" \
+  && grep -q 'Theme.alpha(Theme.surfaceLow, files.alpha)' "$app" \
+  && grep -q 'color: root.app === "files" ? "transparent"' "$root/quickshell/rice-apps/shell.qml" \
   && grep -q 'files.pc(Theme.surfaceC)' "$app" \
   && grep -q '"alpha", 0.9' "$page" && grep -q '"panel", 1' "$page" \
   && grep -q 'idx: 47' "$shell" && grep -q 'pages: \[47\]' "$shell" \
@@ -65,10 +66,23 @@ grep -q 'radius: Theme.sq ? 0 : (Theme.rXL)' "$side" \
   || bad "the Files drawer still looks like the Android drawer"
 
 
-# V7.31: the drive icon sits in its square, not above it
-grep -q 'anchors.verticalCenterOffset: -9' "$nav" && grep -q 'anchors.topMargin: 9' "$nav" \
+# V7.32: the drive icon is centred in a centred square (it was lifted 9 px out of it), so the tile no longer drifts up
+grep -q 'anchors.verticalCenterOffset: 0' "$nav" \
+  && grep -q 'anchors.topMargin: 5' "$nav" \
+  && grep -q 'V7.32: the square stays centred and the icon sits in it' "$nav" \
   && ok "a drive's icon is centred in its tinted square, not drifting up" \
   || bad "the drive icon still drifts up inside its square"
+
+# V7.32: the window is clear and the card is the only dark layer (it used to stack two, dark with no blur to show)
+grep -q 'color: root.app === "files" ? "transparent" : Theme.surface' "$root/quickshell/rice-apps/shell.qml" \
+  && ok "Files is one glass layer, not two (lighter, and the blur shows)" \
+  || bad "Files still stacks the window colour under its card"
+
+# V7.32: the details pane loads once the width settles, not every animation frame
+grep -q 'onWidthChanged: loadT.restart()' "$root/quickshell/rice-apps/FilesDetails.qml" \
+  && grep -q 'Timer { id: loadT; interval: 90' "$root/quickshell/rice-apps/FilesDetails.qml" \
+  && ok "the details pane (the i button) loads once, so its slide is smooth" \
+  || bad "the details pane still reloads on every width frame (stuttering)"
 
 # V7.31: the list/grid switch selects an inset pill, so no square corners
 seg="$root/quickshell/rice-apps/Seg.qml"

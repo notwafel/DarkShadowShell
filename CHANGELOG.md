@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.32: smooth blur, and the small Files snags
+- **Blur is one smooth field again, not tiles.** X-ray blur is back on (the wallpaper is blurred as one piece). With it off, each window behind a see-through one was blurred on its own and the overlaps read as tiles. Settings > Hyprland > Blur still has the X-ray switch if you would rather blur the windows behind.
+- **Files is lighter and the glass reads.** The window stacked its own colour under the card, so it was darker than it should be and the blur had little to show. The window is clear now and the card is the only dark layer, so it is a touch lighter and the blur behind shows.
+- **A drive's icon sits in its square.** The icon was lifted 9 px out of a centred square, so the little drive tiles read as drifting up; it is centred in the square now.
+- **Clicking the details (i) button slides smoothly.** The pane's width animates, and it was reloading the file's details on every animation frame; it now loads once when the width settles.
+- **Alt + Tab brings the picked window to the front.** Focusing a floating window did not always raise it above the others (the Infinite Desktop floats them all), so the window you picked could stay under a neighbour.
+
 ## V7.31: the island's glass, a Files that matches, and a pointer that comes back
 - **The island is see-through again.** V7.28 wrote its own solid default into the bar's config, and it kept the island solid even after the change back, through a restart. That one value is ignored now: the island follows the bar's Transparency again unless you move the Island transparency slider (Settings > Bar & launcher > Dynamic island > Glass).
 - **Files reads as one app.** Its right-click and three-dots menus are the same glass as the window instead of solid blocks over it, the grid / list switch no longer has square corners (the selected part is a rounded pill), and a drive's icon sits in its square instead of drifting up.

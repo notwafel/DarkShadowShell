@@ -41,6 +41,8 @@ RK.actions = {
         end
     end, true },
     clipboard = { "SUPER + V",         exec(BIN .. "rice-clip toggle") },
+    -- V7.31: a stream (Vesktop/Discord) can keep the pointer captured after it ends; this gives it back
+    pointerfree = { "SUPER + SHIFT + P", exec(BIN .. "rice-pointer-free") },
     shot      = { "Print",             exec(BIN .. "rice-hotcorner shot region") },
     shotfull  = { "SHIFT + Print",     exec(BIN .. "rice-hotcorner shot full") },
     record    = { "SUPER + SHIFT + R", exec(BIN .. "rice-hotcorner record region") },

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""rice-busy: prints 1 while the screen has tiled windows on it, 0 when the desktop is empty.
+"""rice-busy: prints 1 while the screen has windows on it, 0 when the desktop is empty.
 Floating windows (Settings, pop-ups, a floating-only layout) do not count: the widgets stay, and neither does
-a window that is not on that screen (Infinite Desktop's canvas can hold one far away).
+a window that is not on that screen (Infinite Desktop's canvas can hold one far away) -- unless a floating one
+covers most of the screen, which on the Infinite Desktop is any window opened over the whole desktop.
 
   rice-busy [MONITOR]     MONITOR: name like DP-1 (default: the focused one)
 
@@ -62,6 +63,19 @@ def on_screen(c, r):
     return x < r[0] + r[2] and x + w > r[0] and y < r[1] + r[3] and y + h > r[1]
 
 
+def cover_frac(c, r):
+    """how much of the monitor a window covers (0..1): a floating window filling the screen hides the widgets"""
+    try:
+        x, y = (float(v) for v in (c.get("at") or (0, 0))[:2])
+        w, h = (float(v) for v in (c.get("size") or (0, 0))[:2])
+    except (TypeError, ValueError):
+        return 1.0
+    iw = max(0.0, min(x + w, r[0] + r[2]) - max(x, r[0]))
+    ih = max(0.0, min(y + h, r[1] + r[3]) - max(y, r[1]))
+    area = r[2] * r[3]
+    return (iw * ih / area) if area > 0 else 1.0
+
+
 def busy(mon_name):
     mons = hypr("monitors")
     clients = hypr("clients")
@@ -80,16 +94,24 @@ def busy(mon_name):
     if sp.get("id"):
         ids.add(sp.get("id"))
     rect = mon_rect(mon)
-    # only tiled (or fullscreen) windows hide the widgets; floating ones leave them alone, and so does one that
-    # is not on the screen at all (Infinite Desktop can put a window anywhere on its canvas)
+    # a window hides the widgets while it is on the workspace the monitor shows right now. Hyprland's own `visible`
+    # flag says exactly that, and it turns over with the switch, so a reading taken a moment early cannot leave the
+    # widgets hidden on the empty workspace you just moved to (V7.28). Older Hyprland without the flag falls back to
+    # the monitor's active workspace.
     for c in clients:
-        if (c.get("workspace", {}) or {}).get("id") not in ids:
+        vis = c.get("visible")
+        if vis is None:
+            if (c.get("workspace", {}) or {}).get("id") not in ids:
+                continue
+        elif not vis:
             continue
         if not c.get("mapped", True) or c.get("hidden", False):
             continue
         if not on_screen(c, rect):
             continue
-        if c.get("floating", False) and not c.get("fullscreen", 0):
+        # a floating window leaves the widgets alone, unless it covers most of the screen: on the Infinite Desktop
+        # every window floats, and one over the whole desktop should still hide them (it was kept out of auto-hide)
+        if c.get("floating", False) and not c.get("fullscreen", 0) and cover_frac(c, rect) < 0.55:
             continue
         return True
     return False

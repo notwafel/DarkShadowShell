@@ -1,5 +1,9 @@
 # Changelog
 
+## V7.28: the desktop widgets stay where you work
+- **The widgets follow you to any workspace.** Switching workspace on a single screen left the desktop widgets hidden until the next change: the read could land a moment before Hyprland finished the switch and still count the workspace you left. It now goes by Hyprland's own "visible right now" flag, which turns over with the switch.
+- **A window over the whole desktop hides them on the Infinite Desktop too.** Every window floats there, so auto-hide skipped them all and the widgets stayed drawn under a full-screen app (wasted work). A floating window that covers most of the screen now hides them; a small one (Settings, a pop-up) still leaves them alone, and one parked far off the canvas does not count.
+
 ## V7.27: the dock's speed, and a dock that comes back
 - **The dock's show and hide speed is yours.** Settings > Appearance > Dock > Show and hide speed (also in Edit dock, right click on the dock): the slide in and out at the speed you pick. 100 is at once, 0 is twice as slow as before, the default is a little quicker than it was. And it goes as soon as the pointer leaves it, as macOS does -- it used to sit there a second before it started. There is a **Wait before it hides** slider too, for the flicker a pointer skimming the edge can cause (0 = at once). It also appears at once now: its window stays ready out of sight instead of being put up when you touch the edge, so the compositor no longer adds a pause before the slide.
 - **The bell is the control center.** The icon in the right island opens the control center, so it is now the sliders (macOS's Control Center mark) instead of a bell that read like a list of notifications; it still dims with Do Not Disturb. Right click still toggles Do Not Disturb.

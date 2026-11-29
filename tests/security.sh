@@ -210,9 +210,16 @@ assert check(client(-900, -700), False), "a window off the screen counted"
 assert check(client(100, 100), True), "a tiled window on the screen did not count"
 assert check(client(100, 100, floating=True), False), "a floating window counted"
 assert check(client(0, -5000), False), "a window above the screen counted"
+assert check(client(0, 0, 1920, 1080, floating=True), True), "a floating window over the whole screen did not count"
+assert check(client(0, 0, 800, 600, floating=True), False), "a small floating window counted"
+# the workspace switch read a moment early: `visible` says what the monitor shows, not a stale active workspace
+c = client(100, 100); c["visible"] = False
+assert check(c, False), "a window not visible right now counted"
+c = client(100, 100); c["workspace"] = {"id": 2}; c["visible"] = True
+assert check(c, True), "a stale active workspace left the widgets hidden"
 PYB
-grep -q 'autoHide && busy && !editing && !locked && !Infinite.here' "$root/quickshell/rice-desktop/shell.qml" \
-  && ok "the Infinite Desktop's floating windows leave the widgets out of auto-hide" || bad "auto-hide still hides widgets on the canvas"
+grep -q 'readonly property bool hideWidgets: autoHide && busy && !editing && !locked$' "$root/quickshell/rice-desktop/shell.qml" \
+  && ok "a window over the desktop hides the widgets, on the Infinite Desktop's canvas too" || bad "auto-hide still skips the canvas"
 
 # ---- rice-busy: niri is asked over one kept socket, not with a process for every window event
 python3 - "$root/bin/rice-busy" <<'PYB' && ok "niri is asked on one kept socket, and a tiled window counts" \

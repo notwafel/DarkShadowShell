@@ -63,3 +63,23 @@ grep -q 'radius: Theme.sq ? 0 : (Theme.rXL)' "$side" \
   && grep -q 'Theme.rM' "$nav" \
   && ok "the Files drawer is a card with a soft rounded selection" \
   || bad "the Files drawer still looks like the Android drawer"
+
+
+# V7.31: the drive icon sits in its square, not above it
+grep -q 'anchors.verticalCenterOffset: -9' "$nav" && grep -q 'anchors.topMargin: 9' "$nav" \
+  && ok "a drive's icon is centred in its tinted square, not drifting up" \
+  || bad "the drive icon still drifts up inside its square"
+
+# V7.31: the list/grid switch selects an inset pill, so no square corners
+seg="$root/quickshell/rice-apps/Seg.qml"
+grep -q 'anchors.fill: parent; anchors.margins: 3' "$seg" && grep -q 'radius: Theme.sq ? 0 : (height / 2)' "$seg" \
+  && ! grep -q 'radius: Theme.sq ? 0 : (0)' "$seg" \
+  && ok "the grid / list switch rounds the selected part (no square corners)" \
+  || bad "the grid / list switch still shows square corners"
+
+# V7.31: the menus are the same glass as the app
+ov="$root/quickshell/rice-apps/Overlay.qml"
+grep -q 'property real glass: 1' "$ov" && grep -q 'Theme.alpha(Theme.surfaceC, ov.glass)' "$ov" \
+  && grep -q 'Overlay { glass: root.app === "files"' "$root/quickshell/rice-apps/shell.qml" \
+  && ok "the Files menus (right click, the three dots) are see-through like the window" \
+  || bad "the Files menus are still solid blocks"

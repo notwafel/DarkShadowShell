@@ -1,5 +1,16 @@
 # Changelog
 
+## V7.31: the island's glass, a Files that matches, and a pointer that comes back
+- **The island is see-through again.** V7.28 wrote its own solid default into the bar's config, and it kept the island solid even after the change back, through a restart. That one value is ignored now: the island follows the bar's Transparency again unless you move the Island transparency slider (Settings > Bar & launcher > Dynamic island > Glass).
+- **Files reads as one app.** Its right-click and three-dots menus are the same glass as the window instead of solid blocks over it, the grid / list switch no longer has square corners (the selected part is a rounded pill), and a drive's icon sits in its square instead of drifting up.
+- **The control center closes with Esc, and moves like the menus.** Esc shuts it while it is open; opening slides it in from the edge with the island's timing (520 ms, the Wi-Fi and Bluetooth menus' motion) instead of a fade that read as if it just appeared.
+- **The weather on the desktop can switch itself off.** Settings > Desktop > **Auto-off weather on the desktop**: the rain, snow or petals stop while a window covers the screen, the same way the widgets hide. Off by default, so the weather still falls behind windows.
+- **Notifications land where you put them, and stay as long as you said.** An unknown or stray Side can no longer leave a notification in the middle; it stays on the right. **Time on screen** now actually applies: an app that asks to stay longer is cut to your time, one that asks for less keeps its own.
+- **The update notice reads the changelog.** The lines it shows turn its **bold**, `code` and *italic* into real markup instead of printing the marks.
+- **Steam's hover card no longer drags the Infinite Desktop.** Hovering Library used to give the hover card a new place in the middle and the focus, so the library "expanded" and Home / Collections slid under the pointer. A hover card keeps its place now and does not take the focus.
+- **Blur that reads what is behind a see-through window.** X-ray blur (wallpaper only) is off by default, so an app under a transparent one is blurred too and the glass stops looking fake. Turn X-ray back on in Settings > Hyprland > Blur on a slow GPU.
+- **The pointer comes back after a stream.** Vesktop / Discord can keep the pointer captured when a screen share ends, leaving the mouse dead. Closing such a window now hands the focus to the previous one (which releases the capture), and **SUPER + SHIFT + P** does it by hand when a share ends without any window closing.
+
 ## V7.30: quieter auto-hide, drives that read, every monitor yours
 - **The widgets hide only when a window takes the screen.** On the Infinite Desktop every window floats, so any floating window counted before: a normal window made the widgets vanish while the desktop was still around it. They now stay until a window covers 90% of the screen (or is full screen), and they fade out in 130 ms instead of 200.
 - **Drives in Files are cards, not another folder row.** A drive gets its own soft card with a tinted icon square, how full it is in a percentage, a slim bar and the free space under the name. The drawer's section headings are quiet labels now, not a shouted row.

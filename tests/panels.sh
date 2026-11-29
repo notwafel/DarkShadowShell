@@ -139,3 +139,44 @@ grep -q 'readonly property real seed' "$root/quickshell/rice-desktop/TrayMenu.qm
   && ! grep -q 'xScale: 0.86' "$root/quickshell/rice-desktop/TrayMenu.qml" \
   && ok "the tray's app menu is drawn out of the icon like the Wi-Fi menu, and closes the same way" \
   || bad "the tray's app menu still scales and fades instead of drawing out of the icon"
+
+
+# V7.31: the control center closes with Esc and uses the island's motion
+cc="$root/quickshell/rice-desktop/ControlCenter.qml"
+grep -q 'Keys.onEscapePressed: cc.open = false' "$cc" && grep -q 'cc.open ? WlrKeyboardFocus.OnDemand' "$cc" \
+  && grep -q 'easing.type: Easing.InOutCubic' "$cc" && grep -q '(1 - cc.et) \* 20' "$cc" \
+  && ok "the control center closes with Esc and slides in like the Wi-Fi menu" \
+  || bad "the control center still ignores Esc or appears without motion"
+
+# V7.31: notifications obey Time on screen, and an unknown side can never land in the middle
+nf="$root/quickshell/rice-desktop/Notifs.qml"; nc="$root/quickshell/rice-desktop/NotifCard.qml"
+grep -q 'return x === "left" || x === "center" ? x : "right"' "$nf" \
+  && grep -q 'right: nfy.posX !== "left" && nfy.posX !== "center"' "$nf" \
+  && grep -q 'Math.min(app, user)' "$nc" \
+  && ok "notifications stay on the right, and Time on screen cuts a long app timeout" \
+  || bad "notifications can still land in the middle or ignore Time on screen"
+
+# V7.31: the island ignores V7.28's solid default that was written into bar.json
+grep -q 'Math.abs(Number(bc.island_alpha) - 0.86) > 0.001' "$bar" \
+  && ok "the Dynamic island follows the bar's transparency again (V7.28's 0.86 is ignored)" \
+  || bad "the Dynamic island is still solid from the old default"
+
+# V7.31: the desktop weather can stop while a window covers the screen
+grep -q '"weatherOff": False' "$root/bin/desktop-set" && grep -q 'cmd == "weather-off"' "$root/bin/desktop-set" \
+  && grep -q 'root.weatherOff && root.busy' "$root/quickshell/rice-desktop/shell.qml" \
+  && grep -q 'Auto-off weather on the desktop' "$root/quickshell/rice-settings/DesktopPage.qml" \
+  && ok "the weather on the desktop can auto-off like the widgets" \
+  || bad "the weather on the desktop has no auto-off switch"
+
+# V7.31: blur follows what is behind a see-through window, not only the wallpaper
+grep -q 'xray      = false' "$root/config/hypr/hyprland.lua" \
+  && ok "blur reads the windows behind a see-through app (xray off)" \
+  || bad "blur still only reads the wallpaper"
+
+# V7.31: Steam hover cards keep their place and the pointer; the pointer can be given back after a stream
+grep -q 's.x < 1100 or s.y < 700' "$root/lua/rice-infinite.lua" \
+  && grep -q 'rice-pointer-free' "$root/lua/rice-keymap.lua" \
+  && grep -q 'window.close' "$root/lua/rice-desktop.lua" \
+  && [ -x "$root/bin/rice-pointer-free" ] \
+  && ok "Steam hover windows do not drag the canvas, and a stuck stream pointer can be freed" \
+  || bad "Steam hover windows still recentre, or the pointer cannot be freed"

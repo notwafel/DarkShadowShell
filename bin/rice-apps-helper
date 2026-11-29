@@ -1140,8 +1140,8 @@ def prefs(app, op, val=None):
 
 
 def migrate():
-    """V7.28: Files shows hidden files by default and takes its own glass. An older prefs file (no "v") is moved
-    to that once; it keeps the view, sort, zoom and stars it already had."""
+    """V7.28: Files shows hidden files by default and takes its own glass. V7.33: the glass was nearly solid (0.9) and
+    read dark, so the old default is opened to 0.72 once. Both run once; the view, sort, zoom and stars are kept."""
     f = CONF + "/apps/files.json"
     try:
         j = json.load(open(f))
@@ -1150,16 +1150,28 @@ def migrate():
     except Exception:
         j = {}
     try:
-        new = float(j.get("v") or 0) >= 2
+        v = float(j.get("v") or 0)
     except (TypeError, ValueError):
-        new = False
-    if new:
+        v = 0.0
+    changed = False
+    if v < 2:
+        j["hidden"] = True
+        j.setdefault("alpha", 0.72)
+        j.setdefault("panel", 1)
+        changed = True
+    # V7.33: an untouched old default (0.9) is opened up; a value the user picked is left alone
+    if v < 3:
+        try:
+            a = float(j.get("alpha", 0.9))
+        except (TypeError, ValueError):
+            a = 0.9
+        if abs(a - 0.9) < 0.001:
+            j["alpha"] = 0.72
+            changed = True
+    if not changed and v >= 3:
         out({"ok": True, "changed": False})
         return
-    j["hidden"] = True
-    j.setdefault("alpha", 0.9)
-    j.setdefault("panel", 1)
-    j["v"] = 2
+    j["v"] = 3
     os.makedirs(os.path.dirname(f), exist_ok=True)
     json.dump(j, open(f + ".tmp", "w"), indent=1)
     os.replace(f + ".tmp", f)

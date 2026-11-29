@@ -48,7 +48,7 @@ Scope {
     readonly property int quick: 260
     readonly property int shape: 420
 
-    NPal { id: pal; theme: "shell"; alpha: 0.8 }
+    NPal { id: pal; theme: "shell"; alpha: 0.72 }
 
     function show(x, y, s) {
         if (editing) return

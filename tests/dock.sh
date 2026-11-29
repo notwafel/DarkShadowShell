@@ -107,3 +107,12 @@ grep -q 'cell: tile + 12 \* scale' "$page" \
   && grep -q 'Math.min(thick / 2, 26 \* scale)' "$page" \
   && grep -q 'margin: full ? 0 : 10 \* scale' "$page" \
   && ok "the dock preview uses the real dock's geometry" || bad "the preview drifts from the real dock"
+
+# V7.44: the dock's right-click menu is frosted like the desktop menu (Hyprland layer rules), so it is not a grey slab
+grep -q 'rice-dock-edit-blur' "$root/bin/desktop-set" \
+  && grep -q 'rice-dock-edit-blur' "$root/config/hypr/rice-dock.lua" \
+  && grep -q 'grep -q rice-dock-edit' "$root/quickshell/rice-desktop/DockEdit.qml" \
+  && grep -q 'NPal { id: pal; theme: "shell"; alpha: 0.72 }' "$root/quickshell/rice-desktop/DockEdit.qml" \
+  && grep -q 'NPal { id: pal; theme: "shell"; alpha: 0.72 }' "$root/quickshell/rice-desktop/DeskMenu.qml" \
+  && ok "the dock and desktop menus are see-through and blurred behind, like the desktop menu should be" \
+  || bad "the dock menu is still an opaque grey slab with nothing blurred behind it"

@@ -11,6 +11,12 @@ Item {
     required property var fileModified
     property var fv
     readonly property var fa: fv.fa
+    // V7.36: opening or closing the details pane animates the window width, so every tile moves to a new cell while
+    // it does; without this they all jump at once (and a reflow that only nudges them still snaps). The pop-in of a
+    // new folder is not touched: `laid` flips only after the delegate has been placed the first time
+    property bool laid: false
+    Behavior on x { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+    Behavior on y { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
     width: GridView.view.cellWidth
     height: GridView.view.cellHeight
     readonly property bool selected: fa.sel[filePath] === true
@@ -34,7 +40,7 @@ Item {
     property real lift: ma.pressed ? 0.95 : (ma.containsMouse ? 1.04 : 1)
     Behavior on lift { NumberAnimation { duration: Theme.d(220); easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
     onFilePathChanged: want()
-    Component.onCompleted: want()
+    Component.onCompleted: { want(); Qt.callLater(function() { c.laid = true }) }
 
     Rectangle {
         anchors.fill: parent

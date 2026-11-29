@@ -23,6 +23,10 @@ Item {
     transform: Translate { x: (1 - c.pop) * 26 }
     property var lv
     readonly property var fa: fv.fa
+    // V7.36: the same smooth reflow as the grid when the details pane resizes the window (see Cell.qml)
+    property bool laid: false
+    Behavior on x { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+    Behavior on y { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
     width: lv.width
     height: 44
     readonly property bool selected: fa.sel[filePath] === true
@@ -31,7 +35,7 @@ Item {
     readonly property bool dropOn: da.containsDrag && !(selected && da.drag.source)
     function want() { if (kind === "video" || kind === "pdf") fv.needThumb(filePath) }
     onFilePathChanged: want()
-    Component.onCompleted: want()
+    Component.onCompleted: { want(); Qt.callLater(function() { c.laid = true }) }
 
     Rectangle {
         anchors.fill: parent

@@ -45,6 +45,13 @@ FocusScope {
             fview.navTick++
             enterA.restart()
         }
+        // V7.36: Home <-> Recent (and Starred, the trash, a search) only changes the mode, not the folder, so it had
+        // no animation at all while Desktop -> Home had one. Every place now comes in the same way
+        function onModeChanged() {
+            fview.dir = 1
+            fview.navTick++
+            enterA.restart()
+        }
     }
     Component.onCompleted: lastCur = fa.cur
     function forceFocus() { fa.forceActiveFocus() }

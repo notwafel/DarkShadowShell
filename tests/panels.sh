@@ -64,6 +64,13 @@ grep -q '"island_alpha": 0.72, "island_panel": 0.38' "$root/bin/rice-bar" \
   && ok "the island's glass and the blocks inside it are separate settings (Dynamic island > Glass)" \
   || bad "the island's transparency is still tied to the bar, or the inside panel has no setting"
 
+# V7.30: the widgets hide when a window takes (nearly) the whole screen -- 90% on the Infinite Desktop, where every
+# window floats -- and they go quickly
+grep -q 'cover_frac(c, rect) < 0.90' "$root/bin/rice-busy" \
+  && grep -q 'duration: w.hidden ? 130 : 380' "$root/quickshell/rice-desktop/WidgetWindow.qml" \
+  && ok "the widgets hide at 90% of the screen, and the fade out is quick" \
+  || bad "the widgets still hide for a window that barely covers the desktop, or the fade is slow"
+
 # V7.27: the bell in the right island opens the control center, so it is the control center's sliders, not a bell
 cc="$root/quickshell/rice-desktop/ControlCenter.qml"
 grep -Fq 'name: "tune"; glyph: "\uf1de"' "$bar" \

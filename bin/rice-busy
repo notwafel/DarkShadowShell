@@ -109,9 +109,10 @@ def busy(mon_name):
             continue
         if not on_screen(c, rect):
             continue
-        # a floating window leaves the widgets alone, unless it covers most of the screen: on the Infinite Desktop
-        # every window floats, and one over the whole desktop should still hide them (it was kept out of auto-hide)
-        if c.get("floating", False) and not c.get("fullscreen", 0) and cover_frac(c, rect) < 0.55:
+        # a floating window leaves the widgets alone, unless it takes almost the whole screen: on the Infinite Desktop
+        # every window floats, and one over nearly all of the desktop hides them (V7.30: 90%, not 55%: a normal
+        # window no longer makes them disappear while you still see the desktop around it)
+        if c.get("floating", False) and not c.get("fullscreen", 0) and cover_frac(c, rect) < 0.90:
             continue
         return True
     return False
@@ -235,7 +236,7 @@ def main():
                 if any(l.startswith(EVENTS) for l in lines):
                     # let Hyprland finish the change, and take the events that come with it in one go (switching a
                     # workspace sends several): one check for all of them
-                    s.settimeout(0.08)
+                    s.settimeout(0.03)
                     try:
                         while s.recv(4096):
                             pass

@@ -1067,5 +1067,26 @@ grep -q 'demuxer-max-bytes=64MiB' "$root/bin/rice-walls" \
   && ok "the live wallpaper keeps its quality but not 200 MB of packet buffer" \
   || bad "mpvpaper still buffers mpv's default demuxer cache"
 
+# ---- V7.51: a zip cannot smuggle a symlink that writes through itself: the link target counts, not just the name
+python3 - "$root/bin/rice-apps-helper" "$root/bin/rice-cursor" "$tmp/link.zip" <<'PYL' && ok "an escaping zip symlink is refused (helper and cursor)" || bad "rice-apps-helper or rice-cursor accepted an escaping zip symlink"
+import importlib.machinery, importlib.util, sys, zipfile, stat, tempfile
+with zipfile.ZipFile(sys.argv[3], "w") as z:
+    zi = zipfile.ZipInfo("d"); zi.create_system = 3
+    zi.external_attr = (stat.S_IFLNK | 0o777) << 16
+    z.writestr(zi, "/etc")            # a symlink member pointing at /
+    z.writestr("d/x", "x")            # a file written through it
+def load(name, path):
+    l = importlib.machinery.SourceFileLoader(name, path)
+    s = importlib.util.spec_from_loader(name, l)
+    m = importlib.util.module_from_spec(s); l.exec_module(m); return m
+assert load("ah", sys.argv[1]).safe_names(sys.argv[3]) is False, "helper accepted an escaping zip symlink"
+try:
+    load("rc", sys.argv[2]).safe_extract(sys.argv[3], "zip", tempfile.mkdtemp())
+except ValueError:
+    pass
+else:
+    raise AssertionError("rice-cursor accepted an escaping zip symlink")
+PYL
+
 bash -n "$root/install.sh" && ok "install.sh parses" || bad "install.sh syntax"
 echo "# $n checks passed"

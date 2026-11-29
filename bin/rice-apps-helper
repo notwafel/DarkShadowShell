@@ -498,9 +498,15 @@ def safe_names(a):
     try:
         if zipfile.is_zipfile(a):
             with zipfile.ZipFile(a) as z:
-                names = z.namelist()
-            return all(not n.replace("\\", "/").startswith("/") and ".." not in n.replace("\\", "/").split("/")
-                       for n in names)
+                for zi in z.infolist():
+                    n = zi.filename.replace("\\", "/")
+                    if n.startswith("/") or ".." in n.split("/"):
+                        return False
+                    if (zi.external_attr >> 16) & 0o170000 == 0o120000:   # a symlink: its target is what it would write through
+                        tgt = z.read(zi).decode("utf-8", "replace").replace("\\", "/")
+                        if tgt.startswith("/") or ".." in tgt.split("/"):
+                            return False
+            return True
         if tarfile.is_tarfile(a):
             with tarfile.open(a) as t:
                 for m in t.getmembers():

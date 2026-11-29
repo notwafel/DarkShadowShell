@@ -21,6 +21,9 @@ FloatingWindow {
     // A floating window cannot resize itself on Wayland, only Hyprland can. rice-settings-size asks it and checks the result.
     property bool sizeAgain: false
     function applySize() {
+        // V7.45: a parked (hidden) Settings has no window on screen; resizing it then hit whatever window was focused
+        // (every app opened at Settings' size). Only a shown Settings asks for its size
+        if (!visible) return
         pin = true
         unpin.restart()
         if (sizer.running) sizeAgain = true; else sizer.running = true
@@ -31,7 +34,7 @@ FloatingWindow {
         onExited: if (win.sizeAgain) { win.sizeAgain = false; running = true }
     }
     Timer { id: unpin; interval: 1200; onTriggered: win.pin = false }
-    Timer { interval: 220; running: true; onTriggered: win.applySize() }
+    Timer { interval: 220; running: win.visible; onTriggered: win.applySize() }
     Timer { id: sizeSoon; interval: 120; onTriggered: win.applySize() }
     Connections { target: Prefs; function onSizeChanged() { sizeSoon.restart() } }
     color: "transparent"

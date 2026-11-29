@@ -225,6 +225,15 @@ grep -q 'LAZY="$HOME/.config/rice/settings-lazy"' "$root/bin/rice-settings" \
   && ok "Settings keeps itself ready at login (a lazy install gets the new default once)" \
   || bad "Settings still starts cold on every SUPER + U"
 
+# V7.45: a parked (hidden) Settings must not ask Hyprland to resize (the dispatch landed on the focused app, so every
+# app opened at Settings' size). Only a shown Settings asks, and the size script ignores a Settings Hyprland lists but
+# has not mapped
+grep -q 'if (!visible) return' "$root/quickshell/rice-settings/shell.qml" \
+  && grep -q 'Timer { interval: 220; running: win.visible; onTriggered: win.applySize() }' "$root/quickshell/rice-settings/shell.qml" \
+  && grep -q 'c.get("mapped", True) and not c.get("hidden", False)' "$root/bin/rice-settings-size" \
+  && ok "a hidden Settings no longer resizes the focused app; only a shown one asks for its size" \
+  || bad "a parked Settings still resizes whatever window is focused"
+
 # V7.44: the widgets can be on every screen, each screen with its own set and its own places: the shell makes one
 # window per screen (Variants), auto-hide listens per screen, and desktop-set --screen keeps the screens apart
 shl="$root/quickshell/rice-desktop/shell.qml"; ww="$root/quickshell/rice-desktop/WidgetWindow.qml"

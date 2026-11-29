@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.39: the Files menu blurs the real thing (another app behind it too)
+- **The right-click menu is now its own surface in Hyprland.** A window can only blur what is behind the whole window, never what is behind an element inside it, so the menu used to blur the file tiles and a window behind the Files window stayed sharp through it. The menu is now a layer surface with its own blur rule (`rice-files-menu`), so the compositor blurs the actual backdrop: another app, the desktop, anything.
+- Still in Settings > Applications > Files: **Frost the menus** and **Menu blur strength**.
+- Outside Hyprland (niri, or no compositor blur) the old in-window frost stays as the fallback, so the menu is never a flat block.
+
 ## V7.38: a clean frosted menu, and Default apps that behave
 - **No more shadow behind the right-click menu.** It was a dark slab under a see-through menu and read worse than the blur. The menu is now only glass and blur.
 - **Blur strength is a setting.** Settings > Applications > Files > **Menu blur strength** (0-1) tunes how hard the still behind a menu and a dialog is blurred, next to the Frost the menus switch. The still refreshes live while a menu is open, so it no longer comes out sharp.

@@ -184,3 +184,31 @@ cnt=$(grep -c '^default test-editor.desktop text/' "$T/xdglog")
 [ "$cnt" = 2 ] && grep -q 'page.pick(cat.modelData, chip.modelData.id)' "$dpage" \
   && ok "choosing an app sets every kind in its category at once" \
   || bad "choosing an app only sets one kind"
+
+# V7.39: a window cannot blur what is behind itself, so in Hyprland the right-click menu is a layer surface with its
+# own blur rule: the blur is the real backdrop, another app behind the Files window included. Elsewhere the old
+# in-window frost stays as the fallback
+ms="$root/quickshell/rice-apps/MenuSurface.qml"
+grep -q 'WlrLayershell.namespace: "rice-files-menu"' "$ms" \
+  && grep -q 'rice-files-menu-blur' "$root/lua/rice-desktop.lua" \
+  && grep -q 'layerMenu: root.app === "files" && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")' "$root/quickshell/rice-apps/shell.qml" \
+  && grep -q 'layerMenu.popup(items, menuW)' "$ov" \
+  && ok "the Files menu is a blurred layer in Hyprland, with the in-window frost as fallback" \
+  || bad "the menu is still drawn inside the window (no real backdrop blur)"
+
+# the click position for that layer comes from the compositor, in the monitor's own coordinates
+cat > "$T/bin/hyprctl" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "cursorpos ") echo "1500, 300" ;;
+  "monitors -j") printf '[{"name":"DP-1","x":0,"y":0,"width":1920,"height":1080},{"name":"HDMI-A-1","x":1920,"y":0,"width":1280,"height":720}]\n' ;;
+  *) echo "" ;;
+esac
+SH
+chmod +x "$T/bin/hyprctl"
+PATH="$T/bin:$PATH" python3 "$helper" pointer | python3 -c '
+import json, sys
+p = json.load(sys.stdin)
+assert p["screen"] == "DP-1" and p["x"] == 1500 and p["y"] == 300, p
+' && ok "the menu knows the click on the right monitor" \
+  || bad "the menu cannot place itself at the click"

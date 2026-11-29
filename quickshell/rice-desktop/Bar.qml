@@ -174,7 +174,9 @@ PanelWindow {
     // V7.29: the island follows the bar's transparency unless its own slider says otherwise (it used to be made 0.14
     // more solid, so the middle looked solid next to the sides). A touch of the theme's tonal color in its glass,
     // so it is not a grey slab over a colored wallpaper
-    readonly property real islA: Look.flat ? 1 : (bc.island_alpha !== undefined ? Number(bc.island_alpha) : alpha)
+    // V7.31: V7.28's default (0.86) was written into bar.json and kept the island solid after the change back.
+    // That one value is ignored now, so the island follows the bar's transparency unless the slider was moved.
+    readonly property real islA: Look.flat ? 1 : (bc.island_alpha !== undefined && Math.abs(Number(bc.island_alpha) - 0.86) > 0.001 ? Number(bc.island_alpha) : alpha)
     readonly property color islGlass: Qt.rgba(0.86 * gp.surface.r + 0.14 * gp.container.r,
                                               0.86 * gp.surface.g + 0.14 * gp.container.g,
                                               0.86 * gp.surface.b + 0.14 * gp.container.b, islA)

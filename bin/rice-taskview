@@ -206,6 +206,9 @@ def main(a):
             w = addr(a[2])
             if w and hypr_dispatch('hl.dsp.focus({ window = "address:%s" })' % w, "focuswindow", "address:" + w):
                 reveal(w)
+                # V7.32: bring the picked window to the front. Focusing a floating window does not always raise it
+                # above the others (the Infinite Desktop floats every window), so it stayed under a neighbour
+                run(["hyprctl", "dispatch", "bringactivetotop"])
     elif cmd == "close" and len(a) > 2:
         if niri():
             run(["niri", "msg", "action", "close-window", "--id", a[2]])

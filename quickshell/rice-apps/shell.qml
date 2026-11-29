@@ -54,10 +54,10 @@ ShellRoot {
                 blurMenu: root.app === "files" && loader.item ? loader.item.menuBlur !== false : false
                 blurAmount: root.app === "files" && loader.item ? loader.item.menuBlurAmount : 0.85
                 shot: root.app === "files" ? loader.item : null
-                layerMenu: root.app === "files" && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? layerMenu : null }
+                popupMenu: root.app === "files" && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? menuPopup : null }
         }
     }
 
-    // the Files right-click menu, on its own layer so Hyprland blurs the real backdrop behind it (see MenuSurface)
-    MenuSurface { id: layerMenu }
+    // the Files right-click menu, a popup so the compositor blurs the real backdrop behind it (see MenuPopup)
+    MenuPopup { id: menuPopup; hostWin: win }
 }

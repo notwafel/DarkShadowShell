@@ -22,10 +22,6 @@ end)
 local function rule(r) pcall(hl.window_rule, r) end
 -- Files is see-through through its own colors (rice-look: darkshadow.css), so its text stays sharp and the blur shows
 rule({ name = "rice-calendar-float", match = { class = "org.gnome.Calendar" }, float = true, center = true, size = "900 650" })
--- V7.40: Hyprland only blurs a window that asks for it. Files is see-through, so without this the desktop and the
--- other apps behind its glass (and through the right-click menu's transparent card) stayed sharp. Now the backdrop
--- behind the Files window is blurred too.
-rule({ name = "rice-files-glass-blur", match = { title = "^Files( — |$)" }, blur = true })
 
 -- full-screen layers that animate themselves: no extra pop-in from Hyprland
 pcall(hl.layer_rule, { name = "rice-welcome-noanim", match = { namespace = "rice-welcome" }, no_anim = true })
@@ -43,6 +39,7 @@ pcall(hl.layer_rule, { name = "rice-frame-noanim", match = { namespace = "rice-f
 pcall(hl.layer_rule, { name = "rice-frame-blur", match = { namespace = "rice-frame" }, blur = true, ignore_alpha = 0.25 })
 pcall(hl.layer_rule, { name = "rice-frame-noanim", match = { namespace = "rice-frame" }, no_anim = true })
 
--- V7.39: the Files right-click menu lives on its own layer, so the blur behind it is the real backdrop (another app
--- behind the Files window included), not the window's own tiles
-pcall(hl.layer_rule, { name = "rice-files-menu-blur", match = { namespace = "rice-files-menu" }, blur = true, ignore_alpha = 0.25, no_anim = true })
+-- V7.41: the Files right-click menu is a real popup, and Hyprland blurs the backdrop behind popups only when this is
+-- on (off by default). A window cannot blur what is behind an element inside it, a popup can: the compositor blurs
+-- the real backdrop under it, another app behind the Files window included.
+pcall(hl.config, { decoration = { blur = { popups = true, popups_ignorealpha = 0.2 } } })

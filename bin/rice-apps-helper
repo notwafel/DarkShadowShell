@@ -844,29 +844,6 @@ def defapps(a):
     out({"cats": cats})
 
 
-# ---------------------------------------------------------------- the pointer, for a menu on its own surface
-# Hyprland only blurs the real backdrop of a layer surface (a window cannot blur what is behind itself), so the
-# Files menu lives on one; it needs the click in that monitor's own coordinates.
-def pointer():
-    if not shutil.which("hyprctl"):
-        out({"x": 0, "y": 0, "screen": "", "gx": 0, "gy": 0})
-        return
-    rc, o, _ = run(["hyprctl", "cursorpos"], 3)
-    nums = re.findall(r"-?\d+", o or "")
-    gx, gy = (int(nums[0]), int(nums[1])) if len(nums) >= 2 else (0, 0)
-    rc, o2, _ = run(["hyprctl", "monitors", "-j"], 3)
-    try:
-        mons = json.loads(o2 or "[]")
-    except Exception:
-        mons = []
-    scr = mons[0] if mons else {"x": 0, "y": 0, "width": 1920, "height": 1080, "name": ""}
-    for m in mons:
-        if m["x"] <= gx < m["x"] + m["width"] and m["y"] <= gy < m["y"] + m["height"]:
-            scr = m
-            break
-    out({"x": gx - scr["x"], "y": gy - scr["y"], "screen": scr.get("name", ""), "gx": gx, "gy": gy})
-
-
 # ---------------------------------------------------------------- libraries
 
 def walk_media(roots, kinds, depth=7, limit=30000):
@@ -1341,8 +1318,6 @@ def main():
         set_default(a[1], a[2])
     elif c == "defapps":
         defapps(a[1:])
-    elif c == "pointer":
-        pointer()
     elif c == "photos":
         photos()
     elif c in ("music", "videos"):

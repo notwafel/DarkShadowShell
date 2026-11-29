@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.49: a live wallpaper stops holding 200 MB of packets, and the whole shell's audit
+- **mpvpaper's demuxer buffer is capped** (`demuxer-max-bytes=64MiB`, `demuxer-max-back-bytes=16MiB`, no donation). mpv's defaults are 150 MiB forward + 50 MiB back, and a wallpaper never seeks: that was most of a live wallpaper's memory. Decode, FPS, resolution and quality are untouched, and `hwdec=auto-safe` is still there.
+- **`docs/PERF-AUDIT.md`**: process map before/after, every duplicated system query with file:line, the QML timer/animation inventory, and the verified mpvpaper/mpv architecture (one mpv handle per process, `ALL` already decodes once for every output, so two instances would only decode twice).
+- Nothing else changes yet: the audit's shared-clock, single-weather-source and Settings-on-demand items wait for a measured baseline.
+
 ## V7.48: the Files menu is a popup, so Hyprland's own popup blur does the work
 - **The Files right-click menu is a real popup window of the app now** (an xdg_popup anchored to the Files window). Hyprland's `decoration:blur:popups` already blurs those - it is the same setting that makes the dock's and every other app's right-click menus frosted - so the blur is the compositor's, not a screen still.
 - That popup blur was on all along (`decoration.blur.popups = true` in `hyprland.lua`); a menu drawn *inside* the window could never get it, because the compositor only blurs what is behind a surface, and inside the window the file tiles sit in front of the wallpaper. This is why the dock's menus were fine and the Files one was not.

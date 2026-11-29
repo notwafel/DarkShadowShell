@@ -1037,5 +1037,12 @@ assert m.login_random(cfg) is True and calls and os.path.exists(m.RUN + "/rice-w
 assert m.login_random(cfg) is False and len(calls) == 1, "once a session"
 PYW
 
+# V7.49: a live wallpaper is a local video on a loop: mpv's 150+50 MiB demuxer read-ahead was most of its memory
+grep -q 'demuxer-max-bytes=64MiB' "$root/bin/rice-walls" \
+  && grep -q 'demuxer-max-back-bytes=16MiB' "$root/bin/rice-walls" \
+  && grep -q 'hwdec=auto-safe' "$root/bin/rice-walls" \
+  && ok "the live wallpaper keeps its quality but not 200 MB of packet buffer" \
+  || bad "mpvpaper still buffers mpv's default demuxer cache"
+
 bash -n "$root/install.sh" && ok "install.sh parses" || bad "install.sh syntax"
 echo "# $n checks passed"

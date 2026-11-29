@@ -350,7 +350,13 @@ def start_live(v, c=None):
     # framedrop: a busy frame is skipped instead of piling up
     # load-scripts=no: mpv's scripts stay out, above all mpv-mpris: the wallpaper showed up as a player in the bar,
     # the island, the lock screen and the media widgets (V6.80)
-    opts = "loop panscan=1.0 hwdec=auto-safe profile=fast framedrop=vo load-scripts=no config=no" + ("" if c["live"].get("sound") else " no-audio")
+    # V7.49: the demuxer's read-ahead caps are 150 MiB forward + 50 MiB back by default (mpv), so a local video the
+    # card decodes faster than it needs sat on ~200 MB of packets (most of a live wallpaper's memory). A wallpaper
+    # never seeks and reads from the disk in real time, so a small buffer is plenty; decode, FPS and quality are the
+    # same. shortcut: a very slow disk can stutter with a small buffer; raise demuxer-max-bytes then
+    opts = ("loop panscan=1.0 hwdec=auto-safe profile=fast framedrop=vo load-scripts=no config=no"
+            " demuxer-max-bytes=64MiB demuxer-max-back-bytes=16MiB demuxer-donate-buffer=no"
+            + ("" if c["live"].get("sound") else " no-audio"))
     # -p: pauses while a full-screen window hides it (no work for nothing, e.g. in games)
     subprocess.Popen([mpv, "-p", "-o", opts, "ALL", v], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      stdin=subprocess.DEVNULL, start_new_session=True)

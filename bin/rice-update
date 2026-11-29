@@ -519,6 +519,15 @@ def update_all(args):
     return 0
 
 
+def mdline(s):
+    """a CHANGELOG line for the notice: its **bold**, `code` and *italic* become markup the notification shows"""
+    s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+    s = re.sub(r"`(.+?)`", r"<tt>\1</tt>", s)
+    s = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<i>\1</i>", s)
+    return s
+
+
 def body(st):
     v = st["latest"]
     head = "<b>Update V%s</b>" % v
@@ -528,7 +537,7 @@ def body(st):
         head += "  ·  %d new change%s" % (st["changes"], "" if st["changes"] == 1 else "s")
     lines = [head]
     for n in (st.get("news") or [])[:3]:
-        lines.append("•  " + n.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+        lines.append("•  " + mdline(n))
     return "\n".join(lines)
 
 

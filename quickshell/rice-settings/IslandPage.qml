@@ -176,6 +176,16 @@ Item {
             dflt: true; checked: page.v("island_charge", true) !== false; onToggled: function(x) { page.setv("island_charge", x ? "on" : "off") } }
 
         // ---------- the card ----------
+        SectionTitle { text: I18n.t("Glass"); sub: I18n.t("How solid the island and the blocks inside it are. Lower is more see-through; blur sits behind when blur is on.") }
+        SliderRow { label: I18n.t("Island transparency"); desc: I18n.t("The island itself, apart from the bar's own transparency")
+            from: 0.3; to: 1; step: 0.02; decimals: 2
+            dflt: 0.86; value: page.v("island_alpha", 0.86)
+            onCommitted: function(x) { page.setv("island_alpha", x.toFixed(2)) } }
+        SliderRow { label: I18n.t("Inside panel"); desc: I18n.t("The darker blocks the data sits on: the tabs, the date, the update card")
+            from: 0; to: 0.9; step: 0.02; decimals: 2
+            dflt: 0.38; value: page.v("island_panel", 0.38)
+            onCommitted: function(x) { page.setv("island_panel", x.toFixed(2)) } }
+
         SectionTitle { text: I18n.t("The card"); sub: I18n.t("What a click opens. Esc, a click on the desktop or another window closes it.") }
         SegRow { label: I18n.t("Opens on"); desc: I18n.t("The tab a click on the island opens")
             options: [ { label: I18n.t("Today"), value: "today" }, { label: I18n.t("System"), value: "system" }, { label: I18n.t("About"), value: "about" } ]

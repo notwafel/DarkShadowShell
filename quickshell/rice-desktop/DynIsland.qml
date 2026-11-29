@@ -29,6 +29,9 @@ Item {
     // centre (as Settings says), not the island. The text size still follows Settings.
     NPal { id: notePalObj; theme: "shell"; alpha: isl.pal ? isl.pal.alpha : 0.9 }
     readonly property var notePal: notePalObj
+    // V7.28: how solid the blocks the data sits on are (Settings > Dynamic island > Inside panel): the tabs strip,
+    // the date, the update card. The island's own surface is its own setting (Bar.qml)
+    readonly property real panelA: cfg && cfg.island_panel !== undefined ? Number(cfg.island_panel) : 0.38
     readonly property bool noteLook: cardMode === "notif"
     readonly property int noteFs: nf ? (nf.fontSize || 13) : 13
     readonly property int bh: bar ? bar.barH : 38
@@ -401,8 +404,8 @@ Item {
                 // through, and the pill is a touch larger so the row has room to breathe
                 Rectangle { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
                     width: dtRow.implicitWidth + 22; height: isl.bh - 10; radius: Look.sq ? 0 : (height / 2)
-                    color: isl.pal ? Qt.rgba(isl.pal.surface.r, isl.pal.surface.g, isl.pal.surface.b, 0.30)
-                                   : Qt.rgba(0.08, 0.08, 0.08, 0.30)
+                    color: isl.pal ? Qt.rgba(isl.pal.surface.r, isl.pal.surface.g, isl.pal.surface.b, isl.panelA)
+                                   : Qt.rgba(0.08, 0.08, 0.08, isl.panelA)
                     border.width: 0
                     Row {
                         id: dtRow; anchors.centerIn: parent; spacing: 6
@@ -794,7 +797,7 @@ Item {
                 // V6.95: the strip used to be the solid card color, a dark band on the glass; it is the same color
                 // with the card showing through it
                 Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (height / 2)
-                    color: fInfo.pp ? Qt.rgba(fInfo.pp.card.r, fInfo.pp.card.g, fInfo.pp.card.b, 0.38) : "#222" }
+                    color: fInfo.pp ? Qt.rgba(fInfo.pp.card.r, fInfo.pp.card.g, fInfo.pp.card.b, isl.panelA) : "#222" }
                 Rectangle {
                     id: tabPill
                     readonly property var cur: isl.infoTab === "system" ? tSys : (isl.infoTab === "about" ? tAbout : tToday)
@@ -925,7 +928,7 @@ Item {
                 Rectangle {
                     x: 24; y: 124; width: parent.width - 48; height: 104; radius: Look.sq ? 0 : (24)
                     color: isl.up.update || isl.pkgTotal > 0 ? (fInfo.pp ? fInfo.pp.container : "#333")
-                        : (fInfo.pp ? Qt.rgba(fInfo.pp.card.r, fInfo.pp.card.g, fInfo.pp.card.b, 0.45) : "#222")
+                        : (fInfo.pp ? Qt.rgba(fInfo.pp.card.r, fInfo.pp.card.g, fInfo.pp.card.b, isl.panelA) : "#222")
                     Behavior on color { ColorAnimation { duration: 260 } }
                     Item { id: upIc; x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48
                         Blob { id: upBlob; anchors.fill: parent; kind: isl.up.update || isl.pkgTotal > 0 ? Look.shape : "circle"; color: fInfo.pp ? (isl.up.update || isl.pkgTotal > 0 ? fInfo.pp.primary : fInfo.pp.cardHi) : "#444"

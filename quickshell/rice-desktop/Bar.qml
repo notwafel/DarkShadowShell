@@ -1001,7 +1001,10 @@ PanelWindow {
             nf: bar.nf
             // in the notch it is the notch's own color, so at rest it is part of it
             areaW: body.width
-            fill: bar.notch ? notchBg.fill : (bar.hug ? body.hpill : (bar.goo ? gp.surface : Qt.rgba(bar.bg.r, bar.bg.g, bar.bg.b, Math.min(1, bar.alpha + 0.14))))
+            // V7.28: the island's own transparency, apart from the bar's (Settings > Dynamic island > Glass). It falls
+            // back to the bar's value, so a config from before this keeps the look it had
+            fill: bar.notch ? notchBg.fill : (bar.hug ? body.hpill : (bar.goo ? gp.surface
+                : Qt.rgba(bar.bg.r, bar.bg.g, bar.bg.b, Look.flat ? 1 : Math.min(1, bar.bc.island_alpha !== undefined ? Number(bar.bc.island_alpha) : bar.alpha + 0.14))))
             // at rest it only casts a shadow when it stands alone (not inside the notch or a pill with modules)
             flatRest: bar.notch || !bar.islAlone
             readonly property real cx: bar.islSlot ? bar.islSlot.bx + bar.islSlot.width / 2 : body.width / 2

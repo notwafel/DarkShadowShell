@@ -42,6 +42,16 @@ grep -q 'MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.R
   && ok "a click on the card's background keeps the card; only a click beside it closes the island" \
   || bad "a click on the card's background still falls through and closes the island"
 
+# V7.27: the island's cards cross when you move between them, and Lyrics gives the words room
+grep -q 'duration: fc.act ? 170 : (fc.inCard ? 90 : 60)' "$isl" \
+  && grep -q 'transform: Translate { y: fc.inCard && !fc.act ? 8 : 0' "$isl" \
+  && ok "moving between the island's cards is a motion (the old face leaves, the new one rises in)" \
+  || bad "the island's cards still swap their faces in one frame"
+grep -q 'cardMode === "media" && mediaLyr ? 212 : 184' "$isl" \
+  && grep -q 'height: Math.max(60, parent.height - 76 - 52)' "$isl" \
+  && ok "Lyrics grows the card a little and the words take the room" \
+  || bad "picking Lyrics still leaves the card the player's size"
+
 # V7.27: the bell in the right island opens the control center, so it is the control center's sliders, not a bell
 cc="$root/quickshell/rice-desktop/ControlCenter.qml"
 grep -Fq 'name: "tune"; glyph: "\uf1de"' "$bar" \

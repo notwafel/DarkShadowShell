@@ -155,8 +155,32 @@ assert cat["files"]["name"] == "Files", cat["files"]["name"]
 ' && ok "the default apps list finds a browser for links and an editor for text" \
   || bad "the default apps list does not pair apps with their kinds"
 dpage="$root/quickshell/rice-settings/DefaultAppsPage.qml"
-grep -q 'defapps' "$dpage" && grep -q 'page.pick(cat.modelData.mime, modelData.id)' "$dpage" \
+grep -q 'defapps' "$dpage" && grep -q 'page.pick(cat.modelData, chip.modelData.id)' "$dpage" \
   && grep -q 'idx: 48; cur: win.page; page: Component { DefaultAppsPage' "$shell" \
   && grep -q 'pages: \[47, 48\]' "$shell" \
   && ok "Default apps is a page in Settings > Applications and sets the choice" \
   || bad "the Default apps page is not wired into Settings"
+
+# V7.37.1: no drop shadow behind the right-click menu (it looked like a dark slab); the blur itself is the glass,
+# and its strength is a setting
+! grep -q 'Qt.rgba(0, 0, 0, 0.28)' "$ov" \
+  && grep -q 'blur: fr.amount' "$ov" \
+  && grep -q 'Menu blur strength' "$page" \
+  && grep -q 'menuBlurAmount: files.menuBlurAmount' "$app" \
+  && ok "the menu has no shadow, and its blur strength is set in Settings" \
+  || bad "the menu still has a shadow, or the blur strength cannot be set"
+
+# V7.37.1: choosing a browser (or a player) sets it for every kind in that category, not just one, and it shows at
+# once; a missing default that hides its mime types is still listed as the chosen one
+mkdir -p "$T/bin"
+cat > "$T/bin/xdg-mime" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$HOME/xdglog"
+exit 0
+SH
+chmod +x "$T/bin/xdg-mime"
+PATH="$T/bin:$PATH" python3 "$helper" defapps set test-editor.desktop "text/plain,text/markdown" | python3 -c 'import json,sys; assert json.load(sys.stdin)["ok"] is True'
+cnt=$(grep -c '^default test-editor.desktop text/' "$T/xdglog")
+[ "$cnt" = 2 ] && grep -q 'page.pick(cat.modelData, chip.modelData.id)' "$dpage" \
+  && ok "choosing an app sets every kind in its category at once" \
+  || bad "choosing an app only sets one kind"

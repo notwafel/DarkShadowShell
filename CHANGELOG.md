@@ -1,5 +1,11 @@
 # Changelog
 
+## V7.38: a clean frosted menu, and Default apps that behave
+- **No more shadow behind the right-click menu.** It was a dark slab under a see-through menu and read worse than the blur. The menu is now only glass and blur.
+- **Blur strength is a setting.** Settings > Applications > Files > **Menu blur strength** (0-1) tunes how hard the still behind a menu and a dialog is blurred, next to the Frost the menus switch. The still refreshes live while a menu is open, so it no longer comes out sharp.
+- **Default apps does the whole category.** Picking a browser (or a music player) used to set only one file type; it now sets every kind that category covers, and the choice shows at once instead of after a reload. A default that hides its types in its `.desktop` entry is still shown as the chosen one.
+- **Default apps reads like the rest of Settings.** Each kind is a card with its icon and current app, and the apps are compact chips with a check on the chosen one, not a wall of big buttons.
+
 ## V7.37: fluid Files, frosted menus, and your own default apps
 - **The files glide instead of jumping.** Opening or closing the details pane (the **i** button) animates the window width; the tiles used to snap to their new cells on every frame. They now slide into place, and a new folder still pops in as before.
 - **Every place animates.** Home to Recent (and Starred, the trash, a search) only changed the mode, not the folder, so it had no animation at all while Desktop to Home did. All of them come in the same way now.

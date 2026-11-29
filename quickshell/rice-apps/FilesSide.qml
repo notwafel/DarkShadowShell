@@ -79,10 +79,10 @@ Item {
 
     component Head: T {
         visible: !side.rail
-        role: "label"
-        color: Theme.inkVar
+        role: "small"
+        color: Theme.alpha(Theme.inkVar, 0.75)
         leftPadding: 16
-        topPadding: 14
+        topPadding: 16
         bottomPadding: 6
     }
 }

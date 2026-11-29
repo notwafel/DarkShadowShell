@@ -49,6 +49,14 @@ grep -q 'property real alpha: 0.9' "$app" && grep -q 'property real panel: 1' "$
   && ok "Files takes its own glass and inside panels, set in Settings > Applications" \
   || bad "Files has no glass of its own, or Settings has no page for it"
 
+# V7.30: a drive is a soft card of its own: a tinted icon square, the used percentage, a slim bar and the free space
+grep -q 'height: rail ? 60 : (usage >= 0 ? 64 : 48)' "$nav" \
+  && grep -q 'Math.round(n.usage \* 100) + "%"' "$nav" \
+  && grep -q 'visible: !n.rail && n.usage >= 0' "$nav" \
+  && grep -q 'Theme.alpha(n.on ? Theme.primary : Theme.ink, n.on ? 0.22 : 0.07)' "$nav" \
+  && ok "a drive reads as a card: its icon square, its percentage and a slim bar" \
+  || bad "the drives still look like plain folder rows"
+
 # the drawer and its places read like this desktop: a card, a soft rounded selection, not a Material pill
 grep -q 'radius: Theme.sq ? 0 : (Theme.rXL)' "$side" \
   && grep -q 'Theme.alpha(Theme.primary, 0.18)' "$nav" \

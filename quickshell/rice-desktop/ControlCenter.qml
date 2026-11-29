@@ -49,7 +49,7 @@ PanelWindow {
     // ---------- colors: Settings > Notifications > Theme and Transparency ----------
     // V7.27: the control center takes the bar's own palette, like the Wi-Fi and Bluetooth menus under the bar --
     // it used to follow Notifications > Theme, so it could read as another shell next to them
-    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(1, cc.nf.ccAlpha + 0.08) : 0.9 }
+    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(1, cc.nf.ccAlpha + 0.08) : 0.9; cardAlpha: 0.62 }
     readonly property color primary: pal.primary
     readonly property color inkPrimary: pal.inkPrimary
     readonly property color container: pal.container
@@ -64,6 +64,7 @@ PanelWindow {
     property var sv: ({})
     property string ssid: ""
     property string btDev: ""
+    property string vpn: ""
     property int bright: -1
     property bool recording: false
     property real recStart: 0
@@ -89,6 +90,9 @@ PanelWindow {
         command: ["bash", "-c", [
             "echo \"ssid=$(nmcli -t -f active,ssid dev wifi 2>/dev/null | sed -n 's/^yes://p' | head -1)\"",
             "echo \"bt=$(bluetoothctl devices Connected 2>/dev/null | head -1 | cut -d' ' -f3-)\"",
+            "m=$(mullvad status 2>/dev/null | sed -n 's/^Connected to //p' | head -1)",
+            "n=$(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null | awk -F: 'tolower($1) ~ /vpn|wireguard/ {print $2; exit}')",
+            "echo \"vpn=${m:-$n}\"",
             "command -v brightnessctl >/dev/null && echo \"br=$(brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d %)\""
         ].join("; ")]
         stdout: StdioCollector {
@@ -98,6 +102,7 @@ PanelWindow {
                     const k = l.substring(0, i), v = l.substring(i + 1).trim()
                     if (k === "ssid") cc.ssid = v
                     else if (k === "bt") cc.btDev = v
+                    else if (k === "vpn") cc.vpn = v
                     else if (k === "br") { const n = parseInt(v); cc.bright = isNaN(n) ? -1 : n }
                 })
             }
@@ -386,6 +391,21 @@ PanelWindow {
                     Wide { width: (parent.width - 8) / 2; icon: "bluetooth"; glyph: ""; on: cc.sv.bluetooth === true
                         label: cc.btDev !== "" ? cc.btDev : Tr.t("Bluetooth"); sub: cc.sv.bluetooth === true ? (cc.btDev !== "" ? Tr.t("Connected") : Tr.t("On")) : Tr.t("Off")
                         onClicked: cc.flip("bluetooth"); onMore: { cc.open = false; cc.bin(["rice-bluetooth", String(Math.round(cc.width - 300))]) } }
+                }
+                // V7.43: a VPN that is up says so, and which relay it is on
+                Rectangle {
+                    visible: cc.vpn !== ""
+                    width: parent.width; height: 46
+                    radius: Look.sq ? 0 : (23)
+                    color: Qt.rgba(cc.primary.r, cc.primary.g, cc.primary.b, 0.18)
+                    border.width: 1; border.color: Qt.rgba(cc.primary.r, cc.primary.g, cc.primary.b, 0.35)
+                    opacity: cc.stg(3.5); transform: Translate { y: (1 - cc.stg(3.5)) * 22 }
+                    MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "vpn_lock"; glyph: ""; color: cc.primary }
+                    Text { x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72
+                        elide: Text.ElideRight; text: Tr.t("VPN on") + "  ·  " + cc.vpn
+                        color: cc.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                        width: 8; height: 8; radius: 4; color: cc.primary }
                 }
                 // V7.27: the switches sit in one strip, as the island's Today / System tabs do -- a soft panel with
                 // the on ones as solid pills inside it, instead of a grid of separate grey cards

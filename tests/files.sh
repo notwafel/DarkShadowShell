@@ -200,6 +200,16 @@ grep -q 'ScreencopyView {' "$sc" \
   && ok "the menu blurs the real screen behind the window, another app included" \
   || bad "the menu still blurs only the app's own scene (no backdrop blur)"
 
+# V7.46: over Hyprland the menu is its own layer (the dock's menu already gets the compositor's blur that way), so
+# what is behind the card is blurred by Hyprland; the in-window still is only the fallback elsewhere
+ms="$root/quickshell/rice-apps/MenuSurface.qml"
+grep -q 'WlrLayershell.namespace: "rice-files-menu"' "$ms" \
+  && grep -q 'layerMenu.open(items' "$ov" \
+  && grep -q 'rice-files-menu-blur' "$root/bin/desktop-set" \
+  && grep -q 'rice-files-menu-blur' "$root/config/hypr/rice-dock.lua" \
+  && ok "the Files menu gets the compositor's real blur on its own layer (like the dock's menu)" \
+  || bad "the Files menu still has no compositor blur behind it"
+
 # the still is one frame of the monitor, placed under the menu exactly where the window sits on it
 grep -q 'return { x: t.lastIpcObject.at\[0\] - m.x, y: t.lastIpcObject.at\[1\] - m.y' "$ov" \
   && grep -q 'screenNamed(m.name)' "$ov" \
@@ -209,7 +219,7 @@ grep -q 'return { x: t.lastIpcObject.at\[0\] - m.x, y: t.lastIpcObject.at\[1\] -
 # V7.42: a press anywhere in the window puts the menu away, not only a right click, and it reopens at the new click;
 # clicking another app takes the focus away, and that puts it away too
 grep -q 'visible: menu.open' "$ov" && grep -q 'onPressed: ov.closeMenu()' "$ov" \
-  && grep -q 'function onActiveChanged() { if (!Window.window.active) ov.closeMenu() }' "$ov" \
+  && grep -q 'function onActiveChanged() { if (!Window.window.active' "$ov" \
   && grep -q 'menu.ox = p.x; menu.oy = p.y' "$ov" \
   && ok "the menu goes away on any click and reopens where you clicked" \
   || bad "the menu stays up on a left click, or reopens at a stale place"

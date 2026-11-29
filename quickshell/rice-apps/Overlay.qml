@@ -26,6 +26,9 @@ Item {
     // the Files window included, and Menu blur strength is a real blur here. Elsewhere the in-app still is used
     property string winTitle: ""
     property var scrGeo: null
+    // V7.46: over Hyprland the menu is its own layer surface, with its own blur rule (rice-files-menu), the way the
+    // dock's menu already gets the compositor's blur. Null elsewhere, and then the in-window frost below is used
+    property var layerMenu: null
     function screenNamed(name) {
         const l = Quickshell.screens
         for (let i = 0; i < l.length; i++) if (l[i].name === name) return l[i]
@@ -70,6 +73,13 @@ Item {
         let p = src ? src.mapToItem(ov, mx || 0, my !== undefined ? my : src.height) : Qt.point(mx, my)
         menu.ox = p.x; menu.oy = p.y
         scrGeo = blurMenu ? geometryForMenu() : null
+        // the real backdrop: a layer of its own, so Hyprland blurs what is under the card (another app included)
+        if (layerMenu && blurMenu && scrGeo) {
+            layerMenu.host = ov
+            layerMenu.open(items, scrGeo.screen ? scrGeo.screen.name : "", scrGeo.x + p.x, scrGeo.y + p.y, menuW)
+            keep()
+            return
+        }
         if (scrGeo) Qt.callLater(frScr.refresh)
         keep()
         menu.cur = -1
@@ -78,13 +88,16 @@ Item {
         Qt.callLater(frMenu.refresh)
     }
     function closeMenu() {
+        if (layerMenu && layerMenu.opened) { layerMenu.close(); return }
         if (menu.open) { menu.open = false; giveBack() }
     }
+    // the layer menu put itself away (a click outside, Escape, the compositor): let go of the keys too
+    function menuClosed() { giveBack() }
     // a click on another app or the desktop takes the focus away, and the menu has to go with it (a window cannot
     // hear clicks outside itself)
     Connections {
         target: Window.window
-        function onActiveChanged() { if (!Window.window.active) ov.closeMenu() }
+        function onActiveChanged() { if (!Window.window.active && !(ov.layerMenu && ov.layerMenu.opened)) ov.closeMenu() }
     }
     MouseArea {
         anchors.fill: parent

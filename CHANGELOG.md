@@ -1,6 +1,7 @@
 # Changelog
 
 ## V7.46: the Files frost is drawn again, and the Control Center cards are the VPN row's glass
+- **The Files right-click menu gets the compositor's blur, on a layer of its own** (the way the dock's menu already does): Hyprland blurs the real backdrop behind the card, the files under it included, instead of the app taking a screen still. The still stays as the fallback outside Hyprland.
 - **The Files right-click menu has its blur back**: the screen still was captured into an item marked invisible, so the blur read a blank frame - the menu kept its tint and showed the sharp tiles under it. The capture is now rendered and hidden only after (hideSource), so the blur has the real screen in it.
 - **The Control Center cards are literally the VPN row's glass**: a low tint of the key color on the panel instead of a lighter grey slab, so the blurred screen reads through every card. Light mode and gaming mode keep the solid cards.
 - The panel keeps its own transparency (Settings > Notifications > Control center); the cards no longer stack a second opaque layer on top of it.

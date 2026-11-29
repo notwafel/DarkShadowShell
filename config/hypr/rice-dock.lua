@@ -20,6 +20,13 @@ hl.layer_rule({
     no_anim = true,
 })
 hl.layer_rule({
+    name  = "rice-files-menu-blur",
+    match = { namespace = "rice-files-menu" },
+    blur = true,
+    ignore_alpha = 0.3,
+    no_anim = true,
+})
+hl.layer_rule({
     name  = "rice-gamebar-blur",
     match = { namespace = "rice-gamebar" },
     blur = true,

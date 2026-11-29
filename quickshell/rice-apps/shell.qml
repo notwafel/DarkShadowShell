@@ -54,8 +54,11 @@ ShellRoot {
                 blurMenu: root.app === "files" && loader.item ? loader.item.menuBlur !== false : false
                 blurAmount: root.app === "files" && loader.item ? loader.item.menuBlurAmount : 0.85
                 shot: root.app === "files" ? loader.item : null
-                winTitle: win.title }
+                winTitle: win.title
+                layerMenu: root.app === "files" ? layerMenu : null }
         }
     }
 
+    // V7.46: the Files menu on a layer of its own, so the compositor blurs the real backdrop behind it
+    MenuSurface { id: layerMenu }
 }

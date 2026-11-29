@@ -543,7 +543,11 @@ end
 local function popup(w)
     if w.transient_for ~= nil and w.transient_for ~= "" then return true end
     local s, c = w.size, tostring(w.class or "")
-    return c == "steam" and s and s.x and s.y and s.x < 600 and s.y < 600
+    if c ~= "steam" then return false end
+    -- V7.31: Steam's Library hover card and the small windows it opens on hover are wider than 600 px. Ones over
+    -- that were given a new place in the middle and focused, so Library "expanded" and Home / Collections moved
+    -- under the pointer. The main Steam window is bigger than both, so it still gets a place like any other window.
+    return not (s and s.x and s.y) or s.x < 1100 or s.y < 700
 end
 
 -- SUPER + CTRL + arrows: the nearest window that way, brought to the middle
@@ -634,7 +638,8 @@ function RI.opened(w)
     if w.at and w.size and popup(w) then
         RI.world[w.address] = { x = (w.at.x - RI.ox) / RI.z, y = (w.at.y - RI.oy) / RI.z,
                                 w = w.size.x / RI.z, h = w.size.y / RI.z }
-        focus(w)
+        -- V7.31: a hover card keeps its place *and* does not take the focus: focusing it made Library's flyout
+        -- flicker and stole the click from the main window
         save()
         return
     end

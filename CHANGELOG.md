@@ -1,8 +1,14 @@
 # Changelog
 
+## V7.41: the Files menu is a popup, so the blur is real this time
+- **The menu is now a real popup (xdg-popup) hung on the Files window.** A window can never blur what is behind an element inside it, and a layer surface only gets blur where a compositor rule says so, which is what kept failing: another app behind the Files window stayed perfectly sharp through the menu.
+- **Popups are blurred by the compositor itself.** Hyprland blurs the actual backdrop behind a popup (no rule to rely on), rounded to the popup, so the app or the desktop behind the menu is blurred too. Turning it on is now in the shell's own config, so an update cannot lose it: `decoration:blur:popups`.
+- **The menu follows the click on the right window and monitor**, flips to fit and closes on a click outside, all handed to the compositor instead of guessing coordinates.
+- **No shadow** behind it, still the **Frost the menus** switch and **Menu blur strength** in Settings > Applications > Files. Outside Hyprland the in-window frost stays as the fallback.
+- V7.40's window rule was a no-op (Hyprland has no `blur` window rule, only `no_blur`), so it is gone.
+
 ## V7.40: the Files window asks Hyprland to blur behind it
-- **Why another app stayed sharp through the menu.** Hyprland only blurs a window that asks for it, and the Files window never did: it was see-through, but the desktop and the windows behind it were not blurred, so wherever the menu (or the window) was transparent you saw them sharp. A window rule now gives the Files window its backdrop blur.
-- The right-click menu stays on its own layer (V7.39), so the blur you see through it is the real backdrop.
+- This did not work: Hyprland has no `blur` window rule (only `no_blur`), so the rule was silently ignored. See V7.41.
 
 ## V7.39: the Files menu blurs the real thing (another app behind it too)
 - **The right-click menu is now its own surface in Hyprland.** A window can only blur what is behind the whole window, never what is behind an element inside it, so the menu used to blur the file tiles and a window behind the Files window stayed sharp through it. The menu is now a layer surface with its own blur rule (`rice-files-menu`), so the compositor blurs the actual backdrop: another app, the desktop, anything.

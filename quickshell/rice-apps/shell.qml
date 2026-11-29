@@ -48,7 +48,7 @@ ShellRoot {
                 T { anchors.horizontalCenter: parent.horizontalCenter; color: Theme.inkVar
                     text: root.app === "player" ? "The Player needs Qt Multimedia: sudo pacman -S qt6-multimedia" : "Run rice-update, then open it again" }
             }
-            Overlay { }
+            Overlay { glass: root.app === "files" && loader.item ? loader.item.alpha : 1 }
         }
     }
 }

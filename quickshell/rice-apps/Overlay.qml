@@ -9,6 +9,9 @@ Item {
     z: 1000
     readonly property bool modal: menu.open || dlg.open
     property var back: null           // what had the keyboard before a menu or a dialog took it
+    // V7.31: Files is see-through; its menus were still solid. The window hands its own alpha here, so a menu is
+    // the same glass as the app and the compositor's blur shows behind both
+    property real glass: 1
     Component.onCompleted: Ui.host = ov
     function keep() { back = Window.activeFocusItem }
     function giveBack() { if (back) { try { back.forceActiveFocus() } catch (e) { } } back = null }
@@ -56,7 +59,7 @@ Item {
         x: Math.max(8, Math.min(ov.width - width - 8, left ? ox - width : ox))
         y: Math.max(8, Math.min(ov.height - height - 8, up ? oy - height : oy + 4))
         radius: Theme.sq ? 0 : (Theme.rL)
-        color: Theme.surfaceC
+        color: ov.glass < 1 ? Theme.alpha(Theme.surfaceC, ov.glass) : Theme.surfaceC
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         visible: opacity > 0.01

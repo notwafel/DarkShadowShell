@@ -9,8 +9,9 @@ Item {
     property var pal: null
     property real bg: 1
     property bool running: true
-    property string cond: ""
-    property string temp: "--"
+    // V7.50: the one weather fetch of the shell (BarSvc), not a rice-weather per widget
+    readonly property string cond: BarSvc.wx ? BarSvc.wx.cond : ""
+    readonly property string temp: BarSvc.wx && BarSvc.wx.temp !== undefined ? BarSvc.wx.temp + "°" : "--"
     property var now: new Date()
     readonly property bool night: now.getHours() >= 19 || now.getHours() < 6
     function icon(c) {
@@ -22,17 +23,8 @@ Item {
         if (s.indexOf("cloud") >= 0 || s.indexOf("overcast") >= 0) return [night ? "nights_stay" : "partly_cloudy_day", ""]
         return night ? ["bedtime", ""] : ["sunny", ""]
     }
-    Process {
-        id: fetch
-        command: [Quickshell.env("HOME") + "/.local/bin/rice-weather"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = text.trim().split("|")
-                if (p.length >= 2) { sk.cond = p[0]; sk.temp = p[1].replace("+", "").replace(/°[CF]/, "°") }
-            }
-        }
-    }
-    Timer { interval: 1200000; running: sk.running; repeat: true; triggeredOnStart: true; onTriggered: { sk.now = new Date(); fetch.running = true } }
+    // night: enough to know the hour; the weather itself comes from BarSvc
+    Timer { interval: 600000; running: sk.running; repeat: true; triggeredOnStart: true; onTriggered: sk.now = new Date() }
     Rectangle {
         id: pill
         anchors.centerIn: parent

@@ -295,3 +295,18 @@ grep -q 'visible: active$' "$ww" \
   && grep -q 'w.passive || w.editing || w.hidden || w.fk <= 0.01' "$ww" \
   && ok "a fullscreen keeps the widget surfaces mapped; a hidden widget still takes no clicks" \
   || bad "a fullscreen still unmaps every widget layer and can crash the shell"
+
+# V7.50: one weather source for the whole desktop (BarSvc), not one rice-weather per widget: the weather widgets read
+# BarSvc.wx, and BarSvc has the single 30-minute fetch
+n=0
+for f in WeatherWidget SkyWidget ForecastWidget WeatherPillsWidget; do
+  grep -q 'bin/rice-weather' "$root/quickshell/rice-desktop/$f.qml" && n=$((n+1))
+done
+[ "$n" = 0 ] \
+  && grep -q 'BarSvc.wx' "$root/quickshell/rice-desktop/WeatherWidget.qml" \
+  && grep -q 'BarSvc.wx' "$root/quickshell/rice-desktop/SkyWidget.qml" \
+  && grep -q 'BarSvc.wx' "$root/quickshell/rice-desktop/ForecastWidget.qml" \
+  && grep -q 'BarSvc.wx' "$root/quickshell/rice-desktop/WeatherPillsWidget.qml" \
+  && grep -q 'interval: 1800000; running: true' "$root/quickshell/rice-desktop/BarSvc.qml" \
+  && ok "the weather widgets share one fetch (BarSvc), not a rice-weather each" \
+  || bad "weather is still fetched once per widget"

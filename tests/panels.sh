@@ -42,6 +42,20 @@ grep -q 'MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.R
   && ok "a click on the card's background keeps the card; only a click beside it closes the island" \
   || bad "a click on the card's background still falls through and closes the island"
 
+# V7.27: the bell in the right island opens the control center, so it is the control center's sliders, not a bell
+cc="$root/quickshell/rice-desktop/ControlCenter.qml"
+grep -Fq 'name: "tune"; glyph: "\uf1de"' "$bar" \
+  && ok "the bar's bell reads as the control center it opens (the sliders, as macOS has)" \
+  || bad "the bar still shows a bell for the control center"
+
+# V7.27: the control center takes the bar's palette (like the Wi-Fi menu) and its switches are one strip, like the
+# island's Today / System pills
+grep -q 'NPal { id: pal; theme: "shell"' "$cc" \
+  && grep -q 'id: grid' "$cc" \
+  && grep -q 'color: on ? cc.primary : (tm.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")' "$cc" \
+  && ok "the control center is the bar's own panel, its switches one strip with solid pills when on (the island's tabs)" \
+  || bad "the control center still uses another palette or a grid of separate cards"
+
 # V7.27: right-clicking another tray icon folds the last menu back quickly, then grows the new one from its icon
 tray="$root/quickshell/rice-desktop/TrayMenu.qml"
 grep -q 'function show(it, x) {' "$tray" \

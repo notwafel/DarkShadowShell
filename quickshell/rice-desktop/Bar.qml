@@ -576,9 +576,11 @@ PanelWindow {
 
     Component { id: mNotify
         Item { property bool shown: true; width: 22; height: bar.barH
+            // V7.27: the bell looked like a notification list, but it opens the control center, and everything is
+            // there (Wi-Fi, Bluetooth, sound and the switches); the sliders are the macOS Control Center's mark.
+            // It still dims with Do Not Disturb
             MIcon { anchors.centerIn: parent; size: 18; color: bar.svc.dnd ? bar.dim : bar.fg
-                name: bar.svc.dnd ? "notifications_off" : "notifications"
-                glyph: String.fromCodePoint(bar.svc.dnd ? 0xF009B : 0xF009A) }
+                name: "tune"; glyph: "\uf1de" }
             MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
                 onClicked: function(m) { bar.run(m.button === Qt.RightButton ? "\"$HOME/.local/bin/rice-cc\" dnd toggle" : "\"$HOME/.local/bin/rice-cc\" toggle"); BarSvc.refreshSoon() } }
             HoverLine { on: dm.containsMouse; color: bar.fg }

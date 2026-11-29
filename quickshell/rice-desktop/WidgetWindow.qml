@@ -9,8 +9,10 @@ import QtQuick
 // Outside the editor the widget only takes clicks (calendar arrows, timer, notes...). The editor moves it.
 // The widget editor (EditorWindow.qml) changes px/py/sc/fw/fh/op/bgv/sty/flp live and saves on release.
 PanelWindow {
-    screen: Mon.widgetScreen
+    // V7.44: one window per screen the widget is on (shell.qml makes a Variants copy for each); scr is that screen
+    screen: w.scr ? w.scr : Mon.widgetScreen
     id: w
+    property var scr: null
     property string wid: ""
     property var wc: ({})
     property int defX: 100
@@ -52,6 +54,8 @@ PanelWindow {
     Component.onDestruction: if (grab) grab.active = false
     onTypingChanged: if (grab) grab.active = typing && !editing
     // brightness of the wallpaper behind this widget, and the colors that follow from it
+    // shortcut: the brightness grid is read at the widgets' screen size; a side screen with another resolution can
+    // pick its text color from a coarser part of the wallpaper. Upgrade if the text reads wrong there
     readonly property real lum: Look.lumAt(px, py, dispW, dispH, bw, bh)
     // the card: its own strength (the editor) times the transparency of all widgets (Settings > Widgets)
     readonly property var pal: WPal { wall: w.lum; k: w.bgv * Look.widgetAlpha }

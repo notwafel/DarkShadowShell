@@ -223,7 +223,7 @@ assert check(c, False), "a window not visible right now counted"
 c = client(100, 100); c["workspace"] = {"id": 2}; c["visible"] = True
 assert check(c, True), "a stale active workspace left the widgets hidden"
 PYB
-grep -q 'readonly property bool hideWidgets: autoHide && busy && !editing && !locked$' "$root/quickshell/rice-desktop/shell.qml" \
+grep -q 'function hideOn(n) { return autoHide && busyOf\[n\] === true && !editing && !locked }' "$root/quickshell/rice-desktop/shell.qml" \
   && ok "a window over the desktop hides the widgets, on the Infinite Desktop's canvas too" || bad "auto-hide still skips the canvas"
 
 # ---- rice-busy: niri is asked over one kept socket, not with a process for every window event

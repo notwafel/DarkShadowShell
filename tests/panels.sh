@@ -224,3 +224,50 @@ grep -q 'LAZY="$HOME/.config/rice/settings-lazy"' "$root/bin/rice-settings" \
   && grep -q 'lazy() { \[ -e "$LAZY" \]; }' "$root/bin/rice-settings" \
   && ok "Settings keeps itself ready at login (a lazy install gets the new default once)" \
   || bad "Settings still starts cold on every SUPER + U"
+
+# V7.44: the widgets can be on every screen, each screen with its own set and its own places: the shell makes one
+# window per screen (Variants), auto-hide listens per screen, and desktop-set --screen keeps the screens apart
+shl="$root/quickshell/rice-desktop/shell.qml"; ww="$root/quickshell/rice-desktop/WidgetWindow.qml"
+grep -q 'model: root.wScreensOn("weather")' "$shl" \
+  && grep -q 'required property var modelData' "$shl" \
+  && grep -q 'function wScreensOn(id)' "$shl" \
+  && grep -q 'root.hideOn(modelData.name)' "$shl" \
+  && grep -q 'property var scr: null' "$ww" \
+  && grep -q 'scr: modelData' "$shl" \
+  && ok "each widget is made once for every screen it is on, and each screen fades on its own" \
+  || bad "the widgets are still one window on one screen"
+
+grep -q 'property bool widgetsAll' "$root/quickshell/rice-desktop/Mon.qml" \
+  && grep -q '"widgets_all": d.get("widgets_all") is True' "$root/bin/rice-screens" \
+  && grep -q 'Widgets on every screen' "$root/quickshell/rice-settings/ScreenPage.qml" \
+  && grep -q '"widgets-all", v ? "on" : "off"' "$root/quickshell/rice-settings/ScreenPage.qml" \
+  && ok "Settings > Monitors can put the widgets on every screen" \
+  || bad "the widgets still cannot be on more than one screen"
+
+dp="$root/quickshell/rice-settings/DesktopPage.qml"
+grep -q 'page.ctl.dset("widget", modelData.key, card.on ? "off" : "on", page.targetScreen())' "$dp" \
+  && grep -q 'visible: page.perScreen' "$dp" \
+  && grep -q 'function targetScreen()' "$dp" \
+  && grep -q 'const per = group === "widget" && screen && screen !== ""' "$root/quickshell/rice-settings/shell.qml" \
+  && ok "the widget cards switch one screen's set at a time" \
+  || bad "a widget switched on in Settings still goes to every screen"
+
+# and for real: the first write for a screen copies the main set, the next ones stay on that screen
+tmpw="$(mktemp -d)"
+mkdir -p "$tmpw/.local/bin"
+printf '#!/bin/sh\nexit 0\n' > "$tmpw/.local/bin/rice-desktop"; chmod +x "$tmpw/.local/bin/rice-desktop"
+HOME="$tmpw" "$root/bin/desktop-set" widget weather on >/dev/null 2>&1
+HOME="$tmpw" "$root/bin/desktop-set" pos weather 40 370 >/dev/null 2>&1
+HOME="$tmpw" "$root/bin/desktop-set" --screen HDMI-A-1 widget media on >/dev/null 2>&1
+HOME="$tmpw" "$root/bin/desktop-set" --screen HDMI-A-1 pos weather 120 30 >/dev/null 2>&1
+python3 - "$tmpw" <<'PY' && ok "a screen's first write copies the main set, then keeps its own places" \
+  || bad "desktop-set --screen writes into the main set"
+import json, sys
+d = json.load(open(sys.argv[1] + "/.config/rice/desktop.json"))
+g, h = d["widgets"], d["screens"]["HDMI-A-1"]["widgets"]
+assert g["weather"]["x"] == 40 and g["weather"]["y"] == 370
+assert h["weather"]["x"] == 120 and h["weather"]["y"] == 30
+assert g["media"]["enabled"] is False and h["media"]["enabled"] is True
+assert d["screens"]["HDMI-A-1"]["clock"]["enabled"] is True
+PY
+rm -rf "$tmpw"

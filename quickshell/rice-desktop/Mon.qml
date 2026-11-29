@@ -13,6 +13,9 @@ Singleton {
     property string wantWidgets: ""
     // Settings > System > Monitors > Bar on every screen (screens.json "bar_all"): a copy of the bar on each other screen
     property bool everywhere: false
+    // V7.44: Settings > System > Monitors > Widgets on every screen (screens.json "widgets_all"): the desktop
+    // widgets on all the screens, each screen with its own set and its own places
+    property bool widgetsAll: false
     readonly property var others: {
         const o = [], l = Quickshell.screens
         for (let i = 0; i < l.length; i++) if (l[i] !== screen) o.push(l[i])
@@ -20,6 +23,15 @@ Singleton {
     }
     readonly property var screen: pick(Quickshell.screens, want)
     readonly property var widgetScreen: wantWidgets !== "" ? pick(Quickshell.screens, wantWidgets) : screen
+    // the screens that show widgets: the widgets' screen alone, or every screen
+    readonly property var widgetScreens: {
+        const w = widgetScreen
+        if (!w) return []
+        if (!widgetsAll) return [w]
+        const o = [w], l = Quickshell.screens
+        for (let i = 0; i < l.length; i++) if (l[i] !== w) o.push(l[i])
+        return o
+    }
     function pick(l, n) {
         if (!l || l.length === 0) return null
         if (n !== "") for (let i = 0; i < l.length; i++) if (l[i].name === n) return l[i]
@@ -31,7 +43,7 @@ Singleton {
         path: Quickshell.env("HOME") + "/.config/rice/screens.json"
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); mon.want = j.main || ""; mon.wantWidgets = j.widgets || ""; mon.everywhere = j.bar_all === true } catch (e) { mon.want = ""; mon.wantWidgets = ""; mon.everywhere = false } }
-        onLoadFailed: { mon.want = ""; mon.wantWidgets = ""; mon.everywhere = false }
+        onLoaded: { try { const j = JSON.parse(text()); mon.want = j.main || ""; mon.wantWidgets = j.widgets || ""; mon.everywhere = j.bar_all === true; mon.widgetsAll = j.widgets_all === true } catch (e) { mon.want = ""; mon.wantWidgets = ""; mon.everywhere = false; mon.widgetsAll = false } }
+        onLoadFailed: { mon.want = ""; mon.wantWidgets = ""; mon.everywhere = false; mon.widgetsAll = false }
     }
 }

@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -55,6 +56,10 @@ def desktop_id(app_id):
 
 DEFAULTS = {
     "widgets": {w: {"enabled": False} for w in WIDGETS},
+    # V7.44: per-screen arrangements ("widgets on every screen"): screen name -> {clock, widgets}, made on the first
+    # write for that screen as a copy of the one above. Kept whole (not merged into DEFAULTS), or every screen would
+    # get every widget back as off
+    "screens": {},
     "clock": {"enabled": True, "onlyLocked": False, "placement": "draggable", "style": "expressive", "font": "outfit"},   # the only widget at first: in the middle
     "dock": {"enabled": False, "position": "bottom", "background": True, "hover": True, "pinnedStartup": False,
              "media": False, "nowText": False, "pinButton": False, "appsButton": True, "tint": False, "shade": True, "appMenu": True,
@@ -150,6 +155,10 @@ def load():
                     dst.pop(k, None)
     if isinstance(raw.get("dock", {}).get("apps"), list):
         c["dock"]["apps"] = [str(a) for a in raw["dock"]["apps"]]
+    # a screen's own arrangement is written whole by this tool: take it as it is (a hand-mangled entry falls away)
+    sc = raw.get("screens")
+    c["screens"] = {k: v for k, v in sc.items() if isinstance(v, dict) and isinstance(v.get("widgets"), dict)
+                    and isinstance(v.get("clock"), dict)} if isinstance(sc, dict) else {}
     return c
 
 
@@ -300,14 +309,31 @@ def ensure_shell():
 
 
 def main(a):
+    a = list(a)
+    scr = ""
+    if len(a) >= 3 and a[1] == "--screen":
+        scr, a = a[2], [a[0]] + a[3:]
     if len(a) < 2:
-        die("usage: desktop-set state|widget ID on|off|pos ID X Y|geom ID X Y [SCALE] [W H]|wset ID KEY VAL|"
+        die("usage: desktop-set [--screen NAME] state|widget ID on|off|pos ID X Y|geom ID X Y [SCALE] [W H]|wset ID KEY VAL|"
             "reset-widget ID|edit on|off|toggle|clock KEY VAL|dock KEY VAL|icons look|shape|theme VAL|lock KEY VAL|dock-blur|widgets-blur on|off|gamebar opacity N|blur on|off|widgets-theme shadow|google|outline|widgets-adapt on|off|auto-hide on|off|reset-pos")
     cmd = a[1]
     os.makedirs(DIR, exist_ok=True)
     lk = open(LOCK, "w")
     fcntl.flock(lk, fcntl.LOCK_EX)
     c = load()
+    doc = c
+    if scr:
+        # V7.44: this screen has its own arrangement. The first write copies the current one, so a screen starts as a
+        # copy of the widgets' screen and then goes its own way
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,40}", scr):
+            die("--screen NAME")
+        if cmd not in ("widget", "pos", "clock", "geom", "wset", "reset-widget"):
+            die("--screen: only widget|pos|clock|geom|wset|reset-widget")
+        all_sc = c.setdefault("screens", {})
+        if not isinstance(all_sc.get(scr), dict):
+            all_sc[scr] = {"clock": json.loads(json.dumps(c["clock"])),
+                           "widgets": json.loads(json.dumps(c["widgets"]))}
+        c = all_sc[scr]
     if cmd == "state":
         # a migrated config (V7.21: the dock's media and now text) is written back, so the dock sees it at once
         if not os.path.exists(CFG) or MIGRATED:
@@ -495,7 +521,7 @@ def main(a):
             c["clock"].pop(k, None)
     else:
         die("unknown command: " + cmd)
-    save(c)
+    save(doc)
     # a clock font that is not on this computer yet: download it, then start the widgets again (they read fonts at start)
     if (cmd == "clock" and a[2] == "font") or (cmd == "wset" and a[2] == "clock" and a[3] == "font"):
         font_wanted(c["clock"].get("font", "default"))

@@ -312,17 +312,24 @@ FloatingWindow {
     }
     Timer { interval: 1500; running: win.visible; repeat: true; triggeredOnStart: true; onTriggered: if (!flatProc.running) flatProc.running = true }
 
-    function dset(group, key, value) {
+    function dset(group, key, value, screen) {
         const d = JSON.parse(JSON.stringify(dst))
+        // V7.44: a screen with its own widgets ("screens" in desktop.json) takes the change alone; without an entry
+        // the widgets' own screen keeps the main set (desktop-set copies it when --screen is used the first time)
+        const per = group === "widget" && screen && screen !== ""
+        const t = per ? (d.screens && d.screens[screen] ? d.screens[screen] : null) : null
+        const C = t || d
         if (group === "widget") {
-            if (!d.widgets[key]) d.widgets[key] = {}
-            d.widgets[key].enabled = (value === "on")
+            C.widgets = C.widgets || {}
+            if (!C.widgets[key]) C.widgets[key] = {}
+            C.widgets[key].enabled = (value === "on")
         } else {
             if (!d[group]) d[group] = {}
             d[group][key] = (value === "on" || value === "off") ? (value === "on") : value
         }
         dst = d
-        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" \"$@\"", "_", group, key, String(value)])
+        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" \"$@\"", "_"]
+            .concat(per ? ["--screen", screen] : [], [group, key, String(value)]))
         status = "Applied"
         drefresh.restart()
     }

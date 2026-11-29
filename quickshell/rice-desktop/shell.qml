@@ -17,10 +17,28 @@ ShellRoot {
     readonly property int sh: scr ? scr.height : 1080
     readonly property string placement: cfg.clock && cfg.clock.placement ? cfg.clock.placement : "draggable"
 
-    function wc(id) { return cfg.widgets && cfg.widgets[id] ? cfg.widgets[id] : ({}) }
-    function on(id) { return wc(id).enabled === true }
+    // V7.44: a screen can have its own set and its own places (Settings > Monitors > Widgets on every screen): its
+    // entry in desktop.json ("screens") wins, a screen without one follows the widgets' screen as before
+    function scEntry(n) { return cfg.screens && cfg.screens[n] ? cfg.screens[n] : null }
+    function wc(id, n) {
+        const p = scEntry(n || (scr ? scr.name : ""))
+        const w = p && p.widgets ? p.widgets[id] : null
+        return w || (cfg.widgets && cfg.widgets[id] ? cfg.widgets[id] : ({}))
+    }
+    function clockCfg(n) {
+        const p = scEntry(n || (scr ? scr.name : ""))
+        return p && p.clock ? p.clock : (cfg.clock || ({}))
+    }
+    function on(id, n) { return id === "clock" ? clockCfg(n).enabled === true : wc(id, n).enabled === true }
+    readonly property var wScreens: Mon.widgetScreens
+    function wScreensOn(id) {
+        const l = []
+        for (let i = 0; i < wScreens.length; i++) if (on(id, wScreens[i].name)) l.push(wScreens[i])
+        return l
+    }
+    function editScrArgs() { return scr && scEntry(scr.name) ? ["--screen", scr.name] : [] }
     function savePos(id, x, y) {
-        Quickshell.execDetached([home + "/.local/bin/desktop-set", "pos", id, String(x), String(y)])
+        Quickshell.execDetached([home + "/.local/bin/desktop-set"].concat(editScrArgs(), ["pos", id, String(x), String(y)]))
     }
 
     // ---------------- widget editor ----------------
@@ -83,8 +101,13 @@ ShellRoot {
     property var wins: ({})
     function reg(id, w) { const n = Object.assign({}, wins); n[id] = w; wins = n }
     function unreg(id) { if (!wins[id]) return; const n = Object.assign({}, wins); delete n[id]; wins = n }
-    function ds(args) { Quickshell.execDetached([home + "/.local/bin/desktop-set"].concat(args.map(function(a) { return String(a) }))) }
-    function enabledOf(id) { return id === "clock" ? !!(cfg.clock && cfg.clock.enabled === true) : (families[id] ? memberOn(id) !== "" : on(id)) }
+    function ds(args) {
+        const a = args.map(function(x) { return String(x) })
+        // the widgets' own commands go to this screen's arrangement when it has one; the rest (dock, menus) stay global
+        const per = ["widget", "pos", "clock", "geom", "wset", "reset-widget"].indexOf(a[0]) >= 0
+        Quickshell.execDetached([home + "/.local/bin/desktop-set"].concat(per ? editScrArgs() : [], a))
+    }
+    function enabledOf(id) { return id === "clock" ? clockCfg().enabled === true : (families[id] ? memberOn(id) !== "" : on(id)) }
     function styleOf(id) {
         const f = famOf(id)
         if (f !== "") {
@@ -95,14 +118,14 @@ ShellRoot {
         const w = wins[id]
         if (w && w.sty) return w.sty
         if (id !== "clock" && wc(id).style) return wc(id).style
-        return id === "clock" ? (cfg.clock && cfg.clock.style ? cfg.clock.style : "expressive") : (id === "visualizer" ? "bars" : (id === "gauge" ? "pentagon" : (id === "date" ? "flower" : "")))
+        return id === "clock" ? (clockCfg().style ? clockCfg().style : "expressive") : (id === "visualizer" ? "bars" : (id === "gauge" ? "pentagon" : (id === "date" ? "flower" : "")))
     }
     // the second choice of a widget (visualizer color, clock font)
-    function optOf(id, key, dflt) {
+    function optOf(id, key, dflt, n) {
         const w = wins[id]
-        if (id === "clock") return cfg.clock && cfg.clock[key] ? cfg.clock[key] : dflt
-        if (w && key === "color" && w.vcolor) return w.vcolor
-        return wc(id)[key] ? wc(id)[key] : dflt
+        if (id === "clock") return clockCfg(n)[key] ? clockCfg(n)[key] : dflt
+        if (w && key === "color" && n === undefined && w.vcolor) return w.vcolor
+        return wc(id, n)[key] ? wc(id, n)[key] : dflt
     }
     function setOpt(id, key, v) {
         const w = wins[id]
@@ -113,7 +136,9 @@ ShellRoot {
     // optimistic local change, the file follows a moment later
     function patch(id, obj) {
         const c = JSON.parse(JSON.stringify(cfg))
-        if (id === "clock") c.clock = Object.assign(c.clock || {}, obj)
+        const p = c.screens && scr ? c.screens[scr.name] : null
+        if (id === "clock") { if (p) p.clock = Object.assign(p.clock || {}, obj); else c.clock = Object.assign(c.clock || {}, obj) }
+        else if (p) { p.widgets = p.widgets || {}; p.widgets[id] = Object.assign(p.widgets[id] || {}, obj) }
         else { c.widgets = c.widgets || {}; c.widgets[id] = Object.assign(c.widgets[id] || {}, obj) }
         cfg = c
     }
@@ -355,18 +380,25 @@ ShellRoot {
     // V7.31: Settings > Desktop > Auto-off weather on the desktop: the Vibe weather stops while a window covers the
     // screen, the same signal that hides the widgets (the weather is a full-screen layer, so it is let go entirely)
     readonly property bool weatherOff: cfg.weatherOff === true
-    property bool busy: false
+    // V7.44: a window on a screen hides that screen's widgets only: rice-busy listens per screen
+    property var busyOf: ({})
+    function setBusy(n, b) { if (busyOf[n] === b) return; const m = Object.assign({}, busyOf); m[n] = b; busyOf = m }
+    readonly property bool busy: busyOf[scr ? scr.name : ""] === true
     // a window on the screen hides the widgets -- tiled, or floating over most of the desktop (the Infinite Desktop,
     // where every window floats); one far away on the canvas is not on the screen and stays out (rice-busy)
-    readonly property bool hideWidgets: autoHide && busy && !editing && !locked
+    readonly property bool hideWidgets: hideOn(scr ? scr.name : "")
+    function hideOn(n) { return autoHide && busyOf[n] === true && !editing && !locked }
     Binding { target: Look; property: "covered"; value: root.busy && !root.editing && !root.locked }
-    Process {
-        id: busyProc
-        command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-busy\" \"$1\"", "_", root.scr ? root.scr.name : ""]
-        // always on (it only listens to the window manager's events): auto-hide and the widgets' motion use it
-        running: true
-        stdout: SplitParser { onRead: function(line) { root.busy = line.trim() === "1" } }
-        onRunningChanged: if (!running) root.busy = false
+    Variants {
+        model: Mon.widgetScreens
+        Process {
+            required property var modelData
+            command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-busy\" \"$1\"", "_", modelData.name]
+            // always on (it only listens to the window manager's events): auto-hide and the widgets' motion use it
+            running: true
+            stdout: SplitParser { onRead: function(line) { root.setBusy(modelData.name, line.trim() === "1") } }
+            onRunningChanged: if (!running) root.setBusy(modelData.name, false)
+        }
     }
 
     // ---- the desktop menu (right-click the desktop). Made before the widgets, so they stay on top of its catcher
@@ -374,339 +406,415 @@ ShellRoot {
 
     // ---- clock
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: !!(root.cfg.clock && root.cfg.clock.enabled === true && (root.cfg.clock.onlyLocked !== true || root.locked || root.editing))
+    Variants {
+        model: root.wScreensOn("clock")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: clockWin
             wid: "clock"
-            wc: root.placement === "draggable" ? (root.cfg.clock ? root.cfg.clock : ({})) : ({})
+            readonly property var cc: root.clockCfg(modelData.name)
+            wc: root.placement === "draggable" ? cc : ({})
             draggable: root.placement === "draggable"
-            editing: root.editing
-            hidden: root.hideWidgets
-            active: !!(root.cfg.clock && root.cfg.clock.enabled === true && (root.cfg.clock.onlyLocked !== true || root.locked || root.editing))
-            bw: root.sw
-            bh: root.sh
+            editing: root.editing && modelData === root.scr
+            hidden: root.hideOn(modelData.name)
+            active: cc.enabled === true && (cc.onlyLocked !== true || root.locked || (root.editing && modelData === root.scr))
+            bw: modelData.width
+            bh: modelData.height
             cw: clk.natW
             ch: clk.natH
             // never moved: in the middle, a little above the center of the screen
-            defX: root.placement === "draggable" || clk.fx < 0 ? Math.round((root.sw - cw) / 2) : Math.round(Math.max(30, Math.min(root.sw - cw - 30, clk.fx * root.sw - cw / 2)))
-            defY: root.placement === "draggable" || clk.fy < 0 ? Math.round(root.sh * 0.23) : Math.round(Math.max(60, Math.min(root.sh - ch - 30, clk.fy * root.sh - ch / 2)))
+            defX: root.placement === "draggable" || clk.fx < 0 ? Math.round((modelData.width - cw) / 2) : Math.round(Math.max(30, Math.min(modelData.width - cw - 30, clk.fx * modelData.width - cw / 2)))
+            defY: root.placement === "draggable" || clk.fy < 0 ? Math.round(modelData.height * 0.23) : Math.round(Math.max(60, Math.min(modelData.height - ch - 30, clk.fy * modelData.height - ch / 2)))
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg("clock", clockWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onCompleted: if (modelData === root.scr) root.reg("clock", clockWin)
+            Component.onDestruction: if (root.wins["clock"] === clockWin) root.unreg("clock")
             ClockWidget {
                 id: clk
                 anchors.fill: parent
-                clockStyle: clockWin.sty !== "" ? clockWin.sty : (root.cfg.clock && root.cfg.clock.style ? root.cfg.clock.style : "expressive")
+                clockStyle: clockWin.sty !== "" ? clockWin.sty : (cc.style ? cc.style : "expressive")
                 mode: root.placement
                 wallpaper: root.wallpaper
-                bw: root.sw
-                bh: root.sh
+                bw: modelData.width
+                bh: modelData.height
                 pal: clockWin.pal
-                fontKey: root.cfg.clock && root.cfg.clock.font ? root.cfg.clock.font : "default"
+                fontKey: cc.font ? cc.font : "default"
             }
         }
     }
 
     // ---- widgets (positions, sizes and looks come from the widget editor)
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("weather")
+    Variants {
+        model: root.wScreensOn("weather")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: weatherWin
-            wid: "weather"; wc: root.wc("weather"); active: root.on("weather"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 300; ch: 120; defX: 40; defY: 370
+            wid: "weather"; wc: root.wc("weather", modelData.name); active: root.on("weather", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 300; ch: 120; defX: 40; defY: 370
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, weatherWin)
-            Component.onDestruction: root.unreg(wid)
-            WeatherWidget { anchors.fill: parent; pal: weatherWin.pal; running: root.on("weather") && !root.hideWidgets; bg: weatherWin.bgv }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, weatherWin)
+            Component.onDestruction: if (root.wins[wid] === weatherWin) root.unreg(wid)
+            WeatherWidget { anchors.fill: parent; pal: weatherWin.pal; running: root.on("weather", modelData.name) && !root.hideOn(modelData.name); bg: weatherWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("media")
+    Variants {
+        model: root.wScreensOn("media")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: mediaWin
-            wid: "media"; wc: root.wc("media"); active: root.on("media"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 400; ch: 120; defX: root.sw - 440; defY: 60
+            wid: "media"; wc: root.wc("media", modelData.name); active: root.on("media", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 400; ch: 120; defX: modelData.width - 440; defY: 60
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, mediaWin)
-            Component.onDestruction: root.unreg(wid)
-            MediaWidget { anchors.fill: parent; pal: mediaWin.pal; bg: mediaWin.bgv; running: root.on("media") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, mediaWin)
+            Component.onDestruction: if (root.wins[wid] === mediaWin) root.unreg(wid)
+            MediaWidget { anchors.fill: parent; pal: mediaWin.pal; bg: mediaWin.bgv; running: root.on("media", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("calendar")
+    Variants {
+        model: root.wScreensOn("calendar")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: calWin
-            wid: "calendar"; wc: root.wc("calendar"); active: root.on("calendar"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 340; ch: 340; defX: root.sw - 380; defY: 200
+            wid: "calendar"; wc: root.wc("calendar", modelData.name); active: root.on("calendar", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 340; ch: 340; defX: modelData.width - 380; defY: 200
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, calWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, calWin)
+            Component.onDestruction: if (root.wins[wid] === calWin) root.unreg(wid)
             CalendarWidget { anchors.fill: parent; pal: calWin.pal; bg: calWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("usercard")
+    Variants {
+        model: root.wScreensOn("usercard")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: userWin
-            wid: "usercard"; wc: root.wc("usercard"); active: root.on("usercard"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 340; ch: 120; defX: root.sw - 380; defY: 560
+            wid: "usercard"; wc: root.wc("usercard", modelData.name); active: root.on("usercard", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 340; ch: 120; defX: modelData.width - 380; defY: 560
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, userWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, userWin)
+            Component.onDestruction: if (root.wins[wid] === userWin) root.unreg(wid)
             UserCard { anchors.fill: parent; pal: userWin.pal; bg: userWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("resources")
+    Variants {
+        model: root.wScreensOn("resources")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: resWin
-            wid: "resources"; wc: root.wc("resources"); active: root.on("resources"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 160; ch: 380; defX: 40; defY: root.sh - 440
+            wid: "resources"; wc: root.wc("resources", modelData.name); active: root.on("resources", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 160; ch: 380; defX: 40; defY: modelData.height - 440
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, resWin)
-            Component.onDestruction: root.unreg(wid)
-            ResourcesWidget { anchors.fill: parent; pal: resWin.pal; running: root.on("resources") && !root.hideWidgets; bg: resWin.bgv }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, resWin)
+            Component.onDestruction: if (root.wins[wid] === resWin) root.unreg(wid)
+            ResourcesWidget { anchors.fill: parent; pal: resWin.pal; running: root.on("resources", modelData.name) && !root.hideOn(modelData.name); bg: resWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("battery")
+    Variants {
+        model: root.wScreensOn("battery")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: batWin
-            wid: "battery"; wc: root.wc("battery"); active: root.on("battery"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 280; ch: 110; defX: 40; defY: 520
+            wid: "battery"; wc: root.wc("battery", modelData.name); active: root.on("battery", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 280; ch: 110; defX: 40; defY: 520
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, batWin)
-            Component.onDestruction: root.unreg(wid)
-            BatteryWidget { anchors.fill: parent; pal: batWin.pal; running: root.on("battery") && !root.hideWidgets; bg: batWin.bgv }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, batWin)
+            Component.onDestruction: if (root.wins[wid] === batWin) root.unreg(wid)
+            BatteryWidget { anchors.fill: parent; pal: batWin.pal; running: root.on("battery", modelData.name) && !root.hideOn(modelData.name); bg: batWin.bgv }
         }
     }
     // to-do list, focus timer, note (click them to type)
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("todo")
+    Variants {
+        model: root.wScreensOn("todo")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: todoWin
-            wid: "todo"; wc: root.wc("todo"); active: root.on("todo"); editing: root.editing; hidden: root.hideWidgets; keys: true; typing: todoW.typing
-            bw: root.sw; bh: root.sh; cw: 330; ch: 390; defX: 440; defY: 200
+            wid: "todo"; wc: root.wc("todo", modelData.name); active: root.on("todo", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name); keys: true; typing: todoW.typing
+            bw: modelData.width; bh: modelData.height; cw: 330; ch: 390; defX: 440; defY: 200
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, todoWin)
-            Component.onDestruction: root.unreg(wid)
-            TodoWidget { id: todoW; anchors.fill: parent; pal: todoWin.pal; running: root.on("todo") && !root.hideWidgets; bg: todoWin.bgv }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, todoWin)
+            Component.onDestruction: if (root.wins[wid] === todoWin) root.unreg(wid)
+            TodoWidget { id: todoW; anchors.fill: parent; pal: todoWin.pal; running: root.on("todo", modelData.name) && !root.hideOn(modelData.name); bg: todoWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("focus")
+    Variants {
+        model: root.wScreensOn("focus")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: focusWin
-            wid: "focus"; wc: root.wc("focus"); active: root.on("focus"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 260; ch: 300; defX: 800; defY: 200
+            wid: "focus"; wc: root.wc("focus", modelData.name); active: root.on("focus", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 260; ch: 300; defX: 800; defY: 200
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, focusWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, focusWin)
+            Component.onDestruction: if (root.wins[wid] === focusWin) root.unreg(wid)
             FocusWidget {
                 anchors.fill: parent; pal: focusWin.pal; bg: focusWin.bgv
-                focusMin: root.wc("focus").focus !== undefined ? root.wc("focus").focus : 25
+                focusMin: root.wc("focus", modelData.name).focus !== undefined ? root.wc("focus", modelData.name).focus : 25
                 onSetFocus: function(m) { root.patch("focus", { focus: m }); root.wset("focus", "focus", m) }
             }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("notes")
+    Variants {
+        model: root.wScreensOn("notes")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: notesWin
-            wid: "notes"; wc: root.wc("notes"); active: root.on("notes"); editing: root.editing; hidden: root.hideWidgets; keys: true; typing: notesW.typing
-            bw: root.sw; bh: root.sh; cw: 300; ch: 260; defX: 800; defY: 540
+            wid: "notes"; wc: root.wc("notes", modelData.name); active: root.on("notes", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name); keys: true; typing: notesW.typing
+            bw: modelData.width; bh: modelData.height; cw: 300; ch: 260; defX: 800; defY: 540
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, notesWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, notesWin)
+            Component.onDestruction: if (root.wins[wid] === notesWin) root.unreg(wid)
             NotesWidget { id: notesW; anchors.fill: parent; pal: notesWin.pal; bg: notesWin.bgv }
         }
     }
     // audio visualizer: see-through, at the bottom of the screen by default, never takes clicks
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("gauge")
+    Variants {
+        model: root.wScreensOn("gauge")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: gaugeWin
-            wid: "gauge"; wc: root.wc("gauge"); active: root.on("gauge"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 220; ch: 220; defX: 40; defY: 140
+            wid: "gauge"; wc: root.wc("gauge", modelData.name); active: root.on("gauge", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 220; ch: 220; defX: 40; defY: 140
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, gaugeWin)
-            Component.onDestruction: root.unreg(wid)
-            GaugeWidget { anchors.fill: parent; pal: gaugeWin.pal; bg: gaugeWin.bgv; running: root.on("gauge") && !root.hideWidgets
-                shape: gaugeWin.sty !== "" ? gaugeWin.sty : (root.wc("gauge").style || "pentagon")
-                metric: root.optOf("gauge", "metric", "cpu") }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, gaugeWin)
+            Component.onDestruction: if (root.wins[wid] === gaugeWin) root.unreg(wid)
+            GaugeWidget { anchors.fill: parent; pal: gaugeWin.pal; bg: gaugeWin.bgv; running: root.on("gauge", modelData.name) && !root.hideOn(modelData.name)
+                shape: gaugeWin.sty !== "" ? gaugeWin.sty : (root.wc("gauge", modelData.name).style || "pentagon")
+                metric: root.optOf("gauge", "metric", "cpu", modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("date")
+    Variants {
+        model: root.wScreensOn("date")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: dateWin
-            wid: "date"; wc: root.wc("date"); active: root.on("date"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 190; ch: 190; defX: 290; defY: 140
+            wid: "date"; wc: root.wc("date", modelData.name); active: root.on("date", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 190; ch: 190; defX: 290; defY: 140
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, dateWin)
-            Component.onDestruction: root.unreg(wid)
-            DateWidget { anchors.fill: parent; pal: dateWin.pal; bg: dateWin.bgv; running: root.on("date") && !root.hideWidgets
-                shape: dateWin.sty !== "" ? dateWin.sty : (root.wc("date").style || "flower") }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, dateWin)
+            Component.onDestruction: if (root.wins[wid] === dateWin) root.unreg(wid)
+            DateWidget { anchors.fill: parent; pal: dateWin.pal; bg: dateWin.bgv; running: root.on("date", modelData.name) && !root.hideOn(modelData.name)
+                shape: dateWin.sty !== "" ? dateWin.sty : (root.wc("date", modelData.name).style || "flower") }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("sky")
+    Variants {
+        model: root.wScreensOn("sky")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: skyWin
-            wid: "sky"; wc: root.wc("sky"); active: root.on("sky"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 220; ch: 220; defX: 40; defY: 60
+            wid: "sky"; wc: root.wc("sky", modelData.name); active: root.on("sky", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 220; ch: 220; defX: 40; defY: 60
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, skyWin)
-            Component.onDestruction: root.unreg(wid)
-            SkyWidget { anchors.fill: parent; pal: skyWin.pal; bg: skyWin.bgv; running: root.on("sky") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, skyWin)
+            Component.onDestruction: if (root.wins[wid] === skyWin) root.unreg(wid)
+            SkyWidget { anchors.fill: parent; pal: skyWin.pal; bg: skyWin.bgv; running: root.on("sky", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("nowring")
+    Variants {
+        model: root.wScreensOn("nowring")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: nowringWin
-            wid: "nowring"; wc: root.wc("nowring"); active: root.on("nowring"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 210; ch: 210; defX: 380; defY: 380
+            wid: "nowring"; wc: root.wc("nowring", modelData.name); active: root.on("nowring", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 210; ch: 210; defX: 380; defY: 380
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, nowringWin)
-            Component.onDestruction: root.unreg(wid)
-            NowRingWidget { anchors.fill: parent; pal: nowringWin.pal; bg: nowringWin.bgv; running: root.on("nowring") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, nowringWin)
+            Component.onDestruction: if (root.wins[wid] === nowringWin) root.unreg(wid)
+            NowRingWidget { anchors.fill: parent; pal: nowringWin.pal; bg: nowringWin.bgv; running: root.on("nowring", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("player")
+    Variants {
+        model: root.wScreensOn("player")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: playerWin
-            wid: "player"; wc: root.wc("player"); active: root.on("player"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 320; ch: 380; defX: root.sw - 360; defY: root.sh - 470
+            wid: "player"; wc: root.wc("player", modelData.name); active: root.on("player", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 320; ch: 380; defX: modelData.width - 360; defY: modelData.height - 470
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, playerWin)
-            Component.onDestruction: root.unreg(wid)
-            PlayerWidget { anchors.fill: parent; pal: playerWin.pal; bg: playerWin.bgv; running: root.on("player") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, playerWin)
+            Component.onDestruction: if (root.wins[wid] === playerWin) root.unreg(wid)
+            PlayerWidget { anchors.fill: parent; pal: playerWin.pal; bg: playerWin.bgv; running: root.on("player", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("playpill")
+    Variants {
+        model: root.wScreensOn("playpill")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: playpillWin
-            wid: "playpill"; wc: root.wc("playpill"); active: root.on("playpill"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 430; ch: 150; defX: 440; defY: root.sh - 240
+            wid: "playpill"; wc: root.wc("playpill", modelData.name); active: root.on("playpill", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 430; ch: 150; defX: 440; defY: modelData.height - 240
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, playpillWin)
-            Component.onDestruction: root.unreg(wid)
-            PlayPillWidget { anchors.fill: parent; pal: playpillWin.pal; bg: playpillWin.bgv; running: root.on("playpill") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, playpillWin)
+            Component.onDestruction: if (root.wins[wid] === playpillWin) root.unreg(wid)
+            PlayPillWidget { anchors.fill: parent; pal: playpillWin.pal; bg: playpillWin.bgv; running: root.on("playpill", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("lyrics")
+    Variants {
+        model: root.wScreensOn("lyrics")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: lyricsWin
-            wid: "lyrics"; wc: root.wc("lyrics"); active: root.on("lyrics"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 320; ch: 320; defX: 40; defY: root.sh - 420
+            wid: "lyrics"; wc: root.wc("lyrics", modelData.name); active: root.on("lyrics", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 320; ch: 320; defX: 40; defY: modelData.height - 420
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, lyricsWin)
-            Component.onDestruction: root.unreg(wid)
-            LyricsWidget { anchors.fill: parent; pal: lyricsWin.pal; bg: lyricsWin.bgv; running: root.on("lyrics") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, lyricsWin)
+            Component.onDestruction: if (root.wins[wid] === lyricsWin) root.unreg(wid)
+            LyricsWidget { anchors.fill: parent; pal: lyricsWin.pal; bg: lyricsWin.bgv; running: root.on("lyrics", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("wpills")
+    Variants {
+        model: root.wScreensOn("wpills")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: wpillsWin
-            wid: "wpills"; wc: root.wc("wpills"); active: root.on("wpills"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 260; ch: 290; defX: 80; defY: 420
+            wid: "wpills"; wc: root.wc("wpills", modelData.name); active: root.on("wpills", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 260; ch: 290; defX: 80; defY: 420
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, wpillsWin)
-            Component.onDestruction: root.unreg(wid)
-            WeatherPillsWidget { anchors.fill: parent; pal: wpillsWin.pal; bg: wpillsWin.bgv; running: root.on("wpills") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, wpillsWin)
+            Component.onDestruction: if (root.wins[wid] === wpillsWin) root.unreg(wid)
+            WeatherPillsWidget { anchors.fill: parent; pal: wpillsWin.pal; bg: wpillsWin.bgv; running: root.on("wpills", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("progress")
+    Variants {
+        model: root.wScreensOn("progress")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: progressWin
-            wid: "progress"; wc: root.wc("progress"); active: root.on("progress"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 300; ch: 214; defX: 1500; defY: 420
+            wid: "progress"; wc: root.wc("progress", modelData.name); active: root.on("progress", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 300; ch: 214; defX: 1500; defY: 420
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, progressWin)
-            Component.onDestruction: root.unreg(wid)
-            ProgressWidget { anchors.fill: parent; pal: progressWin.pal; bg: progressWin.bgv; running: root.on("progress") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, progressWin)
+            Component.onDestruction: if (root.wins[wid] === progressWin) root.unreg(wid)
+            ProgressWidget { anchors.fill: parent; pal: progressWin.pal; bg: progressWin.bgv; running: root.on("progress", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("storage")
+    Variants {
+        model: root.wScreensOn("storage")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: storageWin
-            wid: "storage"; wc: root.wc("storage"); active: root.on("storage"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 330; ch: 76; defX: 660; defY: 440
+            wid: "storage"; wc: root.wc("storage", modelData.name); active: root.on("storage", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 330; ch: 76; defX: 660; defY: 440
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, storageWin)
-            Component.onDestruction: root.unreg(wid)
-            StorageWidget { anchors.fill: parent; pal: storageWin.pal; bg: storageWin.bgv; running: root.on("storage") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, storageWin)
+            Component.onDestruction: if (root.wins[wid] === storageWin) root.unreg(wid)
+            StorageWidget { anchors.fill: parent; pal: storageWin.pal; bg: storageWin.bgv; running: root.on("storage", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("trio")
+    Variants {
+        model: root.wScreensOn("trio")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: trioWin
-            wid: "trio"; wc: root.wc("trio"); active: root.on("trio"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 330; ch: 104; defX: 660; defY: 530
+            wid: "trio"; wc: root.wc("trio", modelData.name); active: root.on("trio", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 330; ch: 104; defX: 660; defY: 530
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, trioWin)
-            Component.onDestruction: root.unreg(wid)
-            TrioWidget { anchors.fill: parent; pal: trioWin.pal; bg: trioWin.bgv; running: root.on("trio") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, trioWin)
+            Component.onDestruction: if (root.wins[wid] === trioWin) root.unreg(wid)
+            TrioWidget { anchors.fill: parent; pal: trioWin.pal; bg: trioWin.bgv; running: root.on("trio", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("forecast")
+    Variants {
+        model: root.wScreensOn("forecast")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: forecastWin
-            wid: "forecast"; wc: root.wc("forecast"); active: root.on("forecast"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: 360; ch: 240; defX: root.sw - 400; defY: 90
+            wid: "forecast"; wc: root.wc("forecast", modelData.name); active: root.on("forecast", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: 360; ch: 240; defX: modelData.width - 400; defY: 90
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, forecastWin)
-            Component.onDestruction: root.unreg(wid)
-            ForecastWidget { anchors.fill: parent; pal: forecastWin.pal; bg: forecastWin.bgv; running: root.on("forecast") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, forecastWin)
+            Component.onDestruction: if (root.wins[wid] === forecastWin) root.unreg(wid)
+            ForecastWidget { anchors.fill: parent; pal: forecastWin.pal; bg: forecastWin.bgv; running: root.on("forecast", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("music")
+    Variants {
+        model: root.wScreensOn("music")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: musicWin
-            wid: "music"; wc: root.wc("music"); active: root.on("music"); editing: root.editing; hidden: root.hideWidgets
+            wid: "music"; wc: root.wc("music", modelData.name); active: root.on("music", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
             // it grows when you open the lyrics
-            bw: root.sw; bh: root.sh; cw: 420; ch: Math.ceil(musW.wantH); defX: 40; defY: root.sh - 520
+            bw: modelData.width; bh: modelData.height; cw: 420; ch: Math.ceil(musW.wantH); defX: 40; defY: modelData.height - 520
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, musicWin)
-            Component.onDestruction: root.unreg(wid)
-            MusicCardWidget { id: musW; anchors.fill: parent; pal: musicWin.pal; bg: musicWin.bgv; running: root.on("music") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, musicWin)
+            Component.onDestruction: if (root.wins[wid] === musicWin) root.unreg(wid)
+            MusicCardWidget { id: musW; anchors.fill: parent; pal: musicWin.pal; bg: musicWin.bgv; running: root.on("music", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("datepill")
+    Variants {
+        model: root.wScreensOn("datepill")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: datepillWin
-            wid: "datepill"; wc: root.wc("datepill"); active: root.on("datepill"); editing: root.editing; hidden: root.hideWidgets
-            bw: root.sw; bh: root.sh; cw: Math.max(160, Math.ceil(dpW.wantW)); ch: 52; defX: 40; defY: 300
+            wid: "datepill"; wc: root.wc("datepill", modelData.name); active: root.on("datepill", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
+            bw: modelData.width; bh: modelData.height; cw: Math.max(160, Math.ceil(dpW.wantW)); ch: 52; defX: 40; defY: 300
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
-            Component.onCompleted: root.reg(wid, datepillWin)
-            Component.onDestruction: root.unreg(wid)
-            DatePillWidget { id: dpW; anchors.fill: parent; pal: datepillWin.pal; bg: datepillWin.bgv; running: root.on("datepill") && !root.hideWidgets }
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, datepillWin)
+            Component.onDestruction: if (root.wins[wid] === datepillWin) root.unreg(wid)
+            DatePillWidget { id: dpW; anchors.fill: parent; pal: datepillWin.pal; bg: datepillWin.bgv; running: root.on("datepill", modelData.name) && !root.hideOn(modelData.name) }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("visualizer")
+    Variants {
+        model: root.wScreensOn("visualizer")
         WidgetWindow {
+            required property var modelData
+            scr: modelData
             id: vizWin
-            wid: "visualizer"; wc: root.wc("visualizer"); active: root.on("visualizer"); editing: root.editing; hidden: root.hideWidgets
+            wid: "visualizer"; wc: root.wc("visualizer", modelData.name); active: root.on("visualizer", modelData.name); editing: root.editing && modelData === root.scr; hidden: root.hideOn(modelData.name)
             free: true; passive: true
-            bw: root.sw; bh: root.sh
-            defW: root.sw; defH: 180; defX: 0; defY: root.sh - 180
-            Component.onCompleted: root.reg(wid, vizWin)
-            Component.onDestruction: root.unreg(wid)
-            VizWidget { anchors.fill: parent; running: root.on("visualizer") && !root.hideWidgets && !Look.lite; style: vizWin.sty !== "" ? vizWin.sty : "bars"; flip: vizWin.flp; pal: vizWin.pal; colorMode: vizWin.vcolor !== "" ? vizWin.vcolor : "accent"
-                nBars: Number(root.optOf("visualizer", "bars", 64)); shape: root.optOf("visualizer", "shape", "square"); spacing: root.optOf("visualizer", "gap", "normal")
-                gain: Number(root.optOf("visualizer", "gain", "1.4")) }
+            bw: modelData.width; bh: modelData.height
+            defW: modelData.width; defH: 180; defX: 0; defY: modelData.height - 180
+            Component.onCompleted: if (modelData === root.scr) root.reg(wid, vizWin)
+            Component.onDestruction: if (root.wins[wid] === vizWin) root.unreg(wid)
+            VizWidget { anchors.fill: parent; running: root.on("visualizer", modelData.name) && !root.hideOn(modelData.name) && !Look.lite; style: vizWin.sty !== "" ? vizWin.sty : "bars"; flip: vizWin.flp; pal: vizWin.pal; colorMode: vizWin.vcolor !== "" ? vizWin.vcolor : "accent"
+                nBars: Number(root.optOf("visualizer", "bars", 64, modelData.name)); shape: root.optOf("visualizer", "shape", "square", modelData.name); spacing: root.optOf("visualizer", "gap", "normal", modelData.name)
+                gain: Number(root.optOf("visualizer", "gain", "1.4", modelData.name)) }
         }
     }
 

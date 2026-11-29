@@ -113,10 +113,9 @@ Item {
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         visible: opacity > 0.01
         opacity: open ? 1 : 0
-        scale: open ? 1 : 0.9
-        transformOrigin: up ? (toLeft ? Item.BottomRight : Item.BottomLeft) : (toLeft ? Item.TopRight : Item.TopLeft)
+        // V7.44: the frost is a crop of the screen in window coordinates, so it cannot follow a growing card: the
+        // menu fades instead of scaling, or its backdrop lagged behind its corners for the whole animation
         Behavior on opacity { NumberAnimation { duration: Theme.d(menu.open ? 180 : 120) } }
-        Behavior on scale { NumberAnimation { duration: Theme.d(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
         // V7.42: the real screen under the menu when Hyprland knows where the window is (another app and the desktop
         // behind it are blurred for real), otherwise the app's own still
         ScreenFrost {

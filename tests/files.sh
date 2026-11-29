@@ -213,23 +213,38 @@ grep -q 'visible: menu.open' "$ov" && grep -q 'onPressed: ov.closeMenu()' "$ov" 
   && ok "the menu goes away on any click and reopens where you clicked" \
   || bad "the menu stays up on a left click, or reopens at a stale place"
 
-# V7.42: the box you drag on the empty space was drawn by a z:-1 item, so the icons were painted over it
-grep -q 'parent: b.parent' "$root/quickshell/rice-apps/Band.qml" \
-  && grep -q '^        z: 1' "$root/quickshell/rice-apps/Band.qml" \
-  && ok "the drag box is drawn above the files, not under them" \
-  || bad "the drag box is still hidden under the icons"
+# V7.44: the box you drag on the empty space is a child of the view itself, so it is painted above every tile and
+# takes its files from the tiles it touches (the old cell math put the selection a column off)
+grep -q 'parent: b.view' "$root/quickshell/rice-apps/Band.qml" \
+  && grep -q 'mapToItem(b.view.contentItem, 0, 0)' "$root/quickshell/rice-apps/Band.qml" \
+  && grep -q 'function pick()' "$root/quickshell/rice-apps/Band.qml" \
+  && ok "the drag box is drawn above the files and picks the tiles it touches" \
+  || bad "the drag box is still hidden under the icons, or picks by the wrong math"
 
-# V7.42: opening the details pane used to shrink the grid, so every file was re-placed each frame and hopped. The
-# pane now lies over the files (with its own backing), so the grid never reflows; the New button keeps its width
-grep -q 'anchors.right: parent.right' "$root/quickshell/rice-apps/FilesApp.qml" \
-  && grep -q 'anchors.rightMargin: 20 + det.width' "$root/quickshell/rice-apps/FilesApp.qml" \
-  && grep -q 'Rectangle { anchors.fill: parent; color: d.fa.alpha < 1' "$root/quickshell/rice-apps/FilesDetails.qml" \
-  && ! grep -q 'onDetailsChanged' "$root/quickshell/rice-apps/Cell.qml" \
-  && ok "opening the details pane leaves the files in place (no hopping)" \
-  || bad "the details pane still shrinks the grid and the files hop"
+# V7.44: the details pane sits beside the files again (it covered the last columns and read as over the icons)
+grep -q 'anchors.right: det.left' "$root/quickshell/rice-apps/FilesApp.qml" \
+  && grep -q 'anchors.rightMargin: 20$' "$root/quickshell/rice-apps/FilesApp.qml" \
+  && ! grep -q 'color: d.fa.glass(Theme.surfaceLow)' "$root/quickshell/rice-apps/FilesDetails.qml" \
+  && ok "the details pane sits beside the files, not over them" \
+  || bad "the details pane still covers the files"
 
 # V7.42: the frost is ours now, so Menu blur strength is the blur itself, not a tint on the compositor's
 grep -q 'blur: sf.amount' "$sc" && grep -q 'amount: ov.blurAmount' "$ov" \
   && grep -q 'Menu blur strength' "$page" \
   && ok "Menu blur strength changes the menu's blur for real" \
   || bad "Menu blur strength does nothing on the menu"
+
+# V7.44: Settings writes files.json; a running Files has to take the new strength and the new glass at once
+grep -q 'watchChanges: true' "$app" && grep -q 'onFileChanged: reload()' "$app" \
+  && grep -q 'files.applyLook(JSON.parse(text()))' "$app" \
+  && grep -q 'function applyLook(j)' "$app" \
+  && ok "a change in Settings reaches the Files that is already open" \
+  || bad "Settings still only changes the next Files window"
+
+# V7.44: the menu's frost is a crop of the screen in window coordinates, so the card fades: a scaling card left the
+# blur behind its corners for the whole animation. The old screen frame is dropped when a menu opens (never stale)
+grep -q 'V7.44: the frost is a crop of the screen' "$ov" \
+  && ! grep -qE 'scale: open \? 1 : 0\.9$' "$ov" \
+  && grep -q 'cap.captureSource = null' "$sc" \
+  && ok "the menu fades, and its screen still is this opening's, not the last one" \
+  || bad "the menu still scales over a frozen crop, or shows the previous menu's backdrop"

@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import Qt.labs.folderlistmodel
 
@@ -57,6 +58,25 @@ Item {
     readonly property var model: mode === "folder" && query === "" ? fm : lm
     readonly property int count: model === fm ? fm.count : lm.count
 
+    // V7.44: Settings writes the prefs file, and a right-click menu has to take the new glass at once instead of
+    // only when Files is opened again (the menu blur strength read as a slider that did nothing)
+    function applyLook(j) {
+        // V7.28: hidden files are on by default now; an older prefs file that says nothing gets them on
+        hidden = j.hidden !== false
+        alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.72
+        panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
+        bright = j.bright !== undefined ? Math.max(0, Math.min(2, Number(j.bright))) : 1
+        panelBright = j.panelBright !== undefined ? Math.max(0, Math.min(2, Number(j.panelBright))) : 1
+        menuBlur = j.menuBlur !== false
+        menuBlurAmount = j.menuBlurAmount !== undefined ? Math.max(0, Math.min(1, Number(j.menuBlurAmount))) : 0.85
+    }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/apps/files.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { if (!files.prefsLoaded) return; try { files.applyLook(JSON.parse(text())) } catch (e) { } }
+    }
     function start(args) {
         const a = args && args.length > 0 ? args[0] : ""
         Sys.run(["prefs", "files", "get"], function(j) {
@@ -64,14 +84,7 @@ Item {
             if (j.view) view = j.view
             if (j.sort) sortBy = j.sort
             rev = j.rev === true
-            // V7.28: hidden files are on by default now; an older prefs file that says nothing gets them on
-            hidden = j.hidden !== false
-            alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.72
-            panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
-            bright = j.bright !== undefined ? Math.max(0, Math.min(2, Number(j.bright))) : 1
-            panelBright = j.panelBright !== undefined ? Math.max(0, Math.min(2, Number(j.panelBright))) : 1
-            menuBlur = j.menuBlur !== false
-            menuBlurAmount = j.menuBlurAmount !== undefined ? Math.max(0, Math.min(1, Number(j.menuBlurAmount))) : 0.85
+            applyLook(j)
             if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
             details = j.details === true
             starred = j.starred || []
@@ -571,7 +584,7 @@ Item {
             id: body
             anchors.top: bar.bottom
             anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.right: det.left
             anchors.bottom: status.top
             FilesView { id: view_; fa: files; anchors.fill: parent }
             // nothing here
@@ -607,9 +620,7 @@ Item {
             }
             Fab {
                 id: fab
-                // V7.42: the details pane lies over the files now, so the New button keeps clear of its width
-                // instead of staying under it
-                anchors.right: parent.right; anchors.rightMargin: 20 + det.width
+                anchors.right: parent.right; anchors.rightMargin: 20
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 16
                 visible: files.mode === "folder"
                 icon: "add"

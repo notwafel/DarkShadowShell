@@ -5,8 +5,6 @@ Item {
     id: d
     property var fa
     clip: true
-    // V7.42: the pane lies over the files (so they do not reflow when it opens); it is the same card as the window
-    Rectangle { anchors.fill: parent; color: d.fa.alpha < 1 ? Theme.alpha(Theme.surfaceLow, d.fa.alpha) : Theme.surfaceLow }
     readonly property var e: fa.focusE
     readonly property string path: e ? e.path : (fa.mode === "folder" ? fa.cur : "")
     readonly property string name: e ? e.name : fa.placeName

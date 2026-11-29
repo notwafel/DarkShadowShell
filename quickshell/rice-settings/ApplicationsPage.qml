@@ -63,5 +63,8 @@ Item {
             from: 0; to: 1; step: 0.02; decimals: 2
             dflt: 1; value: page.val("panel", 1)
             onCommitted: function(x) { page.setv("panel", Number(x.toFixed(2))) } }
+        ToggleRow { label: I18n.t("Frost the menus"); desc: I18n.t("Blur what is behind the right-click menu and the dialogs, like the bar's cards. Off: flat tinted glass")
+            dflt: true; checked: page.f.menuBlur !== false
+            onToggled: function(x) { page.setv("menuBlur", x) } }
     }
 }

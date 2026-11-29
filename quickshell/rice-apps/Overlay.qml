@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Everything that floats over an app: the menus, the dialogs, the snackbar and the tooltips. One per window; it puts
 // itself into Ui.host, so any part reaches it with Ui.menu(...), Ui.ask(...), Ui.snack(...), Ui.tip(...).
@@ -12,6 +13,11 @@ Item {
     // V7.31: Files is see-through; its menus were still solid. The window hands its own alpha here, so a menu is
     // the same glass as the app and the compositor's blur shows behind both
     property real glass: 1
+    // V7.36: the compositor blurs what is behind the whole window, never inside it, so a menu drawn over the file
+    // tiles had nothing blurred under it (the tiles themselves). `shot` is the app's own scene: a menu or a dialog
+    // takes one still of it and blurs that, so it reads frosted like the bar's cards do
+    property bool blurMenu: false
+    property Item shot: null
     Component.onCompleted: Ui.host = ov
     function keep() { back = Window.activeFocusItem }
     function giveBack() { if (back) { try { back.forceActiveFocus() } catch (e) { } } back = null }
@@ -37,6 +43,7 @@ Item {
         menu.cur = -1
         menu.open = true
         menu.forceActiveFocus()
+        Qt.callLater(frMenu.refresh)
     }
     function closeMenu() { if (menu.open) { menu.open = false; giveBack() } }
     MouseArea {
@@ -59,8 +66,9 @@ Item {
         x: Math.max(8, Math.min(ov.width - width - 8, left ? ox - width : ox))
         y: Math.max(8, Math.min(ov.height - height - 8, up ? oy - height : oy + 4))
         radius: Theme.sq ? 0 : (Theme.rL)
-        // V7.33: a lighter surface so the menu does not read as a black slab over the glass
-        color: ov.glass < 1 ? Theme.alpha(Theme.surfaceHigh, ov.glass) : Theme.surfaceHigh
+        // V7.33: a lighter surface so the menu does not read as a black slab over the glass.
+        // V7.36: with the frosted still behind it, the tint can be much lighter: the blur does the work
+        color: ov.blurMenu && ov.shot ? "transparent" : (ov.glass < 1 ? Theme.alpha(Theme.surfaceHigh, ov.glass) : Theme.surfaceHigh)
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         visible: opacity > 0.01
@@ -69,7 +77,17 @@ Item {
         transformOrigin: up ? (toLeft ? Item.BottomRight : Item.BottomLeft) : (toLeft ? Item.TopRight : Item.TopLeft)
         Behavior on opacity { NumberAnimation { duration: Theme.d(menu.open ? 180 : 120) } }
         Behavior on scale { NumberAnimation { duration: Theme.d(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
-        Rectangle { anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 4; anchors.bottomMargin: -6; radius: Theme.sq ? 0 : (parent.radius + 2); color: Qt.rgba(0, 0, 0, 0.28); z: -1 }
+        Frosted {
+            id: frMenu
+            anchors.fill: parent
+            from: ov.shot
+            area: Qt.rect(menu.x, menu.y, menu.width, menu.height)
+            tint: 0.46
+            rad: Theme.sq ? 0 : (Theme.rL)
+            z: -1
+            visible: ov.blurMenu && ov.shot !== null && menu.visible
+        }
+        Rectangle { anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 4; anchors.bottomMargin: -6; radius: Theme.sq ? 0 : (parent.radius + 2); color: Qt.rgba(0, 0, 0, 0.28); z: -2 }
         Keys.onEscapePressed: ov.closeMenu()
         Keys.onDownPressed: step(1)
         Keys.onUpPressed: step(-1)
@@ -136,6 +154,7 @@ Item {
         field.text = o.field !== undefined ? String(o.field) : ""
         keep()
         dlg.open = true
+        Qt.callLater(frDlg.refresh)
         if (o.field !== undefined) {
             field.forceActiveFocus()
             const s = o.select || [0, field.text.length]
@@ -151,9 +170,11 @@ Item {
         if (ok && typeof o.onOk === "function") o.onOk(v)
         if (!ok && typeof o.onCancel === "function") o.onCancel()
     }
+    // V7.36: a grey slab over a blurred window read as flat grey. With the frosted still behind it the scrim can be
+    // light, and it is the same glass as the menus rather than a solid colour
     Rectangle {
         anchors.fill: parent
-        color: Theme.scrim
+        color: ov.blurMenu && ov.shot ? Theme.alpha("#000000", 0.28) : Theme.scrim
         opacity: dlg.open ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: Theme.d(200) } }
@@ -166,12 +187,22 @@ Item {
         height: dc.implicitHeight + 48
         anchors.centerIn: parent
         radius: Theme.sq ? 0 : (Theme.rXL)
-        color: Theme.surfaceHigh
+        color: ov.blurMenu && ov.shot ? "transparent" : Theme.surfaceHigh
         visible: opacity > 0.01
         opacity: open ? 1 : 0
         scale: open ? 1 : 0.92
         Behavior on opacity { NumberAnimation { duration: Theme.d(180) } }
         Behavior on scale { NumberAnimation { duration: Theme.d(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+        Frosted {
+            id: frDlg
+            anchors.fill: parent
+            from: ov.shot
+            area: Qt.rect(dlg.x, dlg.y, dlg.width, dlg.height)
+            tint: 0.6
+            rad: Theme.sq ? 0 : (Theme.rXL)
+            z: -1
+            visible: ov.blurMenu && ov.shot !== null && dlg.visible
+        }
         Keys.onEscapePressed: ov.answer(false)
         Keys.onReturnPressed: ov.answer(true)
         MouseArea { anchors.fill: parent }
@@ -298,5 +329,43 @@ Item {
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 140 } }
         T { id: tt; anchors.centerIn: parent; text: ov.tipText; role: "small"; color: Theme.dark ? "#303034" : "#e3e2e6" }
+    }
+
+    // a frosted pane: one still of the app behind, blurred, cut to the pane's corners, then tinted like the glass.
+    // The still is taken when the pane opens (live: false), so nothing renders it again while it is up
+    // shortcut: the backdrop is a still, so content that moves under an open menu is not re-blurred until it reopens
+    component Frosted: Item {
+        id: fr
+        property Item from: null
+        property rect area: Qt.rect(0, 0, 1, 1)
+        property real tint: 0.5
+        property real rad: 0
+        function refresh() { ss.scheduleUpdate() }
+        ShaderEffectSource {
+            id: ss
+            sourceItem: fr.from
+            sourceRect: fr.area
+            live: false
+            visible: false
+        }
+        Item {
+            id: msk
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle { anchors.fill: parent; radius: fr.rad; color: "white" }
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: ss
+            blurEnabled: true
+            blur: 0.8
+            blurMax: 48
+            maskEnabled: true
+            maskSource: msk
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
+        Rectangle { anchors.fill: parent; radius: fr.rad; color: Theme.alpha(Theme.surfaceHigh, fr.tint) }
     }
 }

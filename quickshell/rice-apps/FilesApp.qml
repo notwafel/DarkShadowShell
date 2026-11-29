@@ -42,6 +42,9 @@ Item {
     // around it, so Hyprland's blur shows behind it
     property real alpha: 0.72
     property real panel: 1
+    // V7.36: frost what is behind the right-click menu and the dialogs (the app's own scene, blurred); off leaves
+    // them as flat tinted glass. Settings > Applications > Files
+    property bool menuBlur: true
     function pc(c) { return panel < 1 ? Theme.alpha(c, panel) : c }
     readonly property bool rail: width < 880
     readonly property var model: mode === "folder" && query === "" ? fm : lm
@@ -58,6 +61,7 @@ Item {
             hidden = j.hidden !== false
             alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.72
             panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
+            menuBlur = j.menuBlur !== false
             if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
             details = j.details === true
             starred = j.starred || []
@@ -74,7 +78,7 @@ Item {
         view_.forceActiveFocus()
     }
     function savePrefs() { if (prefsLoaded) saveT.restart() }
-    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred, alpha: files.alpha, panel: files.panel }) }
+    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred, alpha: files.alpha, panel: files.panel, menuBlur: files.menuBlur }) }
     onViewChanged: savePrefs()
     onSortByChanged: { savePrefs(); if (model === lm) fill(listNow()) }
     onRevChanged: { savePrefs(); if (model === lm) fill(listNow()) }

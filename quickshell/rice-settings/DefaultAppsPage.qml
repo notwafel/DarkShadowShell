@@ -25,10 +25,25 @@ Item {
     }
     Process {
         id: setProc
-        stdout: StdioCollector { onStreamFinished: getProc.running = true }
+        property string picked: ""
+        onExited: function(code) {
+            if (code !== 0) { getProc.running = true; return }
+            if (page.ctl) page.ctl.status = I18n.t("%1 is the default now", setProc.picked)
+        }
     }
-    function pick(mime, id) {
-        setProc.command = ["bash", "-c", "\"$1\" defapps \"$2\" \"$3\"", "_", page.helper, mime, id]
+    // the choice shows at once; the helper writes it for the whole system (all the kinds of that one category)
+    function pick(c, id) {
+        const n = page.cats.slice()
+        for (let i = 0; i < n.length; i++) {
+            if (n[i].key !== c.key) continue
+            n[i] = Object.assign({}, n[i], { default: id, apps: n[i].apps.map(function(a) {
+                return Object.assign({}, a, { default: a.id === id })
+            }) })
+        }
+        page.cats = n
+        const a = (c.apps || []).filter(function(x) { return x.id === id })
+        setProc.picked = a.length > 0 ? a[0].name : id
+        setProc.command = ["bash", "-c", "\"$1\" defapps set \"$2\" \"$3\"", "_", page.helper, id, (c.mimes || [c.mime]).join(",")]
         setProc.running = true
     }
     function chosen(c) {
@@ -43,32 +58,68 @@ Item {
 
         Repeater {
             model: page.cats
-            delegate: Item {
+            delegate: Rectangle {
                 id: cat
                 required property var modelData
-                width: parent.width
-                height: body.implicitHeight + 18
+                width: parent ? parent.width : 400
+                height: body.implicitHeight + 28
+                radius: M3.sq ? 0 : (M3.rL)
+                color: M3.surfaceC
+
                 Column {
                     id: body
-                    width: parent.width
-                    spacing: 8
+                    x: 16; y: 14
+                    width: parent.width - 32
+                    spacing: 10
+
                     Row {
-                        spacing: 10
-                        Icon { name: cat.modelData.icon; size: 20; color: M3.primary; anchors.verticalCenter: parent.verticalCenter }
-                        T { kind: "title"; text: I18n.t(cat.modelData.name); font.pixelSize: 16; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                        width: parent.width
+                        spacing: 12
+                        Rectangle {
+                            width: 38; height: 38
+                            radius: M3.sq ? 0 : (12 * M3.shapeK)
+                            color: M3.surfaceHighest
+                            anchors.verticalCenter: parent.verticalCenter
+                            Icon { anchors.centerIn: parent; name: cat.modelData.icon; size: 20; color: M3.inkDim }
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 50 - 26
+                            spacing: 1
+                            T { kind: "title"; text: I18n.t(cat.modelData.name); font.pixelSize: 16; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                            T { kind: "reading"; color: M3.inkDim; font.pixelSize: 12; width: parent.width; elide: Text.ElideRight
+                                text: page.chosen(cat.modelData) !== "" ? I18n.t("Opens with %1", page.chosen(cat.modelData)) : I18n.t("Nothing is set: pick the app you want") }
+                        }
+                        Icon { visible: page.chosen(cat.modelData) !== ""; name: "check_circle"; size: 18; color: M3.primary; anchors.verticalCenter: parent.verticalCenter }
                     }
-                    T { kind: "reading"; color: M3.inkDim; font.pixelSize: 12; width: parent.width
-                        text: page.chosen(cat.modelData) !== "" ? I18n.t("Opens with %1", page.chosen(cat.modelData)) : I18n.t("Nothing is set: pick the app you want") }
+
                     Flow {
                         width: parent.width
-                        spacing: 8
+                        spacing: 6
                         Repeater {
                             model: cat.modelData.apps
-                            delegate: Btn {
+                            delegate: Rectangle {
+                                id: chip
                                 required property var modelData
-                                text: modelData.name
-                                variant: modelData.id === cat.modelData.default ? "filled" : "outlined"
-                                onClicked: page.pick(cat.modelData.mime, modelData.id)
+                                readonly property bool on: modelData.id === cat.modelData.default
+                                width: chipRow.implicitWidth + 24
+                                height: 34
+                                radius: M3.sq ? 0 : (17)
+                                color: chip.on ? M3.primaryContainer : (chipHover.hovered ? M3.surfaceHighest : M3.surfaceHigh)
+                                border.width: chip.on ? 0 : 1
+                                border.color: M3.outlineVariant
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Row {
+                                    id: chipRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    Icon { visible: chip.on; name: "check"; size: 14; color: M3.inkPrimaryC; anchors.verticalCenter: parent.verticalCenter }
+                                    T { text: chip.modelData.name; font.pixelSize: 12; font.weight: chip.on ? Font.Medium : Font.Normal
+                                        color: chip.on ? M3.inkPrimaryC : M3.ink; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                HoverHandler { id: chipHover }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: page.pick(cat.modelData, chip.modelData.id) }
                             }
                         }
                     }

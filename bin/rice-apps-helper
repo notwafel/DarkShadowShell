@@ -763,15 +763,19 @@ def set_default(did, p):
 # Like GNOME's Default Applications: a few everyday kinds, each with the apps that can open it. The answer is
 # whatever xdg-mime reports, so it is the same list your other apps see.
 DEF_CATS = [
-    ("web", "Web browser", "public", ["x-scheme-handler/https", "text/html"]),
+    ("web", "Web browser", "public", ["x-scheme-handler/https", "x-scheme-handler/http", "text/html"]),
     ("mail", "Email", "mail", ["x-scheme-handler/mailto"]),
     ("files", "Files", "folder", ["inode/directory"]),
-    ("music", "Music", "audiotrack", ["audio/mpeg", "audio/flac"]),
-    ("video", "Video", "movie", ["video/mp4"]),
-    ("photo", "Photos", "image", ["image/png", "image/jpeg"]),
-    ("text", "Text editor", "description", ["text/plain"]),
+    ("music", "Music", "audiotrack", ["audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "audio/opus", "audio/wav",
+                                      "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/x-aiff"]),
+    ("video", "Video", "movie", ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo",
+                                  "video/x-m4v", "video/ogg", "video/x-flv"]),
+    ("photo", "Photos", "image", ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/avif",
+                                  "image/tiff", "image/svg+xml", "image/x-icon", "image/jxl", "image/heif"]),
+    ("text", "Text editor", "description", ["text/plain", "text/markdown"]),
     ("pdf", "PDF", "picture_as_pdf", ["application/pdf"]),
-    ("archive", "Archives", "folder_zip", ["application/zip"]),
+    ("archive", "Archives", "folder_zip", ["application/zip", "application/x-tar", "application/x-compressed-tar",
+                                           "application/x-7z-compressed", "application/x-rar"]),
 ]
 
 
@@ -801,12 +805,19 @@ def mime_default(m):
 
 
 def defapps(a):
-    if len(a) >= 2:
-        mime, did = a[0], a[1]
-        rc, _, er = run(["xdg-mime", "default", did, mime], 5)
-        out({"ok": rc == 0, "mime": mime, "default": did, "error": (er or "").strip()})
+    if a and a[0] == "set" and len(a) >= 3:
+        did = a[1]
+        mimes = [x for x in a[2].split(",") if x]
+        ok = True
+        for m in mimes:
+            rc, _, _ = run(["xdg-mime", "default", did, m], 5)
+            ok = ok and rc == 0
+        out({"ok": ok, "mimes": mimes, "default": did})
         return
     ents = all_desktop()
+    by_id = {}
+    for n, f, e in ents:
+        by_id.setdefault(n, e)
     cats = []
     for key, name, icon, mimes in DEF_CATS:
         dflt = ""
@@ -824,8 +835,12 @@ def defapps(a):
                 continue
             seen.add(n)
             cands.append({"id": n, "name": e.get("Name", n), "default": n == dflt})
+        # the app that is actually the default may not list this mime in its entry (a hidden copy, an old entry):
+        # still show it as the chosen one, ahead of the rest
+        if dflt and dflt not in seen and dflt in by_id:
+            cands.insert(0, {"id": dflt, "name": by_id[dflt].get("Name", dflt), "default": True})
         cands.sort(key=lambda x: (not x["default"], x["name"].lower()))
-        cats.append({"key": key, "name": name, "icon": icon, "mime": mimes[0], "default": dflt, "apps": cands})
+        cats.append({"key": key, "name": name, "icon": icon, "mime": mimes[0], "mimes": mimes, "default": dflt, "apps": cands})
     out({"cats": cats})
 
 

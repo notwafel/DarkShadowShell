@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
+import Quickshell.Hyprland
 
 // Everything that floats over an app: the menus, the dialogs, the snackbar and the tooltips. One per window; it puts
 // itself into Ui.host, so any part reaches it with Ui.menu(...), Ui.ask(...), Ui.snack(...), Ui.tip(...).
@@ -8,7 +10,7 @@ Item {
     objectName: "overlay"
     anchors.fill: parent
     z: 1000
-    readonly property bool modal: menu.open || dlg.open || (popupMenu !== null && popupMenu.opened)
+    readonly property bool modal: menu.open || dlg.open
     property var back: null           // what had the keyboard before a menu or a dialog took it
     // V7.31: Files is see-through; its menus were still solid. The window hands its own alpha here, so a menu is
     // the same glass as the app and the compositor's blur shows behind both
@@ -19,10 +21,33 @@ Item {
     property bool blurMenu: false
     property real blurAmount: 0.85      // 0..1: how hard the still behind a menu is blurred
     property Item shot: null
-    // V7.41: a window cannot blur what is behind an element inside it, so on Hyprland the menu is a real popup
-    // (MenuPopup): the compositor blurs the actual backdrop behind it, another app included. Elsewhere the
-    // in-window frost below is used
-    property var popupMenu: null
+    // V7.42: a window can never blur what is behind an element inside it. On Hyprland the window's place on its
+    // monitor is known, so the menu frosts the composited screen around it instead: the app or the desktop behind
+    // the Files window included, and Menu blur strength is a real blur here. Elsewhere the in-app still is used
+    property string winTitle: ""
+    property var scrGeo: null
+    function screenNamed(name) {
+        const l = Quickshell.screens
+        for (let i = 0; i < l.length; i++) if (l[i].name === name) return l[i]
+        return null
+    }
+    function geometryForMenu() {
+        try {
+            const want = ov.winTitle
+            let t = Hyprland.activeToplevel
+            const ok = function(x) { return x && x.lastIpcObject && x.lastIpcObject.at && x.lastIpcObject.title === want }
+            if (!ok(t)) {
+                const l = Hyprland.toplevels.values || []
+                t = null
+                for (let i = 0; i < l.length; i++) if (ok(l[i])) { t = l[i]; break }
+            }
+            if (!ok(t)) return null
+            const m = t.monitor, s = m ? screenNamed(m.name) : null
+            if (!m || !s) return null
+            // the still is drawn in the screen's own (logical) pixels, which is what the window is measured in too
+            return { x: t.lastIpcObject.at[0] - m.x, y: t.lastIpcObject.at[1] - m.y, w: s.width, h: s.height, screen: s }
+        } catch (e) { return null }
+    }
     Component.onCompleted: Ui.host = ov
     function keep() { back = Window.activeFocusItem }
     function giveBack() { if (back) { try { back.forceActiveFocus() } catch (e) { } } back = null }
@@ -44,11 +69,8 @@ Item {
         menuW = Math.ceil(w) + 12 + 12 + 22 + 12 + 24
         let p = src ? src.mapToItem(ov, mx || 0, my !== undefined ? my : src.height) : Qt.point(mx, my)
         menu.ox = p.x; menu.oy = p.y
-        if (popupMenu && blurMenu) {
-            popupMenu.host = ov
-            popupMenu.open(items, p.x, p.y, menuW)
-            return
-        }
+        scrGeo = blurMenu ? geometryForMenu() : null
+        if (scrGeo) Qt.callLater(frScr.refresh)
         keep()
         menu.cur = -1
         menu.open = true
@@ -56,10 +78,14 @@ Item {
         Qt.callLater(frMenu.refresh)
     }
     function closeMenu() {
-        if (popupMenu && popupMenu.opened) popupMenu.close()
         if (menu.open) { menu.open = false; giveBack() }
     }
-    function menuClosed() { giveBack() }
+    // a click on another app or the desktop takes the focus away, and the menu has to go with it (a window cannot
+    // hear clicks outside itself)
+    Connections {
+        target: Window.window
+        function onActiveChanged() { if (!Window.window.active) ov.closeMenu() }
+    }
     MouseArea {
         anchors.fill: parent
         visible: menu.open
@@ -91,6 +117,23 @@ Item {
         transformOrigin: up ? (toLeft ? Item.BottomRight : Item.BottomLeft) : (toLeft ? Item.TopRight : Item.TopLeft)
         Behavior on opacity { NumberAnimation { duration: Theme.d(menu.open ? 180 : 120) } }
         Behavior on scale { NumberAnimation { duration: Theme.d(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+        // V7.42: the real screen under the menu when Hyprland knows where the window is (another app and the desktop
+        // behind it are blurred for real), otherwise the app's own still
+        ScreenFrost {
+            id: frScr
+            anchors.fill: parent
+            screen: ov.scrGeo ? ov.scrGeo.screen : null
+            winX: ov.scrGeo ? ov.scrGeo.x : 0
+            winY: ov.scrGeo ? ov.scrGeo.y : 0
+            monW: ov.scrGeo ? ov.scrGeo.w : 1
+            monH: ov.scrGeo ? ov.scrGeo.h : 1
+            area: Qt.rect(menu.x, menu.y, menu.width, menu.height)
+            amount: ov.blurAmount
+            tint: 0.6 - 0.2 * ov.blurAmount
+            rad: Theme.sq ? 0 : (Theme.rL)
+            z: -1
+            visible: ov.blurMenu && ov.scrGeo !== null && frScr.ready && menu.visible
+        }
         Frosted {
             id: frMenu
             anchors.fill: parent
@@ -100,7 +143,7 @@ Item {
             tint: 0.6 - 0.2 * ov.blurAmount
             rad: Theme.sq ? 0 : (Theme.rL)
             z: -1
-            visible: ov.blurMenu && ov.shot !== null && menu.visible
+            visible: ov.blurMenu && (ov.scrGeo === null || !frScr.ready) && ov.shot !== null && menu.visible
         }
         Keys.onEscapePressed: ov.closeMenu()
         Keys.onDownPressed: step(1)

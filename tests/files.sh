@@ -185,22 +185,36 @@ cnt=$(grep -c '^default test-editor.desktop text/' "$T/xdglog")
   && ok "choosing an app sets every kind in its category at once" \
   || bad "choosing an app only sets one kind"
 
-# V7.41: a window cannot blur what is behind an element inside it, and a layer only blurs where a compositor rule
-# says. A popup is blurred by the compositor itself (Hyprland: decoration:blur:popups), so the app behind the Files
-# window is blurred too, exactly under the card; elsewhere the in-window frost stays as the fallback
-mp="$root/quickshell/rice-apps/MenuPopup.qml"
-grep -q 'PopupWindow {' "$mp" \
-  && grep -q 'grabFocus: true' "$mp" \
-  && grep -q 'anchor.window: pop.hostWin' "$mp" \
-  && grep -q 'popups = true' "$root/lua/rice-desktop.lua" \
-  && grep -q 'MenuPopup { id: menuPopup; hostWin: win }' "$root/quickshell/rice-apps/shell.qml" \
-  && grep -q 'popupMenu.open(items, p.x, p.y, menuW)' "$ov" \
-  && ok "the Files menu is a popup, which the compositor blurs behind for real" \
-  || bad "the menu is still drawn inside the window (no real backdrop blur)"
+# V7.42: a window cannot blur what is behind an element inside it, so the menu frosts the composited screen around
+# the window instead: the app or the desktop behind the Files window is in that still, and Hyprland says where the
+# window sits on its monitor. Everywhere else the app's own still stays as the fallback
+sc="$root/quickshell/rice-apps/ScreenFrost.qml"
+grep -q 'ScreencopyView {' "$sc" \
+  && grep -q 'captureSource: sf.screen' "$sc" \
+  && grep -q 'sourceRect: Qt.rect(sf.winX + sf.area.x, sf.winY + sf.area.y' "$sc" \
+  && grep -q 'Hyprland.activeToplevel' "$ov" \
+  && grep -q 'Hyprland.toplevels.values' "$ov" \
+  && grep -q 'visible: ov.blurMenu && ov.scrGeo !== null && frScr.ready && menu.visible' "$ov" \
+  && grep -q 'visible: ov.blurMenu && (ov.scrGeo === null || !frScr.ready) && ov.shot !== null && menu.visible' "$ov" \
+  && ok "the menu blurs the real screen behind the window, another app included" \
+  || bad "the menu still blurs only the app's own scene (no backdrop blur)"
 
-# it hangs on the Files window at the click, and the compositor keeps it on the screen and dismisses it on an
-# outside click
-grep -q 'anchor.rect.x: pop.px' "$mp" && grep -q 'anchor.adjustment: PopupAdjustment.Flip | PopupAdjustment.Slide' "$mp" \
-  && grep -q 'onClosed: if (opened)' "$mp" \
-  && ok "the popup opens at the click and closes when you click away" \
-  || bad "the popup does not follow the click"
+# the still is one frame of the monitor, placed under the menu exactly where the window sits on it
+grep -q 'return { x: t.lastIpcObject.at\[0\] - m.x, y: t.lastIpcObject.at\[1\] - m.y' "$ov" \
+  && grep -q 'screenNamed(m.name)' "$ov" \
+  && ok "the screen still is cropped to the menu under the window" \
+  || bad "the screen still is not placed under the window"
+
+# V7.42: a press anywhere in the window puts the menu away, not only a right click, and it reopens at the new click;
+# clicking another app takes the focus away, and that puts it away too
+grep -q 'visible: menu.open' "$ov" && grep -q 'onPressed: ov.closeMenu()' "$ov" \
+  && grep -q 'function onActiveChanged() { if (!Window.window.active) ov.closeMenu() }' "$ov" \
+  && grep -q 'menu.ox = p.x; menu.oy = p.y' "$ov" \
+  && ok "the menu goes away on any click and reopens where you clicked" \
+  || bad "the menu stays up on a left click, or reopens at a stale place"
+
+# V7.42: the frost is ours now, so Menu blur strength is the blur itself, not a tint on the compositor's
+grep -q 'blur: sf.amount' "$sc" && grep -q 'amount: ov.blurAmount' "$ov" \
+  && grep -q 'Menu blur strength' "$page" \
+  && ok "Menu blur strength changes the menu's blur for real" \
+  || bad "Menu blur strength does nothing on the menu"

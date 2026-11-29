@@ -38,8 +38,3 @@ pcall(hl.layer_rule, { name = "rice-frame-noanim", match = { namespace = "rice-f
 -- the frame round the screen (Settings > Bar styles > Frame) blurs like the bar and does not slide in
 pcall(hl.layer_rule, { name = "rice-frame-blur", match = { namespace = "rice-frame" }, blur = true, ignore_alpha = 0.25 })
 pcall(hl.layer_rule, { name = "rice-frame-noanim", match = { namespace = "rice-frame" }, no_anim = true })
-
--- V7.41: the Files right-click menu is a real popup, and Hyprland blurs the backdrop behind popups only when this is
--- on (off by default). A window cannot blur what is behind an element inside it, a popup can: the compositor blurs
--- the real backdrop under it, another app behind the Files window included.
-pcall(hl.config, { decoration = { blur = { popups = true, popups_ignorealpha = 0.2 } } })

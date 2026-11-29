@@ -67,7 +67,7 @@ Item {
             dflt: true; checked: page.f.menuBlur !== false
             onToggled: function(x) { page.setv("menuBlur", x) } }
         SliderRow { visible: page.f.menuBlur !== false; label: I18n.t("Menu blur strength")
-            desc: I18n.t("How hard the frosted backdrop of the menus and the dialogs is blurred")
+            desc: I18n.t("How much of the blurred backdrop the menu lets through (0: almost solid, 1: full glass). The blur radius itself is Hyprland's Blur size in Settings > Hyprland")
             from: 0; to: 1; step: 0.05; decimals: 2
             dflt: 0.85; value: page.val("menuBlurAmount", 0.85)
             onCommitted: function(x) { page.setv("menuBlurAmount", Number(x.toFixed(2))) } }

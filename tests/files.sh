@@ -33,7 +33,7 @@ import json, sys
 j = json.load(open(sys.argv[1]))
 assert j["hidden"] is True and j["v"] == 2, j
 assert j["view"] == "list" and j["sort"] == "date", j
-assert j["alpha"] == 1 and j["panel"] == 1, j
+assert j["alpha"] == 0.9 and j["panel"] == 1, j
 PYT
 # and running it again changes nothing
 python3 "$helper" migrate | grep -q '"changed": false' \
@@ -41,10 +41,10 @@ python3 "$helper" migrate | grep -q '"changed": false' \
   || bad "the migration runs again and again"
 
 # V7.28: the app has its own transparency and inside panels, and Settings has the page for them
-grep -q 'property real alpha: 1' "$app" && grep -q 'property real panel: 1' "$app" \
+grep -q 'property real alpha: 0.9' "$app" && grep -q 'property real panel: 1' "$app" \
   && grep -q 'Theme.alpha(Theme.surface, loader.item.alpha)' "$root/quickshell/rice-apps/shell.qml" \
   && grep -q 'files.pc(Theme.surfaceC)' "$app" \
-  && grep -q '"alpha", 1' "$page" && grep -q '"panel", 1' "$page" \
+  && grep -q '"alpha", 0.9' "$page" && grep -q '"panel", 1' "$page" \
   && grep -q 'idx: 47' "$shell" && grep -q 'pages: \[47\]' "$shell" \
   && ok "Files takes its own glass and inside panels, set in Settings > Applications" \
   || bad "Files has no glass of its own, or Settings has no page for it"

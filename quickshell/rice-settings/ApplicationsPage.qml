@@ -35,7 +35,7 @@ Item {
                 // V7.28: hidden files are on by default; an older prefs file (no v) is moved to that once, then saved
                 const old = !(Number(j.v) >= 2)
                 if (old) j.hidden = true
-                if (j.alpha === undefined) j.alpha = 1
+                if (j.alpha === undefined) j.alpha = 0.9
                 if (j.panel === undefined) j.panel = 1
                 j.v = 2
                 page.f = j
@@ -57,7 +57,7 @@ Item {
             onToggled: function(x) { page.setv("hidden", x) } }
         SliderRow { label: I18n.t("Transparency"); desc: I18n.t("Lower is more see-through, like the dynamic island; blur sits behind it when blur is on")
             from: 0.3; to: 1; step: 0.02; decimals: 2
-            dflt: 1; value: page.val("alpha", 1)
+            dflt: 0.9; value: page.val("alpha", 0.9)
             onCommitted: function(x) { page.setv("alpha", Number(x.toFixed(2))) } }
         SliderRow { label: I18n.t("Inside panels"); desc: I18n.t("The darker blocks the files sit on: the top bar's field, the list header, the details preview")
             from: 0; to: 1; step: 0.02; decimals: 2

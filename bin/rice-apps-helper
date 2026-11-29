@@ -1157,7 +1157,7 @@ def migrate():
         out({"ok": True, "changed": False})
         return
     j["hidden"] = True
-    j.setdefault("alpha", 1)
+    j.setdefault("alpha", 0.9)
     j.setdefault("panel", 1)
     j["v"] = 2
     os.makedirs(os.path.dirname(f), exist_ok=True)

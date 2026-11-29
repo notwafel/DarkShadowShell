@@ -38,8 +38,9 @@ Item {
     property real my: 0
     property bool prefsLoaded: false
     // V7.28 Settings > Applications > Files: its own glass and the darker blocks (the top bar's field, the list
-    // header, the details preview), apart from the island's. 1 / 1 is how it looks without touching them
-    property real alpha: 1
+    // header, the details preview), apart from the island's. V7.29: a little see-through by default, like the apps
+    // around it, so Hyprland's blur shows behind it
+    property real alpha: 0.9
     property real panel: 1
     function pc(c) { return panel < 1 ? Theme.alpha(c, panel) : c }
     readonly property bool rail: width < 880
@@ -55,7 +56,7 @@ Item {
             rev = j.rev === true
             // V7.28: hidden files are on by default now; an older prefs file that says nothing gets them on
             hidden = j.hidden !== false
-            alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 1
+            alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.9
             panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
             if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
             details = j.details === true

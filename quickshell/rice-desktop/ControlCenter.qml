@@ -49,7 +49,9 @@ PanelWindow {
     // ---------- colors: Settings > Notifications > Theme and Transparency ----------
     // V7.27: the control center takes the bar's own palette, like the Wi-Fi and Bluetooth menus under the bar --
     // it used to follow Notifications > Theme, so it could read as another shell next to them
-    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(1, cc.nf.ccAlpha + 0.08) : 0.9; cardAlpha: 0.62 }
+    // V7.45: the panel and its cards follow the same see-through as the VPN row, instead of a 0.9 surface with 0.62
+    // cards on top of it (together they read as a solid slab next to that one transparent tint)
+    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(0.92, cc.nf.ccAlpha) : 0.8; cardAlpha: 0.32 }
     readonly property color primary: pal.primary
     readonly property color inkPrimary: pal.inkPrimary
     readonly property color container: pal.container

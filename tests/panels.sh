@@ -200,7 +200,7 @@ grep -q 's.x < 1100 or s.y < 700' "$root/lua/rice-infinite.lua" \
 
 # V7.44: the control center's own cards are see-through like its surface (cardAlpha), the layer gets a blur rule, and
 # a VPN that is up says which relay it is on (Mullvad, or an nmcli VPN)
-grep -q 'cardAlpha: 0.62' "$cc" \
+grep -q 'cardAlpha: 0.32' "$cc" \
   && grep -q '"m=$(mullvad status' "$cc" \
   && grep -q 'cc.vpn = v' "$cc" \
   && grep -q 'Tr.t("VPN on")' "$cc" \

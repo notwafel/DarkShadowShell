@@ -22,6 +22,10 @@ end)
 local function rule(r) pcall(hl.window_rule, r) end
 -- Files is see-through through its own colors (rice-look: darkshadow.css), so its text stays sharp and the blur shows
 rule({ name = "rice-calendar-float", match = { class = "org.gnome.Calendar" }, float = true, center = true, size = "900 650" })
+-- V7.40: Hyprland only blurs a window that asks for it. Files is see-through, so without this the desktop and the
+-- other apps behind its glass (and through the right-click menu's transparent card) stayed sharp. Now the backdrop
+-- behind the Files window is blurred too.
+rule({ name = "rice-files-glass-blur", match = { title = "^Files( — |$)" }, blur = true })
 
 -- full-screen layers that animate themselves: no extra pop-in from Hyprland
 pcall(hl.layer_rule, { name = "rice-welcome-noanim", match = { namespace = "rice-welcome" }, no_anim = true })

@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.46: the Files frost is drawn again, and the Control Center cards are the VPN row's glass
+- **The Files right-click menu has its blur back**: the screen still was captured into an item marked invisible, so the blur read a blank frame - the menu kept its tint and showed the sharp tiles under it. The capture is now rendered and hidden only after (hideSource), so the blur has the real screen in it.
+- **The Control Center cards are literally the VPN row's glass**: a low tint of the key color on the panel instead of a lighter grey slab, so the blurred screen reads through every card. Light mode and gaming mode keep the solid cards.
+- The panel keeps its own transparency (Settings > Notifications > Control center); the cards no longer stack a second opaque layer on top of it.
+
 ## V7.45: a fullscreen that does not blink, and the last rough spots in Files and Settings
 - **A window going fullscreen no longer crashes the shell** (Spotify could freeze for a while, blink the screen black, then come back): the desktop widgets keep their surfaces mapped and only fade their content, instead of unmapping every layer in the middle of the transition, the same Qt Wayland crash the wallpaper canvas already fixed.
 - **The Files menu frosts the screen again**: a one-shot screen capture only takes a frame when asked, so the menu dropped the screen still and fell back to the app's own; it takes a fresh still of the screen every time it opens.

@@ -1,5 +1,11 @@
 # Changelog
 
+## V7.51: a deeper security pass - three small holes closed
+- **A zip's symlink can no longer point outside the folder it opens in.** `safe_names()` (Files' extractor) and `safe_extract()` (the cursor pack unpacker) checked the member names but not where a symlink member points; the tar path already checked the link target. A zip whose symlink points at `/` or `../` is refused now too. The extractors refuse to write through a symlink today, so this closes a gap rather than a live escape.
+- **A notification's link only opens http(s).** The body is rich text from any app, and a click passed any URI to `xdg-open` - so a link could open a `file://` path or a custom scheme's handler. Now only `http`/`https` links open; anything else does nothing. This is the same rule as "downloads are data, not instructions", applied to notifications.
+- **Runtime files never fall back to a shared `/tmp`.** If `XDG_RUNTIME_DIR` was unset, the screenshot name, the canvas daemon's pid/status/socket and the infinite-desktop poll went to `/tmp` with predictable names. The fallback is now the user's own `~/.cache/rice`. On a real Wayland session `XDG_RUNTIME_DIR` is always set, so this only hardens the fallback.
+- No behaviour you can see changes on a normal session; the settings, panels and effects are untouched.
+
 ## V7.50: the shell stops paying for memory it does not need, and the blur is fixed for everyone
 - **Settings is never kept ready in the background any more.** The "Keep Settings ready" switch (on by default since V7.43) held a hidden Quickshell in memory - about 300 MB - for a one-second faster open. It is gone from Settings > Desktop > Performance, an older install's `settings-keep` is removed once, `preload` does nothing, and a parked Settings quits a minute after you close it. This is the same for everyone, because 300 MB for one second is a bad trade.
 - **The blur is the smooth one now, for everyone, once.** The old look was a big single pass: blocky edges and more work per frame than a tiny radius with several passes, which blends the backdrop into one soft field for less. `hypr-set blur-migrate` writes the tuned values (size 1, passes 4, no noise, popups and `new_optimizations` on) into `hypr.json` once; a value you pick afterwards in Settings > Hyprland > Blur stays yours.

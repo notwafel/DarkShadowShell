@@ -116,10 +116,11 @@ Item {
         }
         Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             text: nc.n ? (nc.n.summary || "") : ""; color: nc.pal.fg; font.family: Fonts.main; font.pixelSize: nc.fs + 1; font.weight: Font.DemiBold }
+        // shortcut: the body stays rich text (bold, links); a remote <img> in it may still load — strip to plain text if that matters
         Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: nc.popup ? 3 : 6; elide: Text.ElideRight; visible: text !== ""
             textFormat: Text.StyledText
             text: nc.n ? (nc.n.body || "") : ""; color: nc.pal.dim; font.family: Fonts.main; font.pixelSize: nc.fs - 1
-            onLinkActivated: function(l) { Quickshell.execDetached(["xdg-open", l]) } }
+            onLinkActivated: function(l) { if (/^https?:\/\//i.test(l)) Quickshell.execDetached(["xdg-open", l]) } }
         // a picture it sent (a screenshot, a cover ...)
         Item {
             visible: nc.img !== ""

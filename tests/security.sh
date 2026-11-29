@@ -1087,6 +1087,10 @@ except ValueError:
 else:
     raise AssertionError("rice-cursor accepted an escaping zip symlink")
 PYL
+# ---- V7.51: a notification's links are data, not instructions: only http(s) may leave through xdg-open
+grep -qE 'onLinkActivated:.*https\?:' "$root/quickshell/rice-desktop/NotifCard.qml" \
+  && ok "a notification link only opens http(s), never a file:// or a custom scheme" \
+  || bad "a notification link opens any URI through xdg-open"
 
 bash -n "$root/install.sh" && ok "install.sh parses" || bad "install.sh syntax"
 echo "# $n checks passed"

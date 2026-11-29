@@ -637,7 +637,8 @@ def snip(mode, purpose="shot"):
     name, scale, ox, oy = focused_output()
     if not name:
         return False
-    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    run = os.environ.get("XDG_RUNTIME_DIR") or CACHE
+    os.makedirs(run, exist_ok=True)
     # a new name every time: the shell can cache the picture (it draws it three times) without ever showing an old one
     for old in glob.glob(run + "/rice-snip-*.png"):
         try:

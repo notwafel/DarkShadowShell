@@ -32,7 +32,9 @@ import subprocess
 import sys
 import time
 
-RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+RUN = os.environ.get("XDG_RUNTIME_DIR") or (os.path.expanduser("~") + "/.cache/rice")
+if not os.environ.get("XDG_RUNTIME_DIR"):
+    os.makedirs(RUN, exist_ok=True)
 PID = os.path.join(RUN, "rice-canvasd.pid")
 STATUS = os.path.join(RUN, "rice-canvasd.json")
 CONF = os.path.expanduser("~/.config/rice/infinite.conf")

@@ -1091,6 +1091,12 @@ PYL
 grep -qE 'onLinkActivated:.*https\?:' "$root/quickshell/rice-desktop/NotifCard.qml" \
   && ok "a notification link only opens http(s), never a file:// or a custom scheme" \
   || bad "a notification link opens any URI through xdg-open"
+# ---- V7.51: nothing predictable in the shared /tmp: the runtime fallback stays under the user's own cache
+if grep -qE 'XDG_RUNTIME_DIR:-/tmp|or "/tmp"' "$root/bin/rice-hotcorner" "$root/bin/rice-canvasd" "$root/bin/rice-infinite"; then
+  bad "a runtime file still falls back to the shared /tmp"
+else
+  ok "runtime files never fall back to the shared /tmp"
+fi
 
 bash -n "$root/install.sh" && ok "install.sh parses" || bad "install.sh syntax"
 echo "# $n checks passed"

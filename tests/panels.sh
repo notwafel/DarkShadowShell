@@ -320,3 +320,14 @@ done
 [ "$okc" = 1 ] && grep -q 'property date now: new Date()' "$root/quickshell/rice-desktop/Clock.qml" \
   && ok "the date widgets read one Clock, not a timer each" \
   || bad "a date widget still runs its own new Date() timer"
+
+# V7.50: the canvas waves and liquid gauges share one 50 ms tick (Tick) instead of a timer each; it only runs while
+# something is actually animating
+[ -f "$root/quickshell/rice-desktop/Tick.qml" ] \
+  && grep -q 'running: t.active' "$root/quickshell/rice-desktop/Tick.qml" \
+  && grep -q 'Tick.now' "$root/quickshell/rice-desktop/WavyLine.qml" \
+  && grep -q 'Tick.now' "$root/quickshell/rice-desktop/WavyArc.qml" \
+  && grep -q 'Tick.now' "$root/quickshell/rice-desktop/GaugeWidget.qml" \
+  && ! grep -q 'Date.now() % 1600\|Date.now() % 2200\|Date.now() % 3000\|Date.now() % 2400' "$root/quickshell/rice-desktop/WavyLine.qml" "$root/quickshell/rice-desktop/WavyArc.qml" "$root/quickshell/rice-desktop/GaugeWidget.qml" \
+  && ok "the waves and gauges share one tick, not a timer each" \
+  || bad "a wave or gauge still runs its own phase timer"

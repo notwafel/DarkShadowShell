@@ -11,14 +11,14 @@ Item {
     property color color: "#9ec9bd"
     property color track: Qt.rgba(1, 1, 1, 0.12)
     property real waves: 14
-    property real phase: 0
+    // V7.50: the shared 50 ms tick moves the wave instead of a timer of its own
+    readonly property real phase: (Tick.now % 2200) / 2200 * Math.PI * 2
+    property bool wantAnim: wa.visible && wa.moving && wa.wavy && !Look.lite
+    onWantAnimChanged: Tick.use(wa, wantAnim)
+    Component.onCompleted: Tick.use(wa, wantAnim)
+    Component.onDestruction: Tick.use(wa, false)
     // the wave moves about 30 times a second, not once every frame of the screen (on a 144 or 240 Hz screen that
     // was a picture drawn by the processor up to 240 times a second for every moving wave: V4.84)
-    Timer {
-        interval: 50; repeat: true      // V4.96: 20 a second (a canvas drawn by the processor)
-        running: wa.visible && wa.moving && wa.wavy && !Look.lite
-        onTriggered: wa.phase = (Date.now() % 2200) / 2200 * Math.PI * 2
-    }
     onPhaseChanged: cv.requestPaint()
     onValueChanged: cv.requestPaint()
     onThickChanged: cv.requestPaint()

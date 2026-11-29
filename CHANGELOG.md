@@ -1,5 +1,15 @@
 # Changelog
 
+## V7.45: a fullscreen that does not blink, and the last rough spots in Files and Settings
+- **A window going fullscreen no longer crashes the shell** (Spotify could freeze for a while, blink the screen black, then come back): the desktop widgets keep their surfaces mapped and only fade their content, instead of unmapping every layer in the middle of the transition, the same Qt Wayland crash the wallpaper canvas already fixed.
+- **The Files menu frosts the screen again**: a one-shot screen capture only takes a frame when asked, so the menu dropped the screen still and fell back to the app's own; it takes a fresh still of the screen every time it opens.
+- **File icons keep their size when the window is resized**: the picture follows the zoom you set in Settings, not the column width.
+- **A selected file is see-through**: a light tint over the tile or the row, not a solid block.
+- **"Edit widgets" edits the screen you opened it on**, not always the widgets' own one; a second screen starts with an empty set (no widgets, no clock) instead of a copy of the main one.
+- **The Control Center cards are as see-through as the VPN row**: a low tint instead of a solid slab on a solid surface.
+- **Apps no longer open at Settings' size** (Mullvad and others): a parked, hidden Settings kept asking Hyprland to resize itself, and that landed on the window you had in front; only a shown Settings asks for its size now.
+- `.gitignore` ignores the macOS metadata files (.DS_Store and friends).
+
 ## V7.44: menus that stay put, Settings that open at once, widgets on every screen
 - **The details pane sits beside the files again**, not over them; the selection box is a child of the view and picks the tiles it touches (no more arithmetic that put the selection a column off), so it is drawn above them.
 - **Menu blur strength and the Files glass take effect at once**: Settings writes files.json and an open Files watches it, instead of reading it only at start. The menu fades rather than scales (the screen crop cannot follow a growing card), and every opening drops the old screen still, so the previous backdrop never flashes.

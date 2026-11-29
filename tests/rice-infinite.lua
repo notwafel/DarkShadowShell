@@ -95,6 +95,24 @@ for i = before + 1, #moves do if moves[i].window == "address:0xd" then d = d + 1
 check(d == 0, "screens = 0: a window on a workspace no screen shows stays")
 table.remove(W, 3)
 
+-- V7.29: a fullscreen window hides its monitor's real workspace (Hyprland reports the fullscreen one), so the other
+-- windows of that screen were dropped and the screen was left out of the canvas. They join it now.
+RiceInfinite.cfg.screens = 0
+M1.active_workspace = { id = 1 }
+M2.active_workspace = { id = 99 }
+local fs = win("0x1f", 11, M2, 0, 0, 1920, 1080)
+fs.fullscreen = 2
+W = { win("0xa", 1, M1, 100, 100), win("0xb", 11, M2, 1970, 100), fs }
+before = #moves
+RiceInfinite.set(true)
+RiceInfinite.pan(100, 0)
+b = 0
+for i = before + 1, #moves do if moves[i].window == "address:0xb" then b = b + 1 end end
+check(b > 0, "a fullscreen window no longer leaves its screen out of the canvas")
+RiceInfinite.set(false)
+M2.active_workspace = nil
+RiceInfinite.set(true)
+
 -- a window that opens on the second screen gets its room there, inside that screen
 cursor = { x = 2000, y = 300 }
 local fresh = win("0xc", 11, M2, 2000, 300, 700, 500)
@@ -102,6 +120,9 @@ fresh.floating = false
 W[#W + 1] = fresh
 RiceInfinite.opened(fresh)
 check(fresh.at.x >= 1920 and fresh.at.x + fresh.size.x <= 3840, "the new window stays on its own screen")
+-- V7.29: it opens in the middle of its screen, not beside the last window with the canvas gliding there
+check(math.abs((fresh.at.x - 1920 + fresh.size.x / 2) - 960) < 2 and math.abs((fresh.at.y + fresh.size.y / 2) - 540) < 2,
+    "the new window opens in the middle of its own screen")
 
 -- off: every screen is put back and tiled again
 RiceInfinite.set(false)

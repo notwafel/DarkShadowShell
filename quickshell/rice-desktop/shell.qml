@@ -352,6 +352,9 @@ ShellRoot {
 
     // ---- auto-hide (Settings > Desktop): widgets fade out while windows are open on this screen
     readonly property bool autoHide: cfg.autoHide === true || Look.lite
+    // V7.31: Settings > Desktop > Auto-off weather on the desktop: the Vibe weather stops while a window covers the
+    // screen, the same signal that hides the widgets (the weather is a full-screen layer, so it is let go entirely)
+    readonly property bool weatherOff: cfg.weatherOff === true
     property bool busy: false
     // a window on the screen hides the widgets -- tiled, or floating over most of the desktop (the Infinite Desktop,
     // where every window floats); one far away on the canvas is not on the screen and stays out (rice-busy)
@@ -717,7 +720,7 @@ ShellRoot {
     }
     // V6.11: the window is there only while something falls (it used to sit there empty on a clear day)
     Variants {
-        model: Vibe.fall !== "" ? Quickshell.screens : []
+        model: Vibe.fall !== "" && !(root.weatherOff && root.busy && !root.editing && !root.locked) ? Quickshell.screens : []
         VibeWeather { required property var modelData; screen: modelData }
     }
     Variants {

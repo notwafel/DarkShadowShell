@@ -223,6 +223,16 @@ Item {
                 onToggled: function(v) { page.ctl.setAutoHide(v) }
             }
             ToggleRow {
+                label: I18n.t("Auto-off weather on the desktop")
+                desc: I18n.t("Stop the weather (rain, snow, petals) while a window covers the screen, like the widgets. Off: it keeps falling behind windows")
+                checked: page.ctl.dst.weatherOff === true
+                onToggled: function(v) {
+                    const d = JSON.parse(JSON.stringify(page.ctl.dst)); d.weatherOff = v; page.ctl.dst = d
+                    Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" weather-off \"$1\"", "_", v ? "on" : "off"])
+                    page.ctl.status = I18n.t("Weather on the desktop ") + (v ? I18n.t("auto-off") : I18n.t("always on"))
+                }
+            }
+            ToggleRow {
                 label: I18n.t("Blur behind widgets")
                 desc: I18n.t("Frosted glass: the widgets take the colors of your wallpaper. Off: plain dark cards")
                 checked: page.ctl.dst.widgetBlur !== false

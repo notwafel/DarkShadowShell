@@ -77,6 +77,8 @@ DEFAULTS = {
     "widgetTheme": "google",  # how the widget cards look: Google (Material You); the other styles are gone
     "widgetAdapt": True,      # text and cards turn light or dark with the wallpaper behind each widget
     "autoHide": True,        # widgets hide while windows are open (Settings > Desktop); on from the start
+    # V7.31: the Vibe weather on the desktop also stops while a window covers the screen (like auto-hide)
+    "weatherOff": False,
     "editing": False,
     "editTab": "",
     "rev": 2,
@@ -446,6 +448,8 @@ def main(a):
         c["widgetAdapt"] = tobool(a[2] if len(a) > 2 else "on")
     elif cmd == "auto-hide":
         c["autoHide"] = tobool(a[2] if len(a) > 2 else "on")
+    elif cmd == "weather-off":
+        c["weatherOff"] = tobool(a[2] if len(a) > 2 else "on")
     elif cmd == "geom":
         # geom ID X Y [SCALE] [W H]
         if len(a) < 5:

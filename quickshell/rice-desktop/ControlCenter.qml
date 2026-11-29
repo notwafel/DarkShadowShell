@@ -49,16 +49,16 @@ PanelWindow {
     // ---------- colors: Settings > Notifications > Theme and Transparency ----------
     // V7.27: the control center takes the bar's own palette, like the Wi-Fi and Bluetooth menus under the bar --
     // it used to follow Notifications > Theme, so it could read as another shell next to them
-    // V7.45: the panel and its cards follow the same see-through as the VPN row, instead of a 0.9 surface with 0.62
-    // cards on top of it (together they read as a solid slab next to that one transparent tint)
-    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(0.92, cc.nf.ccAlpha) : 0.8; cardAlpha: 0.32 }
+    // V7.46: the cards take the VPN row's glass verbatim: a low tint of the key color, so the blurred screen reads
+    // through them instead of a lighter grey slab on the panel. Light mode / gaming keep their solid cards
+    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(0.92, cc.nf.ccAlpha) : 0.8 }
     readonly property color primary: pal.primary
     readonly property color inkPrimary: pal.inkPrimary
     readonly property color container: pal.container
     readonly property color inkContainer: pal.inkContainer
     readonly property color surface: pal.surface
-    readonly property color card: pal.card
-    readonly property color cardHi: pal.cardHi
+    readonly property color card: Look.flat ? pal.card : Qt.rgba(pal.primary.r, pal.primary.g, pal.primary.b, 0.16)
+    readonly property color cardHi: Look.flat ? pal.cardHi : Qt.rgba(pal.primary.r, pal.primary.g, pal.primary.b, 0.28)
     readonly property color fg: pal.fg
     readonly property color dim: pal.dim
 
@@ -415,7 +415,7 @@ PanelWindow {
                     width: parent.width
                     height: grid.implicitHeight + 8
                     radius: Look.sq ? 0 : 24
-                    color: Qt.rgba(cc.card.r, cc.card.g, cc.card.b, 0.38)
+                    color: Qt.rgba(cc.card.r, cc.card.g, cc.card.b, 0.08)
                     opacity: cc.stg(4); transform: Translate { y: (1 - cc.stg(4)) * 22 }
                     Grid {
                         id: grid

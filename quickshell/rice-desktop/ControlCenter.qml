@@ -30,8 +30,9 @@ PanelWindow {
     property real t: 0
     // V6.85: the island's motion, so the corner menu and the island feel like one thing: the same soft overshoot
     // on the way in, a quicker way out; Light mode (slower computers) is shorter (fewer frames to draw)
-    Behavior on t { NumberAnimation { duration: Look.lite ? 340 : 620
-        easing.type: cc.open ? Easing.OutBack : Easing.InBack; easing.overshoot: Look.lite ? 0 : 0.12 } }
+    // V7.31: the island's own motion (520 ms InOutCubic both ways), like the Wi-Fi and Bluetooth menus; the old
+    // OutBack/InBack bounce was its own feel and the panel read as if it just appeared
+    Behavior on t { NumberAnimation { duration: Look.lite ? 240 : 520; easing.type: Easing.InOutCubic } }
     function ease(p) { return 1 - Math.pow(1 - p, 4) }
     // the panel follows t itself, so the small overshoot on the way in is actually seen (ease() flattened it)
     readonly property real et: t
@@ -145,8 +146,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-cc"
     // no keyboard grab: an open menu used to swallow every key, so nothing could be typed until it was closed
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // V7.31: Esc closes it. OnDemand while open only (like the Dock's editor), so typing in the app behind is not
+    // swallowed when it is shut
+    WlrLayershell.keyboardFocus: cc.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     MouseArea { anchors.fill: parent; onClicked: cc.open = false }
+    Item { anchors.fill: parent; focus: cc.open; Keys.onEscapePressed: cc.open = false }
 
     // ---------- pieces ----------
     // a long slider with its icon inside (brightness, volume, microphone)
@@ -239,7 +243,8 @@ PanelWindow {
         id: panel
         Frame { }      // V4.98 Minimal mode
         width: 440
-        x: parent.width - width - 12
+        // V7.31: it slides in from the edge with the island's timing, so opening reads as motion, not a fade
+        x: parent.width - width - 12 + (1 - cc.et) * 20
         scale: 0.94 + 0.06 * cc.et
         transformOrigin: Item.TopRight
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 50 + cc.gapA; anchors.bottomMargin: 12

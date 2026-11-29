@@ -12,7 +12,8 @@ Item {
     // V7.50: the one weather fetch of the shell (BarSvc), not a rice-weather per widget
     readonly property string cond: BarSvc.wx ? BarSvc.wx.cond : ""
     readonly property string temp: BarSvc.wx && BarSvc.wx.temp !== undefined ? BarSvc.wx.temp + "°" : "--"
-    property var now: new Date()
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     readonly property bool night: now.getHours() >= 19 || now.getHours() < 6
     function icon(c) {
         const s = c.toLowerCase()
@@ -23,8 +24,6 @@ Item {
         if (s.indexOf("cloud") >= 0 || s.indexOf("overcast") >= 0) return [night ? "nights_stay" : "partly_cloudy_day", ""]
         return night ? ["bedtime", ""] : ["sunny", ""]
     }
-    // night: enough to know the hour; the weather itself comes from BarSvc
-    Timer { interval: 600000; running: sk.running; repeat: true; triggeredOnStart: true; onTriggered: sk.now = new Date() }
     Rectangle {
         id: pill
         anchors.centerIn: parent

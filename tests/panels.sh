@@ -310,3 +310,13 @@ done
   && grep -q 'interval: 1800000; running: true' "$root/quickshell/rice-desktop/BarSvc.qml" \
   && ok "the weather widgets share one fetch (BarSvc), not a rice-weather each" \
   || bad "weather is still fetched once per widget"
+
+# V7.50: one Clock for the desktop instead of a Timer per widget (some ticked every second for an HH:mm)
+okc=1
+for f in CalendarWidget UserCard DateWidget ProgressWidget DatePillWidget DockMod VBar SkyWidget; do
+  grep -q 'Clock.now' "$root/quickshell/rice-desktop/$f.qml" || okc=0
+  grep -q 'now = new Date()' "$root/quickshell/rice-desktop/$f.qml" && okc=0
+done
+[ "$okc" = 1 ] && grep -q 'property date now: new Date()' "$root/quickshell/rice-desktop/Clock.qml" \
+  && ok "the date widgets read one Clock, not a timer each" \
+  || bad "a date widget still runs its own new Date() timer"

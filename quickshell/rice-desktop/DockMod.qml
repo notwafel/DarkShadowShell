@@ -38,8 +38,8 @@ Item {
     readonly property real vol: Vol.of(sink)
     readonly property bool muted: !!sink && !!sink.audio && sink.audio.muted
     readonly property var svc: BarSvc.state
-    property var now: new Date()
-    Timer { interval: 15000; running: dm.kind === "clock" && dm.visible; repeat: true; triggeredOnStart: true; onTriggered: dm.now = new Date() }
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     function two(n) { return n < 10 ? "0" + n : "" + n }
     // the weather: asked when the module comes, then every half hour
     Timer { interval: 1800000; running: dm.kind === "weather"; repeat: true; triggeredOnStart: true; onTriggered: BarSvc.refreshWx() }

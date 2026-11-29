@@ -5,14 +5,14 @@ Item {
     id: uc
     property real bg: 1   // card background opacity (widget editor)
     property var pal: null
-    property date now: new Date()
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     readonly property string user: Quickshell.env("USER")
     readonly property string face: "file://" + Quickshell.env("HOME") + "/.face"
     function greeting() {
         const h = now.getHours()
         return h < 5 ? "Good Night" : (h < 12 ? "Good Morning" : (h < 18 ? "Good Afternoon" : "Good Evening"))
     }
-    Timer { interval: 30000; running: true; repeat: true; onTriggered: uc.now = new Date() }
 
     Card { anchors.fill: parent; k: uc.bg; pal: uc.pal }
 

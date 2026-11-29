@@ -1,5 +1,8 @@
 # Changelog
 
+## V7.34: the update warning tells the truth about sudo
+- **The "maybe sudo" warning only shows when install.sh actually changed.** It used to say "changes install.sh or the scripts it runs, with your files and maybe sudo" even when only one or two `bin/` scripts changed, which read as scary and wrong. Now a change to `install.sh` / `install/lib` / `install/patches` keeps that warning, and a `bin/`-only change says "shell scripts the installer runs (no sudo needed)". The terminal question stays for both (a changed script still runs without you seeing it otherwise).
+
 ## V7.33: a blur that looks like glass, a lighter Files
 - **Blur is a smooth backdrop blur, not blocks.** The blur was 8 px with 3 passes, which read as tiles/blocks over a busy backdrop. It is 12 px with 4 passes now, it blurs the windows behind a see-through one too, and it ignores window opacity so a very see-through window still gets the full blur. Settings > Hyprland > Blur still tunes it.
 - **Files is lighter, and its menus are not black slabs.** The glass was 90% solid, so it read dark and the blur had little to show. It opens at 72% now (Settings > Applications > Files > Transparency still sets it), and an untouched old 0.9 is moved to 0.72 once on update. The right-click / three-dots menus use a lighter surface, so they read as glass instead of a dark block.

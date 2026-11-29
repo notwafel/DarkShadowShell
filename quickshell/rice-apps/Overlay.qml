@@ -59,7 +59,8 @@ Item {
         x: Math.max(8, Math.min(ov.width - width - 8, left ? ox - width : ox))
         y: Math.max(8, Math.min(ov.height - height - 8, up ? oy - height : oy + 4))
         radius: Theme.sq ? 0 : (Theme.rL)
-        color: ov.glass < 1 ? Theme.alpha(Theme.surfaceC, ov.glass) : Theme.surfaceC
+        // V7.33: a lighter surface so the menu does not read as a black slab over the glass
+        color: ov.glass < 1 ? Theme.alpha(Theme.surfaceHigh, ov.glass) : Theme.surfaceHigh
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         visible: opacity > 0.01

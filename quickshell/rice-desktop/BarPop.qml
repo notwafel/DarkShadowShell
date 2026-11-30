@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Shapes
 
 // The small cards the bar's own modules open under them (Bar layout > Music, Weather, System, Date):
 //   music     the song, its lyrics, the progress and the buttons (MusicPop.qml)
@@ -23,25 +24,27 @@ Item {
     function toggle(k, x) { if (open && kind === k) { open = false; return } kind = k; ax = x; open = true; if (k === "calendar") { todoProc.running = true; upProc.running = true; now = new Date() } }
     function close() { open = false }
 
-    // the module it grows out of: its width on the bar and the bar's height (the card starts as that pill)
+    // the module it grows out of: the neck's width at the bar
     property real fromW: 60
-    property real barH: 38
-    // t: 0 closed .. 1 open. Like the Dynamic island: the module's pill stretches out of the bar into the card
-    // (a soft overshoot), the corners round off, and the content comes in once there is room for it
+    // t: 0 closed .. 1 open. Like the Dynamic island: the module's pill stretches out of the bar into the card (it
+    // stays joined with the bar for the first two thirds), the corners round off, and the content comes in once
+    // there is room for it
     property real t: 0
-    onOpenChanged: { tAnim.stop(); tAnim.to = open ? 1 : 0; tAnim.duration = open ? (Look.lite ? 260 : 560) : (Look.lite ? 150 : 260)
-        tAnim.easing.type = open ? Easing.OutBack : Easing.InCubic; tAnim.start() }
-    NumberAnimation { id: tAnim; target: bp; property: "t"; easing.overshoot: 0.9 }
+    // V7.15: the Dynamic island's own motion (520 ms InOutCubic, both ways), so the Music card opens and closes like
+    // the island's cards and the bar's menus; OutBack/InBack bounced the whole card, which the island never does
+    onOpenChanged: { tAnim.stop(); tAnim.to = open ? 1 : 0; tAnim.duration = Look.lite ? 240 : 520
+        tAnim.easing.type = Easing.InOutCubic; tAnim.start() }
+    NumberAnimation { id: tAnim; target: bp; property: "t" }
     // a new card while one is open (another module): the content cross-fades
     onKindChanged: { swap.restart() }
     property real cf: 1
     SequentialAnimation { id: swap; NumberAnimation { target: bp; property: "cf"; to: 0; duration: 70 } NumberAnimation { target: bp; property: "cf"; to: 1; duration: 220; easing.type: Easing.OutCubic } }
-    visible: t > 0.01
+    visible: t > 0.001
     width: kind === "music" ? 412 : 330
     Behavior on width { enabled: bp.t > 0.98; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     height: (kind === "weather" ? wxCol.implicitHeight : (kind === "system" ? 228 : (kind === "music" ? musicCol.implicitHeight : calCol.implicitHeight))) + 28
     Behavior on height { enabled: bp.t > 0.98; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
+    x: Math.max(12, Math.min(areaW - width - 12, ax - width / 2))
     readonly property color fg: pal ? pal.fg : "#ECEDEE"
     readonly property color dim: pal ? pal.dim : "#A9ADB2"
     readonly property color acc: pal ? pal.primary : "#9ec9bd"
@@ -63,31 +66,88 @@ Item {
         return o
     }
 
-    // the shape: from the module's pill on the bar (k = 0) to the whole card (k = 1)
-    readonly property real k: Math.max(0, t)
-    readonly property real k1: Math.min(1, k)
-    readonly property real pillH: Math.max(24, barH - 10)
+    // V7.15: the same timeline as DropCard (the Wi-Fi, Bluetooth, sound and power menus, and the island): the shape
+    // grows joined with the bar, and only at two thirds does it pull 8 px away while the strand thins to nothing.
+    // V7.17: it starts as the island's droplet, a round dot on the bar's edge, so it comes off the bar instead of
+    // growing out of the module's pill inside it
+    readonly property real tc: Math.max(0, t)
+    readonly property real openE: { const p = Math.max(0, Math.min(1, (tc - 0.08) / 0.64)); return p * p * (3 - 2 * p) }
+    readonly property real dp: { const p = Math.max(0, Math.min(1, (tc - 0.66) / 0.34)); return p * p * (3 - 2 * p) }
+    // the island's droplet: 46 px, a round dot
+    readonly property real dropD: 46
+    // V7.26: drawn out of the bar like the island and the menus -- a zero-size slit through the 46 px dot into the
+    // card -- so closing is that motion backwards, instead of a dot that fades in and out
+    readonly property real seed: { const p = Math.max(0, Math.min(1, tc / 0.16)); return p * p * (3 - 2 * p) }
+    // the bar's near edge is 8 px outside this item (it is placed barH + 8 under the bar, or -height - 8 above a
+    // bottom one). The dot touches that edge and the card is flush with it, then the last third pulls 8 px away
+    readonly property real attachY: down ? -8 : height + 8
+    readonly property real sy: attachY * (1 - dp)
+
+    // ---------- the strand: one shape with the bar until the card lets go ----------
+    Shape {
+        id: strand
+        x: shape.x
+        width: Math.max(1, shape.width)
+        // from the card's near edge to the bar's edge (8 px outside this item)
+        height: Math.max(0, bp.down ? shape.y + 8 : (bp.height + 8) - (shape.y + shape.height))
+        y: bp.down ? shape.y - height : shape.y + shape.height
+        readonly property real tw0: Math.min(width * 0.62, bp.fromW * 0.9)
+        readonly property real letgo: Math.max(0, Math.min(1, (bp.tc - 0.55) / 0.45))
+        readonly property real tw: tw0 * Math.pow(1 - letgo, 2.2)
+        readonly property real cx: Math.max(4, Math.min(width - 4, bp.ax - bp.x - shape.x))
+        readonly property bool joined: bp.tc > 0.02 && bp.t > 0.001 && height > 0.05 && tw >= 0.15
+        visible: joined
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: bp.pal ? bp.pal.surface : "#141414"
+            strokeColor: "transparent"
+            fillRule: ShapePath.WindingFill
+            PathSvg { path: {
+                const W = strand.width, H = strand.height, tw = strand.tw
+                if (H < 0.05 || tw < 0.15 || W < 1) return ""
+                const cx = strand.cx, tb = Math.min(W, tw * 1.45)
+                // py is the bar's edge, cy the card's; the path runs either way for a bar at the top or the bottom
+                const py = bp.down ? 0 : H, cy = bp.down ? H : 0
+                const midUp = py + (cy - py) * 0.52, midDn = cy - (cy - py) * 0.42
+                return "M" + (cx - tw / 2) + " " + py +
+                  " C" + (cx - tw * 0.42) + " " + midUp + " " + (cx - tb * 0.5) + " " + midDn + " " + (cx - tb / 2) + " " + cy +
+                  " L" + (cx + tb / 2) + " " + cy +
+                  " C" + (cx + tb * 0.5) + " " + midDn + " " + (cx + tw * 0.42) + " " + midUp + " " + (cx + tw / 2) + " " + py + " Z"
+            } }
+        }
+    }
+
     Item {
         id: shape
         readonly property real cx: bp.ax - bp.x
-        width: bp.fromW + (bp.width - bp.fromW) * bp.k
-        height: bp.pillH + (bp.height - bp.pillH) * bp.k
-        x: cx + (bp.width / 2 - cx) * bp.k1 - width / 2
-        // it starts on the bar, over the module, and drops into place
-        readonly property real y0: bp.down ? -8 - bp.barH / 2 - bp.pillH / 2 : bp.height + 8 + bp.barH / 2 - bp.pillH / 2
-        y: bp.down ? y0 * (1 - bp.k) : y0 + (bp.height - height - y0) * bp.k
-        opacity: Math.min(1, bp.t * 3)
+        width: bp.seed * (bp.dropD + (bp.width - bp.dropD) * bp.openE)
+        height: bp.seed * (bp.dropD + (bp.height - bp.dropD) * bp.openE)
+        x: cx + (bp.width / 2 - cx) * bp.openE - width / 2
+        y: bp.sy
+        // V7.26: opaque from the first frame, the growing shape is the whole animation (no dot fading in or out)
+        opacity: bp.t > 0.001 ? 1 : 0
         clip: true
-        Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowPanels; size: Look.shadowSize * 0.8; strength: Look.shadowStrength * bp.k1 }
-        Rectangle { id: bg; anchors.fill: parent; radius: Look.sq ? 0 : (Math.min(height / 2, 24 + (1 - bp.k1) * 30)); color: bp.pal ? bp.pal.surface : "#141414"; border.width: 1; border.color: bp.pal ? bp.pal.line : Qt.rgba(1, 1, 1, 0.06) }
+        Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowPanels; size: Look.shadowSize * 0.8; strength: Look.shadowStrength * bp.openE }
+        Rectangle { id: bg; anchors.fill: parent; radius: Look.sq ? 0 : (Math.min(height / 2, bp.dropD / 2 + (24 - bp.dropD / 2) * bp.openE)); color: bp.pal ? bp.pal.surface : "#141414" }
+        // the glass line: only once the card is clearly away, so it is never drawn across the strand (the island
+        // and DropCard do the same; a border on the shape itself made the Music card the odd one out)
+        Rectangle {
+            anchors.fill: parent
+            radius: bg.radius
+            color: "transparent"; border.width: 1; border.color: bp.pal ? bp.pal.line : Qt.rgba(1, 1, 1, 0.06)
+            visible: opacity > 0.01
+            opacity: bp.dp > 0.9 && !strand.joined ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         // the content stays where it belongs while the shape opens over it
         Item {
             id: cont
             x: -shape.x; y: -shape.y
             width: bp.width; height: bp.height
-            opacity: Math.max(0, (bp.k1 - 0.45) / 0.55) * bp.cf
-            transform: Translate { y: (1 - bp.k1) * (bp.down ? -14 : 14) }
+            // V7.22: the content is on the card from the first frame and the shape's clip draws it out as it grows,
+            // instead of fading in once the card was already open (cf still cross-fades when the kind changes)
+            opacity: bp.cf
 
     // ---------- music ----------
     MusicPop {

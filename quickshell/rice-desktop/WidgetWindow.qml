@@ -9,8 +9,10 @@ import QtQuick
 // Outside the editor the widget only takes clicks (calendar arrows, timer, notes...). The editor moves it.
 // The widget editor (EditorWindow.qml) changes px/py/sc/fw/fh/op/bgv/sty/flp live and saves on release.
 PanelWindow {
-    screen: Mon.widgetScreen
+    // V7.44: one window per screen the widget is on (shell.qml makes a Variants copy for each); scr is that screen
+    screen: w.scr ? w.scr : Mon.widgetScreen
     id: w
+    property var scr: null
     property string wid: ""
     property var wc: ({})
     property int defX: 100
@@ -30,7 +32,7 @@ PanelWindow {
     property bool hidden: false
     property real fk: hidden ? 0 : 1
     // they come back softly (Material 3 emphasized decelerate) and leave a little quicker
-    Behavior on fk { NumberAnimation { duration: w.hidden ? 200 : 380; easing.type: Easing.BezierSpline; easing.bezierCurve: w.hidden ? Look.accel : Look.decel } }
+    Behavior on fk { NumberAnimation { duration: w.hidden ? 130 : 380; easing.type: Easing.BezierSpline; easing.bezierCurve: w.hidden ? Look.accel : Look.decel } }
 
     // current look; the editor changes these while you drag
     property real px: defX
@@ -52,6 +54,8 @@ PanelWindow {
     Component.onDestruction: if (grab) grab.active = false
     onTypingChanged: if (grab) grab.active = typing && !editing
     // brightness of the wallpaper behind this widget, and the colors that follow from it
+    // shortcut: the brightness grid is read at the widgets' screen size; a side screen with another resolution can
+    // pick its text color from a coarser part of the wallpaper. Upgrade if the text reads wrong there
     readonly property real lum: Look.lumAt(px, py, dispW, dispH, bw, bh)
     // the card: its own strength (the editor) times the transparency of all widgets (Settings > Widgets)
     readonly property var pal: WPal { wall: w.lum; k: w.bgv * Look.widgetAlpha }
@@ -107,7 +111,10 @@ PanelWindow {
         }
     }
 
-    visible: active && fk > 0.01
+    // V7.45: the surface stays mapped while the widget is on, and only its content fades (hidden -> fk 0). Hiding the
+    // whole window on every auto-hide unmapped the layer in the middle of a fullscreen transition, which crashed Qt's
+    // Wayland client the same way the wallpaper canvas did (QWaylandWindow::calculateExposure, seen on NVIDIA)
+    visible: active
     color: "transparent"
     readonly property bool full: editing
     readonly property int pad: 56                  // room around the widget for its shadow and the way in
@@ -127,7 +134,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: (keys && !editing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // only the widget itself takes clicks; the visualizer (passive) and widgets in the editor take none,
     // so whatever is under them (other widgets, the desktop) stays clickable
-    mask: Region { item: (w.passive || w.editing) ? nothing : holder }
+    mask: Region { item: (w.passive || w.editing || w.hidden || w.fk <= 0.01) ? nothing : holder }
     // niri: the blurred wallpaper behind the card (Settings > Widgets > Blur; Hyprland blurs this layer with a rule)
     // only behind the widget's cards (Card.qml): widgets drawn as a shape (the clock, the gauges ...) get no square
     // of blur around them, and a widget made of a few cards gets it behind each card

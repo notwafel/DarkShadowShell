@@ -24,6 +24,9 @@ PanelWindow {
     readonly property real alpha: rs.transparency === false ? 1 : (rs.opacity !== undefined ? rs.opacity : 0.82)
     readonly property bool icons: rs.icons !== false
     readonly property int nlines: rs.lines ? rs.lines : 8
+    // V7.30: Settings > Launcher > Search results: whether it looks at your files and offers the web
+    readonly property bool filesOn: rs.files !== false
+    readonly property bool webOn: rs.web !== false
     readonly property string ff: Fonts.main
     readonly property bool mat: true
     NPal { id: lpal; theme: "shell"; alpha: Math.max(0.6, ln.alpha) }
@@ -161,10 +164,10 @@ PanelWindow {
             out.push({ kind: "app", name: list[i].e.name, sub: list[i].e.genericName || list[i].e.comment || "", icon: list[i].e.icon || "", id: list[i].e.id })
         // files in your home (rice-find files), after a few letters; "/" in front: only files
         const fq = query.trim().replace(/^\//, "").trim()
-        if (fq === filesFor) for (let i = 0; i < files.length; i++)
+        if (ln.filesOn && fq === filesFor) for (let i = 0; i < files.length; i++)
             out.push({ kind: "file", name: files[i].name, sub: files[i].where, path: files[i].path, dir: files[i].dir })
-        if (q !== "") out.push({ kind: "web", name: Tr.t("Search the web for") + " \"" + query.trim() + "\"", sub: "DuckDuckGo", q: query.trim() })
-        if (query.trim().indexOf("/") === 0) { for (let i = out.length - 1; i >= 0; i--) if (out[i].kind !== "file") out.splice(i, 1) }
+        if (ln.webOn && q !== "") out.push({ kind: "web", name: Tr.t("Search the web for") + " \"" + query.trim() + "\"", sub: "DuckDuckGo", q: query.trim() })
+        if (ln.filesOn && query.trim().indexOf("/") === 0) { for (let i = out.length - 1; i >= 0; i--) if (out[i].kind !== "file") out.splice(i, 1) }
         results = out
         resetScroll()
         cur = 0
@@ -219,8 +222,15 @@ PanelWindow {
     }
     // how app icons look: Edit mode > Icons (desktop.json "icons"); "auto" is the app's own picture here
     property var iconCfg: ({})
+    property var dockCfg: ({})
     readonly property string iLook: iconCfg.look && iconCfg.look !== "auto" ? iconCfg.look : "original"
-    readonly property string iShape: iconCfg.shape && iconCfg.shape !== "auto" && iconCfg.shape !== "none" ? iconCfg.shape : ""
+    // the shape is the dock's, resolved the same way (Desktop.qml Dock): Edit mode > Icons, then the dock's own,
+    // then the pill style's squircle. The launcher showed no tile (or a cookie) next to a dock that had one
+    readonly property string iShape: {
+        const s = iconCfg.shape !== undefined ? iconCfg.shape : "auto"
+        if (s !== "auto") return s === "none" ? "" : s
+        return dockCfg.iconShape || (dockCfg.style === "pills" ? "squircle" : "")
+    }
     // the keys of the search field (both looks)
     function keyNav(e, inp) {
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0
@@ -327,7 +337,7 @@ PanelWindow {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); ln.dockApps = j.dock && j.dock.apps ? j.dock.apps : []; ln.iconCfg = j.icons || ({}) } catch (e) { } }
+        onLoaded: { try { const j = JSON.parse(text()); ln.dockApps = j.dock && j.dock.apps ? j.dock.apps : []; ln.dockCfg = j.dock || ({}); ln.iconCfg = j.icons || ({}) } catch (e) { } }
     }
     function appId(r) { return r && r.kind === "app" ? (r.id || "").replace(/\.desktop$/, "") : "" }
     // V7.0 (issue #21): the results keep the app's id, name and icon, never its DesktopEntry. Quickshell deletes the

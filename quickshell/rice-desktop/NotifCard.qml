@@ -36,7 +36,13 @@ Item {
     transform: Translate { x: nc.popup ? (1 - nc.et) * (nc.fromRight ? 70 : -70) : 0 }
 
     // how long it stays
-    readonly property int life: n && n.expireTimeout > 0 ? Math.max(3000, n.expireTimeout) : (nf ? nf.timeout * 1000 : 6000)
+    // V7.31: Settings > Notifications > Time on screen now actually applies. An app that asks for a longer timeout
+    // is cut to it; one that asks for less keeps its own (a 2 s row is honoured, not pushed to 3 s)
+    readonly property int life: {
+        const user = nf ? nf.timeout * 1000 : 6000
+        const app = n && n.expireTimeout > 0 ? n.expireTimeout : 0
+        return Math.max(2000, app > 0 ? Math.min(app, user) : user)
+    }
     readonly property bool waits: nc.popup && !nc.out && !hov.hovered && !(nc.urgent && (!nf || nf.sticky))
     property real remain: 1
     NumberAnimation { id: lifeAnim; target: nc; property: "remain"; to: 0; duration: nc.life }
@@ -111,10 +117,11 @@ Item {
         }
         Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             text: nc.n ? (nc.n.summary || "") : ""; color: nc.pal.fg; font.family: Fonts.main; font.pixelSize: nc.fs + 1; font.weight: Font.DemiBold }
+        // shortcut: the body stays rich text (bold, links); a remote <img> in it may still load — strip to plain text if that matters
         Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: nc.popup ? 3 : 6; elide: Text.ElideRight; visible: text !== ""
             textFormat: Text.StyledText
             text: nc.n ? (nc.n.body || "") : ""; color: nc.pal.dim; font.family: Fonts.main; font.pixelSize: nc.fs - 1
-            onLinkActivated: function(l) { Quickshell.execDetached(["xdg-open", l]) } }
+            onLinkActivated: function(l) { if (/^https?:\/\//i.test(l)) Quickshell.execDetached(["xdg-open", l]) } }
         // a picture it sent (a screenshot, a cover ...)
         Item {
             visible: nc.img !== ""

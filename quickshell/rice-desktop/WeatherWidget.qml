@@ -7,10 +7,11 @@ Item {
     property real bg: 1   // card background opacity (widget editor)
     property var pal: null
     property bool running: true
-    property string cond: ""
-    property string temp: "--"
-    property string place: ""
-    property string error: ""
+    // V7.50: the one weather fetch of the shell (BarSvc), not a rice-weather per widget
+    readonly property string cond: BarSvc.wx ? BarSvc.wx.cond : ""
+    readonly property string temp: BarSvc.wx && BarSvc.wx.temp !== undefined ? BarSvc.wx.temp + "°" : "--"
+    readonly property string place: BarSvc.wx ? BarSvc.wx.place : ""
+    readonly property string error: BarSvc.wx ? "" : "No weather data"
 
     function glyph(c) {
         const s = c.toLowerCase()
@@ -22,31 +23,6 @@ Item {
         return ""
     }
 
-    Process {
-        id: fetch
-        command: [Quickshell.env("HOME") + "/.local/bin/rice-weather"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = text.trim().split("|")
-                if (p.length >= 3) {
-                    we.cond = p[0]
-                    we.temp = p[1].replace("+", "")
-                    we.place = p[2]
-                    we.error = ""
-                } else {
-                    we.error = "No weather data"
-                }
-            }
-        }
-    }
-    Timer {
-        interval: 1200000
-        running: we.running
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: fetch.running = true
-    }
-    onRunningChanged: if (running) fetch.running = true
 
     Card { anchors.fill: parent; k: we.bg; pal: we.pal }
 

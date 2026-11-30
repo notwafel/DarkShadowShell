@@ -58,9 +58,13 @@ Item {
             id: liquid
             anchors.fill: parent
             property real lv: gw.val
-            property real ph: 0
+            // V7.50: the shared 50 ms tick moves the liquid instead of a timer of its own
+            readonly property real ph: (Tick.now % 3000) / 3000 * Math.PI * 2
+            property bool wantAnim: gw.running && gw.water && !Look.lite
+            onWantAnimChanged: Tick.use(liquid, wantAnim)
+            Component.onCompleted: Tick.use(liquid, wantAnim)
+            Component.onDestruction: Tick.use(liquid, false)
             Behavior on lv { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
-            Timer { interval: 50; repeat: true; running: gw.running && gw.water && !Look.lite; onTriggered: liquid.ph = (Date.now() % 3000) / 3000 * Math.PI * 2 }  // 20 a second (V4.96; 30 since V4.84)
             onLvChanged: requestPaint(); onPhChanged: requestPaint()
             renderStrategy: Canvas.Cooperative
             onPaint: {
@@ -97,9 +101,13 @@ Item {
         anchors.centerIn: parent
         width: parent.width * 0.7; height: width
         property real v: gw.val
-        property real ph: 0
+        // V7.50: the shared 50 ms tick moves the ring instead of a timer of its own
+        readonly property real ph: (Tick.now % 2400) / 2400 * Math.PI * 2
+        property bool wantAnim: gw.running && !Look.lite
+        onWantAnimChanged: Tick.use(ring, wantAnim)
+        Component.onCompleted: Tick.use(ring, wantAnim)
+        Component.onDestruction: Tick.use(ring, false)
         Behavior on v { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
-        Timer { interval: 50; repeat: true; running: gw.running && !Look.lite; onTriggered: ring.ph = (Date.now() % 2400) / 2400 * Math.PI * 2 }  // 20 a second (V4.96; 30 since V4.84)
         onVChanged: requestPaint()
         onPhChanged: requestPaint()
         renderStrategy: Canvas.Cooperative

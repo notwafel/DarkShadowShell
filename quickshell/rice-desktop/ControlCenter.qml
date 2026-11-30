@@ -28,12 +28,16 @@ PanelWindow {
     property bool open: false
     property string tab: "control"
     property real t: 0
-    // t runs evenly in time; every part eases on its own (quick start, long soft landing, like Material 3's
-    // emphasized-decelerate), so the panel opens in one smooth wave and closes with a quick, accelerating fade
-    // Light mode (slower computers): a quicker opening (fewer frames to draw)
-    Behavior on t { NumberAnimation { duration: cc.open ? (Look.lite ? 280 : 720) : (Look.lite ? 160 : 260); easing.type: Easing.Linear } }
+    // V6.85: the island's motion, so the corner menu and the island feel like one thing: the same soft overshoot
+    // on the way in, a quicker way out; Light mode (slower computers) is shorter (fewer frames to draw)
+    // V7.31: the island's own motion (520 ms InOutCubic both ways), like the Wi-Fi and Bluetooth menus; the old
+    // OutBack/InBack bounce was its own feel and the panel read as if it just appeared
+    Behavior on t { NumberAnimation { duration: Look.lite ? 240 : 520; easing.type: Easing.InOutCubic } }
     function ease(p) { return 1 - Math.pow(1 - p, 4) }
-    readonly property real et: ease(t)
+    // the panel follows t itself, so the small overshoot on the way in is actually seen (ease() flattened it)
+    readonly property real et: t
+    // the panel stays near the bar while it opens and the gap opens last: it peels off instead of sliding away
+    readonly property real gapA: 8 * Math.max(0, Math.min(1, (cc.t - 0.45) / 0.35))
     // each part of the panel comes in a little after the one above it (i = its place, from the top)
     function stg(i) { return ease(Math.max(0, Math.min(1, (cc.t - i * 0.035) / 0.615))) }   // i up to 11
     // Control <-> Overview: Material 3 shared axis (the old one slides out and fades, the new one comes in)
@@ -43,14 +47,18 @@ PanelWindow {
     onOpenChanged: { t = open ? 1 : 0; if (open) refresh() }
 
     // ---------- colors: Settings > Notifications > Theme and Transparency ----------
-    NPal { id: pal; theme: cc.nf ? cc.nf.theme : "shell"; alpha: cc.nf ? Math.min(1, cc.nf.ccAlpha + 0.08) : 0.9 }
+    // V7.27: the control center takes the bar's own palette, like the Wi-Fi and Bluetooth menus under the bar --
+    // it used to follow Notifications > Theme, so it could read as another shell next to them
+    // V7.46: the cards take the VPN row's glass verbatim: a low tint of the key color, so the blurred screen reads
+    // through them instead of a lighter grey slab on the panel. Light mode / gaming keep their solid cards
+    NPal { id: pal; theme: "shell"; alpha: cc.nf ? Math.min(0.92, cc.nf.ccAlpha) : 0.8 }
     readonly property color primary: pal.primary
     readonly property color inkPrimary: pal.inkPrimary
     readonly property color container: pal.container
     readonly property color inkContainer: pal.inkContainer
     readonly property color surface: pal.surface
-    readonly property color card: pal.card
-    readonly property color cardHi: pal.cardHi
+    readonly property color card: Look.flat ? pal.card : Qt.rgba(pal.primary.r, pal.primary.g, pal.primary.b, 0.16)
+    readonly property color cardHi: Look.flat ? pal.cardHi : Qt.rgba(pal.primary.r, pal.primary.g, pal.primary.b, 0.28)
     readonly property color fg: pal.fg
     readonly property color dim: pal.dim
 
@@ -58,6 +66,7 @@ PanelWindow {
     property var sv: ({})
     property string ssid: ""
     property string btDev: ""
+    property string vpn: ""
     property int bright: -1
     property bool recording: false
     property real recStart: 0
@@ -83,6 +92,9 @@ PanelWindow {
         command: ["bash", "-c", [
             "echo \"ssid=$(nmcli -t -f active,ssid dev wifi 2>/dev/null | sed -n 's/^yes://p' | head -1)\"",
             "echo \"bt=$(bluetoothctl devices Connected 2>/dev/null | head -1 | cut -d' ' -f3-)\"",
+            "m=$(mullvad status 2>/dev/null | sed -n 's/^Connected to //p' | head -1)",
+            "n=$(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null | awk -F: 'tolower($1) ~ /vpn|wireguard/ {print $2; exit}')",
+            "echo \"vpn=${m:-$n}\"",
             "command -v brightnessctl >/dev/null && echo \"br=$(brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d %)\""
         ].join("; ")]
         stdout: StdioCollector {
@@ -92,6 +104,7 @@ PanelWindow {
                     const k = l.substring(0, i), v = l.substring(i + 1).trim()
                     if (k === "ssid") cc.ssid = v
                     else if (k === "bt") cc.btDev = v
+                    else if (k === "vpn") cc.vpn = v
                     else if (k === "br") { const n = parseInt(v); cc.bright = isNaN(n) ? -1 : n }
                 })
             }
@@ -139,9 +152,12 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-cc"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // no keyboard grab: an open menu used to swallow every key, so nothing could be typed until it was closed
+    // V7.31: Esc closes it. OnDemand while open only (like the Dock's editor), so typing in the app behind is not
+    // swallowed when it is shut
+    WlrLayershell.keyboardFocus: cc.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     MouseArea { anchors.fill: parent; onClicked: cc.open = false }
-    Item { focus: cc.open; Keys.onEscapePressed: cc.open = false }
+    Item { anchors.fill: parent; focus: cc.open; Keys.onEscapePressed: cc.open = false }
 
     // ---------- pieces ----------
     // a long slider with its icon inside (brightness, volume, microphone)
@@ -182,8 +198,9 @@ PanelWindow {
         property bool on: false
         signal clicked()
         height: 70
-        radius: Look.sq ? 0 : (tm.pressed ? 14 : (on ? 22 : 35))
-        color: on ? cc.primary : (tm.containsMouse ? cc.cardHi : cc.card)
+        // V7.27: the island's tab pill: clear inside the strip, solid in the key color when it is on
+        radius: Look.sq ? 0 : (tm.pressed ? 16 : 20)
+        color: on ? cc.primary : (tm.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
         scale: tm.pressed ? 0.95 : 1
         Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.8 } }
         Behavior on color { ColorAnimation { duration: 160 } }
@@ -233,10 +250,11 @@ PanelWindow {
         id: panel
         Frame { }      // V4.98 Minimal mode
         width: 440
-        x: parent.width - width - 12 + 64 * (1 - cc.et)
+        // V7.31: it slides in from the edge with the island's timing, so opening reads as motion, not a fade
+        x: parent.width - width - 12 + (1 - cc.et) * 20
         scale: 0.94 + 0.06 * cc.et
         transformOrigin: Item.TopRight
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 58; anchors.bottomMargin: 12
+        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 50 + cc.gapA; anchors.bottomMargin: 12
         radius: Look.sq ? 0 : (32)
         color: cc.surface
         border.width: 1; border.color: pal.line
@@ -244,6 +262,26 @@ PanelWindow {
         clip: true
         MouseArea { anchors.fill: parent }
         Garland { z: 20; x: 34; y: 0; width: parent.width - 68; spacing: 34 }
+        // one sweep of light over the glass while it opens, the island's own
+        Rectangle {
+            id: sheenC
+            width: panel.width * 0.6; height: panel.height * 1.4
+            y: -panel.height * 0.2; rotation: 16
+            visible: sheenCAnim.running && !Look.lite
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.07) }
+                GradientStop { position: 1; color: "transparent" }
+            }
+            SequentialAnimation {
+                id: sheenCAnim
+                running: cc.open
+                PauseAnimation { duration: 90 }
+                NumberAnimation { target: sheenC; property: "x"; from: -sheenC.width; to: panel.width + sheenC.width
+                    duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+            }
+        }
 
         // header: close, the two tabs, Settings
         Item {
@@ -357,30 +395,55 @@ PanelWindow {
                         label: cc.btDev !== "" ? cc.btDev : Tr.t("Bluetooth"); sub: cc.sv.bluetooth === true ? (cc.btDev !== "" ? Tr.t("Connected") : Tr.t("On")) : Tr.t("Off")
                         onClicked: cc.flip("bluetooth"); onMore: { cc.open = false; cc.bin(["rice-bluetooth", String(Math.round(cc.width - 300))]) } }
                 }
-                Grid {
+                // V7.43: a VPN that is up says so, and which relay it is on
+                Rectangle {
+                    visible: cc.vpn !== ""
+                    width: parent.width; height: 46
+                    radius: Look.sq ? 0 : (23)
+                    // V7.53: the VPN row uses the cards' glass and no border only it had, so it is not a brighter slab with an outline
+                    color: cc.card
+                    opacity: cc.stg(3.5); transform: Translate { y: (1 - cc.stg(3.5)) * 22 }
+                    MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "vpn_lock"; glyph: ""; color: cc.primary }
+                    Text { x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72
+                        elide: Text.ElideRight; text: Tr.t("VPN on") + "  ·  " + cc.vpn
+                        color: cc.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                        width: 8; height: 8; radius: 4; color: cc.primary }
+                }
+                // V7.27: the switches sit in one strip, as the island's Today / System tabs do -- a soft panel with
+                // the on ones as solid pills inside it, instead of a grid of separate grey cards
+                Rectangle {
                     width: parent.width
-                    columns: 4
-                    spacing: 8
+                    height: grid.implicitHeight + 8
+                    radius: Look.sq ? 0 : 24
+                    color: Qt.rgba(cc.card.r, cc.card.g, cc.card.b, 0.08)
                     opacity: cc.stg(4); transform: Translate { y: (1 - cc.stg(4)) * 22 }
-                    readonly property real tw: (width - 3 * 8) / 4
-                    Tile { width: parent.tw; icon: "do_not_disturb_on"; glyph: ""; label: Tr.t("Do Not Disturb"); on: cc.nf && cc.nf.shellMode ? cc.nf.dnd : cc.sv.dnd === true; onClicked: cc.flip("dnd") }
-                    Tile { width: parent.tw; icon: "nightlight"; glyph: ""; label: Tr.t("Night light"); on: cc.sv.nightlight === true; onClicked: cc.flip("nightlight") }
-                    Tile { width: parent.tw; icon: "coffee"; glyph: ""; label: Tr.t("Keep awake"); on: cc.sv.awake === true; onClicked: cc.flip("awake") }
-                    Tile { width: parent.tw; icon: "airplanemode_active"; glyph: ""; label: Tr.t("Airplane"); on: cc.sv.airplane === true; onClicked: cc.flip("airplane") }
-                    Tile { width: parent.tw; icon: "screenshot_region"; glyph: ""; label: Tr.t("Screenshot"); onClicked: { cc.open = false; shotT.restart() } }
-                    Tile { width: parent.tw; icon: cc.recording ? "stop_circle" : "radio_button_checked"; glyph: ""; label: cc.recording ? cc.recTime : Tr.t("Record"); on: cc.recording
-                        onClicked: { cc.bin(["rice-hotcorner", "record", cc.recording ? "stop" : "full"]); if (cc.recording) cc.recording = false; else cc.open = false } }
-                    Tile { width: parent.tw
-                        readonly property string p: cc.sv.profile || ""
-                        visible: !!(cc.sv.have && cc.sv.have.powerprofilesctl === true)
-                        icon: p === "performance" ? "bolt" : (p === "power-saver" ? "eco" : "balance"); glyph: ""
-                        label: p === "performance" ? Tr.t("High") : (p === "power-saver" ? Tr.t("Low") : Tr.t("Medium")); on: p === "performance"
-                        onClicked: {
-                            const next = p === "power-saver" ? "balanced" : (p === "balanced" ? "performance" : "power-saver")
-                            const n = Object.assign({}, cc.sv); n.profile = next; cc.sv = n
-                            cc.bin(["rice-services", "profile", next]); again.restart()
-                        } }
-                    Tile { width: parent.tw; icon: "terminal"; glyph: ""; label: Tr.t("Terminal"); onClicked: { cc.open = false; cc.sh("kitty >/dev/null 2>&1 &") } }
+                    Grid {
+                        id: grid
+                        x: 4; y: 4
+                        width: parent.width - 8
+                        columns: 4
+                        spacing: 4
+                        readonly property real tw: (width - 3 * 4) / 4
+                        Tile { width: parent.tw; icon: "do_not_disturb_on"; glyph: ""; label: Tr.t("Do Not Disturb"); on: cc.nf && cc.nf.shellMode ? cc.nf.dnd : cc.sv.dnd === true; onClicked: cc.flip("dnd") }
+                        Tile { width: parent.tw; icon: "nightlight"; glyph: ""; label: Tr.t("Night light"); on: cc.sv.nightlight === true; onClicked: cc.flip("nightlight") }
+                        Tile { width: parent.tw; icon: "coffee"; glyph: ""; label: Tr.t("Keep awake"); on: cc.sv.awake === true; onClicked: cc.flip("awake") }
+                        Tile { width: parent.tw; icon: "airplanemode_active"; glyph: ""; label: Tr.t("Airplane"); on: cc.sv.airplane === true; onClicked: cc.flip("airplane") }
+                        Tile { width: parent.tw; icon: "screenshot_region"; glyph: ""; label: Tr.t("Screenshot"); onClicked: { cc.open = false; shotT.restart() } }
+                        Tile { width: parent.tw; icon: cc.recording ? "stop_circle" : "radio_button_checked"; glyph: ""; label: cc.recording ? cc.recTime : Tr.t("Record"); on: cc.recording
+                            onClicked: { cc.bin(["rice-hotcorner", "record", cc.recording ? "stop" : "full"]); if (cc.recording) cc.recording = false; else cc.open = false } }
+                        Tile { width: parent.tw
+                            readonly property string p: cc.sv.profile || ""
+                            visible: !!(cc.sv.have && cc.sv.have.powerprofilesctl === true)
+                            icon: p === "performance" ? "bolt" : (p === "power-saver" ? "eco" : "balance"); glyph: ""
+                            label: p === "performance" ? Tr.t("High") : (p === "power-saver" ? Tr.t("Low") : Tr.t("Medium")); on: p === "performance"
+                            onClicked: {
+                                const next = p === "power-saver" ? "balanced" : (p === "balanced" ? "performance" : "power-saver")
+                                const n = Object.assign({}, cc.sv); n.profile = next; cc.sv = n
+                                cc.bin(["rice-services", "profile", next]); again.restart()
+                            } }
+                        Tile { width: parent.tw; icon: "terminal"; glyph: ""; label: Tr.t("Terminal"); onClicked: { cc.open = false; cc.sh("kitty >/dev/null 2>&1 &") } }
+                    }
                 }
                 Timer { id: shotT; interval: 450; onTriggered: cc.bin(["rice-hotcorner", "shot", "region"]) }
 

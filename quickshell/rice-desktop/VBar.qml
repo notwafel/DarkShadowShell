@@ -162,8 +162,8 @@ PanelWindow {
     readonly property bool plugged: hasBatt && !UPower.onBattery
     readonly property var svc: BarSvc.state
     Binding { target: BarSvc; property: "sideShown"; value: vb.on }
-    property var now: new Date()
-    Timer { interval: 15000; running: vb.on; repeat: true; triggeredOnStart: true; onTriggered: vb.now = new Date() }
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     property bool h12: false
     Trigger { path: vb.home + "/.config/rice/region.json"; every: 5000; onContent: function(t) { vb.h12 = /"clock": *"12"/.test(t) } }
     function two(n) { return n < 10 ? "0" + n : "" + n }

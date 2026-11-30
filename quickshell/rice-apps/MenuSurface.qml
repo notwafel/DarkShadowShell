@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import QtQuick
 
 // V7.48: the Files right-click menu is a real popup window (an xdg_popup of the app's window), because that is what
@@ -27,13 +28,30 @@ PopupWindow {
     onVisibleChanged: if (!visible && opened) { opened = false; const h = host; host = null; if (h) Qt.callLater(function() { h.menuClosed() }) }
     color: "transparent"
     grabFocus: true
+    // V7.54: on Hyprland a click anywhere outside this popup (the file list included) clears the grab and closes the
+    // menu. Without it the popup stayed up on a click to the side, and the next right-click reused it in the old place.
+    HyprlandFocusGrab {
+        windows: [win]
+        active: win.opened
+        onCleared: win.close()
+    }
 
     function open(list, x, y, w) {
         items = list.filter(function(i) { return i && (i.sep || i.text) })
-        ox = x; oy = y; cardW = w; cur = -1
-        opened = true
-        Qt.callLater(card.forceActiveFocus)
+        cardW = w; cur = -1
+        // keep the menu inside the app window: a right-click near an edge used to put it off the window
+        const mw = Math.max(200, Math.min(420, cardW))
+        const mh = rowsH + 12
+        const W = holder ? holder.width : 0
+        const H = holder ? holder.height : 0
+        let nx = x, ny = y
+        if (W > 0) { if (nx + mw + 8 > W) nx = x - mw; nx = Math.max(8, Math.min(W - mw - 8, nx)) }
+        if (H > 0) { if (ny + mh + 8 > H) ny = y - mh; ny = Math.max(8, Math.min(H - mh - 8, ny)) }
+        ox = nx; oy = ny
+        // hide then show, so a popup left open is rebuilt at the new anchor instead of staying where it was
+        if (opened) { opened = false; Qt.callLater(show) } else show()
     }
+    function show() { opened = true; Qt.callLater(card.forceActiveFocus) }
     function close() {
         if (!opened) return
         opened = false

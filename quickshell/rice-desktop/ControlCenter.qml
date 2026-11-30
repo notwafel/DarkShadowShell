@@ -399,8 +399,8 @@ PanelWindow {
                     visible: cc.vpn !== ""
                     width: parent.width; height: 46
                     radius: Look.sq ? 0 : (23)
-                    color: Qt.rgba(cc.primary.r, cc.primary.g, cc.primary.b, 0.18)
-                    border.width: 1; border.color: Qt.rgba(cc.primary.r, cc.primary.g, cc.primary.b, 0.35)
+                    // V7.53: the VPN row uses the cards' glass and no border only it had, so it is not a brighter slab with an outline
+                    color: cc.card
                     opacity: cc.stg(3.5); transform: Translate { y: (1 - cc.stg(3.5)) * 22 }
                     MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "vpn_lock"; glyph: ""; color: cc.primary }
                     Text { x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72

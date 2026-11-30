@@ -23,11 +23,16 @@ Singleton {
     // V7.54: the lyrics switch is Settings > Language & region (rice-lyrics writes ~/.config/rice/lyrics.json).
     // Turning it on while a song played did nothing until the next song, because a song is looked up only once;
     // watch the file and look the current song up again when the switch changes.
+    property string cfgPrev: "\u0000"
     FileView {
+        id: lyCfg
         path: Quickshell.env("HOME") + "/.config/rice/lyrics.json"
         watchChanges: true; printErrors: false
-        onFileChanged: { ly.songKey = ""; ly.lookT.restart() }
+        onFileChanged: reload()
+        onLoaded: { const t = text(); if (t !== ly.cfgPrev) { ly.cfgPrev = t; ly.songKey = ""; ly.lookT.restart() } }
     }
+    // safety net: a lyrics.json made after the shell started is picked up (inotify only watches a file that exists)
+    Timer { interval: 4000; running: true; repeat: true; onTriggered: lyCfg.reload() }
     readonly property bool hasSong: Player.has
     onHasSongChanged: if (!hasSong) { lines = []; plain = ""; songKey = ""; loading = false }
     function look() {

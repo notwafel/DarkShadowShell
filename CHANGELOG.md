@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.55: the Files menus and the icon pack again
+
+- **The Files right-click menu (and its info dialog) open again.** V7.54 added a `HyprlandFocusGrab` to dismiss the popup menu on a click outside it, but on the popup the grab cleared at once, so the menu flashed shut and a right-click did nothing. The grab is gone: a click inside the app but outside the menu closes it, and the menu still stays inside the window and opens where you click.
+- **Changing the icon pack loads every icon again.** V7.54 stopped the running icon lookup when the pack changed; on this Quickshell that could keep it from starting again, so every picture icon went blank and only the glyph looks (themed / filled / mono) still drew. The lookup is no longer stopped, and the generation counter still throws away an answer from before the change.
+
 ## V7.54: the update and the file manager stop surprising you
 
 - **An update no longer changes your colour scheme on its own.** The update re-applied the saved `settings/rice/color-mode`, so the shell went back to `auto` and repainted itself from the wallpaper or the song. Once `~/.config/rice/color-mode` exists it is kept; only a fresh install writes the saved one, and `--use-saved-settings` still overrides.

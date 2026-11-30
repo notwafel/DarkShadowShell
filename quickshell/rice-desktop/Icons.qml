@@ -14,9 +14,13 @@ Singleton {
     property int rev: 0               // goes up when new files are known: bindings that use get() look again
     property var pending: []
     property var asked: ({})
+    property int gen: 0               // bumps when the theme changes: a lookup that started before is dropped
     // Edit mode > Icons > Icon pack (V4.89): an icon theme of this computer drawn before the system's one ("" = the system's)
     property string theme: ""
-    onThemeChanged: { ic.files = ({}); ic.asked = ({}); ic.pending = []; ic.rev++ }
+    // V7.54: changing the icon pack reset the cache, but a lookup still running for the old pack wrote its files into
+    // the fresh cache and marked those names asked, so about half the icons stayed wrong until a restart. Bumping gen
+    // and stopping the running lookup keeps an old answer out of the new pack.
+    onThemeChanged: { ic.files = ({}); ic.asked = ({}); ic.pending = []; ic.gen++; ic.rev++; look.running = false }
 
     // V4.89: the themed looks (Edit mode > Icons): an app drawn as one plain sign in your theme's colors, like the
     // themed icons of Android. Known apps get their own sign (Nerd Font glyphs); others keep their picture, recolored.
@@ -106,14 +110,18 @@ Singleton {
     function next() {
         if (look.running || ic.pending.length === 0) return
         look.names = ic.pending.splice(0, 60)
+        look.gen = ic.gen
         look.running = true
     }
     Process {
         id: look
         property var names: []
+        property int gen: 0
         command: ["env", "RICE_ICON_THEME=" + ic.theme, "bash", Quickshell.shellPath("iconfile.sh")].concat(names)
         stdout: StdioCollector {
             onStreamFinished: {
+                // the pack changed while this ran: these paths belong to the old pack, throw them away
+                if (look.gen !== ic.gen) { if (ic.pending.length > 0) batch.restart(); return }
                 const f = Object.assign({}, ic.files)
                 text.split("\n").forEach(function(l) {
                     const i = l.indexOf("\t")

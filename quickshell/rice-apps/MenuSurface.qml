@@ -64,8 +64,9 @@ PopupWindow {
         Keys.onUpPressed: win.step(-1)
         Keys.onReturnPressed: if (win.cur >= 0) win.run(win.items[win.cur])
         radius: Theme.sq ? 0 : (Theme.rL)
-        // the compositor's blur is the glass; the card only tints it, so the alpha stays low enough for it to show
-        color: Theme.alpha(Theme.surfaceHigh, 0.62)
+        // the compositor's blur is the glass; the card only tints it, so the alpha stays low enough for it to show.
+        // V7.53: Menu blur strength reaches this popup too: 0 almost solid, 1 full glass (0.85 is the old 0.62)
+        color: Theme.alpha(Theme.surfaceHigh, 0.92 - 0.35 * (win.host && win.host.blurAmount !== undefined ? win.host.blurAmount : 0.85))
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
 

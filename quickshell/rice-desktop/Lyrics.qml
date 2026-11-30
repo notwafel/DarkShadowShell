@@ -20,6 +20,14 @@ Singleton {
     readonly property string want: Player.has && on ? Player.artist + "|" + Player.title : ""
     onWantChanged: lookT.restart()
     property Timer lookT: Timer { interval: 500; onTriggered: ly.look() }
+    // V7.54: the lyrics switch is Settings > Language & region (rice-lyrics writes ~/.config/rice/lyrics.json).
+    // Turning it on while a song played did nothing until the next song, because a song is looked up only once;
+    // watch the file and look the current song up again when the switch changes.
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/lyrics.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: { ly.songKey = ""; ly.lookT.restart() }
+    }
     readonly property bool hasSong: Player.has
     onHasSongChanged: if (!hasSong) { lines = []; plain = ""; songKey = ""; loading = false }
     function look() {

@@ -29,3 +29,14 @@ HOME="$h" python3 "$reg" state | grep -q '"lang": "de"' || bad "the page does no
 HOME="$h" python3 "$reg" live || bad "live"
 HOME="$h" python3 "$reg" env | grep -q 'LANG="de_DE.UTF-8"' \
   && ok "the page's language is the OS locale too, and live pushes it" || bad "the page's language is not the locale"
+
+# V7.54: the Song lyrics switch enables the lookups, and the shell looks the playing song up again when it moves
+# (it used to wait for the next song, so turning it on looked like it did nothing)
+lh="$work/lyrics"; mkdir -p "$lh/.config/rice"
+HOME="$lh" python3 "$root/bin/rice-lyrics" on >/dev/null || bad "rice-lyrics on"
+HOME="$lh" python3 "$root/bin/rice-lyrics" state | grep -q '"enabled": true' \
+  && ok "the Song lyrics switch writes the lookup setting" || bad "rice-lyrics on did not persist"
+grep -q '/.config/rice/lyrics.json' "$root/quickshell/rice-desktop/Lyrics.qml" \
+  && grep -q 'ly.songKey = ""; ly.lookT.restart()' "$root/quickshell/rice-desktop/Lyrics.qml" \
+  && ok "the shell looks the playing song up again when the lyrics switch changes" \
+  || bad "turning lyrics on does not refresh the playing song"

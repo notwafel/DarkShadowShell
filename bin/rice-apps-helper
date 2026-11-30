@@ -107,7 +107,45 @@ def user_dirs():
     return d
 
 
+def _removable_unmounted(data):
+    """The partition device paths of removable disks that have a filesystem but no mountpoint."""
+    out = []
+
+    def walk(nodes):
+        for d in nodes:
+            if (d.get("type") == "part" and str(d.get("rm")) in ("True", "1")
+                    and not d.get("mountpoint") and d.get("fstype")):
+                out.append("/dev/" + str(d.get("name", "")))
+            walk(d.get("children") or [])
+
+    walk(data.get("blockdevices") or [])
+    return out
+
+
+def _mount_removable():
+    """Mount the removable partitions udisks left unmounted, so they show in Files (issues #56 / #62).
+
+    A pendrive or SSD that is plugged in but not auto-mounted never reaches /proc/mounts, so Files
+    could not see it. Ask udisks to mount each removable partition that has a filesystem and no
+    mountpoint; ignore everything (no udisks, no permission, already mounted)."""
+    ud = shutil.which("udisksctl")
+    if not ud:
+        return
+    try:
+        r = subprocess.run(["lsblk", "-J", "-o", "NAME,TYPE,RM,FSTYPE,MOUNTPOINT"],
+                           capture_output=True, text=True, timeout=4)
+        data = json.loads(r.stdout or "{}")
+    except Exception:
+        return
+    for dev in _removable_unmounted(data):
+        try:
+            subprocess.run([ud, "mount", "-b", dev], capture_output=True, timeout=8)
+        except Exception:
+            pass
+
+
 def places():
+    _mount_removable()
     ud = user_dirs()
     names = [("DESKTOP", "Desktop", "desktop_windows"), ("DOCUMENTS", "Documents", "description"), ("DOWNLOAD", "Downloads", "download"),
              ("MUSIC", "Music", "music_note"), ("PICTURES", "Pictures", "image"), ("VIDEOS", "Videos", "movie")]

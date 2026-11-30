@@ -32,6 +32,16 @@ The theme is written to `~/.config/rofi/shadows.rasi` and loaded from `~/.config
 rice-colors list             # all schemes
 rice-colors mode ocean       # auto, grey, navy, mono, slate, stone, steel, ash, ink, ocean, sky, ...
 ```
+The colour scheme colours the whole shell and the window borders: `border-sync` takes the border colour from the same palette, so the scheme you pick reaches the windows too (and an update no longer resets it). If you pick your own border colours in **Settings > Hyprland > Borders**, that choice is respected.
+
+## Security (Auto secure)
+**Settings > System > Security** (also searchable) shows a firewall and open-port check, a ClamAV virus scan, and **Auto secure**:
+```bash
+rice-autosecure              # firewall on with safe defaults, asks which services to let in
+rice-security state          # what Security shows, as JSON
+rice-security scan quick     # a virus scan
+```
+Auto secure blocks incoming connections and keeps outgoing open; it asks before each port (SSH, Samba, a game server) and opens a terminal for your password, so nothing is opened without your yes.
 
 ## Notifications (swaync)
 ```bash

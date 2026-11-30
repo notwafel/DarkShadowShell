@@ -102,7 +102,13 @@ def border(a, b):
         return
     if not re.fullmatch(r"#?[0-9a-fA-F]{6}", a or "") or not re.fullmatch(r"#?[0-9a-fA-F]{6}", b or ""):
         sys.exit("rice-vibe border HEX HEX|reset")
-    if os.path.exists(HOME + "/.config/rice/border-custom") or not state()["borders"] or wm() == "niri":
+    # V7.56: "custom" is the saved setting, not a flag file that can go stale after an update
+    custom = False
+    try:
+        custom = json.load(open(HOME + "/.config/rice/hypr.json")).get("borders", {}).get("mode") == "custom"
+    except Exception:
+        pass
+    if custom or not state()["borders"] or wm() == "niri":
         return
     a, b = a.lstrip("#").lower(), b.lstrip("#").lower()
     mini = ""

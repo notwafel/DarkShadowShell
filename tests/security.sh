@@ -878,6 +878,10 @@ grep -q 'HOME/.config/rice/wallpaper' "$root/install.sh" && grep -q 'head -n1 "$
 grep -q '\[ "$dir/$name" = "$cur" \] && continue' "$root/install.sh" \
   && ok "an update never deletes the wallpaper on the screen" || bad "a retired wallpaper can be deleted while it is shown"
 
+# ---- V7.57: an update interrupted after it stopped the shell still starts the shell again (cleanup)
+grep -q 'SHELL_STOPPED' "$root/install.sh" && grep -q 'Update interrupted: starting the desktop shell again' "$root/install.sh" \
+  && ok "an interrupted update still starts the shell again" || bad "an interrupted update leaves the shell stopped"
+
 # ---- V6.84: a live wallpaper keeps playing when the color scheme changes
 mkdir -p "$tmp/lw/home/.cache/rice" "$tmp/lw/home/.config/quickshell/hyprquickpaper" "$tmp/lw/home/.local/bin" "$tmp/lw/home/.config/rice"
 mkdir -p "$tmp/lw/videos"; : >"$tmp/lw/videos/sea.mp4"

@@ -20,5 +20,13 @@ while IFS= read -r -d '' f; do
     bad=1
   fi
 done <"$list"
+# V7.52: a Quickshell Singleton base needs import Quickshell; without it the file fails to load at run time and every
+# component that reads it fails too (the V7.50 bar/dock bug). qmllint cannot see the Quickshell types here, so read imports.
+while IFS= read -r f; do
+  if grep -q '^Singleton' "$f" && ! grep -q '^import Quickshell' "$f"; then
+    echo "not ok - $f uses Singleton but does not import Quickshell"
+    bad=1
+  fi
+done < <(find "$root/quickshell" -name '*.qml' -print)
 [ "$bad" = 0 ] && echo "ok - every QML file parses, nothing bound twice"
 exit "$bad"

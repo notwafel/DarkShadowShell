@@ -1,399 +1,93 @@
 # Changelog
 
-## V7.56: borders in your colour, icons that reload, a bar that wakes, and a tidier Settings
-
-- **The window borders follow the colour scheme you picked, and an update no longer undoes it.** Browsers/updates could leave a stale `border-custom` flag or an old `border-colors.txt`, and the borders then fell back to the plain two-tone default in `hyprland.lua` while Settings still showed your colour. `border-sync` now decides "custom" from the saved setting (`hypr.json`), not the stale flag, and draws the borders from the theme palette (`palette.json`), so the colour you chose reaches them; `rice-ws-watch`, `rice-vibe` and `rice-minimal` follow the same rule.
-- **Changing the icon pack reloads every icon.** A change now re-queues every name already looked up in the new pack, so the icons come back on the whole shell (bar, dock, menus), not only where the icon happens to ask again by itself.
-- **The bar and dock come back after the computer sleeps.** After a suspend the compositor can freeze their surfaces and the only cure was restarting the shell by hand; a jump in the wall clock from a sleep now restarts it the same way.
-- **The desktop right-click menu uses the same icons everywhere.** Files, Terminal, Browser, Music and Photos draw the same custom glyph on a soft shape as Screenshot / Edit widgets / Settings, instead of a mix of real app pictures and glyphs.
-- **Default apps is laid out like macOS.** One calm row per kind (icon, what it is, the app that opens it, a chevron); tapping a row opens the list of apps to pick from. Still driven by `xdg-mime`, so every app agrees.
-- **Security is a page you can open, and can set the firewall up for you.** The Security page was only findable by search; it now sits in the System group. New **Auto secure** turns the firewall on with safe defaults and asks only which services to let in (SSH, file sharing, a game server), opening a terminal for your password.
-
-## V7.55: the Files menus and the icon pack again
-
-- **The Files right-click menu (and its info dialog) open again.** V7.54 added a `HyprlandFocusGrab` to dismiss the popup menu on a click outside it, but on the popup the grab cleared at once, so the menu flashed shut and a right-click did nothing. The grab is gone: a click inside the app but outside the menu closes it, and the menu still stays inside the window and opens where you click.
-- **Changing the icon pack loads every icon again.** V7.54 stopped the running icon lookup when the pack changed; on this Quickshell that could keep it from starting again, so every picture icon went blank and only the glyph looks (themed / filled / mono) still drew. The lookup is no longer stopped, and the generation counter still throws away an answer from before the change.
-
-## V7.54: the update and the file manager stop surprising you
-
-- **An update no longer changes your colour scheme on its own.** The update re-applied the saved `settings/rice/color-mode`, so the shell went back to `auto` and repainted itself from the wallpaper or the song. Once `~/.config/rice/color-mode` exists it is kept; only a fresh install writes the saved one, and `--use-saved-settings` still overrides.
-- **Song lyrics turn on when you switch them on.** The "Song lyrics" switch (Settings > Language & region) only allowed the lookups, and a song is looked up once, so turning it on while music played did nothing until the next song (the widget kept saying "Lyrics are off"). The shell watches `lyrics.json` and looks the current song up again when the switch changes, and the switch updates at once.
-- **The Files right-click menu closes on a click to the side, and opens where you click.** It is a real popup window the compositor blurs, but nothing dismissed it on a click elsewhere in the app, so it stayed up and the next right-click reused it in the old place, or it appeared off the window. A `HyprlandFocusGrab` closes it on any outside click, and the menu is kept inside the app window and rebuilt at the new click.
-- **The Files window is one frosted panel edge to edge.** The pane sat 8px inside the frame and the drawer 8px inside its own strip, so a bare ring of wallpaper showed round the app, it read as smaller than its frame, and content never touched the border. Both cards reach the window edge and share one glass colour now (the compositor blurs behind it and rounds the window).
-- **Changing the icon pack no longer breaks half the icons until a restart.** The pack change reset the cache, but a lookup still running for the old pack wrote its files into the fresh cache and marked those names asked. A generation counter drops answers from before the change and stops the running lookup.
-
-## V7.53: three small UI fixes (Files menus, Control Center VPN row, dock room)
-- **Menu blur strength works for the Files menu again** on Hyprland. The right-click menu is a popup window the compositor blurs, and its card tint was fixed at 0.62, so the slider did nothing. The tint follows the slider now (0 almost solid, 1 full glass).
-- **The Control Center VPN row no longer stands out.** It had its own lighter tint and an outline only it had; it uses the same card glass as the rest.
-- **Keep room and Hide when an app covers it no longer fight.** A dock that hides when a window covers it cannot reserve edge space (the window could never reach it), so Keep room is off while the dock can hide, and its switch is hidden unless the dock stays out.
-
-## V7.52: the bar and the dock come back (a missing import from V7.50)
-- **Fixed: the bar and the dock did not appear.** V7.50's shared `Clock.qml` and `Tick.qml` singletons imported only `QtQuick`, but their `Singleton` base type comes from `Quickshell`. Without that import the two files fail to load, and every component that reads `Clock` or `Tick` fails with them - `Bar.qml`, `DockMod.qml` and `VBar.qml` among them. The launcher and Hyprland's keybinds do not read them, which is why only the bar and the dock vanished. Both files import `Quickshell` now.
-- **A check so it cannot come back quietly:** `tests/qml-syntax.sh` now fails if a file using the `Singleton` base does not `import Quickshell`. qmllint here cannot see the Quickshell types, so this is checked by reading the imports.
-
-## V7.51: a deeper security pass - three small holes closed
-- **A zip's symlink can no longer point outside the folder it opens in.** `safe_names()` (Files' extractor) and `safe_extract()` (the cursor pack unpacker) checked the member names but not where a symlink member points; the tar path already checked the link target. A zip whose symlink points at `/` or `../` is refused now too. The extractors refuse to write through a symlink today, so this closes a gap rather than a live escape.
-- **A notification's link only opens http(s).** The body is rich text from any app, and a click passed any URI to `xdg-open` - so a link could open a `file://` path or a custom scheme's handler. Now only `http`/`https` links open; anything else does nothing. This is the same rule as "downloads are data, not instructions", applied to notifications.
-- **Runtime files never fall back to a shared `/tmp`.** If `XDG_RUNTIME_DIR` was unset, the screenshot name, the canvas daemon's pid/status/socket and the infinite-desktop poll went to `/tmp` with predictable names. The fallback is now the user's own `~/.cache/rice`. On a real Wayland session `XDG_RUNTIME_DIR` is always set, so this only hardens the fallback.
-- No behaviour you can see changes on a normal session; the settings, panels and effects are untouched.
-
-## V7.50: the shell stops paying for memory it does not need, and the blur is fixed for everyone
-- **Settings is never kept ready in the background any more.** The "Keep Settings ready" switch (on by default since V7.43) held a hidden Quickshell in memory - about 300 MB - for a one-second faster open. It is gone from Settings > Desktop > Performance, an older install's `settings-keep` is removed once, `preload` does nothing, and a parked Settings quits a minute after you close it. This is the same for everyone, because 300 MB for one second is a bad trade.
-- **The blur is the smooth one now, for everyone, once.** The old look was a big single pass: blocky edges and more work per frame than a tiny radius with several passes, which blends the backdrop into one soft field for less. `hypr-set blur-migrate` writes the tuned values (size 1, passes 4, no noise, popups and `new_optimizations` on) into `hypr.json` once; a value you pick afterwards in Settings > Hyprland > Blur stays yours.
-- **One weather fetch for the whole desktop**: Forecast, Weather, Sky and the Pills widget read `BarSvc.wx` instead of each starting its own `rice-weather` and keeping its own half-hour timer.
-- **One clock for the date widgets** (`Clock.qml`): Calendar, user card, date, progress, date pill, the dock's clock, the side bar and the sky read a single minute-aligned tick instead of a timer each - the date pill was waking every second to change nothing 59 times out of 60.
-- **One tick for the canvas waves and gauges** (`Tick.qml`): WavyLine, WavyArc and the gauge's liquid and ring share one 50 ms tick that runs only while something is actually animating.
-
-## V7.49: a live wallpaper stops holding 200 MB of packets, and the whole shell's audit
-- **mpvpaper's demuxer buffer is capped** (`demuxer-max-bytes=64MiB`, `demuxer-max-back-bytes=16MiB`, no donation). mpv's defaults are 150 MiB forward + 50 MiB back, and a wallpaper never seeks: that was most of a live wallpaper's memory. Decode, FPS, resolution and quality are untouched, and `hwdec=auto-safe` is still there.
-- **`docs/PERF-AUDIT.md`**: process map before/after, every duplicated system query with file:line, the QML timer/animation inventory, and the verified mpvpaper/mpv architecture (one mpv handle per process, `ALL` already decodes once for every output, so two instances would only decode twice).
-- Nothing else changes yet: the audit's shared-clock, single-weather-source and Settings-on-demand items wait for a measured baseline.
-
-## V7.48: the Files menu is a popup, so Hyprland's own popup blur does the work
-- **The Files right-click menu is a real popup window of the app now** (an xdg_popup anchored to the Files window). Hyprland's `decoration:blur:popups` already blurs those - it is the same setting that makes the dock's and every other app's right-click menus frosted - so the blur is the compositor's, not a screen still.
-- That popup blur was on all along (`decoration.blur.popups = true` in `hyprland.lua`); a menu drawn *inside* the window could never get it, because the compositor only blurs what is behind a surface, and inside the window the file tiles sit in front of the wallpaper. This is why the dock's menus were fine and the Files one was not.
-- V7.47's `rice-files-menu` layer and its `rice-files-menu-blur` rule are gone again (no extra rule to deploy). Outside Hyprland the in-window screen still is the fallback, and "Frost the menus" / "Menu blur strength" in Settings > Applications > Files still apply.
-
-## V7.47: the Files menu is blurred by the compositor, like the dock's menu
-- **The Files right-click menu now lives on its own layer surface** (`rice-files-menu`), so Hyprland blurs the real backdrop behind the card - the files under it included - instead of the app taking a screen still. This is the same route the dock's menu already used (`rice-dock-edit-blur`), which is why that one always looked frosted.
-- The rule is written by `desktop-set dock-blur` into `rice-dock.lua` (so an update brings it), and goes from `ignore_alpha = 0.3` with the card at 0.62. If the rule is missing, the menu writes it once by itself.
-- The in-window screen still stays as the fallback outside Hyprland, and "Frost the menus" / "Menu blur strength" in Settings > Applications > Files still apply.
-
-## V7.46: the Files frost is drawn again, and the Control Center cards are the VPN row's glass
-- **The Files right-click menu has its blur back**: the screen still was captured into an item marked invisible, so the blur read a blank frame - the menu kept its tint and showed the sharp tiles under it. The capture is now rendered and hidden only after (hideSource), so the blur has the real screen in it.
-- **The Control Center cards are literally the VPN row's glass**: a low tint of the key color on the panel instead of a lighter grey slab, so the blurred screen reads through every card. Light mode and gaming mode keep the solid cards.
-- The panel keeps its own transparency (Settings > Notifications > Control center); the cards no longer stack a second opaque layer on top of it.
-- **The Control Center's blur rule has one owner again**: the dock's generator and the notifications' generator both wrote the same `rice-cc-blur` rule, so the "Blur behind the control center" switch could not turn it off. It lives in `rice-notify.lua` only now.
-
-## V7.45: a fullscreen that does not blink, and the last rough spots in Files and Settings
-- **A window going fullscreen no longer crashes the shell** (Spotify could freeze for a while, blink the screen black, then come back): the desktop widgets keep their surfaces mapped and only fade their content, instead of unmapping every layer in the middle of the transition, the same Qt Wayland crash the wallpaper canvas already fixed.
-- **The Files menu frosts the screen again**: a one-shot screen capture only takes a frame when asked, so the menu dropped the screen still and fell back to the app's own; it takes a fresh still of the screen every time it opens.
-- **File icons keep their size when the window is resized**: the picture follows the zoom you set in Settings, not the column width.
-- **A selected file is see-through**: a light tint over the tile or the row, not a solid block.
-- **"Edit widgets" edits the screen you opened it on**, not always the widgets' own one; a second screen starts with an empty set (no widgets, no clock) instead of a copy of the main one.
-- **The Control Center cards are as see-through as the VPN row**: a low tint instead of a solid slab on a solid surface.
-- **Apps no longer open at Settings' size** (Mullvad and others): a parked, hidden Settings kept asking Hyprland to resize itself, and that landed on the window you had in front; only a shown Settings asks for its size now.
-- `.gitignore` ignores the macOS metadata files (.DS_Store and friends).
-
-## V7.44: menus that stay put, Settings that open at once, widgets on every screen
-- **The details pane sits beside the files again**, not over them; the selection box is a child of the view and picks the tiles it touches (no more arithmetic that put the selection a column off), so it is drawn above them.
-- **Menu blur strength and the Files glass take effect at once**: Settings writes files.json and an open Files watches it, instead of reading it only at start. The menu fades rather than scales (the screen crop cannot follow a growing card), and every opening drops the old screen still, so the previous backdrop never flashes.
-- **The dock and desktop right-click menus are frosted** (0.72, with their own Hyprland blur rules) rather than nearly solid grey slabs.
-- **The Control Center is see-through**: its cards follow the surface's transparency, and a VPN that is up names its relay (Mullvad, or an nmcli VPN).
-- **Settings opens at its saved size immediately** (it waited for the size before showing, instead of opening big and shrinking) and preloads at login by default, so SUPER + U is not a two second wait; "lazy on" still frees the memory.
-- **The Infinite Desktop drag no longer steps window to window**: Hyprland's window move animation stays on, short, for the whole drag.
-- **Widgets can be on every screen**, each screen with its own set and its own places (Settings > Monitors > Widgets on every screen, the screen row in Settings > Desktop). Auto-hide follows the screen a window is on.
-
-## V7.43: the Files glass can be made lighter or darker
-- **Background brightness and Inside panel brightness** in Settings > Applications > Files (0-2, 1 keeps the theme's color): the window's own glass and the darker blocks inside it move apart, so one can be lifted without the other.
-- The Files settings start folded behind their own header in Settings > Applications.
-
-## V7.42: the Files menus behave, and their frost is the real screen
-- **The menu frosts the composited screen under the window.** Hyprland knows where the window sits on its monitor, so the menu takes one still of the screen at that spot: the desktop and any app behind Files are in it, blurred for real, with no popup involved. Elsewhere the app's own still stays as the fallback.
-- **Menu blur strength is a real blur now** (0: sharp through a light tint, 1: heavy frost), not a tint on a blur the compositor chose.
-- **Every menu goes away on any click in the window, and when another app takes focus** (clicking the desktop or another window included). It reopens exactly where you clicked.
-- **The three-dots menu closes like every other menu**; so does the one opened next to a file (it no longer reappears in the top-left corner).
-- **The drag box is drawn above the icons**, not behind them.
-- **The details pane lies over the files** (with its own backing), so opening it with the info button or Alt+Enter no longer reflows the grid and makes the folders hop; the New button follows the pane.
-- V7.41's popups are gone: a popup places itself once, when it is shown, and reopening it came back at the old spot or at 0,0. The menu is a plain overlay again, with the screen as its backdrop.
-
-## V7.41: the Files menu is a popup, so the blur is real this time
-- **The menu is now a real popup (xdg-popup) hung on the Files window.** A window can never blur what is behind an element inside it, and a layer surface only gets blur where a compositor rule says so, which is what kept failing: another app behind the Files window stayed perfectly sharp through the menu.
-- **Popups are blurred by the compositor itself.** Hyprland blurs the actual backdrop behind a popup (no rule to rely on), rounded to the popup, so the app or the desktop behind the menu is blurred too. Turning it on is now in the shell's own config, so an update cannot lose it: `decoration:blur:popups`.
-- **The menu follows the click on the right window and monitor**, flips to fit and closes on a click outside, all handed to the compositor instead of guessing coordinates.
-- **No shadow** behind it, still the **Frost the menus** switch and **Menu blur strength** in Settings > Applications > Files. Outside Hyprland the in-window frost stays as the fallback.
-- V7.40's window rule was a no-op (Hyprland has no `blur` window rule, only `no_blur`), so it is gone.
-
-## V7.40: the Files window asks Hyprland to blur behind it
-- This did not work: Hyprland has no `blur` window rule (only `no_blur`), so the rule was silently ignored. See V7.41.
-
-## V7.39: the Files menu blurs the real thing (another app behind it too)
-- **The right-click menu is now its own surface in Hyprland.** A window can only blur what is behind the whole window, never what is behind an element inside it, so the menu used to blur the file tiles and a window behind the Files window stayed sharp through it. The menu is now a layer surface with its own blur rule (`rice-files-menu`), so the compositor blurs the actual backdrop: another app, the desktop, anything.
-- Still in Settings > Applications > Files: **Frost the menus** and **Menu blur strength**.
-- Outside Hyprland (niri, or no compositor blur) the old in-window frost stays as the fallback, so the menu is never a flat block.
-
-## V7.38: a clean frosted menu, and Default apps that behave
-- **No more shadow behind the right-click menu.** It was a dark slab under a see-through menu and read worse than the blur. The menu is now only glass and blur.
-- **Blur strength is a setting.** Settings > Applications > Files > **Menu blur strength** (0-1) tunes how hard the still behind a menu and a dialog is blurred, next to the Frost the menus switch. The still refreshes live while a menu is open, so it no longer comes out sharp.
-- **Default apps does the whole category.** Picking a browser (or a music player) used to set only one file type; it now sets every kind that category covers, and the choice shows at once instead of after a reload. A default that hides its types in its `.desktop` entry is still shown as the chosen one.
-- **Default apps reads like the rest of Settings.** Each kind is a card with its icon and current app, and the apps are compact chips with a check on the chosen one, not a wall of big buttons.
-
-## V7.37: fluid Files, frosted menus, and your own default apps
-- **The files glide instead of jumping.** Opening or closing the details pane (the **i** button) animates the window width; the tiles used to snap to their new cells on every frame. They now slide into place, and a new folder still pops in as before.
-- **Every place animates.** Home to Recent (and Starred, the trash, a search) only changed the mode, not the folder, so it had no animation at all while Desktop to Home did. All of them come in the same way now.
-- **The menus and the dialogs are frosted.** Right-clicking in Files used to put a flat, dark menu over the tiles: a window cannot blur what is inside itself. The menu and the confirm dialogs now take one still of the app behind them and blur that, so they read like the bar's cards. The grey "Delete forever" box is the same glass now, with a lighter shade behind it.
-- **A switch for it.** Settings > Applications > Files > **Frost the menus**: off leaves them as flat tinted glass, for anyone who wants the cheapest option.
-- **Settings > Applications > Default apps.** Like GNOME: one choice per kind (Web browser, Email, Files, Music, Video, Photos, Text editor, PDF, Archives), with every installed app that opens it. It writes through `xdg-mime`, so the rest of the system follows.
-
-## V7.36: the right glass look, and a changelog you can actually read
-- **Blur that looks like CSS glass, by default.** A big blur radius with few passes reads as blocky tiles over several windows. The smooth look is a tiny radius with more passes, so the default is now **size 1, 4 passes, X-ray off** (blurs the windows behind a see-through one too). Settings > Hyprland > Blur still tunes it.
-- **The update description shows the changelog as markdown.** "Update Vx is ready" under the Dynamic Island, and the What's new list in Update Center, used to show the raw `**bold**` and `` `code` `` markers. They are rendered as bold and monospace now, and Update Center lists up to 12 lines instead of 4.
-- **A plain notification.** The desktop notification's text was carrying HTML tags; it is plain text now, so it reads cleanly.
-
-## V7.35: the update shows every changed file, by folder
-- **See exactly what an update changes.** The confirmation before an update used to print only the files that need sudo (`install.sh`, `install/`, `bin/`), so a normal update looked like "2 files changed" when the config and shell files changed too. It now lists them by folder (`bin/`, `bin/<sub>/`, `config/hypr/`, `quickshell/rice-apps/` ...), and says "no sudo needed" unless `install.sh` or `install/` actually change. Your settings and dotfiles are kept.
-
-## V7.34: the update warning tells the truth about sudo
-- **The "maybe sudo" warning only shows when install.sh actually changed.** It used to say "changes install.sh or the scripts it runs, with your files and maybe sudo" even when only one or two `bin/` scripts changed, which read as scary and wrong. Now a change to `install.sh` / `install/lib` / `install/patches` keeps that warning, and a `bin/`-only change says "shell scripts the installer runs (no sudo needed)". The terminal question stays for both (a changed script still runs without you seeing it otherwise).
-
-## V7.33: a blur that looks like glass, a lighter Files
-- **Blur is a smooth backdrop blur, not blocks.** The blur was 8 px with 3 passes, which read as tiles/blocks over a busy backdrop. It is 12 px with 4 passes now, it blurs the windows behind a see-through one too, and it ignores window opacity so a very see-through window still gets the full blur. Settings > Hyprland > Blur still tunes it.
-- **Files is lighter, and its menus are not black slabs.** The glass was 90% solid, so it read dark and the blur had little to show. It opens at 72% now (Settings > Applications > Files > Transparency still sets it), and an untouched old 0.9 is moved to 0.72 once on update. The right-click / three-dots menus use a lighter surface, so they read as glass instead of a dark block.
-- **Alt + Tab brings the window to the front.** On the Lua-configured Hyprland the legacy raise dispatcher is gone, so focusing a floating window (the Infinite Desktop floats them all) could leave it under a neighbour. It asks the Lua API to bring it to the top and falls back to the old dispatchers.
-
-## V7.32: smooth blur, and the small Files snags
-- **Blur is one smooth field again, not tiles.** X-ray blur is back on (the wallpaper is blurred as one piece). With it off, each window behind a see-through one was blurred on its own and the overlaps read as tiles. Settings > Hyprland > Blur still has the X-ray switch if you would rather blur the windows behind.
-- **Files is lighter and the glass reads.** The window stacked its own colour under the card, so it was darker than it should be and the blur had little to show. The window is clear now and the card is the only dark layer, so it is a touch lighter and the blur behind shows.
-- **A drive's icon sits in its square.** The icon was lifted 9 px out of a centred square, so the little drive tiles read as drifting up; it is centred in the square now.
-- **Clicking the details (i) button slides smoothly.** The pane's width animates, and it was reloading the file's details on every animation frame; it now loads once when the width settles.
-- **Alt + Tab brings the picked window to the front.** Focusing a floating window did not always raise it above the others (the Infinite Desktop floats them all), so the window you picked could stay under a neighbour.
-
-## V7.31: the island's glass, a Files that matches, and a pointer that comes back
-- **The island is see-through again.** V7.28 wrote its own solid default into the bar's config, and it kept the island solid even after the change back, through a restart. That one value is ignored now: the island follows the bar's Transparency again unless you move the Island transparency slider (Settings > Bar & launcher > Dynamic island > Glass).
-- **Files reads as one app.** Its right-click and three-dots menus are the same glass as the window instead of solid blocks over it, the grid / list switch no longer has square corners (the selected part is a rounded pill), and a drive's icon sits in its square instead of drifting up.
-- **The control center closes with Esc, and moves like the menus.** Esc shuts it while it is open; opening slides it in from the edge with the island's timing (520 ms, the Wi-Fi and Bluetooth menus' motion) instead of a fade that read as if it just appeared.
-- **The weather on the desktop can switch itself off.** Settings > Desktop > **Auto-off weather on the desktop**: the rain, snow or petals stop while a window covers the screen, the same way the widgets hide. Off by default, so the weather still falls behind windows.
-- **Notifications land where you put them, and stay as long as you said.** An unknown or stray Side can no longer leave a notification in the middle; it stays on the right. **Time on screen** now actually applies: an app that asks to stay longer is cut to your time, one that asks for less keeps its own.
-- **The update notice reads the changelog.** The lines it shows turn its **bold**, `code` and *italic* into real markup instead of printing the marks.
-- **Steam's hover card no longer drags the Infinite Desktop.** Hovering Library used to give the hover card a new place in the middle and the focus, so the library "expanded" and Home / Collections slid under the pointer. A hover card keeps its place now and does not take the focus.
-- **Blur that reads what is behind a see-through window.** X-ray blur (wallpaper only) is off by default, so an app under a transparent one is blurred too and the glass stops looking fake. Turn X-ray back on in Settings > Hyprland > Blur on a slow GPU.
-- **The pointer comes back after a stream.** Vesktop / Discord can keep the pointer captured when a screen share ends, leaving the mouse dead. Closing such a window now hands the focus to the previous one (which releases the capture), and **SUPER + SHIFT + P** does it by hand when a share ends without any window closing.
-
-## V7.30: quieter auto-hide, drives that read, every monitor yours
-- **The widgets hide only when a window takes the screen.** On the Infinite Desktop every window floats, so any floating window counted before: a normal window made the widgets vanish while the desktop was still around it. They now stay until a window covers 90% of the screen (or is full screen), and they fade out in 130 ms instead of 200.
-- **Drives in Files are cards, not another folder row.** A drive gets its own soft card with a tinted icon square, how full it is in a percentage, a slim bar and the free space under the name. The drawer's section headings are quiet labels now, not a shouted row.
-- **The desktop menu works on every monitor.** Right click any screen and it opens there; the menu follows that screen, not only the shell's. On a monitor the widgets are not on, **Widgets here** moves them to that monitor and opens the widget editor there, so the widgets are arranged on any screen without going through Settings (Settings > Monitors > Desktop widgets still does it too).
-- **The launcher can leave things out.** Settings > Launcher > Search results: **Files from your home** and **Search the web** can both be turned off (`rice-rofi set files|web off`). Nothing else changes: apps, calculations, conversions and emoji stay.
-
-## V7.29: color in the island, windows that open in the middle
-- **The island's glass is the bar's glass again.** The middle of the bar took the bar's transparency plus 0.14, so it was the one solid piece next to two see-through sides. It now follows the bar's Transparency by default (the Island transparency slider still overrides it), and the blocks the data sits on take your wallpaper's tonal color instead of grey: a pink theme gives a pink island, not grey cards (Settings > Bar & launcher > Dynamic island > Glass sets how strong).
-- **Files has glass.** It opens a little see-through now (Settings > Applications > Files > Transparency, 0.90 by default), so Hyprland's blur shows behind it like the other apps; set it to 1 for the old solid look.
-- **A new window opens in the middle of the screen you are on.** It used to be given a place next to the last window on the canvas and the whole canvas glided there to show it: opening one window slid every other one sideways. Steam's library hover bubbles (and other app pop-ups) are left where their app puts them now, so hovering does not drag Steam away. The canvas does not move for a new window at all; only the window goes to the middle.
-- **Infinite Desktop joins a screen with a full-screen app.** A full-screen window hides its monitor's real workspace from Hyprland, so every other window on that screen was left out of the canvas and turning Infinite Desktop on while a stream was full-screen skipped that monitor. The full-screen window's own workspace is used for that screen now, and the full-screen window itself stays where it is.
-- **Blur that does not read as tiles.** The default blur now has more passes and blurs the wallpaper only (X-ray), so a see-through app over another window no longer blurs the window under it into tiles. Both are sliders in Settings > Hyprland > Blur (Blur size, Blur passes, X-ray blur).
-
-## V7.28: the desktop widgets stay where you work
-- **The widgets follow you to any workspace.** Switching workspace on a single screen left the desktop widgets hidden until the next change: the read could land a moment before Hyprland finished the switch and still count the workspace you left. It now goes by Hyprland's own "visible right now" flag, which turns over with the switch.
-- **A window over the whole desktop hides them on the Infinite Desktop too.** Every window floats there, so auto-hide skipped them all and the widgets stayed drawn under a full-screen app (wasted work). A floating window that covers most of the screen now hides them; a small one (Settings, a pop-up) still leaves them alone, and one parked far off the canvas does not count.
-- **The island's glass is yours.** Settings > Bar & launcher > Dynamic island > Glass has two sliders: **Island transparency** sets how solid the island itself is, apart from the bar's own transparency (before, the island always took the bar's value plus a little), and **Inside panel** sets the darker blocks the data sits on (the Today / System tabs, the date, the update card). Lower is more see-through; the defaults keep today's look.
-- **Files has a settings page of its own.** Settings > Applications (a new section in the sidebar) starts with Files: **Transparency** for the window and its panel, like the island's, and **Inside panels** for the darker blocks the files sit on (the top bar's field, the list header, the details preview). The defaults keep today's look; lower is more see-through, with the blur behind it when blur is on.
-- **Hidden files are on.** Files now lists names that start with a dot (`.icons`, `.config`) unless you turn them off in Settings > Applications > Files or with Ctrl + H. An existing config is moved to that once when you update, keeping the view, sort and stars you had.
-- **The Files drawer is a card, not a drawer from Android.** Your folders, bookmarks, drives and the trash now sit on their own rounded card beside the files, and the place you are in gets a soft rounded highlight in the wallpaper's accent instead of a full Material pill. Nothing moved: the drives still show how full they are and everything still drops files where you would expect.
-
-## V7.27: the dock's speed, and a dock that comes back
-- **The dock's show and hide speed is yours.** Settings > Appearance > Dock > Show and hide speed (also in Edit dock, right click on the dock): the slide in and out at the speed you pick. 100 is at once, 0 is twice as slow as before, the default is a little quicker than it was. And it goes as soon as the pointer leaves it, as macOS does -- it used to sit there a second before it started. There is a **Wait before it hides** slider too, for the flicker a pointer skimming the edge can cause (0 = at once). It also appears at once now: its window stays ready out of sight instead of being put up when you touch the edge, so the compositor no longer adds a pause before the slide.
-- **The bell is the control center.** The icon in the right island opens the control center, so it is now the sliders (macOS's Control Center mark) instead of a bell that read like a list of notifications; it still dims with Do Not Disturb. Right click still toggles Do Not Disturb.
-- **The control center matches the bar's menus.** It takes the bar's own palette (the Wi-Fi / Bluetooth menus' background) instead of Notifications > Theme, and its switches sit in one strip with the on ones as solid pills, the way the island's Today / System tabs look, instead of a grid of separate grey cards.
-- **Moving between the island's cards is a motion.** Today, System, About and Music cross over (the old card's face leaves, the new one rises in) while the shape takes the new size, instead of the text being swapped in one frame. Picking Lyrics grows the card a little to give the words room, and it settles back on Player.
-- **A tray menu for another app.** Right-clicking a second tray icon folds the open menu back quickly and then draws the new one out of its own icon; before, the rows were swapped inside the old menu in a single frame.
-- **The island always opens.** A notification on screen no longer wins the island's card: pointing at the island or clicking it opens what you asked for, and the notification steps aside (with Notifications > Side set to right, the card stood far from the pointer and held the island until its timer ran out, so the island looked dead). A notification arriving does not take over an island you are using, and a click on a card's own background keeps the card instead of closing it.
-- **It notices a window at its edge at once.** Hyprland now says when a window opens, moves, floats or changes workspace, so the reading happens right then, instead of up to half a second later at the next poll (the poll stays as the net for an event it missed).
-- **The dock comes back.** Pointing at it, at its pin or at its menu brings it out even when a window covers its edge. A dock that hides on hover still hides on hover, and a dock that stays out only steps away behind a window.
-- No other change
-
-## V7.26: everything since V7.16 -- the closing animations, the notification card, the updater and the dock
-- **Closing is the opening backwards.** The island's cards, the bar's own cards (weather, system, date, music) and the Wi-Fi / Bluetooth / sound / power menus are drawn out of the bar; on the way back their text and icons stay on the card and leave with the shrinking shape, instead of vanishing on the first frame. The island's card used to hide its faces at once, the right-side cards and the tray's app menu faded a dot in and out, and the tray menu scaled and faded its rows before the menu itself moved.
-- **One animation for a notification.** "Send a test" goes through the island like any other notification, so it is not a pop-up plus the island; and the island's notification keeps its text while it closes, so hiding looks like showing reversed.
-- **The island's notification is a bar card.** It uses the bar's own surface (not the pop-up theme, which stays for the pop-ups and the control center) and it grows out of the bar pill its Side names: left, middle or right.
-- **The tray's app menu moves like the Wi-Fi menu.** It comes out of the icon's pill as the same droplet into the card, with the same surface and glass line, and closes the same way.
-- **The dock steps away behind a window without Infinite Desktop.** "Hide when an app covers it" used to need Infinite Desktop on; a browser or Steam laid over the dock's edge made it stay out.
-- **An update is a full update again.** Every update runs the installer in a terminal: `sudo pacman -Syu` (or your package manager's full upgrade), Flatpak and Snap, then the shell's own files. A `NO_UPGRADE` left in the session can no longer skip the system upgrade, and a system update that fails now says so instead of carrying on quietly.
-- **Checks are once a day, and the version moves.** A check from Settings or the island's About tab shows the answer there, without a popup seconds after a push; the background check is the one that notifies. The version now follows the releases again (it had stayed on V7.16).
-- **Infinite Desktop keeps windows where you left them.** Turning it off never leaves a floating window off screen; turning it on restores the canvas; a workspace you switch to joins it; the task switcher glides the canvas to the window it picks; SUPER + ALT drag follows the pointer every 4 ms on high-refresh screens.
-- **The language setting reaches the whole system.** Picking a language sets the OS locale too, not only the shell's text.
-- **Appearance is tidier.** The colors sit inside Themes with the theme cards, importing a theme opens a file picker and a shared theme carries the whole look (a live wallpaper is the .mov itself); cursor packs and the old Colors tab are gone; fonts are picked from the installed ones.
-- **The login wallpaper is the same every time by default**, and fastfetch prints once whether it is on or off.
-- **The dock's preview is the real dock**, and its media player and now-playing text start off in a fresh config.
-- **The desktop's moving parts start calm.** The Vibe cover colors, window borders and the island's breath start off, and borders follow the cover when it is turned on.
-- No other change
-
-## V7.16: the island's date has no outline, a calmer Music module, a smoother Infinite Desktop
-- **The island's date pill has no outline.** The 1 px line drawn over the island read as a second edge; it is gone, the island shows through a touch more now and the pill is a little taller and wider so the row has room to breathe
-- **The bar's Music card content moves with the card.** It ran its own 760 ms stagger, so it was the only card still moving after the shape had finished opening; it now follows the card's open curve like Weather, System and Date, and its glass line is drawn only once it is clearly away, never across the strand
-- **The Music module is calm like the rest of the bar.** It was the only module that grew with an OutBack bounce and shrank on press; it uses the OutCubic width and the shared hover tint now
-- **The bar's menus come off the bar, not out of the icon.** The Wi-Fi, Bluetooth, sound, power and Music cards started as the module's pill inside the bar, so the shape read as growing out of the icon; they start as the island's round droplet on the bar's edge now, joined by a neck that pinches off as the card pulls away
-- **A long app title no longer reaches the island.** It is cut at 40 characters and the module at 220 px (the rest is elided), so it stays clear of the middle
-- **Infinite Desktop is every screen by default.** A fresh install floats windows across all monitors (screens = 0), not only the workspace it was turned on
-- **SUPER + ALT drag is smooth and fast.** The canvas used to step every 16 ms (and Hyprland's move animation lagged behind it), so the windows jumped; it now follows the pointer every 4 ms while the drag runs, with the move animation off for the drag, so it is continuous even on a 165 or 240 Hz screen rather than stepped
-- **A floating window stays on screen when Infinite Desktop is turned off.** A window such as Settings or Mullvad that stuck out a little came back half off the screen and looked gone; the whole rectangle is kept inside the usable area now, for a floating app from any workspace and even one Infinite never put on the canvas (an odd window no longer stops the rest from coming back)
-- **The launcher's web result uses your icon look.** The little globe beside "Search the web" was drawn as the system's own picture, so a custom look such as Grey never reached it; it follows Edit mode > Icons like the app icons now
-- No other change
-
-## V7.15: the island opens on a hover again, one pill for the date, one updater
-- **Pointing at the island opens it again.** With nothing playing the pointer did nothing and a click opened Today; the island now opens Today on a hover by itself, and a click on the open card keeps it (it turns into a pinned one). While a song plays, hovering still opens the player
-- **The island's date is one piece.** The day was small capitals in your key color, the date plain bold text and only the time sat in a pill: three treatments side by side. All three share one pill now, the same size and the same ink, with a small calendar before the day (like the weather's cloud) and the island's own surface behind it, see-through
-- **The Music card the bar's Music module opens moves like the island.** It used to bounce (an OutBack overshoot) and start above the bar; it now stretches out of the module's pill inside the bar, joined with it, and only at the end pulls away while the strand thins, exactly like the Wi-Fi, Bluetooth, sound and power cards. Its cover is the desktop "Music card" widget's rounded square, the same picture component
-- **Lyrics and the player cross-fade.** Pressing the words / player chip used to swap the whole card in one frame; the two now fade and slide into each other over 200 ms
-- **A click on another module closes the Music card**, and so does a click anywhere else on the bar or the desktop, like the Wi-Fi and sound panels
-- **The island's equalizer is gone.** Four little bars bounced in the middle pill whenever music played, and again in the player card's corner. Both are removed (with the component), so nothing moves in the island but the cover and the time
-- **The words / player chip** was floating at 40 px on the card's right edge, over the cover's row and the wave. It sits in the card's top row now, beside the back arrow, the same size as it: a chip where a chip belongs
-- **The four bar menus now end inside the bar.** The card lands on the module's pill and fades over the last frames, like the island does; before, the last pill sat under the bar and popped
-- **One updater.** Settings > Update Center runs the same `rice-update update --terminal` as the island's About tab. It used to take the background path when no packages waited, so the same click did one thing from the island and another from here
-- **reflector runs once a week, not before every update.** The mirrorlist is kept for 7 days; `rice-mirrors --force` asks for a new one, and `RICE_MIRRORS_AGE` (seconds) changes the week. Sorting 20 mirrors by speed takes minutes, and rice-care asked for it before every update
-- No other change
-
-## V7.14: the Wi-Fi, Bluetooth, sound and power cards move like the island
-- **The other cards now do what the island does.** Wi-Fi, Bluetooth, sound and power used to just scale up 6% and slide 10 px out of the bar. Now the module's pill on the bar stretches into the card, flush with the bar, and only in the last third does the card pull away while the strand between them thins to nothing; closing is the same shape backwards
-- The card's glass line stays off while it is joined, so no line is drawn across the strand (the island's own fix)
-- The content keeps its place and is uncovered by the shape as it grows, so nothing jumps when the card lands
-- One new file, `DropCard.qml`, used by those four menus; the bar now tells `BarSvc` its edge and height, because the menus are other windows and cannot read them
-- Cards that open from the dock, a bottom bar or a side bar still grow and move, just without the strand (it only fits a bar at the top)
-
-## V7.13: the strand is a thread now, not a long sliver
-- **The long line was the strand itself.** Its bottom edge was the panel's whole top edge, so as it thinned it stayed a full-width sliver over the panel and never actually got smaller, then vanished in one frame. Its bottom is now a narrow flare into the panel, so the whole shape shrinks with the width and the last frames are a fraction of a pixel
-- The strand only starts once the panel has pulled away, so the first two thirds are still one silhouette with the pill (no seam), and closing runs the same shape backwards
-- No other change
-
-## V7.12: the join no longer has a seam, and the let-go fades out instead of cutting
-- **Why it looked stuck on:** the panel's glass hairline kept drawing a 1px line across the join while the droplet was still one shape with the pill. The hairline now stays hidden while the panel is flush with the pill or still joined, and fades in only once the panel is clearly away
-- **Smooth ending (and the reverse):** the panel is flush with the pill for the first two thirds, so the two are a single silhouette while it grows; in the last third it pulls away and the strand between them thins with a tail, so the final frames are already sub-pixel. Closing runs the same shape backwards
-- Nothing else changes
-
-## V7.11: the droplet stays joined to the island, then lets go
-- **The bridge you asked for:** the droplet leaves the pill as one liquid shape with it, widens into the panel while still joined, and only then the bridge pinches off in the last ~14% of the motion, so the panel detaches and settles on its own
-- The bridge is a single `ShapePath` (one filled path, same fill as the card), so the droplet, the bridge and the panel are one colour and one layer. `QtQuick.Shapes` is already used by the bar and the screen frame
-- 520 ms, `InOutCubic`
-
-## V7.10: the droplet drops, then widens into the panel (plain rectangle, no Canvas)
-- **The motion you asked for:** a small droplet (46 px) comes off the pill and drops ~16 px, then it **opens up into the full panel at the end** (width and height grow together, corners from a circle to the panel). The content fades in as it opens
-- **One rectangle, one color.** The droplet is the card at its small size, so droplet and panel are literally the same layer and the same color; nothing can differ (and there is no Canvas, which is what crashed the shell in V7.08)
-
-## V7.09: roll back the V7.08 card Canvas that crashed the shell
-- **The shell is back.** The V7.08 card was drawn from one Canvas path; that is what stopped the bar, the dock and the island from loading (the shell crash-looped). This puts the V7.07 card back, which rendered fine
-- The drop animation work moves to a safer approach; nothing else changes
-
-## V7.08: the island droplet and the card are one shape, one color
-- **No color difference between the droplet and the panel.** The neck and the card body are now painted as a single path in one fill, so they are exactly the same color and alpha. Before, they were two translucent layers (the surface is 90% opaque) and where they met it was darker, so the droplet read as a different color stuck on a ready panel
-- **The whole panel is drawn out of the island.** It unrolls from no height to full height by ~70% of the 500 ms, then the neck (the droplet) pinches off and the card sits 16 px below; the content is revealed by the clip, so it is drawn, not faded in
-
-## V7.07: the island card is drawn out of the island, not a drop on a ready panel
-- **The whole card appears with the animation.** It starts on the pill with no height and unrolls down to its full height as the drop falls; the content is revealed by the clip from the top down. Before, the panel was already full size and only a small drop moved onto it
-- Width is full from the first frame, so there is still no small shape that widens first; the neck keeps the unrolling card one shape with the island until it pinches off
-
-## V7.06: the island card draws in with the drop, in the island's own colors
-- **The menu is drawn together with the animation, not already there.** The card and its content fade in over the first half of the 500 ms drop, so the menu is revealed as the card falls; before, the card was at full opacity after ~80 ms and only the last frames were seen, which read as a card that was already there
-- **The drop and the neck use the island's own color and opacity.** The neck fades with the card, so the shape that peels off is the same glass as the pill, not a separate solid blob
-
-## V7.05: the island's drop takes 500 ms, not 280
-- **The drop is no longer a blink.** 280 ms made the 20 px fall and the neck read as a single flash; the card now hangs attached for the first ~100 ms, the neck stretches, and it lands over 500 ms in all. The light sweep is 500 ms too
-
-## V7.04: the island hangs for a moment, then the drop falls 20 px
-- **The drop is visible now.** The card is full size and attached to the island; for the first part of the 280 ms it just hangs there, then the neck stretches and pinches off while it falls 20 px (InOutCubic: still start, soft landing). V7.03 fell only 8-14 px with an ease that did most of it in the first 60 ms, so it read as "it appears"
-- The neck starts as wide as the pill and narrows to nothing as the card lands; the bottom bar's card also sits above the bar again (it was offset by a bar height)
-
-## V7.03: the drop leaves a neck behind, and the island's beat light stays inside the pill
-- **The card is one shape with the island until it snaps off.** It starts attached (no gap), falls 14 px, and a liquid neck between the pill and the card pinches off on the way; before, the full-size card only faded in and slid 8 px with no visible connection, so it read as "it just appears"
-- **The music beat light no longer hangs under the island.** The Vibe breathing edge was drawn around the pill, so the part below it showed as a colored fringe outside the bar; it is now inside the pill
-
-## V7.02: the island card drops off the bar already wide, in 250 ms
-- **No small start that widens.** The card is its full size on the first frame and sits on the island; what moves is the drop that detaches it (8 px, over the whole motion) and its corners. The old width/height growth from the pill made a tiny shape appear and the rest widen after it
-- **2.5x faster:** 250 ms in and out (620 ms in V6.98, 400/320 in V6.99); the light sweep is 250 ms too
-
-## V7.01: the island card peels off the pill again (the V6.98 motion)
-- **The card's motion is back to what it was in V6.98:** 620 ms in and out, the clamped start so it grows out of the pill and stays glued to it while it peels away, and the light sweep at 620 ms. V6.99 shortened it to 400/320 ms and started it as an exact copy of the pill, so the panel read as a block growing out of the island instead of the island peeling off the bar
-- The words screen from V6.99 stays: wider, the cover in your shape, the glow and the volume line
-
-## V7.00: the update lock cannot be kept by the shell any more, and the audit's data-loss and race fixes
-- **The update lock was handed to the shell the installer starts, and kept forever.** The lock is file descriptor 9; bash gives it to every child. The Quickshell and bar started at the end of an update kept it open, so the next update was refused with "Another update is already running" with no update running, and the button looked dead. Every program the installer starts now closes it
-- **A dry run no longer deletes the retired dashboard pages**, and `rice-gpu.lua` goes to the backup before it is rewritten or removed (a custom line in it was lost before)
-- **A check answer is written whole:** the watch loop and the About tab could read half of `update.json` while it was being written and show a fresh error
-- **Flags reach the terminal:** `rice-update update --no-upgrade` used to drop `--no-upgrade` when the update went to a terminal
-- **The niri canvas state is written whole** (a crash mid-write made every floated window stay floating with no record), and a refused niri action no longer adds the same window id every 0.6 s
-- **A failed Hyprland read is no longer reported as an empty desktop**, so the widgets and the auto-hiding bar do not cover tiled windows until the next event
-- **A clean-up or update script is named per run:** a second run could rewrite the file the first terminal's bash was still reading
-- **waybar-autohide** ran `pgrep` twice every 70 ms (~28 processes a second) for a pid that changes once a session; it is checked once a second now
-- The lyrics volume line waves only while the song plays
-
-## V6.99: the island's cards grow out of the pill, and its words get a panel of their own
-- **Update now starts its terminal at once.** The island and the Update Center asked `rice-care` for the packages first (checkupdates, Flatpak, Snap and the AUR can take minutes), so a click did nothing visible; both now tell the updater which path they are. A terminal that cannot start falls back to the next one instead of being counted as an update in a window that never opened
-- **The card grows out of the island instead of showing a wider copy of it under the bar.** At the first frame it was clamped to the bar height and placed just below the pill, so a slightly wider pill flashed there before the motion: it now starts exactly as the pill (same width, height and corners) and the motion is shorter (400 ms in, 320 ms out; 620 ms before)
-- **The words screen is a panel of its own:** wider, the cover in your shape top left, a soft glow on the lyrics, the play button moved beside a volume line you can drag
-
-## V6.98: a dead update no longer leaves the update screen stuck on "running"
-- **When the update process is gone, its state is cleared.** A killed update or a reboot left `update-live.json` on "running" with no process behind it: the Update Center button ignored every click and Settings opened on the update page with a spinner that never ended. Any read of the state (the Update Center, the badge) now checks the recorded pid and turns a dead "running" or "terminal" into "failed", so the buttons work again
-- No process to find in `ps` is the clue: only the state file was left
-
-## V6.97: Update now works again after an update in a terminal
-- **The terminal that ran the update waits at "Press Enter to close" after it finishes.** It is still a live process, so its pid counted as "an update is running": Update now opened nothing, and the same block stopped Settings > Update Center. The updater now believes a pid only if its command line is the updater, and a finished update (its live state says done) never counts, even with the window still open
-- **A finished update no longer leaves a false "updating in a terminal".** The new terminal marks the state before the window opens, so the next click does not overwrite the "running" the terminal reports, and a terminal that could not be opened says it failed instead
-
-## V6.96: SUPER + SHIFT + F really makes the window fullscreen
-- **The key asked with the old dispatcher, and with mode 1.** A Hyprland with the Lua config (0.55 and newer) refuses the old dispatcher names, and mode 1 means maximize: the window only filled its tile, so it looked as if nothing happened. The key now calls the Lua fullscreen (toggle, full screen) directly
-
-## V6.95: the cards fold back, the player shows the words, and the login screen is clean
-- **A card closes the way it opens, backwards.** Closing was a quick InOutCubic over 280 ms while opening was an OutBack over 620: the panel vanished instead of folding back. The way out now takes as long as the way in and plays the same curve reversed. Applies to the island, the bar's cards, the Wi-Fi / Bluetooth / sound / power menus and the control center
-- **The tab strip and the "You are up to date" box are glass, not slabs.** They sat on the solid card color: two dark bands on the card. Both keep the card's color with its transparency
-- **The date is a small weekday, a dot and the day.** "Fri, 27/11" was one grey line; the weekday is now small capitals in your key color, a dot, then the date in the numbers font beside the time pill
-- **Lyrics in the player, and an arrow back.** A Lyrics pill turns the player into the song's words (the same line-by-line view as the music card); the arrow above it returns to Today / System / About without closing the island
-- **The sound, Wi-Fi and Bluetooth panels use the bar's surface.** They made their own fixed 0.94 panel in near-black 5 %: next to the island they read as a different, darker material. The bar now publishes its opacity and every menu and the volume pill use the same surface and alpha as the island
-- **The login screen keeps the wallpaper sharp and drops the box behind the avatar.** The blurred copy was made tiny and blurred hard (0x10, then scaled back up), so the screen was a smear; sync no longer makes it and removes the old one. The avatar, name and password now sit on the wallpaper under the veil, with only the password field as a surface
-- **Apps that add themselves to autostart now start.** Hyprland and niri started only what their config names; an app with "Launch at startup" (Mullvad VPN and most GTK / Electron apps) writes `~/.config/autostart/<app>.desktop` and nothing ran it. `rice-autostart` reads the system and user XDG autostart folders at login (the user's file wins; Hidden, OnlyShowIn and X-GNOME-Autostart-enabled respected) and both configs call it
-- **Infinite Desktop no longer loses a window on the way out.** A window given its canvas place while the view was panned had numbers that mean nothing at 100 %: turning it off put the window outside the screen. Both ways now check the place against the window's screen and bring anything outside to the middle
-- **A tray app's 1x1 helper window is not in the Task view.** Mullvad VPN and the like can leave one mapped; it drew a blank card and picking it focused nothing. Windows smaller than 48 px, or with no class and no title, are left out
-
-## V6.94: a fullscreen key, for the game that shrinks itself
-- **SUPER + SHIFT + F makes the focused window fullscreen** (press it again to go back). Meant for a game that shrank itself and no longer takes its own fullscreen or borderless setting: the key asks the window manager, not the game. Change it in Settings > System > Keybinds (the pencil next to it) or see it in SUPER + /; Hyprland and niri both
-
-## V6.93: a shell restart no longer checks GitHub again
-- **The background update check remembers when it last ran.** It checked 45 seconds after every start, and the shell restarts after every update or reload: a push made in between brought a new "Update is Available!" within a minute, as if it checked on every push. The last check time is kept in the saved state, so a restart waits out the configured interval (once a day by default, `every_minutes` in `~/.config/rice/update.json`, 60–10080)
-- **A check from the About tab or the Update Center also counts**, so the next automatic one is a full interval later, not a moment after
-
-## V6.92: the bar does not jump when a card opens
-- **The bar keeps one window size, the screen's, from the first frame.** Since V6.85 the window grew to the whole screen while a card was open so a click outside could close it. That resized the layer surface under the bar, and the bar's parts are placed from its height: with the bar at the bottom, the whole bar (left, middle and right) moved for a frame before the card's own animation — the odd jump. The mask still keeps the pointer off everything but the bar and the open card, so a click outside still closes it
-
-## V6.91: Update does not sit forever on a terminal that closed
-- **A terminal that went away no longer counts as a running update.** The background update leaves `terminal` in its live state, with no process behind it; after a terminal was closed, crashed or killed, every later Update in Settings returned "already updating" at once — the card stayed on "Updating..." and no terminal opened. The state now counts only while that terminal's process is alive (a terminal that hands its window to another process counts while its marker is fresh)
-- **Package updates open a terminal again after one was closed**, instead of taking the 60-second marker for "a terminal opened a moment ago" and doing nothing
-
-## V6.90: the login screen gets in on the update that finds it missing
-- **An update installs the login screen when SDDM is the display manager but the theme never got in.** The update only ever refreshed a theme that was already in `/usr/share`; a session where an earlier update could not ask for the password kept SDDM's own look for good. Now the missing theme counts as something to put in
-- **The password window is given a moment to appear.** After the shell starts its polkit agent, `pkexec` was asked at once and could find no agent yet; it now waits up to 3 seconds before falling back to a terminal
-
-## V6.89: the login screen can be put in without logging out first
-- **An update now installs the new SDDM theme in the same session.** The password window needs a polkit agent, and the shell only started one at login since V6.86: a session that began before that had none, so the theme step could not ask and kept the old look. `rice-sddm` starts the agent itself (`rice-services polkit`) before pkexec, so Settings and the updater can put the theme in right away
-
-## V6.88: the shapes stay, the island does not jump, and the words sit on the card
-- **The cover is a rounded square in the bar's music card only.** The island's player and the Control Center's (where your notifications are) got the shape back: cropped into a cookie the cover lost its edges only in that one small card, and the rest never needed changing. The Control Center's song text is back to 15/12 as well
-- **Clicking the island no longer makes it jump.** The click also started the "a drop landed" squeeze (9% flatter, with a bouncy return) while the card grew out of the pill, so the island seemed to jump up and snap back before the real animation. The squeeze stays for notifications and the volume/workspace flashes
-- **The lyrics block is see-through and the words glow.** It was a solid panel next to the glass card; it now lets the card through (42% of the chip color) and the line being sung gets a soft glow in the song's color
-
-## V6.87: the updater stops calling its own hand-off a failure
-- **A second click no longer breaks the update.** While the terminal that the Update Center opened was still waiting for your `y`, another click reported "no terminal could be opened" and the page turned it into a 1-second failure ("The update did not finish"). That guard is the same update: the page now keeps saying it continues in the terminal
-- **"Another update is already running" says where it is.** The lock is real (one installer at a time), and the process holding it is usually the terminal that Settings opened, waiting for your answer: finish it there or close that terminal, then run again
-- **The AUR note no longer starts with "Shown only:"** and is translated: "not updated here, unless the shell needs the package"
-
-## V6.86: the island opens small, the login screen asks, and updates finish where they start
-- **The island opens without the block.** The card's size overshot its own size by a lot and then shrank back, which read as one big block puffing up and collapsing. The overshoot is now a small spring (0.12, was 0.9): it grows into the card, the gap to the pill opens at the end and the content rises, with nothing to shrink back. The preview in Settings > Island uses the same spring
-- **The right-hand corner menus move like the island too.** Wi-Fi, Bluetooth, volume and power still eased on their own old curve with a 26 px slide. They now share the island's motion: 620 ms with a small overshoot on the way in, 280 ms out (340 in Light mode), a 0.94 scale that settles, and the 8 px gap to the bar opening only at the end so the card peels off instead of jumping away
-- **Album art is a rounded square now, cropped to fill** in the bar's music card, the island's player and the Control Center: the cover was cut into your picked shape, so a cookie or a flower ate the edges of the picture. The corners follow Minimal mode (square there); a note shows when there is no cover
-- **The login screen's theme can be installed again.** pkexec answered "authentication is needed to run ... as the super user" because no polkit agent was running: Hyprland's autostart never started one (niri did). It starts at login now (`rice-services polkit`), and `rice-sddm` falls back to a terminal for the password when no agent answers, instead of failing quietly
-- **An update that changes the installer finishes where it starts.** The Update Center treated the terminal hand-off as a failure ("The update did not finish") and needed a check and a second click after the terminal was done. That state is now "Continuing in the terminal", and the terminal's rice-update reports running and done, so the page follows it and ends on its own; the same reporting covers an update with system packages, which also runs in a terminal
-- **The song lyrics wear the shell's type.** The line being sung was ExtraBold with tight tracking, a type that read as someone else's next to the cards (it was the same in the music card, the Lyrics widget and the desktop words). It now uses your reading font (Settings > Fonts) at the DemiBold weight the rest of the shell uses, with even spacing
-- **"Shown only" says what it means:** "not updated here" (the AUR, NixOS and rpm-ostree counts are shown, not updated by the shell)
-
-## V6.85: menus that let go, one icon size, and a music card in the island's clothes
-- **A menu closes when you click outside it.** The bar's cards (weather, music, date) and the tray menu stayed open over other windows: the click that was supposed to close them reached the app under it, because the bar's click catcher lay under the windows. While a card is up the bar's window now covers the screen, so any click outside closes the card and is spent there, not in the app behind it. The corner menus (Control Center, Wi-Fi, Bluetooth, volume, power) already closed on a click outside; they keep that, and lose the keyboard grab below
-- **An open menu no longer takes the keyboard.** The bar, the Control Center and the corner menus grabbed it while open, so every key went to the menu's Esc handler and nothing could be typed in the app behind it until the menu was noticed and closed. They leave the keyboard alone now; the Wi-Fi password field is the only thing that asks for it
-- **The corner panel opens like the island**: the same 620 ms with the same soft overshoot (and a quick 280 ms on the way out), the panel stays near the bar while it opens and the 8 px gap opens at the end, with the thin glass edge and one sweep of light over the surface. The preview in Settings > Island uses the same timing
-- **The music card wears the island's clothes.** Its title is the island's 17 semibold and its artist 13 (it was a tight 19), the cover fills the shape you picked in Settings instead of a square picture inside a second, turning shape that showed at the sides, and the volume line under the buttons can be dragged or tapped now, not only the +/- buttons
-- **The bar's icons are one size** (18): the volume icon was 22 and the battery and the music note 16 next to Wi-Fi and Bluetooth at 18, so they read as three different sets
-- **The island's player card has the same surface** as Today, System and About: a key-color gradient over it made it look lighter. The player's card is now the island's own surface, like every other card
-
-## V6.84: your wallpaper stays, the live one keeps playing, and Auto is yours
-- **The launcher's app icons sit on the shape you chose** (Edit mode > Icons): it drew its own default (or a cookie on the frequent apps) while the dock used your shape. Both read the same setting now, and the dock's own shape and the pill style's squircle next to it
-- **"Auto" follows your wallpaper again.** The cover of the song that plays repainted the shell whatever scheme you picked, so your grey came back as the album's colors on the next song. The cover's colors now belong to Auto only, and Auto has a choice next to it: **Your wallpaper** (as it always did) or **Now playing**
-- **An update no longer crashes the shell.** The installer swapped the shell's files under a running Quickshell, which reloads after every change: a reload between two swaps read a mix of old and new files, died, and the restart loop gave up until the next session (the reason a PC restart helped). The shell is stopped for the swap and started again once every file is in place
-- **An update keeps your wallpaper.** It put a random one of ours on when the remembered picture was gone, and could delete a retired wallpaper while it was on your screen. The one you pick is remembered (`~/.config/rice/wallpaper`), put back by an update, and never removed while it is shown
-- **The island's card peels off the pill**, Apple's liquid glass way: it grows out of the island and stays glued to it while it opens, then the gap opens and it detaches; the corners lead, a thin glass edge and one sweep of light run over the surface, and the card's content rises and sharpens once the surface is open (it used to pop in, and the card's corners leaked)
-- **A live wallpaper keeps playing when the colors change.** The color scheme ran the wallpaper script on the video, which stopped mpvpaper and left a still PNG. It now colors from the video's still frame and leaves the wallpaper alone
-
-## V6.83: one Update Center, and packages from every supported distro
-- **Settings > Update Center and the dashboard's About tab do the same thing** (they did not): both show the shell, the system's packages, Flatpak and Snap, and the AUR ones, and both press the same button. One call decides: the shell updates in the background when nothing else waits, or everything runs in a terminal when packages do (they need your password)
-- **AUR packages are only shown.** An update no longer runs `paru -Syu`/`yay -Syu` (one broken build could take the rest with it); the packages the shell itself needs are the only ones `install.sh` upgrades, and it says so
-- **Every supported distro has its packages in the Update Center**: Arch (and CachyOS, Endeavour, Garuda, Artix), Fedora (`dnf`), Gentoo (`emerge`, after `emaint sync -a`), Void (`xbps`), openSUSE (`zypper`) and Debian/Ubuntu (`apt`), next to Flatpak and Snap. NixOS and the atomic Fedoras are shown with their own command (`nixos-rebuild`, `rpm-ostree`) and never run from here
-- **reflector picks the mirrors before every pacman update**: the 20 freshest HTTPS mirrors in Poland, Germany, Czechia and the other countries without a name for tampered mirrors, sorted by speed. reflector is installed first when it is missing, and a failed run leaves the mirrorlist you have. On Artix only Arch's list (`mirrorlist-arch`) is replaced, so the Artix repositories keep their mirrors
-- **Snap is checked and updated too**, next to Flatpak and the system's packages; Care keeps the cleaning and the backup, updates live in one place
-- The package check waits long enough for the slow ones (`dnf` cold metadata, `emerge --pretend`), so an update that has packages no longer starts in the background
+## V7.1: rebuilt on upstream V7.0 - our apps, desktop, theme and Security
+
+The fork moves onto upstream V7.0 and our own work comes back on top of it, one area per branch.
+
+**The apps**
+- **Settings**: one Settings app with a page for every part of the shell (bar, dock, widgets, theme, keybinds, language, security, updates ...), written by the programs in `bin/` and the tests that keep them honest.
+- **Files**: our Files app (`rice-apps`) with its helper and a test - a frosted window whose content reaches the frame, a right-click menu the compositor blurs, and a safe archive extractor that refuses a `..` or an escaping symlink.
+- **Default apps**: a macOS-style list, one calm row per kind that opens the apps you can pick; still `xdg-mime`, so every app agrees.
+
+**The desktop**
+- **Bar, dock, island, widgets and menus**: our newer desktop layer (dynamically drawn island, lyrics, drop cards, shared clock/tick singletons) with the icon pack reloading everywhere, the bar and dock coming back after a sleep, and per-screen busy handling.
+- **Infinite Desktop**: every screen is one canvas; smooth SUPER + ALT dragging, turning it on restores the canvas and off never leaves a floating window off screen.
+
+**Theme and appearance**
+- **Theme colours and borders**: the border follows the colour scheme you picked and an update no longer undoes it (`border-sync` reads `hypr.json` and the theme palette); the appearance and cursor pages write it.
+- **SDDM**: the login theme and the wallpaper script.
+- **Moving wallpapers**: the `rice-scene` moving wallpapers are gone.
+
+**Security**
+- **A Security page and Auto secure**: the page is in the System group; Auto secure turns the firewall on with safe defaults and applies safe kernel hardening (nothing is installed, no antivirus). The virus scan is marked optional - Linux needs none, ClamAV is there only for files you share with Windows.
+- **Updates stay out of your way**: an update never changes your colour scheme on its own, restores the wallpaper you picked (never a random one), never deletes the one on screen, and starts the shell again if it was interrupted for the file swap.
+
+**Keybinds and niri**
+- **Keybinds**: `rice-keymap`, its Lua module and tests.
+- **niri**: `rice-niri` writes the niri config.
+
+**Performance and the repo**
+- **Performance**: `rice-perf`, `rice-cava` and `docs/PERF-AUDIT.md`.
+- **The repo**: CI, the install helpers, docs, and the installer's extras/`--skip`/`--minimal` options with a pre-run backup list.
+
+## V7.0: Stable
+Every open issue and pull request went through: what was still broken is fixed, the good pull requests are in as
+their authors' commits, and the project has the docs to go on without me in the room. From here on the shell is in
+maintenance mode: fixes and small improvements welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+**Crashes and freezes**
+- **The shell no longer crashes when a window closes or apps are installed** (#21): the dock, its app grid, the launcher and Settings kept Quickshell's window and app objects in their lists, and reading one after Quickshell deleted it crashed the shell. They keep names and ids now and look the object up when it is used (notwafel's fix from #25, carried to today's code)
+- **Login with two screens froze the computer** (#33): the login screen played its live wallpaper on every screen at once. It plays on the main screen only and stops the moment the password is right
+- **The launcher opened 1.2 s late after a Quickshell crash, and a second shell could start** (#30, #14: "two Quickshell processes"): after a crash Quickshell restarts itself without its arguments, so the scripts did not see it. `rice-running` finds it (by **M4rtwy**)
+
+**Hyprland**
+- **Touchpad tap-to-click did nothing, and every reload showed "unknown config key 'input.touchpad.tap-to-click'"** (#47): Hyprland's Lua spells it `tap_to_click`. Settings writes it that way, and an update writes your settings again
+- **Auto-hide no longer leaves the bar's room empty** (#45, by **Patrick-M3ndes**): with auto-hide on, windows kept clear of a bar that was hidden
+- Settings and updates write Hyprland's files under one lock and atomically, so an update during a Settings change cannot undo it, and a stopped install never leaves an empty config (notwafel, #25)
+
+**Infinite Desktop** (notwafel's work from #44)
+- Smooth SUPER + ALT dragging (every 4 ms: smooth on 165 / 240 Hz screens), no stepped moves (#47)
+- Every screen is one canvas by default; a workspace you switch to joins it; turning it on restores the canvas
+- Turning it off never leaves a floating window off screen, and lays windows back out on the screen instead of piling them in a corner; a window that got its place on a panned canvas comes back on screen
+
+**The bar and the desktop**
+- **Island style: the island fits in the bar** (#43): in the one-piece styles (Island, Flat, Frame, Floating) it is part of the bar, like in the notch, and its music light stays inside
+- **Keybinds: a key you give an action is taken over** (#46): Super + T for the terminal turned the stacking key off instead of both running. Settings also says how to give a key with Super (the window manager catches Super + a key before Settings sees it)
+- **The file manager chosen in Settings is the one that opens** (#23, notwafel)
+- **Lyrics**: better YouTube title matches, and a lookup that failed is tried again (#31, by **M4rtwy**)
+- Settings search jumps to the right setting again after a page was made again (notwafel)
+
+**Security and downloads** (notwafel, #25 and #44)
+- Every font download is pinned to a commit or release and checked against its SHA-256
+- The weather is asked over HTTPS; a quarantined file keeps its own name and comes back with its permissions; "Open to the network" is not red on a firewalled desktop; the Update Center no longer stays on "already updating" for ever
+- 1 404 lines of unused vendored scripts removed
+
+**For contributors**
+- `docs/ARCHITECTURE.md` (how the shell is put together), `CONTRIBUTING.md`, a bug template that asks for `rice-report`
+- `community/add-theme.py`: a theme from a "Theme:" issue into Explore in one command
+- `rice-uninstall`: a first install that replaced nothing puts nothing back
+
+## V6.85: Three fixes from notwafel's #44
+From **notwafel**'s pull request #44, taken as his own commits (the whole PR could not be merged, see the PR):
+- **The dock's pin button starts off**: a config written before the setting existed got the button, because it was on unless switched off. Now it is off unless you turn it on
+- **Widgets stay on the Infinite Desktop**: with auto-hide on, a floating window anywhere on the canvas (even far off the screen) counted as a window over the desktop and hid every widget. Only a tiled window on that screen hides them now
+- **An update brings the new login screen**: only the `.qml` files of the SDDM theme were compared, so a new `theme.conf` or picture kept the old login screen. Every file is compared now, and an update in a terminal puts the new one in (it asks for your password)
+- `tests/qml-syntax.sh` also fails on a property bound twice (that stops a whole component from loading)
+
+## V6.84: The notch, a sideways visualizer, and a check of Hyprland, niri and Gentoo
+- **Notch** looks like its picture in Settings: the notch holds the middle (the island and the center modules), a little roomier, and the left and right modules are pills of their own beside it. Before, every module sat in one notch almost as wide as the screen. Bar styles > **Everything in the notch** brings the wide one back
+- **The visualizer on any screen edge**: Bottom, Top, **Left** or **Right** (Edit mode > Visualizer, or Settings > Desktop). At the sides the bars grow sideways out of the edge; the slider sets how far they reach
+- **Gentoo with OpenRC: "Use SDDM" starts SDDM at boot**. Gentoo has one display-manager service that starts what `/etc/conf.d/display-manager` names (xdm when nothing was chosen): it was turned on without SDDM in that file, and started at once. Now SDDM is written there (your file is kept as `.bak-darkshadow`) and it starts at the next boot
+- **Gentoo**: every package the shell asks for was checked against today's Gentoo tree, GURU and hyproverlay, and every USE flag against its ebuild. ffmpeg's `encode` flag is gone from Gentoo (dropped); the Nerd Fonts from GURU now come with JetBrains Mono Nerd Font (the terminal and icon font), so nothing has to be downloaded for it
+- **Hyprland**: every `hl.*` function, dispatcher, event, config key, window rule and layer rule the shell writes was checked against Hyprland's own source, also after setting every Settings value to its lowest and highest (all fine). The frame's blur rules were in `rice-desktop.lua` three times: once now
+- **niri**: the config the shell writes for niri 25.05, 25.08, 25.11 and 26.04 was checked against each version's own config parser, after the same round of settings (all fine)
+
+## V6.83: Uninstall, reinstall, a manual install and no bloat
+- **Uninstall**: `rice-uninstall` (or `./install.sh --uninstall`, or Settings > Update Center > Uninstall). It asks first, stops the shell, puts back the files you had before your first install and moves everything the shell added (configs, scripts, the shell's apps, its look files, the line in your `.bashrc`, our wallpapers, fonts and cursors, the login screen theme) to `~/darkshadows-shell-removed-<time>/`. Nothing is deleted until you delete that folder. `-n` shows what it would do, `--keep-settings` keeps your Settings, `--packages` also offers to remove the shell's programs (your package manager lists them and asks; NetworkManager, PipeWire and the like are never in that list)
+- **Reinstall**: `./install.sh --reinstall` (or Settings > Update Center > Reinstall) writes every file again, the ones you changed too (an update keeps those); your versions go to the backup first
+- **No bloat**: **Choose what to install** now asks about each extra after the parts: Waybar, kitty, fish, Nautilus, fastfetch, btop, cava, cmatrix/peaclock, GNOME Calendar, pavucontrol and live wallpapers. What you leave out is not installed and its config is not copied (kitty: your `kitty.conf` is not touched either), and updates remember it. From the command line: `--skip=kitty,fish`, `--minimal` for none of them, `--all-extras` to bring them back
+- **Manual install**: `docs/MANUAL.md` installs the shell on any distro by hand (Chimera, Void, Alpine, Debian ...): which programs are needed, which are good to have and which are extras, notes for Chimera, then the files with `./install.sh --no-packages` or fully by hand. `docs/INSTALL.md` is up to date again (Gentoo, extras, reinstall, uninstall)
+- **The first backup holds only your files**: a file the installer had just written in the same run (the Hyprland config, the cursor setting) was saved into that run's backup as if it were yours, so `--restore` could put the shell's own file back. Only files you had before the run are saved now
 
 ## V6.82: Frame fixed for real
 - **Frame**: the bar sat a whole bar higher than the edge, with the wallpaper under it. Quickshell sets a window back to "keep clear of the others" whenever its reserved room is set, so the bar's "ignore the others" did not hold and it moved above the room the frame keeps for it. The bar now asks for that directly (`exclusiveZone: -1`), so it lies on the edge, corner to corner, and the frame joins it
@@ -433,11 +127,7 @@
 - **Equalizer** (Settings > Sound & language > Equalizer): Flat, Bass, Treble, Voice, Loudness, Headphones, Gaming and Night, with a curve that glides from one to the next. It works through EasyEffects (`sudo pacman -S easyeffects`, `rice-eq`)
 - **A card after a screen recording** (like the one after a screenshot): play it, **trim** it (a strip of its frames with two handles: save the part between them, or make a GIF of just that part), a GIF of all of it, copy, the folder, delete
 - The ideas of the bar styles page come from apolloKapa's monolith shell (the code is our own)
-
 ## V6.57: the second audit
-- **An update brings the new login screen.** The theme in `/usr/share` kept the old look until Settings asked: it only got the wallpaper, so the installer now sees the newer files (not only the `.qml` ones) and puts the whole theme in
-- **Widgets stay on the Infinite Desktop.** Auto-hide counted a window on the canvas, even one far off the screen, as a window covering the desktop; that is why they only showed in Edit mode. On the canvas they float, so auto-hide leaves them alone, and a window that is not on the screen no longer counts
-- **The dock's pin button starts off.** Settings > Interface > Show pin button turns it on
 - **An update can no longer run new code without asking.** The "this changes the installer" question covered `install.sh` and `install/lib`; the installer also runs `install/patches` and the `bin` scripts it just pulled, so a change there opens the same question now
 - **An update comes only from `github.com` itself.** An address that merely has `github.com` somewhere in its path (another host, a fork page) is refused, in the installer and in rice-update
 - **A restore keeps what it replaces.** `./install.sh --restore` saves your current files first, so the changes made since the backup are not lost
@@ -452,7 +142,6 @@
 - The wallpaper and the bar and dock still follow the move, live (the config writes the canvas place to a small file in the runtime folder, which the shell reads; before it, rice-canvasd sent it over a socket)
 - **The push at the edge** (SUPER + drag a window against the edge, the others come towards it) still reads the mouse directly, so it still needs the group: it is the one part that needs the movement past the edge of the screen. Its setting is hidden where it cannot work. On Hyprland 0.55 the whole mouse needs the group, as before
 - NixOS: `programs.shadows-shell.inputGroup = true` is only for that push now
-
 ## V6.55: Styles, profiles, a new screenshot tool and screen time
 - **11 new styles** in Settings > Appearance > Themes: the palettes everyone knows (**Catppuccin**, **Rosé Pine**, **Tokyo Night**, **Gruvbox**, **Nord**, **Everforest**, **Kanagawa**) and four of our own: **Luxe** (gold on black), **OLED** (true black), **Brutal** (square, thick borders, no softness) and **Sakura** (blossom pink). A style now also brings its notifications' colors, the lock screen look and the minimal mode, and gives back yours when you move to a style that does not set them. A ring of the new color sweeps over the screen when one goes on. New color schemes: Catppuccin, Rosé Pine, Tokyo Night, Gruvbox, Nord, Everforest, Kanagawa and Dracula
 - **Settings show what you changed**: a small dot next to every setting that is not at its default, and a button to put it back with one click (107 settings in Bar, Desktop, Idle, Interface, Island, Notifications, Recorder, Launcher, Sounds and Vibe)
@@ -1775,3 +1464,7 @@ Thanks to notwafel, who reviewed the shell and sent all of this (pull request #1
 ## V2.02
 - Update notifications and version in Settings > About
 - Six notification sounds
+
+---
+
+Earlier builds used the fork's own numbering (V7.01 - V7.56), from before the shell was rebuilt on upstream V7.0. They are kept, unchanged, in [docs/CHANGELOG-fork-history.md](docs/CHANGELOG-fork-history.md).

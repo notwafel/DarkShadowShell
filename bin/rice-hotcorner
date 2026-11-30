@@ -215,6 +215,20 @@ def alive(pidfile, want=""):
         return 0
 
 
+def awake_pid():
+    # rice-sys "inhibit" exec-replaces itself: the process ends up named systemd-inhibit /
+    # elogind-inhibit, or a plain "sleep infinity" when neither is installed. So it never says
+    # "rice-sys" -- look for the real command, or the button shows off the moment it is switched
+    # on (issue #61).
+    try:
+        pid = int(open(AWAKE_PID).read().strip())
+        os.kill(pid, 0)
+        cmd = open("/proc/%d/cmdline" % pid).read()
+        return pid if any(t in cmd for t in ("inhibit", "sleep")) else 0
+    except Exception:
+        return 0
+
+
 def accent():
     try:
         m = re.search(r"@define-color\s+accent\s+(#[0-9a-fA-F]{6})", open(WAYBAR_COLORS).read())
@@ -301,7 +315,7 @@ def state():
             pass
     out = {
         "schemes": schemes, "scheme": scheme,
-        "awake": bool(alive(AWAKE_PID, "rice-sys")), "recording": bool(rec), "rec_start": rec.get("start", 0),
+        "awake": bool(awake_pid()), "recording": bool(rec), "rec_start": rec.get("start", 0),
         "wifi": wifi_on(), "bluetooth": bt_on(), "dnd": dnd_on(), "gaming": gaming_on(), "mic_muted": mic_muted(),
         "recordings": recordings(), "rec_dir": REC_DIR, "walls": wl[0], "wall": wl[1], "shot_dir": SHOT_DIR, "accent": accent(), "tools": tools,
         "now": time.time(),
@@ -358,7 +372,7 @@ def toggle_awake():
 
 
 def toggle_awake_locked():
-    pid = alive(AWAKE_PID, "rice-sys")
+    pid = awake_pid()
     if pid:
         os.kill(pid, signal.SIGTERM)
         os.remove(AWAKE_PID)

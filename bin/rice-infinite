@@ -20,12 +20,13 @@
 c="$HOME/.config/rice"      # the installer and the Lua config use this, whatever XDG_CONFIG_HOME says
 st="$c/infinite.state" conf="$c/infinite.conf"
 mkdir -p "$c"
+mkdir -p "$HOME/.cache/rice"   # runtime fallback when XDG_RUNTIME_DIR is unset (never /tmp: that is shared)
 hypr() { [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && command -v hyprctl >/dev/null 2>&1; }
 val() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }
 # Hyprland 0.56+ follows the pointer itself (rice-infinite.lua writes this file for this Hyprland): no input group
 polling() {
   [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || return 1
-  [ "$(cat "${XDG_RUNTIME_DIR:-/tmp}/rice-infinite.poll" 2>/dev/null)" = "$HYPRLAND_INSTANCE_SIGNATURE" ]
+  [ "$(cat "${XDG_RUNTIME_DIR:-$HOME/.cache/rice}/rice-infinite.poll" 2>/dev/null)" = "$HYPRLAND_INSTANCE_SIGNATURE" ]
 }
 
 niri() { [ -n "$NIRI_SOCKET" ]; }
@@ -67,7 +68,7 @@ case "$1" in
     command -v setsid >/dev/null 2>&1 && setsid -f "$cmd" "${more[@]}" >/dev/null 2>&1 </dev/null \
       || { nohup "$cmd" "${more[@]}" >/dev/null 2>&1 </dev/null & } ;;
   daemon-stop)
-    p="${XDG_RUNTIME_DIR:-/tmp}/rice-canvasd.pid"
+    p="${XDG_RUNTIME_DIR:-$HOME/.cache/rice}/rice-canvasd.pid"
     [ -f "$p" ] && kill "$(cat "$p")" 2>/dev/null; rm -f "$p" ;;
   check)
     exec "$HOME/.local/bin/rice-canvasd" --check ;;
@@ -103,7 +104,7 @@ case "$1" in
     keys=$(printf '"keys":{"key_toggle":"%s","mod_hold":"%s","mod_go":"%s","mod_zoom":"%s"},"niri":%s,"wall":%s,"hidebar":%s,"wallzoom":%s,' \
       "${kt:-$dt}" "${kh:-SUPER + ALT}" "${kg:-$dg}" "${kz:-CTRL}" "$(niri && echo true || echo false)" \
       "$([ "$(val wall "$conf")" = 0 ] && echo 0 || echo 1)" "$([ "$(val hidebar "$conf")" = 0 ] && echo 0 || echo 1)" "$(val wallzoom "$conf" | grep . || echo 1.15)")
-        d="${XDG_RUNTIME_DIR:-/tmp}/rice-canvasd"
+        d="${XDG_RUNTIME_DIR:-$HOME/.cache/rice}/rice-canvasd"
     run=false; [ -f "$d.pid" ] && kill -0 "$(cat "$d.pid")" 2>/dev/null && run=true
     # Hyprland 0.56+ follows the pointer itself: the mouse needs no group
     poll=false; polling && poll=true

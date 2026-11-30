@@ -116,9 +116,28 @@ end
 -- Hyprland 0.56+ hands a monitor as an object (userdata), not a Lua table, so read it only through its fields: a
 -- `type(m) == "table"` test is false for a real monitor and made this take every workspace (only the tests, whose
 -- monitors are tables, saw it filter).
-local function shown(w, wsid)
+-- V7.29: a fullscreen window hides its monitor's real workspace from Hyprland (`active_workspace` reports the
+-- fullscreen one), so every other window of that monitor was dropped from the canvas: turning Infinite Desktop on
+-- with a stream fullscreen left that screen out. A fullscreen window's own workspace is the monitor's real
+-- workspace, so it is used for that monitor.
+local function fullscreen_ws()
+    local out = {}
+    local ok, list = pcall(hl.get_windows)
+    if not ok or type(list) ~= "table" then return out end
+    for _, w in pairs(list) do
+        local m = w.monitor
+        if m and m.name and w.workspace and (tonumber(w.fullscreen) or 0) ~= 0 then
+            out[m.name] = w.workspace.id
+        end
+    end
+    return out
+end
+
+local function shown(w, wsid, fs)
     local m = w.monitor
     if not m then return true end
+    local f = fs and fs[m.name]
+    if f ~= nil then return tonumber(f) == tonumber(wsid) end
     local aw = m.active_workspace or m.activeWorkspace
     if not aw then return true end
     local id = aw.id
@@ -131,9 +150,10 @@ local function wins()
     local ok, list = pcall(hl.get_windows)
     if not ok or type(list) ~= "table" then return out end
     local all = shared()
+    local fs = all and fullscreen_ws() or nil
     for _, w in pairs(list) do
         local wsid = w.workspace and w.workspace.id
-        if wsid ~= nil and ((all and shown(w, wsid)) or wsid == RI.ws) and w.mapped ~= false and not w.hidden and (tonumber(w.fullscreen) or 0) == 0
+        if wsid ~= nil and ((all and shown(w, wsid, fs)) or wsid == RI.ws) and w.mapped ~= false and not w.hidden and (tonumber(w.fullscreen) or 0) == 0
             and not w.pinned and not overlay(w) and w.at and w.size then
             out[#out + 1] = w
         end
@@ -176,6 +196,39 @@ local function screen_box(m)
     local t = (tonumber(m.y) or 0) + (tonumber(r.top) or 0)
     local rr = (tonumber(m.x) or 0) + W - (tonumber(r.right) or 0)
     local bb = (tonumber(m.y) or 0) + H - (tonumber(r.bottom) or 0)
+    return l, t, rr, bb
+end
+
+-- the usable area of every screen on the view now, as one box (screen pixels). A window that sticks past its own
+-- screen is still in sight on the one beside it, so this -- not the window's own screen -- is what "in sight" means
+-- (a window just past the left edge of the main monitor is visible on the monitor to its left). Hyprland 0.56+
+-- lists the screens (hl.get_monitors); before that, the screens the canvas windows are on plus the active one.
+local function desk_box()
+    local l, t, rr, bb
+    local function add(m)
+        local ml, mt, mrr, mbb = screen_box(m)
+        if not ml then return end
+        if not l or ml < l then l = ml end
+        if not t or mt < t then t = mt end
+        if not rr or mrr > rr then rr = mrr end
+        if not bb or mbb > bb then bb = mbb end
+    end
+    if type(hl.get_monitors) == "function" then
+        local ok, list = pcall(hl.get_monitors)
+        if ok and type(list) == "table" and #list > 0 then
+            for _, m in ipairs(list) do add(m) end
+            return l, t, rr, bb
+        end
+    end
+    local seen = {}
+    for _, w in ipairs(wins()) do
+        local m = w.monitor
+        if m and m.width then
+            local k = tostring(m.name or "") .. "@" .. tostring(m.x) .. "," .. tostring(m.y)
+            if not seen[k] then seen[k] = true; add(m) end
+        end
+    end
+    add(hl.get_active_monitor())
     return l, t, rr, bb
 end
 
@@ -258,11 +311,11 @@ function RI.zoom(dir)
     RI.zoom_to(dir > 0 and RI.z * f or RI.z / f)
 end
 
--- while the canvas is dragged with the mouse, Hyprland's own windowMove animation would chase each 16 ms target and
--- lag behind it (the windows moved in visible steps). It is turned off for the drag and put back afterwards
+-- V7.44: the drag keeps Hyprland's windowMove animation on, only very short: each 4 ms target is interpolated over
+-- 10 ms, so the windows glide instead of stepping from whole pixel to whole pixel. It is put back when the drag ends.
 local liveMove = false
 local function live_anim(on)
-    pcall(hl.animation, { leaf = "windowsMove", enabled = not on, speed = 3, bezier = "quick" })
+    pcall(hl.animation, { leaf = "windowsMove", enabled = true, speed = on and 1 or 3, bezier = "quick" })
 end
 
 -- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end (RI.save)
@@ -480,67 +533,21 @@ local function middle()
     return (m.x or 0) + l + (W - l - rr) / 2, (m.y or 0) + t + (H - t - b) / 2, W - l - rr, H - t - b
 end
 
--- on every screen: move the canvas only as far as the new window needs to be in sight of its own screen
-local function reveal(s, m)
-    if not (s and m) then return end
-    local sc = tonumber(m.scale) or 1
-    if sc <= 0 then sc = 1 end
-    local W, H = (m.width or 1920) / sc, (m.height or 1080) / sc
-    local r = m.reserved or {}
-    local l, t = (m.x or 0) + (tonumber(r.left) or 0), (m.y or 0) + (tonumber(r.top) or 0)
-    local rr, b = (m.x or 0) + W - (tonumber(r.right) or 0), (m.y or 0) + H - (tonumber(r.bottom) or 0)
-    local x, y = RI.ox + s.x * RI.z, RI.oy + s.y * RI.z
-    local x2, y2 = x + s.w * RI.z, y + s.h * RI.z
-    local dx = 0
-    if x < l then dx = l - x elseif x2 > rr then dx = rr - x2 end
-    local dy = 0
-    if y < t then dy = t - y elseif y2 > b then dy = b - y2 end
-    if dx ~= 0 or dy ~= 0 then RI.pan(math.floor(dx + 0.5), math.floor(dy + 0.5)) end
-end
-
--- glide the canvas so that this canvas point is in the middle of the screen (Hyprland animates the moves)
-local function center_on(cx, cy, list)
-    local mx, my = middle()
-    local nox, noy = mx - cx * RI.z, my - cy * RI.z
-    if math.abs(nox - RI.ox) + math.abs(noy - RI.oy) < 1 then return end
-    RI.ox, RI.oy = nox, noy
-    for _, w in ipairs(list) do
-        local s = RI.world[w.address]
-        if s then place(w, s, false) end
-    end
-end
-
 local function focus(w)
     run(hl.dsp.focus({ window = sel(w) }))
 end
 
-local function overlaps(a, list, skip)
-    for addr, b in pairs(list) do
-        if addr ~= skip and a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h then return true end
-    end
-    return false
-end
-
--- a free place on the canvas next to the window you were in (to the right, then below, then left, then above)
-local function room(from, w, h)
-    local gap = 40
-    if not from then
-        local mx, my = middle()
-        return (mx - RI.ox) / RI.z - w / 2, (my - RI.oy) / RI.z - h / 2
-    end
-    local tries = {
-        function(k) return from.x + from.w + gap + k * (w + gap), from.y end,
-        function(k) return from.x, from.y + from.h + gap + k * (h + gap) end,
-        function(k) return from.x - w - gap - k * (w + gap), from.y end,
-        function(k) return from.x, from.y - h - gap - k * (h + gap) end,
-    }
-    for k = 0, 12 do
-        for _, f in ipairs(tries) do
-            local x, y = f(k)
-            if not overlaps({ x = x, y = y, w = w, h = h }, RI.world, nil) then return x, y end
-        end
-    end
-    return from.x + from.w + gap, from.y
+-- V7.29: a window that is only a bubble of its app (a tooltip, a hover card, Steam's library preview) is not a
+-- window you work in: it keeps the place its app gave it and the canvas does not move for it. Before, opening one
+-- gave it its own room and revealed it, so the whole app (Steam) slid sideways.
+local function popup(w)
+    if w.transient_for ~= nil and w.transient_for ~= "" then return true end
+    local s, c = w.size, tostring(w.class or "")
+    if c ~= "steam" then return false end
+    -- V7.31: Steam's Library hover card and the small windows it opens on hover are wider than 600 px. Ones over
+    -- that were given a new place in the middle and focused, so Library "expanded" and Home / Collections moved
+    -- under the pointer. The main Steam window is bigger than both, so it still gets a place like any other window.
+    return not (s and s.x and s.y) or s.x < 1100 or s.y < 700
 end
 
 -- SUPER + CTRL + arrows: the nearest window that way, brought to the middle
@@ -576,6 +583,47 @@ function RI.go(dir)
     focus(best)
 end
 
+-- ALT + TAB / the Task view picked a window that the canvas left out of sight: glide the canvas so it comes in,
+-- like SUPER + CTRL + arrows. The whole row of screens is the view (desk_box): a window that only sits past its own
+-- screen is still visible on the one beside it and is left where it is -- a window on the main monitor whose left
+-- edge is past that monitor's left edge but still on the monitor to the left does not jump. Only the axis that is
+-- really out of sight moves, so a window off to the left at the same height comes in sideways without dragging the
+-- whole canvas up or down (a floating app such as Mullvad keeps its height). It stops at the edge it was hiding
+-- behind (left edge on the leftmost screen's left edge, and the reverse); a window wider than the view is centred,
+-- and a window outside the canvas (another workspace in single-screen mode) is left alone.
+function RI.reveal(address)
+    if not (RI.on and here()) then return end
+    local want = tostring(address or "")
+    for _, w in ipairs(wins()) do
+        if w.address == want then
+            local l, t, rr, bb = desk_box()
+            if not l then return end
+            local s = canvas(w)
+            local x, y = RI.ox + s.x * RI.z, RI.oy + s.y * RI.z
+            local sw, sh = s.w * RI.z, s.h * RI.z
+            local seen_x = x >= l and x + sw <= rr
+            -- the canvas is a row of windows: a window merely a little above or below the view (below the bar, taller
+            -- than it, one zoomed window) still only needs a sideways glide. Vertical movement is kept for a window
+            -- entirely out of sight that way, or it would never come in at all.
+            local out_y = y + sh < t or y > bb
+            if seen_x and not out_y then return end
+            local dx, dy = 0, 0
+            if not seen_x then
+                if sw > rr - l then
+                    dx = l + (rr - l - sw) / 2 - x
+                elseif x < l then
+                    dx = l - x
+                else
+                    dx = rr - (x + sw)
+                end
+            end
+            if out_y then dy = (t + bb) / 2 - (y + sh / 2) end
+            RI.pan(math.floor(dx + 0.5), math.floor(dy + 0.5))
+            return
+        end
+    end
+end
+
 -- a window that opened on the canvas: float it, give it its own room next to the last one, glide there
 function RI.opened(w)
     if not RI.on then return end
@@ -586,35 +634,26 @@ function RI.opened(w)
         RI.tiled[w.address] = true
         run(hl.dsp.window.float({ action = "set", window = sel(w) }))
     end
-    local list = wins()
-    local lastAddr = (RI.last ~= w.address) and RI.last or RI.prev
-    local from = lastAddr and RI.world[lastAddr]
-    for _, o in ipairs(list) do
+    -- a bubble of its app keeps its own place and does not drag the canvas along
+    if w.at and w.size and popup(w) then
+        RI.world[w.address] = { x = (w.at.x - RI.ox) / RI.z, y = (w.at.y - RI.oy) / RI.z,
+                                w = w.size.x / RI.z, h = w.size.y / RI.z }
+        -- V7.31: a hover card keeps its place *and* does not take the focus: focusing it made Library's flyout
+        -- flicker and stole the click from the main window
+        save()
+        return
+    end
+    -- V7.29: a new window opens in the middle of the screen you are on. It used to be given a place next to the last
+    -- one on the canvas and the whole canvas glided there to show it, so an app opening a window (Steam and its
+    -- library) slid every window sideways. The view does not move now: only the window goes to the middle.
+    for _, o in ipairs(wins()) do
         if o.address ~= w.address then canvas(o) end
     end
-    if lastAddr and not RI.world[lastAddr] then from = nil end
-    -- on every screen: the last window only when it is on the same screen, else the middle of this one
-    if shared() and from and w.monitor then
-        local lw
-        for _, o in ipairs(list) do if o.address == lastAddr then lw = o end end
-        local lm = lw and lw.monitor
-        if not (lm and lm.name and lm.name == w.monitor.name) then from = nil end
-    end
-    local _, _, W, H = middle()
-    local nw = from and from.w or (W * 0.6) / RI.z
-    local nh = from and from.h or (H * 0.7) / RI.z
-    local x, y = room(from, nw, nh)
+    local mx, my, W, H = middle()
+    local nw, nh = (W * 0.6) / RI.z, (H * 0.7) / RI.z
+    local x, y = (mx - RI.ox) / RI.z - nw / 2, (my - RI.oy) / RI.z - nh / 2
     RI.world[w.address] = { x = x, y = y, w = nw, h = nh }
-    local fresh = {}
-    for _, o in ipairs(wins()) do fresh[#fresh + 1] = o end
-    for _, o in ipairs(fresh) do
-        if o.address == w.address then place(o, RI.world[o.address], true) end
-    end
-    if shared() and w.monitor then
-        reveal(RI.world[w.address], w.monitor)
-    else
-        center_on(x + nw / 2, y + nh / 2, fresh)
-    end
+    place(w, RI.world[w.address], true)
     focus(w)
     if RI.last ~= w.address then RI.prev = RI.last end
     RI.last = w.address
@@ -659,7 +698,16 @@ local function daemon()
     run(hl.dsp.exec_cmd(HOME .. "/.local/bin/rice-infinite daemon" .. (CAN_POLL and " push" or "")))
 end
 
+-- the island in the bar shows it as a short message from Infinite Desktop (a line DynIsland.qml watches); only if
+-- that file cannot be written fall back to a system notification, so turning it on is never silent
+local MSG = HOME .. "/.cache/rice/island-msg"
 local function notify(text)
+    local f = io.open(MSG, "w")
+    if f then
+        f:write(string.format("%d %s\n", os.time(), text))
+        f:close()
+        return
+    end
     run(hl.dsp.exec_cmd("command -v notify-send >/dev/null && notify-send -t 1600 -a 'Infinite Desktop' 'Infinite Desktop' '" .. text .. "'"))
 end
 
@@ -867,7 +915,7 @@ function RI.set(on)
         RI.last = a and a.address or nil
         bind_keys()
         daemon()
-        notify("On: hold " .. RI.keys.mod_hold .. " and move the mouse, " .. RI.keys.mod_zoom .. " + wheel to zoom")
+        notify("Infinite Desktop on")
         -- before 0.56 SUPER + ALT + mouse reads the mouse itself and cannot yet: say what the one step is
         if not CAN_POLL then run(hl.dsp.exec_cmd(HOME .. "/.local/bin/rice-canvasd --tell")) end
     else
@@ -918,7 +966,7 @@ function RI.set(on)
         RI.on = false
         unbind_keys()
         pcall(live_off)
-        notify("Off: windows are back")
+        notify("Infinite Desktop off")
     end
     save()
 end

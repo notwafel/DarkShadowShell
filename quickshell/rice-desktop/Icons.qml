@@ -18,9 +18,10 @@ Singleton {
     // Edit mode > Icons > Icon pack (V4.89): an icon theme of this computer drawn before the system's one ("" = the system's)
     property string theme: ""
     // V7.54: changing the icon pack reset the cache, but a lookup still running for the old pack wrote its files into
-    // the fresh cache and marked those names asked, so about half the icons stayed wrong until a restart. Bumping gen
-    // and stopping the running lookup keeps an old answer out of the new pack.
-    onThemeChanged: { ic.files = ({}); ic.asked = ({}); ic.pending = []; ic.gen++; ic.rev++; look.running = false }
+    // the fresh cache and marked those names asked, so about half the icons stayed wrong until a restart. A gen counter
+    // drops any answer from before the change; the running lookup is left to finish (stopping it could keep it from
+    // starting again, which left every picture icon blank - only the glyph looks, themed/filled/mono, still drew).
+    onThemeChanged: { ic.files = ({}); ic.asked = ({}); ic.pending = []; ic.gen++; ic.rev++ }
 
     // V4.89: the themed looks (Edit mode > Icons): an app drawn as one plain sign in your theme's colors, like the
     // themed icons of Android. Known apps get their own sign (Nerd Font glyphs); others keep their picture, recolored.

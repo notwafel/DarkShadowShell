@@ -234,6 +234,19 @@ ShellRoot {
     // how app icons look (Edit mode > Icons): the icon pack goes to Icons, the rest to the dock
     readonly property var iconCfg: cfg.icons ? cfg.icons : ({})
     Binding { target: Icons; property: "theme"; value: root.iconCfg.theme || "" }
+    // V7.55: after the computer sleeps the bar and the dock can come back dead (the compositor froze their surfaces),
+    // and the only cure was restarting the shell by hand. Detect the jump in the wall clock from a sleep and restart
+    // the shell the same way. A 4s tick; a gap over 20s means it slept.
+    property double wakeTick: Date.now()
+    Timer {
+        interval: 4000; repeat: true; running: true
+        onTriggered: {
+            const now = Date.now()
+            if (now - root.wakeTick > 20000)
+                Quickshell.execDetached(["bash", "-c", "sleep 0.6; \"$HOME/.local/bin/rice-desktop\" restart"])
+            root.wakeTick = now
+        }
+    }
 
     // V4.96: desktop.json, the flat / lite flags and the theme color are read inside the shell (inotify, plus a slow
     // re-read); before, a bash, a cat and a sed were started every 10 seconds and on every change

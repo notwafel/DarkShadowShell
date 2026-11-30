@@ -13,6 +13,8 @@ Singleton {
     property string lang: "en"
     // the window is on screen (shell.qml): what looks again every few seconds rests while Settings waits hidden
     property bool shown: true
+    // V7.43: the saved size is known: the window is not shown before it, so it does not open big and shrink
+    property bool configRead: false
     function setLang(v) { lang = v; save("lang", v) }
     // the live pictures at the top of some pages (Home > Settings > Previews); off by default
     property bool previews: false
@@ -94,6 +96,7 @@ Singleton {
                     if (j.bounce !== undefined) prefs.bounce = Math.max(0, Math.min(2, Number(j.bounce)))
                     if (j.size !== undefined) prefs.size = Math.max(0.75, Math.min(1.5, Number(j.size)))
                 } catch (e) { }
+                prefs.configRead = true
             }
         }
     }

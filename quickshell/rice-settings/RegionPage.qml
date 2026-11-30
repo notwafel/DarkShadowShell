@@ -118,7 +118,7 @@ Item {
         ToggleRow {
             label: I18n.t("Song lyrics"); desc: I18n.t("Asks lrclib.net for the lyrics of what you play (it learns the artist and the title). Lyrics already found keep working")
             checked: !!(page.on.lyrics && page.on.lyrics.enabled)
-            onToggled: function(v) { page.runBin(["rice-lyrics", v ? "on" : "off"], v ? I18n.t("Lyrics lookups on") : I18n.t("Lyrics lookups off")) }
+            onToggled: function(v) { page.on = Object.assign({}, page.on, { lyrics: { enabled: v } }); page.runBin(["rice-lyrics", v ? "on" : "off"], v ? I18n.t("Lyrics lookups on") : I18n.t("Lyrics lookups off")) }
         }
         ToggleRow {
             label: I18n.t("Check for updates"); desc: I18n.t("Asks GitHub once a day whether a new version is out, and tells you")

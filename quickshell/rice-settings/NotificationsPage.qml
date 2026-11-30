@@ -147,7 +147,7 @@ Item {
         // ---------- pop-ups ----------
         SectionTitle { text: I18n.t("Pop-ups"); sub: I18n.t("Where they appear and how long they stay. Pointing at one keeps it.") }
         SegRow {
-            label: I18n.t("Side"); desc: I18n.t("Of the screen")
+            label: I18n.t("Side"); desc: I18n.t("Of the pop-ups, and the side the island's notification card slides in from")
             options: [{ label: I18n.t("Left"), value: "left" }, { label: I18n.t("Middle"), value: "center" }, { label: I18n.t("Right"), value: "right" }]
             dflt: "right"; current: page.v("pos_x", "right")
             onChosen: function(x) { page.setv("pos_x", x) }

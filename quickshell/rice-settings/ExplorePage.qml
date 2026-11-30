@@ -95,14 +95,20 @@ Item {
         }
 
         Item { width: 1; height: 8 }
-        Row {
-            width: parent.width
-            spacing: 10
-            T { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Themes"); font.pixelSize: 15; font.weight: Font.DemiBold }
-            T { anchors.verticalCenter: parent.verticalCenter; color: M3.inkDim; font.pixelSize: 12
-                text: page.loading ? I18n.t("Looking...") : (page.pd.offline ? I18n.t("Offline: the list from last time") : I18n.t("%1 themes", (page.pd.themes || []).length)) }
+
+        Item {
+            width: parent.width; height: 34
+            Row {
+                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
+                T { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Themes"); font.pixelSize: 15; font.weight: Font.DemiBold }
+                T { anchors.verticalCenter: parent.verticalCenter; color: M3.inkDim; font.pixelSize: 12
+                    text: page.loading ? I18n.t("Looking...") : (page.pd.offline ? I18n.t("Offline: the list from last time") : I18n.t("%1 themes", (page.pd.themes || []).length)) }
+            }
+            // moved here from its own line (it sat oddly under the list heading)
+            Btn { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                sym: "refresh"; icon: ""; text: I18n.t("Look again"); enabled: !page.loading; onClicked: page.reload(true) }
         }
-        Btn { sym: "refresh"; icon: ""; text: I18n.t("Look again"); enabled: !page.loading; onClicked: page.reload(true) }
 
         T {
             visible: !page.loading && (page.pd.themes || []).length === 0

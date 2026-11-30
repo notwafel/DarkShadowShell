@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rice-region state | set KEY VALUE | env
+"""rice-region state | set KEY VALUE | env | live
 Language and region of the shell (Settings > Sound & language > Language & region), in ~/.config/rice/region.json:
   clock 24|12     the clock on the bar, the game bar and the desktop clock
   units c|f       temperatures: weather widgets and the lock screen
@@ -9,7 +9,8 @@ Language and region of the shell (Settings > Sound & language > Language & regio
 
 The language and the keyboard also reach the programs you start: rice-region env prints them as KEY=VALUE lines
 (rice-desktop start passes them on, kitty.conf reads them), and writes ~/.config/environment.d/50-darkshadows-lang.conf
-for the programs systemd starts (a program that already runs keeps the old one until it starts again)."""
+for the programs systemd starts (a program that already runs keeps the old one until it starts again).
+  live            push the language to the running session now (Hyprland, the user's systemd, D-Bus), after a change"""
 import json
 import os
 import sys
@@ -26,7 +27,8 @@ CHOICES = {"clock": ("24", "12"), "units": ("c", "f"), "week": ("mon", "sun"),
            "lang": ("", "en", "pl", "de", "fr", "es", "pt", "it", "nl", "ru", "uk", "cs", "tr", "ja", "ko", "zh")}
 # codes that mean the region of the language when the system has no locale for it
 REGION = {"en": "US", "pl": "PL", "de": "DE", "fr": "FR", "es": "ES", "pt": "PT", "it": "IT", "nl": "NL",
-          "ru": "RU", "uk": "UA", "cs": "CZ", "tr": "TR", "ja": "JP", "ko": "KR", "zh": "CN"}
+          "ru": "RU", "uk": "UA", "cs": "CZ", "tr": "TR", "ja": "JP", "ko": "KR", "zh": "CN",
+          "sv": "SE", "ro": "RO", "hu": "HU", "id": "ID", "vi": "VN"}
 # the keyboard layouts that language is typed on
 KBD_OF = {"pl": "pl", "de": "de", "fr": "fr", "es": "es", "pt": "pt", "it": "it", "nl": "us", "ru": "ru",
           "uk": "ua", "cs": "cz", "tr": "tr", "ja": "us", "ko": "us", "zh": "us", "en": "us", "": ""}
@@ -113,6 +115,32 @@ def env_text():
     return "\n".join(out) + "\n"
 
 
+def push_live():
+    """the language reaches the running session now, not only the next login: Hyprland's own environment (everything it
+    starts), the user's systemd (the shell, portals) and D-Bus activation. Same codes as env_text()."""
+    import shutil
+    import subprocess
+    def run(cmd):
+        try:
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        except Exception:
+            pass
+    l = lang()
+    if not l:
+        return
+    p = posix(l)
+    names = ":".join([p[:-len(".UTF-8")], l] + (["en"] if l != "en" else []))
+    vals = (([("LANG", p)] if have_locale(p) else [])) + [("LANGUAGE", names)]
+    if shutil.which("hyprctl"):
+        for k, v in vals:
+            run(["hyprctl", "setenv", k, v])
+    for k, v in vals:
+        os.environ[k] = v
+        run(["systemctl", "--user", "set-environment", "%s=%s" % (k, v)])
+    if shutil.which("dbus-update-activation-environment"):
+        run(["dbus-update-activation-environment", "--systemd"] + [k for k, _ in vals])
+
+
 def write_env():
     try:
         os.makedirs(os.path.dirname(ENV), exist_ok=True)
@@ -133,6 +161,10 @@ def main(a):
         print(json.dumps(c))
     elif len(a) >= 2 and a[1] == "env":
         sys.stdout.write(env_text())
+    elif len(a) >= 2 and a[1] == "live":
+        # a language picked in Settings > System > Languages: write it for the next login and push it to this session
+        write_env()
+        push_live()
     elif len(a) >= 2 and a[1] == "write-env":
         # also at login (rice-desktop start): the file carries the language of Settings > System > Languages too
         write_env()
@@ -152,6 +184,7 @@ def main(a):
                     pass
         if k == "lang":
             write_env()
+            push_live()
         print("Saved: %s = %s" % (k, v))
     else:
         sys.exit(__doc__)

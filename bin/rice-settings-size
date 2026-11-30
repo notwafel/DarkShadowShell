@@ -34,7 +34,8 @@ def hj(a):
     try: return json.loads(subprocess.run(["hyprctl", "-j", a], capture_output=True, text=True, timeout=3).stdout)
     except Exception: return None
 cl, mons = hj("clients"), hj("monitors")
-w = next((c for c in (cl or []) if c.get("title") == "Rice Settings"), None)
+w = next((c for c in (cl or []) if c.get("title") == "Rice Settings"
+          and c.get("mapped", True) and not c.get("hidden", False)), None)
 if not w: sys.exit(1)
 m = next((m for m in (mons or []) if m.get("id") == w.get("monitor")), (mons or [None])[0])
 tx = ty = 0

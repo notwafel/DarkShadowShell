@@ -54,8 +54,8 @@ Item {
     ]
     readonly property var blurSpec: [
         { key: "decoration.blur.enabled", type: "toggle", label: I18n.t("Enable blur"), desc: I18n.t("Blur what is behind translucent windows and bars") },
-        { key: "decoration.blur.size", type: "slider", label: I18n.t("Blur size"), desc: I18n.t("Radius of the blur"), min: 1, max: 30, step: 1, def: 8 },
-        { key: "decoration.blur.passes", type: "slider", label: I18n.t("Blur passes"), desc: I18n.t("More passes look smoother but cost more"), min: 1, max: 8, step: 1, def: 2 },
+        { key: "decoration.blur.size", type: "slider", label: I18n.t("Blur size"), desc: I18n.t("Radius of the blur (small + many passes = smooth)"), min: 1, max: 30, step: 1, def: 1 },
+        { key: "decoration.blur.passes", type: "slider", label: I18n.t("Blur passes"), desc: I18n.t("More passes look smoother but cost more"), min: 1, max: 8, step: 1, def: 4 },
         { key: "decoration.blur.noise", type: "slider", label: I18n.t("Noise"), desc: I18n.t("Film grain on the blurred area"), min: 0, max: 0.5, step: 0.01, dec: 2, def: 0.01 },
         { key: "decoration.blur.contrast", type: "slider", label: I18n.t("Contrast"), desc: I18n.t("Contrast of the blurred area"), min: 0, max: 2, step: 0.05, dec: 2, def: 0.89 },
         { key: "decoration.blur.brightness", type: "slider", label: I18n.t("Brightness"), desc: I18n.t("Brightness of the blurred area"), min: 0, max: 2, step: 0.05, dec: 2, def: 0.81 },

@@ -83,7 +83,7 @@ Item {
             Rectangle {
                 id: card
                 property real t: stage.big ? 1 : 0
-                Behavior on t { NumberAnimation { duration: stage.big ? 800 : 300; easing.type: stage.big ? Easing.OutBack : Easing.InOutCubic; easing.overshoot: 0.9 } }
+                Behavior on t { NumberAnimation { duration: stage.big ? 620 : 280; easing.type: stage.big ? Easing.OutBack : Easing.InOutCubic; easing.overshoot: 0.12 } }
                 readonly property real cw: stage.mode === "notif" ? 300 : 340
                 readonly property real ch: stage.mode === "notif" ? 70 : (stage.mode === "media" ? 130 : 150)
                 property real cwA: cw
@@ -93,10 +93,12 @@ Item {
                 width: Math.max(30, pill.width + (cwA - pill.width) * Math.max(0, t))
                 height: Math.max(20, 30 + (chA - 30) * Math.max(0, t))
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 17 + 38 * Math.min(1, Math.max(0, t))
+                // V6.85: the same peel as the island: it stays glued to the pill, the gap opens last
+                y: 17 + 30 + 8 * Math.max(0, Math.min(1, (t - 0.45) / 0.35))
                 radius: M3.sq ? 0 : (Math.min(height / 2, 15 + 9 * Math.min(1, Math.max(0, t))))
                 color: M3.surface
                 opacity: t < 0.02 ? 0 : Math.min(1, t * 4)
+                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)
                 clip: true
                 // notification
                 Item { anchors.fill: parent; opacity: stage.mode === "notif" && card.t > 0.8 ? 1 : 0
@@ -174,6 +176,16 @@ Item {
             dflt: true; checked: page.v("island_charge", true) !== false; onToggled: function(x) { page.setv("island_charge", x ? "on" : "off") } }
 
         // ---------- the card ----------
+        SectionTitle { text: I18n.t("Glass"); sub: I18n.t("How solid the island and the blocks inside it are. Lower is more see-through; blur sits behind when blur is on.") }
+        SliderRow { label: I18n.t("Island transparency"); desc: I18n.t("The island itself, apart from the bar's own transparency")
+            from: 0.3; to: 1; step: 0.02; decimals: 2
+            dflt: 0.72; value: page.v("island_alpha", 0.72)
+            onCommitted: function(x) { page.setv("island_alpha", x.toFixed(2)) } }
+        SliderRow { label: I18n.t("Inside panel"); desc: I18n.t("The darker blocks the data sits on: the tabs, the date, the update card")
+            from: 0; to: 0.9; step: 0.02; decimals: 2
+            dflt: 0.38; value: page.v("island_panel", 0.38)
+            onCommitted: function(x) { page.setv("island_panel", x.toFixed(2)) } }
+
         SectionTitle { text: I18n.t("The card"); sub: I18n.t("What a click opens. Esc, a click on the desktop or another window closes it.") }
         SegRow { label: I18n.t("Opens on"); desc: I18n.t("The tab a click on the island opens")
             options: [ { label: I18n.t("Today"), value: "today" }, { label: I18n.t("System"), value: "system" }, { label: I18n.t("About"), value: "about" } ]

@@ -25,3 +25,10 @@ grep -q 'ic.gen++' "$ic" \
 grep -q 'Binding { target: Icons; property: "theme"' "$sh" \
   && ok "the chosen icon pack reaches the icon lookup" \
   || bad "the icon pack is not wired to the lookup"
+
+# V7.56: a pack change queues every already-known name again in the new pack, so the icons come back even on the
+# parts of the shell that do not ask again by themselves (before, some stayed blank or on the old pack)
+grep -q 'const names = Object.keys(ic.files)' "$ic" \
+  && grep -q 'ic.pending = names' "$ic" \
+  && ok "a pack change looks every known icon up again in the new pack" \
+  || bad "after a pack change some icons can stay blank or on the old pack"

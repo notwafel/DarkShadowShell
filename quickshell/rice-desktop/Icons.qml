@@ -21,7 +21,13 @@ Singleton {
     // the fresh cache and marked those names asked, so about half the icons stayed wrong until a restart. A gen counter
     // drops any answer from before the change; the running lookup is left to finish (stopping it could keep it from
     // starting again, which left every picture icon blank - only the glyph looks, themed/filled/mono, still drew).
-    onThemeChanged: { ic.files = ({}); ic.asked = ({}); ic.pending = []; ic.gen++; ic.rev++ }
+    // V7.56: every name already looked up is queued again in the new pack, so all icons come back even on the parts of
+    // the shell that do not ask again by themselves (before, some kept the old pack or stayed blank until a restart).
+    onThemeChanged: {
+        const names = Object.keys(ic.files)
+        ic.files = ({}); ic.asked = ({}); ic.pending = names; ic.gen++; ic.rev++
+        if (names.length > 0) batch.restart()
+    }
 
     // V4.89: the themed looks (Edit mode > Icons): an app drawn as one plain sign in your theme's colors, like the
     // themed icons of Android. Known apps get their own sign (Nerd Font glyphs); others keep their picture, recolored.

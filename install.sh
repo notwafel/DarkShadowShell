@@ -734,6 +734,9 @@ apply_settings() { # apply_settings RES: puts the saved settings in place, write
   while IFS= read -r -d '' f; do
     rel="${f#"$ROOT/settings/"}"; dst="$(settings_dst "$f")"
     [ -n "$dst" ] || continue
+    # V7.54: an update never changes your colour scheme on its own. Once ~/.config/rice/color-mode exists it is
+    # yours - only a fresh install (where it is missing) writes the saved one, and --use-saved-settings still wins.
+    if [ "$rel" = "rice/color-mode" ] && [ -f "$dst" ] && [ "$TAKE_SETTINGS" != 1 ]; then echo "kept $rel" >>"$res"; continue; fi
     key="$SET_STATE/${rel//\//_}"
     new="$(settings_sum "$f")"
     last="$(cat "$key" 2>/dev/null || true)"

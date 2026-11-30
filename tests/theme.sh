@@ -45,3 +45,8 @@ assert t['wallpaper'].endswith('.mov') and os.path.isfile(t['wallpaper']), t.get
 assert t['snapshot']['bar.json']['shadow'] is False
 PY
 ok "importing puts the video and the settings back"
+
+# V7.54: an update must not change the colour scheme by itself (the saved color-mode is written only when you have none)
+grep -q 'rel" = "rice/color-mode" ] && [ -f "$dst" ]' "$root/install.sh" \
+  && ok "an update keeps your colour scheme instead of re-applying the saved one" \
+  || bad "an update still re-applies color-mode over your own"

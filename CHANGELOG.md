@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.53: three small UI fixes (Files menus, Control Center VPN row, dock room)
+- **Menu blur strength works for the Files menu again** on Hyprland. The right-click menu is a popup window the compositor blurs, and its card tint was fixed at 0.62, so the slider did nothing. The tint follows the slider now (0 almost solid, 1 full glass).
+- **The Control Center VPN row no longer stands out.** It had its own lighter tint and an outline only it had; it uses the same card glass as the rest.
+- **Keep room and Hide when an app covers it no longer fight.** A dock that hides when a window covers it cannot reserve edge space (the window could never reach it), so Keep room is off while the dock can hide, and its switch is hidden unless the dock stays out.
+
 ## V7.52: the bar and the dock come back (a missing import from V7.50)
 - **Fixed: the bar and the dock did not appear.** V7.50's shared `Clock.qml` and `Tick.qml` singletons imported only `QtQuick`, but their `Singleton` base type comes from `Quickshell`. Without that import the two files fail to load, and every component that reads `Clock` or `Tick` fails with them - `Bar.qml`, `DockMod.qml` and `VBar.qml` among them. The launcher and Hyprland's keybinds do not read them, which is why only the bar and the dock vanished. Both files import `Quickshell` now.
 - **A check so it cannot come back quietly:** `tests/qml-syntax.sh` now fails if a file using the `Singleton` base does not `import Quickshell`. qmllint here cannot see the Quickshell types, so this is checked by reading the imports.

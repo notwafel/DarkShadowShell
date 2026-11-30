@@ -9,10 +9,11 @@ Item {
     width: rail ? 84 : 252
 
     // V7.28: the drawer is a card of its own beside the files, like the pane; it takes Files' own transparency
+    // V7.54: flush with the window edge, like the pane beside it (the app is one glass panel now)
     Rectangle {
         anchors.fill: parent
-        anchors.margins: 8
-        radius: Theme.sq ? 0 : (Theme.rXL)
+        anchors.margins: 0
+        radius: 0
         color: side.fa ? side.fa.glass(Theme.surfaceLow) : Theme.surfaceLow
     }
 

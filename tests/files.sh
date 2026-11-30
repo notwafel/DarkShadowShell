@@ -69,11 +69,13 @@ grep -q 'height: rail ? 60 : (usage >= 0 ? 64 : 48)' "$nav" \
   && ok "a drive reads as a card: its icon square, its percentage and a slim bar" \
   || bad "the drives still look like plain folder rows"
 
-# the drawer and its places read like this desktop: a card, a soft rounded selection, not a Material pill
-grep -q 'radius: Theme.sq ? 0 : (Theme.rXL)' "$side" \
+# V7.54: the drawer reaches the window edge (the app is one glass panel now), its places still a soft rounded
+# selection rather than a Material pill
+grep -q 'anchors.margins: 0' "$side" \
+  && grep -q 'radius: 0' "$side" \
   && grep -q 'Theme.alpha(Theme.primary, 0.18)' "$nav" \
   && grep -q 'Theme.rM' "$nav" \
-  && ok "the Files drawer is a card with a soft rounded selection" \
+  && ok "the Files drawer is flush with the window and keeps a soft rounded selection" \
   || bad "the Files drawer still looks like the Android drawer"
 
 

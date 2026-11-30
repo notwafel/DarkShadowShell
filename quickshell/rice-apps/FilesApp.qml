@@ -568,13 +568,17 @@ Item {
     }
     FilesSide { id: side; fa: files; rail: files.rail; anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom }
 
+    // V7.54: the app fills its window now. The pane sat 8px inside the frame and the drawer card 8px inside its own
+    // strip, so a bare ring of wallpaper showed round the app and the content never touched the border. Both cards
+    // reach the edge and share one glass colour, so the whole window reads as a single frosted panel (the compositor
+    // rounds the window itself).
     Rectangle {
         id: pane
         anchors.left: side.right
-        anchors.right: parent.right; anchors.rightMargin: 8
-        anchors.top: parent.top; anchors.topMargin: 8
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-        radius: Theme.sq ? 0 : (Theme.rXL)
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        radius: 0
         color: files.glass(Theme.surfaceLow)
         clip: true
 

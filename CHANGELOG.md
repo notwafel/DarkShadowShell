@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.56: borders in your colour, icons that reload, a bar that wakes, and a tidier Settings
+
+- **The window borders follow the colour scheme you picked, and an update no longer undoes it.** Browsers/updates could leave a stale `border-custom` flag or an old `border-colors.txt`, and the borders then fell back to the plain two-tone default in `hyprland.lua` while Settings still showed your colour. `border-sync` now decides "custom" from the saved setting (`hypr.json`), not the stale flag, and draws the borders from the theme palette (`palette.json`), so the colour you chose reaches them; `rice-ws-watch`, `rice-vibe` and `rice-minimal` follow the same rule.
+- **Changing the icon pack reloads every icon.** A change now re-queues every name already looked up in the new pack, so the icons come back on the whole shell (bar, dock, menus), not only where the icon happens to ask again by itself.
+- **The bar and dock come back after the computer sleeps.** After a suspend the compositor can freeze their surfaces and the only cure was restarting the shell by hand; a jump in the wall clock from a sleep now restarts it the same way.
+- **The desktop right-click menu uses the same icons everywhere.** Files, Terminal, Browser, Music and Photos draw the same custom glyph on a soft shape as Screenshot / Edit widgets / Settings, instead of a mix of real app pictures and glyphs.
+- **Default apps is laid out like macOS.** One calm row per kind (icon, what it is, the app that opens it, a chevron); tapping a row opens the list of apps to pick from. Still driven by `xdg-mime`, so every app agrees.
+- **Security is a page you can open, and can set the firewall up for you.** The Security page was only findable by search; it now sits in the System group. New **Auto secure** turns the firewall on with safe defaults and asks only which services to let in (SSH, file sharing, a game server), opening a terminal for your password.
+
 ## V7.55: the Files menus and the icon pack again
 
 - **The Files right-click menu (and its info dialog) open again.** V7.54 added a `HyprlandFocusGrab` to dismiss the popup menu on a click outside it, but on the popup the grab cleared at once, so the menu flashed shut and a right-click did nothing. The grab is gone: a click inside the app but outside the menu closes it, and the menu still stays inside the window and opens where you click.

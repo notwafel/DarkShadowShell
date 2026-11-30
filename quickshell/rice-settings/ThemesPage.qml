@@ -23,15 +23,7 @@ Item {
         running: true
         stdout: StdioCollector { onStreamFinished: { try { page.st = JSON.parse(text) } catch (e) { } } }
     }
-    onVisibleChanged: if (visible) { listP.running = true; stP.running = true; filesP.running = true }
-    // ---------- V5.03: files to import ----------
-    property var files: []
-    Process {
-        id: filesP
-        command: ["bash", "-c", "\"$HOME/.local/bin/rice-theme\" files 2>/dev/null"]
-        running: true
-        stdout: StdioCollector { onStreamFinished: { try { page.files = JSON.parse(text) } catch (e) { page.files = [] } } }
-    }
+    onVisibleChanged: if (visible) { listP.running = true; stP.running = true }
     Process {
         id: run
         property string msg: ""
@@ -40,7 +32,7 @@ Item {
             page.busyKey = ""
             const why = runErr.text.trim().split("\n").pop()
             if (page.ctl) page.ctl.status = code === 0 ? run.msg : (why !== "" ? I18n.t(why) : I18n.t("That did not work"))
-            listP.running = true; stP.running = true; filesP.running = true
+            listP.running = true; stP.running = true
         }
     }
     function theme(args, msg) {
@@ -62,9 +54,17 @@ Item {
     function share(t) { theme(["export", t.key], I18n.t("Exported to ~/DarkShadow-themes: %1").replace("%1", t.name)) }
     function importPath(f) {
         const pth = String(f).trim()
-        if (pth === "") { pathF.forceActiveFocus(); return }
+        if (pth === "") return
         theme(["import", pth], I18n.t("Imported: it is with your themes above"))
-        pathF.text = ""
+    }
+    // import opens a file chooser; a path is never typed
+    Process {
+        id: pickP
+        stdout: StdioCollector { onStreamFinished: { const d = text.trim(); if (d) page.importPath(d) } }
+    }
+    function pickImport() {
+        pickP.command = ["bash", "-c", "zenity --file-selection --file-filter='*.dstheme' --title=\"$1\" 2>/dev/null || kdialog --getopenfilename ~ '*.dstheme' 2>/dev/null", "_", I18n.t("A theme file")]
+        pickP.running = true
     }
     function saveMine() {
         const n = nameF.text.trim()
@@ -207,6 +207,10 @@ Item {
             }
         }
 
+        // ---------- the color scheme: a theme, then the colors it paints with ----------
+        SectionTitle { text: I18n.t("The colors"); sub: I18n.t("Pick a theme above, then the palette it paints the desktop with. Auto follows your wallpaper; a fixed one stays the same.") }
+        ColorSchemes { width: parent.width; ctl: page.ctl }
+
         // ---------- your own themes ----------
         SectionTitle { text: I18n.t("Your own theme"); sub: I18n.t("Keep how the desktop looks right now under a name: the colors, the wallpaper, corners and shapes, the bar, widgets, notifications, windows, motion and the font. It shows up above with the others.") }
         SettingRow {
@@ -224,31 +228,10 @@ Item {
         SectionTitle { text: I18n.t("Share a theme"); sub: I18n.t("The share button on a theme (point at it) makes one file with everything in it, its wallpaper too: ~/DarkShadow-themes/NAME.dstheme. Send it to someone, or move it to another computer.") }
         SettingRow {
             label: I18n.t("Import a theme")
-            desc: I18n.t("The path of a .dstheme file, or pick one found below")
-            reserved: 480
-            Row {
-                anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                Field { id: pathF; width: 300; placeholder: I18n.t("~/Downloads/theme.dstheme"); onAccepted: page.importPath(pathF.text) }
-                Btn { anchors.verticalCenter: parent.verticalCenter; primary: true; text: I18n.t("Import"); sym: "download"; icon: ""; onClicked: page.importPath(pathF.text) }
-            }
-        }
-        Repeater {
-            model: page.files
-            delegate: SettingRow {
-                label: modelData.name
-                desc: modelData.where
-                reserved: 170
-                Btn { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Import"); sym: "download"; icon: ""; onClicked: page.importPath(modelData.path) }
-            }
-        }
-        SettingRow {
-            label: I18n.t("Your exported themes")
-            desc: "~/DarkShadow-themes"
-            reserved: 200
+            desc: I18n.t("Pick a .dstheme file (one you saved and sent, or a friend did). It shows up with your themes above.")
+            reserved: 170
             Btn { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                text: I18n.t("Open folder"); sym: "folder_open"; icon: ""
-                onClicked: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/DarkShadow-themes\"; exec \"$HOME/.local/bin/rice-files\" \"$HOME/DarkShadow-themes\""]) }
+                primary: true; text: I18n.t("Pick a file"); sym: "folder_open"; icon: ""; onClicked: page.pickImport() }
         }
 
         // ---------- your apps ----------
@@ -278,7 +261,6 @@ Item {
         Flow {
             width: parent.width
             spacing: 8
-            Btn { text: I18n.t("Colors"); sym: "palette"; icon: ""; onClicked: page.ctl.page = 8 }
             Btn { text: I18n.t("Shapes"); sym: "category"; icon: ""; onClicked: page.ctl.page = 24 }
             Btn { text: I18n.t("Fonts"); sym: "text_fields"; icon: ""; onClicked: page.ctl.page = 19 }
             Btn { text: I18n.t("Motion"); sym: "animation"; icon: ""; onClicked: page.ctl.page = 20 }

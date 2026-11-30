@@ -917,8 +917,10 @@ def desktop_exists(name):
     return any(os.path.exists(d + "/" + name) for d in dirs)
 
 
-def apply_files_choice(c):
-    f = current_files(c)
+def apply_files_choice(c, want=None):
+    # Settings just picked `want`: the file still holds the old manager and would win in current_files, so the new
+    # choice is used directly (it was checked as installed before it got here)
+    f = want or current_files(c)
     if not f:
         return ""
     write(FILESFILE, f + "\n")
@@ -1068,7 +1070,7 @@ def main(a):
             sys.exit("%s is not installed" % f["name"])
         c["files"] = a[2]
         save(c)
-        got = apply_files_choice(c)
+        got = apply_files_choice(c, a[2])
         apply_files_theme(c)
         if got != a[2]:
             sys.exit("Could not switch to %s (it was not found); still using %s"
@@ -1095,7 +1097,11 @@ def main(a):
     elif cmd == "try":
         sh = current_shell(c)
         shp = shutil.which(sh) or "bash"
-        if sh == "fish":
+        # V7.22: with "when a terminal opens" on, the shell's own rc already prints fastfetch. Asking for it again
+        # printed it twice on, once off: now exactly once either way.
+        if c["on_open"]:
+            spawn([BIN + "/rice-term", "-e", shp])
+        elif sh == "fish":
             spawn([BIN + "/rice-term", "-e", shp, "-C", "fastfetch"])
         else:
             spawn([BIN + "/rice-term", "-e", "sh", "-c", 'fastfetch; exec "$0"', shp])

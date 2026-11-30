@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
-# border-sync: window borders in the colors of the wallpaper (unless you picked your own in Settings)
-[ -f "$HOME/.config/rice/border-custom" ] && exit 0
-f="$HOME/.config/hypr/border-colors.txt"
-[ -f "$f" ] || exit 0
+# border-sync: window borders in the colors of your theme (unless you picked your own in Settings)
+# V7.56: "custom" is decided by the saved setting (hypr.json), not by a flag file that can go stale. A stale
+# ~/.config/rice/border-custom left behind by an update used to make this exit, so the borders fell back to the plain
+# two-tone default in hyprland.lua and the colour picked in Settings never reached them.
+hj="$HOME/.config/rice/hypr.json"
+if grep -q '"mode"[[:space:]]*:[[:space:]]*"custom"' "$hj" 2>/dev/null; then exit 0; fi
 # niri: the colors are part of its config (rice-niri reads border-colors.txt)
 if [ "$("$HOME/.local/bin/rice-wm" 2>/dev/null)" = niri ]; then
   exec "$HOME/.local/bin/rice-niri" apply
 fi
-c1=$(sed -n 1p "$f" | tr -d '# \r')
-c2=$(sed -n 2p "$f" | tr -d '# \r')
+f="$HOME/.config/hypr/border-colors.txt"
+c1=""; c2=""
+# V7.56: the theme palette (matugen writes it with the colours you picked) comes first, so a border-colors.txt left
+# over from before an update cannot keep the old colours; that file is the fallback.
+pal="$HOME/.config/rice/palette.json"
+if [ -f "$pal" ]; then
+  c1=$(grep -o '"primary"[^,]*' "$pal" | grep -o '[0-9a-fA-F]\{6\}' | head -1)
+  c2=$(grep -o '"tertiary"[^,]*' "$pal" | grep -o '[0-9a-fA-F]\{6\}' | head -1)
+fi
+if ! [[ "$c1" =~ ^[0-9a-fA-F]{6}$ ]] || ! [[ "$c2" =~ ^[0-9a-fA-F]{6}$ ]]; then
+  [ -f "$f" ] || exit 0
+  c1=$(sed -n 1p "$f" | tr -d '# \r')
+  c2=$(sed -n 2p "$f" | tr -d '# \r')
+fi
 # the file is pushed through hyprctl eval as Lua: only a plain hex color may go in
 for c in "$c1" "$c2"; do
   [[ "$c" =~ ^[0-9a-fA-F]{6}$ ]] || exit 0

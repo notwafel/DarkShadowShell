@@ -60,6 +60,10 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("$HOME/.local/bin/rice-bar start")
    hl.exec_cmd("$HOME/.local/bin/rice-walls awww")
    hl.exec_cmd("$HOME/.local/bin/rice-notifyd")
+   -- apps that put themselves in autostart (Mullvad VPN and the like): ~/.config/autostart, as XDG says
+   hl.exec_cmd("$HOME/.local/bin/rice-autostart")
+   -- the password window for admin buttons (Settings > login screen, power profiles): pkexec needs a polkit agent
+   hl.exec_cmd("$HOME/.local/bin/rice-services polkit")
    hl.exec_cmd("hypridle")
    hl.exec_cmd("$HOME/.local/bin/border-sync")
    hl.exec_cmd("$HOME/.local/bin/ws-watch")
@@ -147,10 +151,17 @@ hl.config({
         },
 
         blur = {
-            enabled   = true,
-            size      = 12,
-            passes    = 2,
-            vibrancy  = 0.1696,
+            enabled        = true,
+            -- V7.36: the smooth, CSS-like look is a TINY radius with many passes, not a big blur: a small size and
+            -- 4+ passes blend the backdrop into one soft field without the blocky "tiles" a large single pass gives.
+            -- xray off so the windows behind a see-through one are blurred too (not only the wallpaper), and
+            -- ignore_opacity so a very see-through window still blurs fully. Tune it in Settings > Hyprland > Blur
+            size           = 1,
+            passes         = 4,
+            xray           = false,
+            ignore_opacity = true,
+            noise          = 0.0,
+            vibrancy       = 0.1696,
         },
     },
 

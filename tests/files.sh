@@ -157,7 +157,7 @@ assert cat["files"]["name"] == "Files", cat["files"]["name"]
 ' && ok "the default apps list finds a browser for links and an editor for text" \
   || bad "the default apps list does not pair apps with their kinds"
 dpage="$root/quickshell/rice-settings/DefaultAppsPage.qml"
-grep -q 'defapps' "$dpage" && grep -q 'page.pick(cat.modelData, chip.modelData.id)' "$dpage" \
+grep -q 'defapps' "$dpage" && grep -q 'page.pick(cat.modelData, modelData.id)' "$dpage" \
   && grep -q 'idx: 48; cur: win.page; page: Component { DefaultAppsPage' "$shell" \
   && grep -q 'pages: \[47, 48\]' "$shell" \
   && ok "Default apps is a page in Settings > Applications and sets the choice" \
@@ -183,7 +183,7 @@ SH
 chmod +x "$T/bin/xdg-mime"
 PATH="$T/bin:$PATH" python3 "$helper" defapps set test-editor.desktop "text/plain,text/markdown" | python3 -c 'import json,sys; assert json.load(sys.stdin)["ok"] is True'
 cnt=$(grep -c '^default test-editor.desktop text/' "$T/xdglog")
-[ "$cnt" = 2 ] && grep -q 'page.pick(cat.modelData, chip.modelData.id)' "$dpage" \
+[ "$cnt" = 2 ] && grep -q 'page.pick(cat.modelData, modelData.id)' "$dpage" \
   && ok "choosing an app sets every kind in its category at once" \
   || bad "choosing an app only sets one kind"
 

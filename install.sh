@@ -105,7 +105,7 @@ IN_HYPR=0; [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev
 IN_NIRI=0; [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null 2>&1 && IN_NIRI=1
 BIN="$HOME/.local/bin"
 SUDO_PID=""
-cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; show_cursor; }
+cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; if [ "${SHELL_STOPPED:-0}" = 1 ] && [ "${DRY_RUN:-0}" != 1 ] && [ -x "$BIN/rice-desktop" ]; then warn "Update interrupted: starting the desktop shell again"; "$BIN/rice-desktop" restart >/dev/null 2>&1 || true; fi; show_cursor; }
 trap cleanup EXIT
 # one installer at a time: two of them write the same staging files, checksums and backups.
 # A GUI update holds rice-update's lock and passes RICE_UPDATE_LOCK=1, so its child is not stopped by this one.
@@ -797,13 +797,13 @@ step_settings() {
 }
 
 step_apps() {
-  local d n stopped=0
+  local d n; SHELL_STOPPED=0
   # V6.84: an update swaps the shell's files under a running Quickshell. It reloads on every change, so a reload
   # between two swaps saw a mix of old and new files and crashed (and the restart loop gave up until the next
   # session). The shell is stopped for the swap and started again here, once all of its files are in place.
   if [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ] && [ -x "$BIN/rice-desktop" ] &&
      { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || [ -n "${NIRI_SOCKET:-}" ]; }; then
-    task "Stopping the desktop shell for the file swap" t "$BIN/rice-desktop" stop && stopped=1
+    task "Stopping the desktop shell for the file swap" t "$BIN/rice-desktop" stop && SHELL_STOPPED=1
   fi
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"
   task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins
@@ -835,7 +835,7 @@ step_apps() {
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"
   fi
-  [ "$stopped" = 1 ] && task "Starting the desktop shell again" t "$BIN/rice-desktop" restart
+  if [ "$SHELL_STOPPED" = 1 ]; then task "Starting the desktop shell again" t "$BIN/rice-desktop" restart && SHELL_STOPPED=0; fi
   return 0
 }
 copy_bins() { local f; for f in "$ROOT"/bin/*; do [ -f "$f" ] && put "$f" "$BIN/$(basename "$f")"; done; return 0; }

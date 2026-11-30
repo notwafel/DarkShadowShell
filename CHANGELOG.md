@@ -1,5 +1,13 @@
 # Changelog
 
+## V7.54: the update and the file manager stop surprising you
+
+- **An update no longer changes your colour scheme on its own.** The update re-applied the saved `settings/rice/color-mode`, so the shell went back to `auto` and repainted itself from the wallpaper or the song. Once `~/.config/rice/color-mode` exists it is kept; only a fresh install writes the saved one, and `--use-saved-settings` still overrides.
+- **Song lyrics turn on when you switch them on.** The "Song lyrics" switch (Settings > Language & region) only allowed the lookups, and a song is looked up once, so turning it on while music played did nothing until the next song (the widget kept saying "Lyrics are off"). The shell watches `lyrics.json` and looks the current song up again when the switch changes, and the switch updates at once.
+- **The Files right-click menu closes on a click to the side, and opens where you click.** It is a real popup window the compositor blurs, but nothing dismissed it on a click elsewhere in the app, so it stayed up and the next right-click reused it in the old place, or it appeared off the window. A `HyprlandFocusGrab` closes it on any outside click, and the menu is kept inside the app window and rebuilt at the new click.
+- **The Files window is one frosted panel edge to edge.** The pane sat 8px inside the frame and the drawer 8px inside its own strip, so a bare ring of wallpaper showed round the app, it read as smaller than its frame, and content never touched the border. Both cards reach the window edge and share one glass colour now (the compositor blurs behind it and rounds the window).
+- **Changing the icon pack no longer breaks half the icons until a restart.** The pack change reset the cache, but a lookup still running for the old pack wrote its files into the fresh cache and marked those names asked. A generation counter drops answers from before the change and stops the running lookup.
+
 ## V7.53: three small UI fixes (Files menus, Control Center VPN row, dock room)
 - **Menu blur strength works for the Files menu again** on Hyprland. The right-click menu is a popup window the compositor blurs, and its card tint was fixed at 0.62, so the slider did nothing. The tint follows the slider now (0 almost solid, 1 full glass).
 - **The Control Center VPN row no longer stands out.** It had its own lighter tint and an outline only it had; it uses the same card glass as the rest.

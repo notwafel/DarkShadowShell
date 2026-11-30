@@ -8,6 +8,15 @@ Item {
     readonly property var p: fa.places
     width: rail ? 84 : 252
 
+    // V7.28: the drawer is a card of its own beside the files, like the pane; it takes Files' own transparency
+    // V7.54: flush with the window edge, like the pane beside it (the app is one glass panel now)
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 0
+        radius: 0
+        color: side.fa ? side.fa.glass(Theme.surfaceLow) : Theme.surfaceLow
+    }
+
     Flickable {
         id: fl
         anchors.fill: parent
@@ -71,10 +80,10 @@ Item {
 
     component Head: T {
         visible: !side.rail
-        role: "label"
-        color: Theme.inkVar
+        role: "small"
+        color: Theme.alpha(Theme.inkVar, 0.75)
         leftPadding: 16
-        topPadding: 14
+        topPadding: 16
         bottomPadding: 6
     }
 }

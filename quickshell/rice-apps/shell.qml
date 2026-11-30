@@ -17,7 +17,10 @@ ShellRoot {
         implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : 1200)
         implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "player" ? 720 : 760)
         minimumSize: Qt.size(root.app === "player" ? 400 : 560, 420)
-        color: Theme.surface
+        // V7.32: Files draws its own glass card; the window itself is clear so the card is the only dark layer (it
+        // used to stack its colour under the card: darker than it should be, and the blur behind barely showed).
+        // Photos and the Player stay solid
+        color: root.app === "files" ? "transparent" : Theme.surface
         visible: true
         onVisibleChanged: if (!visible) Qt.quit()
         // the Player's "fill the window" also makes the window fullscreen (newer Quickshell has this)
@@ -47,7 +50,15 @@ ShellRoot {
                 T { anchors.horizontalCenter: parent.horizontalCenter; color: Theme.inkVar
                     text: root.app === "player" ? "The Player needs Qt Multimedia: sudo pacman -S qt6-multimedia" : "Run rice-update, then open it again" }
             }
-            Overlay { }
+            Overlay { glass: root.app === "files" && loader.item ? loader.item.alpha : 1
+                blurMenu: root.app === "files" && loader.item ? loader.item.menuBlur !== false : false
+                blurAmount: root.app === "files" && loader.item ? loader.item.menuBlurAmount : 0.85
+                shot: root.app === "files" ? loader.item : null
+                winTitle: win.title
+                layerMenu: root.app === "files" ? layerMenu : null }
         }
     }
+
+    // V7.48: the Files menu as a popup of this window, so Hyprland's popup blur puts the real backdrop behind it
+    MenuSurface { id: layerMenu; holder: win }
 }

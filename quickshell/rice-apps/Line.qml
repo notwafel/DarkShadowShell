@@ -23,6 +23,10 @@ Item {
     transform: Translate { x: (1 - c.pop) * 26 }
     property var lv
     readonly property var fa: fv.fa
+    // V7.36: the same smooth reflow as the grid when the details pane resizes the window (see Cell.qml)
+    property bool laid: false
+    Behavior on x { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+    Behavior on y { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
     width: lv.width
     height: 44
     readonly property bool selected: fa.sel[filePath] === true
@@ -31,13 +35,13 @@ Item {
     readonly property bool dropOn: da.containsDrag && !(selected && da.drag.source)
     function want() { if (kind === "video" || kind === "pdf") fv.needThumb(filePath) }
     onFilePathChanged: want()
-    Component.onCompleted: want()
+    Component.onCompleted: { want(); Qt.callLater(function() { c.laid = true }) }
 
     Rectangle {
         anchors.fill: parent
         anchors.topMargin: 1; anchors.bottomMargin: 1
         radius: Theme.sq ? 0 : (height / 2)
-        color: c.selected ? Theme.secondaryContainer : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
+        color: c.selected ? Theme.alpha(Theme.secondaryContainer, 0.4) : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
         border.width: c.dropOn ? 2 : 0
         border.color: Theme.primary
         Layer { area: ma; ink: c.selected ? Theme.inkSecondaryC : Theme.ink }

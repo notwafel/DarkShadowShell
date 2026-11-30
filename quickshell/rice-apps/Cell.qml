@@ -11,13 +11,22 @@ Item {
     required property var fileModified
     property var fv
     readonly property var fa: fv.fa
+    // V7.36: opening or closing the details pane animates the window width, so every tile moves to a new cell while
+    // it does; without this they all jump at once (and a reflow that only nudges them still snaps). The pop-in of a
+    // new folder is not touched: `laid` flips only after the delegate has been placed the first time
+    property bool laid: false
+    Behavior on x { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+    Behavior on y { enabled: c.laid; NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
     width: GridView.view.cellWidth
     height: GridView.view.cellHeight
     readonly property bool selected: fa.sel[filePath] === true
     readonly property bool cut: fa.cutSet[filePath] === true
     readonly property string kind: Theme.kind(fileName, fileIsDir)
     readonly property bool dropOn: da.containsDrag && !(selected && da.drag.source)
-    readonly property real tileW: width - 28
+    // V7.45: the picture keeps the size you chose in Settings > Applications > Files (zoom). The cell still divides the
+    // width into whole columns, but the tile no longer follows that width: a pixel of window resize used to resize
+    // every icon with it
+    readonly property real tileW: Math.max(40, fa.zoom - 28)
     function want() { if (kind === "video" || kind === "pdf") fv.needThumb(filePath) }
     // V4.93: it pops in when a folder opens (one after another, from the top left of what you see)
     property real pop: 1
@@ -34,13 +43,13 @@ Item {
     property real lift: ma.pressed ? 0.95 : (ma.containsMouse ? 1.04 : 1)
     Behavior on lift { NumberAnimation { duration: Theme.d(220); easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
     onFilePathChanged: want()
-    Component.onCompleted: want()
+    Component.onCompleted: { want(); Qt.callLater(function() { c.laid = true }) }
 
     Rectangle {
         anchors.fill: parent
         anchors.margins: 4
         radius: Theme.sq ? 0 : (Theme.rL)
-        color: c.selected ? Theme.secondaryContainer : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
+        color: c.selected ? Theme.alpha(Theme.secondaryContainer, 0.4) : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
         border.width: c.dropOn ? 2 : 0
         border.color: Theme.primary
         Behavior on color { ColorAnimation { duration: 120 } }

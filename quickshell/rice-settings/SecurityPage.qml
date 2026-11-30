@@ -124,14 +124,20 @@ Item {
         }
 
         // ---------- virus scan ----------
-        SectionTitle { text: I18n.t("Virus scan"); sub: I18n.t("ClamAV looks for known viruses in your files. Linux has few, but files you share with Windows can carry them.") }
+        SectionTitle { text: I18n.t("Virus scan (optional)"); sub: I18n.t("You do not need an antivirus to keep Linux safe. ClamAV is here only for those who want it - for example to check files you share with Windows.") }
+        Rectangle {
+            width: parent.width; height: avnote.implicitHeight + 24; radius: M3.sq ? 0 : (M3.rM)
+            color: M3.secondaryContainer
+            T { id: avnote; x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkSecondaryC
+                text: I18n.t("Installing ClamAV is a choice, never required - nothing is downloaded unless you press Install. It helps only for files you pass to Windows, not for your own Linux system.") }
+        }
 
         Row3 {
             visible: !page.sec.clam || !page.sec.clam.installed
             sym: "download"; glyph: ""
             label: I18n.t("ClamAV is not installed")
             desc: I18n.t("It opens a terminal with the command; you type your password there.")
-            btn: I18n.t("Install"); btnVariant: "filled"
+            btn: I18n.t("Install"); btnVariant: "tonal"
             onClicked: page.term(page.sec.clam ? page.sec.clam.install : "")
         }
         Row3 {
@@ -217,6 +223,13 @@ Item {
 
         // ---------- the system ----------
         SectionTitle { text: I18n.t("Check your system"); sub: I18n.t("A quick look at the things that matter. Nothing is changed here.") }
+        Row3 {
+            sym: "refresh"; glyph: "\uf021"
+            label: I18n.t("Re-run the checks")
+            desc: I18n.t("The checks also refresh by themselves; use this once you have fixed something.")
+            btn: I18n.t("Check again"); btnVariant: "tonal"
+            onClicked: { if (stateProc.running) stateProc.running = false; stateProc.running = true }
+        }
         Repeater {
             model: page.sec.checks || []
             delegate: Row3 {

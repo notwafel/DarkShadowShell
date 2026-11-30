@@ -34,7 +34,9 @@ BASE = HOME + "/.config/rice/integrity.json"
 SYSCTL = "/etc/sysctl.d/99-darkshadow-hardening.conf"
 # only settings that do not get in the way of normal use (gdb attach is the one thing that stops working)
 HARDEN = [("kernel.yama.ptrace_scope", "1"), ("kernel.kptr_restrict", "2"), ("fs.protected_symlinks", "1"),
-          ("fs.protected_hardlinks", "1"), ("fs.suid_dumpable", "0")]
+          ("fs.protected_hardlinks", "1"), ("fs.suid_dumpable", "0"),
+          ("net.ipv4.tcp_syncookies", "1"), ("net.ipv4.conf.all.accept_redirects", "0"),
+          ("net.ipv4.conf.all.send_redirects", "0"), ("net.ipv4.icmp_echo_ignore_broadcasts", "1")]
 TIMER = "rice-security-scan"
 
 
@@ -409,7 +411,7 @@ def cmd_delete(name):
 # ---------------------------------------------------------------- hardening
 def harden_cmd(on):
     if on:
-        body = "\\n".join("%s = %s" % kv for kv in HARDEN)
+        body = "\n".join("%s = %s" % kv for kv in HARDEN)
         return "printf '# DarkShadow Shell: Settings > Security > Experimental\\n%s\\n' | sudo tee %s >/dev/null && sudo sysctl --system >/dev/null && echo Done" % (body, SYSCTL)
     return "sudo rm -f %s && echo 'Removed. The old values come back after a restart.'" % SYSCTL
 
@@ -430,13 +432,8 @@ def state():
         pass
     ver = run(["clamscan", "--version"]).strip().split("/")[0]
     hard = {k: sysctl(k) for k, _ in HARDEN}
-    on = all(hard.get(k) == v for k, v in HARDEN if hard.get(k) is not None)
-    dbg = None
-    try:
-        for ln in open(HOME + "/.config/hypr/rice-settings.lua"):
-            pass
-    except Exception:
-        pass
+    present = [k for k, _ in HARDEN if hard.get(k) is not None]
+    on = bool(present) and all(hard.get(k) == dict(HARDEN)[k] for k in present)
     return {
         "clam": {"installed": bool(shutil.which("clamscan")), "version": ver, "db_days": db_age_days(), "install": install_cmd(),
                  "update": "sudo freshclam"},

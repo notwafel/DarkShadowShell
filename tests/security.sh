@@ -1098,5 +1098,15 @@ else
   ok "runtime files never fall back to the shared /tmp"
 fi
 
+# ---- rice-security / Auto secure: kernel hardening (V7.57) ----
+# the config it writes must be one setting per line; a literal \n (printf %s) made sysctl reject the whole file
+hout="$(python3 "$root/bin/rice-security" hardening on)"
+printfpart="${hout%%| sudo tee*}"
+bash -c "$printfpart" >"$tmp/harden.conf"
+hl="$(grep -c ' = ' "$tmp/harden.conf")"; ht="$(grep -o ' = ' "$tmp/harden.conf" | wc -l | tr -d ' ')"
+[ "$hl" = "$ht" ] && [ "$hl" -ge 5 ] && ok "hardening writes each setting on its own line ($hl)" || bad "hardening config is not one setting per line"
+grep -q '\\n' "$tmp/harden.conf" && bad "hardening config holds a literal \\n (sysctl would reject it)" || ok "hardening config holds no literal \\n"
+grep -q 'hardening on' "$root/bin/rice-autosecure" && ok "Auto secure applies the kernel hardening too" || bad "Auto secure does not apply the kernel hardening"
+
 bash -n "$root/install.sh" && ok "install.sh parses" || bad "install.sh syntax"
 echo "# $n checks passed"

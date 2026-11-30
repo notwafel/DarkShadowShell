@@ -19,6 +19,7 @@ Item {
     readonly property var integ: sec.integrity || ({})
     readonly property int changed: (integ.changed ? integ.changed.length : 0) + (integ.new ? integ.new.length : 0)
     readonly property int attention: found.length + changed
+    readonly property bool firewallOn: { const c = (page.sec.checks || []).filter(function(x) { return x.key === "firewall" }); return c.length > 0 && c[0].ok === true }
 
     function sh(args) { runner.command = ["bash", "-c", "\"$HOME/.local/bin/rice-security\" \"$@\" 2>&1", "_"].concat(args); runner.running = true }
     function term(cmd) { Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-security\" term \"$1\"", "_", cmd]) }
@@ -108,6 +109,18 @@ Item {
             T { x: 24; y: 92; kind: "reading"; font.pixelSize: 13; width: parent.width - 48; wrapMode: Text.WordWrap; maximumLineCount: 2
                 color: M3.alpha(page.attention > 0 ? M3.inkErrorC : M3.inkPrimaryC, 0.85)
                 text: page.sec.last && page.sec.last.when ? I18n.t("Last virus scan") + ": " + page.ago(page.sec.last.when) + " · " + page.sec.last.files + " " + I18n.t("files") : I18n.t("No virus scan yet. Start one below.") }
+        }
+
+        // ---------- auto secure (V7.55): a firewall with safe defaults, asking only what to let in ----------
+        SectionTitle { text: I18n.t("Auto secure"); sub: I18n.t("Turn the firewall on with safe defaults: block incoming connections, keep outgoing open, and let in only the services you pick. It asks before each port and opens a terminal for your password.") }
+        Row3 {
+            sym: page.firewallOn ? "verified_user" : "gpp_maybe"; glyph: page.firewallOn ? "\uf132" : "\uf132"
+            warn: !page.firewallOn
+            label: page.firewallOn ? I18n.t("The firewall is on") : I18n.t("The firewall is off")
+            desc: I18n.t("Auto secure sets it up in a minute and only asks which services (SSH, file sharing, a game server) should be reachable.")
+            btn: page.firewallOn ? I18n.t("Change what is open") : I18n.t("Set up")
+            btnVariant: page.firewallOn ? "tonal" : "filled"
+            onClicked: page.term("\"$HOME/.local/bin/rice-autosecure\"")
         }
 
         // ---------- virus scan ----------

@@ -35,16 +35,29 @@ keep_edit() { # keep_edit SRC DST: your file stays, the new one goes next to it
   mkdir -p "$(dirname "$KEPTF")"; printf '%s\n' "${2#"$HOME"/}" >>"$KEPTF"
 }
 
+# V6.83: the files you had before this run. Only those go into its backup: a file this run wrote a moment before
+# (the Hyprland config, cursor.json) was saved too, so the first backup held the shell's own files as "yours"
+PRE_LIST="$(mktemp "${TMPDIR:-/tmp}/darkshadows-shell-pre-XXXXXX")"
+if [ "$DRY_RUN" != 1 ]; then
+  for d in "$HOME/.config" "$HOME/.icons" "$HOME/.local/bin" "$HOME/.local/share/rice" "$HOME/.local/share/applications"; do
+    [ -d "$d" ] && find "$d" -path "$HOME/.config/darkshadows-shell-backup-*" -prune -o \( -type f -o -type l \) -print 2>/dev/null
+  done >"$PRE_LIST"
+fi
+export RICE_PRE="$PRE_LIST"
+was_there() { grep -Fxq -- "$1" "$PRE_LIST" 2>/dev/null; }
+
 # put SRC DST: copy one file, fill in @HOME@/@USER@, back up what it replaces
 put() {
   local src="$1" dst="$2" rel
   [ "$DRY_RUN" = 1 ] && return 0
-  if [ -e "$dst" ] || [ -L "$dst" ]; then
+  if { [ -e "$dst" ] || [ -L "$dst" ]; } && was_there "$dst"; then
     rel="${dst#"$HOME"/}"
-    mkdir -p "$BK/$(dirname "$rel")"
-    cp -aL "$dst" "$BK/$rel" 2>/dev/null || warn "could not back up ~/$rel (it is replaced anyway)"
-    [ -L "$dst" ] && rm -f "$dst"
+    if [ ! -e "$BK/$rel" ]; then
+      mkdir -p "$BK/$(dirname "$rel")"
+      cp -aL "$dst" "$BK/$rel" 2>/dev/null || warn "could not back up ~/$rel (it is replaced anyway)"
+    fi
   fi
+  [ -L "$dst" ] && rm -f "$dst"
   mkdir -p "$(dirname "$dst")"
   if grep -qI . "$src" 2>/dev/null; then
     sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" "$src" >"$dst"
@@ -62,6 +75,7 @@ bk_one() { # bk_one FILE
   [ "$DRY_RUN" = 1 ] && return 0
   [ -f "$f" ] || return 0
   case "$f" in "$HOME"/*) ;; *) return 0 ;; esac
+  was_there "$f" || return 0
   rel="${f#"$HOME"/}"
   [ -e "$BK/$rel" ] && return 0
   mkdir -p "$BK/$(dirname "$rel")"
@@ -90,8 +104,10 @@ copy_tree() { # copy_tree SRC_DIR DST_DIR
     if cmp -s "$d.rice-new" "$d"; then rm -f "$d.rice-new" "$d.rice-update"; rec_sum "$d"; continue; fi
     if user_edited "$f" "$d"; then rm -f "$d.rice-new"; keep_edit "$f" "$d"; continue; fi
     rel2="${d#"$HOME"/}"
-    mkdir -p "$BK/$(dirname "$rel2")"
-    cp -aL "$d" "$BK/$rel2" 2>/dev/null || warn "could not back up ~/$rel2 (it is replaced anyway)"
+    if was_there "$d" && [ ! -e "$BK/$rel2" ]; then
+      mkdir -p "$BK/$(dirname "$rel2")"
+      cp -aL "$d" "$BK/$rel2" 2>/dev/null || warn "could not back up ~/$rel2 (it is replaced anyway)"
+    fi
     [ -L "$d" ] && rm -f "$d"
     staged+=("$d")
   done
@@ -104,7 +120,8 @@ copy_tree() { # copy_tree SRC_DIR DST_DIR
       if cmp -s "$d.rice-new" "$d"; then rm -f "$d.rice-new"; rec_sum "$d"
       elif user_edited "$src/shell.qml" "$d"; then rm -f "$d.rice-new"; keep_edit "$src/shell.qml" "$d"
       else
-        rel2="${d#"$HOME"/}"; mkdir -p "$BK/$(dirname "$rel2")"; cp -aL "$d" "$BK/$rel2" 2>/dev/null || warn "could not back up ~/$rel2 (it is replaced anyway)"
+        rel2="${d#"$HOME"/}"
+        if was_there "$d" && [ ! -e "$BK/$rel2" ]; then mkdir -p "$BK/$(dirname "$rel2")"; cp -aL "$d" "$BK/$rel2" 2>/dev/null || warn "could not back up ~/$rel2 (it is replaced anyway)"; fi
         [ -L "$d" ] && rm -f "$d"
         mv -f "$d.rice-new" "$d"; rec_sum "$d"
       fi

@@ -40,9 +40,22 @@ Usage: ./install.sh [options]
                      unless you ask for it
       --no-input-group  keep it off (the default; same thing)
       --restore      put back the files from the newest backup
+      --reinstall    install everything again, over your own edits too (they are backed up first)
+      --uninstall    take DarkShadow's Shell off this computer (same as: rice-uninstall; --help shows its options)
+      --skip=a,b     leave out extras: waybar kitty fish nautilus fastfetch btop cava toys calendar pavucontrol mpvpaper
+      --minimal      leave out all of those extras
+      --all-extras   put the extras you left out before back in
   -h, --help         this help
 U
 }
+# V6.83: --uninstall hands everything to rice-uninstall (it works from ~/.local/bin too, without this folder)
+for a in "$@"; do
+  if [ "$a" = --uninstall ]; then
+    un=(); for b in "$@"; do [ "$b" = --uninstall ] || un+=("$b"); done
+    exec bash "$ROOT/bin/rice-uninstall" --repo="$ROOT" ${un[@]+"${un[@]}"}
+  fi
+done
+REINSTALL=0; SKIP_ARG=""; SKIP_SET=0
 for a in "$@"; do
   case "$a" in
     -y|--yes) ASSUME_YES=1 ;;
@@ -60,6 +73,10 @@ for a in "$@"; do
     --doctor) DOCTOR=1 ;;
     --no-input-group) NO_INPUT=1 ;;
     --input-group) NO_INPUT=0 ;;
+    --reinstall) REINSTALL=1; export RICE_OVERWRITE=1 ;;
+    --skip=*) SKIP_ARG="$SKIP_ARG ${a#--skip=}"; SKIP_SET=1 ;;
+    --minimal) SKIP_ARG="$SKIP_ARG all"; SKIP_SET=1 ;;
+    --all-extras) SKIP_ARG=""; SKIP_SET=2 ;;
     -h|--help) usage; exit 0 ;;
     *) fail "Unknown option: $a"; usage; exit 2 ;;
   esac
@@ -88,7 +105,7 @@ IN_HYPR=0; [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev
 IN_NIRI=0; [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null 2>&1 && IN_NIRI=1
 BIN="$HOME/.local/bin"
 SUDO_PID=""
-cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}"; show_cursor; }
+cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; show_cursor; }
 trap cleanup EXIT
 # one installer at a time: two of them write the same staging files, checksums and backups.
 # A GUI update holds rice-update's lock and passes RICE_UPDATE_LOCK=1, so its child is not stopped by this one.
@@ -688,6 +705,7 @@ step_configs() {
   # the keyboard layout you use now is kept (an update used to put it back to US)
   has_hypr && task "Keeping your keyboard layout" python3 "$ROOT/bin/hypr-set" kbd-remember
   for d in $(config_dirs); do
+    if skip_conf "$d"; then note "$(pretty_dir "$d"): left out"; continue; fi
     task "$(pretty_dir "$d")  ->  ~/.config/$d" copy_tree "$ROOT/config/$d" "$HOME/.config/$d"
   done
   # V7.50: the blur everyone had was a big blocky pass: a small radius with more passes once (smoother, less work)
@@ -696,11 +714,11 @@ step_configs() {
   has_hypr && task "Your Hyprland settings" python3 "$ROOT/bin/hypr-set" regen
   has_hypr && make_user_lua
   has_hypr && task "Your window rules" t "$ROOT/bin/rice-rules" apply
-  task "btop: transparent theme" set_btop
+  skip_conf btop || task "btop: transparent theme" set_btop
   task "Hyprland add-ons (keybinds, gaming mode)" copy_lua
   [ -d "$ROOT/wallpapers" ] && task "Wallpapers  ->  ~/Pictures/Wallpapers" put_wallpapers
-  task "Fish: no welcome message" quiet_fish
-  if [ -d "$ROOT/config/fish" ] && command -v fish >/dev/null 2>&1 && [ "$(basename "${SHELL:-}")" != fish ]; then
+  skip_conf fish || task "Fish: no welcome message" quiet_fish
+  if [ -d "$ROOT/config/fish" ] && ! skip_conf fish && command -v fish >/dev/null 2>&1 && [ "$(basename "${SHELL:-}")" != fish ]; then
     if [ "$ASSUME_YES" != 1 ] && confirm "Make fish your default shell? (the configs are made for it)"; then
       # chsh asks for your password, so it runs in the open (not behind a spinner)
       if [ "$DRY_RUN" = 1 ] || chsh -s "$(command -v fish)"; then ok "Default shell is now fish (from your next login)"
@@ -734,6 +752,7 @@ apply_settings() { # apply_settings RES: puts the saved settings in place, write
   while IFS= read -r -d '' f; do
     rel="${f#"$ROOT/settings/"}"; dst="$(settings_dst "$f")"
     [ -n "$dst" ] || continue
+    skip_conf "${rel%%/*}" && continue      # V6.83: Waybar left out: its saved look too
     # V7.54: an update never changes your colour scheme on its own. Once ~/.config/rice/color-mode exists it is
     # yours - only a fresh install (where it is missing) writes the saved one, and --use-saved-settings still wins.
     if [ "$rel" = "rice/color-mode" ] && [ -f "$dst" ] && [ "$TAKE_SETTINGS" != 1 ]; then echo "kept $rel" >>"$res"; continue; fi
@@ -1012,6 +1031,9 @@ step_finish() {
   rm -f "$fx"
   [ "${WANT[4]:-0}" = 1 ] && have_settings && step_settings
   if [ "$MODE" = update ]; then
+    # V7.0: your Hyprland settings written again by this version (V6.x wrote touchpad tap-to-click with a name
+    # Hyprland's Lua does not know: the setting did nothing and every reload showed an error)
+    has_hypr && task "Your Hyprland settings" python3 "$BIN/hypr-set" regen
     # an update re-applies your settings quietly: one line instead of ten
     task "Refreshing your settings (bar, dock, blur, notifications, lock screen)" refresh_look
   else
@@ -1065,6 +1087,12 @@ step_finish() {
         || warn "The login screen keeps its old look (Settings > Desktop > Idle & Lockscreen > Login screen > Update it)"
     fi
     if [ -w /usr/share/sddm/themes/darkshadow-shell/user ]; then
+      # V6.85 (from notwafel's #44): an update with a newer login screen puts it in. It lives in /usr/share, so
+      # this needs the password: only in a terminal (an update from Settings leaves it to Settings' own card)
+      if [ -t 0 ] && "$BIN/rice-sddm" state 2>/dev/null | grep -q '"outdated": true'; then
+        info "The login screen has a new version: putting it in (it asks for your password)"
+        "$BIN/rice-sddm" install >/dev/null || warn "The new login screen was not put in (Settings > Desktop > Idle & Lockscreen can do it)"
+      fi
       task "Login screen (SDDM): your wallpaper and colors" t "$BIN/rice-sddm" sync
     elif [ "$MODE" != update ] && [ "$ASSUME_YES" != 1 ] && command -v sddm >/dev/null 2>&1 && [ ! -e /etc/NIXOS ] \
          && confirm "Use the shell's login screen for SDDM? (it asks for your password)"; then
@@ -1223,12 +1251,15 @@ if [ -n "$HAVE_VERSION" ]; then
   if ver_newer "$RICE_VERSION" "$HAVE_VERSION"; then UPD_HINT="V$HAVE_VERSION  ->  V$RICE_VERSION, keeps your configs"
   else UPD_HINT="you have V$HAVE_VERSION, gets the newest from GitHub"; fi
 else UPD_HINT="get the newest version, keeps your configs"; fi
+if [ "$REINSTALL" = 1 ]; then MENU_CHOICE=0; info "Reinstall: every file is written again, your own edits too (they go to the backup)"
+else
 menu_select "What would you like to do?" \
   "Install everything|recommended" \
   "Update|$UPD_HINT" \
   "Choose what to install|" \
   "Restore my previous files|from the last backup" \
   "Quit|"
+fi
 case "$MENU_CHOICE" in 1) exec "$ROOT/install.sh" --update "$@" ;; 3) do_restore ;; 4) exit 0 ;; esac
 WANT=(1 1 1 1 1)
 [ "$SKIP_PKGS" = 1 ] && WANT[0]=0
@@ -1238,14 +1269,48 @@ fi
 # Hyprland by default (what runs now, or what was set up before, is kept); --wm=niri or --wm=both for others
 WM="${WM_ARG:-$(wm_guess)}"
 wm_packages
+# V6.83: the extras you left out: --skip= / --minimal now, or what you chose before (~/.config/rice/skip)
+SKIP_FILE="$HOME/.config/rice/skip"
+case "$SKIP_SET" in
+  0) SKIP_NOW="$(tr '\n' ' ' <"$SKIP_FILE" 2>/dev/null)" ;;
+  2) SKIP_NOW="" ;;
+  *) SKIP_NOW=""
+     for x in ${SKIP_ARG//,/ }; do
+       if [ "$x" = all ]; then for e in "${EXTRAS[@]}"; do SKIP_NOW="$SKIP_NOW $(extra_field "$e" 0)"; done; continue; fi
+       ok_x=0; for e in "${EXTRAS[@]}"; do [ "$(extra_field "$e" 0)" = "$x" ] && ok_x=1; done
+       if [ "$ok_x" = 1 ]; then SKIP_NOW="$SKIP_NOW $x"; else warn "--skip: no extra called $x (see --help)"; fi
+     done ;;
+esac
 if [ "$MENU_CHOICE" = 2 ]; then
   menu_multi "Choose what to install" \
-    "Packages|$(wm_name), Quickshell, Waybar, tools|${WANT[0]}" \
+    "Packages|$(wm_name), Quickshell and tools|${WANT[0]}" \
     "Fonts|Inter, Rubik, Nerd Font icons and clock fonts|1" \
     "Config files|Hyprland, bar, notifications, launcher|1" \
     "Apps and scripts|Settings app, widgets, dock|1" \
     "Your settings|bar, widgets, lock screen (settings/)|1"
   WANT=("${MENU_SEL[@]}")
+  # V6.83: the extras, one by one (what you leave out stays out on updates too)
+  if [ "${WANT[0]}" = 1 ] || [ "${WANT[2]}" = 1 ]; then
+    ex_items=()
+    for e in "${EXTRAS[@]}"; do
+      en="$(extra_field "$e" 0)"; on=1
+      for x in $SKIP_NOW; do [ "$x" = "$en" ] && on=0; done
+      ex_items+=("$(extra_field "$e" 1)|$(extra_field "$e" 2)|$on")
+    done
+    menu_multi "Extras (the shell runs without them; space turns one off)" "${ex_items[@]}"
+    SKIP_NOW=""; i=0
+    for e in "${EXTRAS[@]}"; do [ "${MENU_SEL[i]}" = 1 ] || SKIP_NOW="$SKIP_NOW $(extra_field "$e" 0)"; i=$((i + 1)); done
+    SKIP_SET=1
+  fi
+fi
+# shellcheck disable=SC2086
+drop_extras $SKIP_NOW
+read -r -a skip_list <<<"$SKIP_NOW"
+SKIP_NOW="${skip_list[*]}"
+[ -n "$SKIP_NOW" ] && info "Left out: $SKIP_NOW  (bring them back: ./install.sh --all-extras)"
+if [ "$SKIP_SET" != 0 ] && [ "$DRY_RUN" != 1 ]; then
+  mkdir -p "$HOME/.config/rice"
+  if [ -n "$SKIP_NOW" ]; then printf '%s\n' "${skip_list[@]}" >"$SKIP_FILE"; else rm -f "$SKIP_FILE"; fi
 fi
 
 if [ "$MODE" != update ]; then

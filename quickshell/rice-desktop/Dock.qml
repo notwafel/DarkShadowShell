@@ -55,7 +55,7 @@ Scope {
     }
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),
     // windows keep away from it, like they do from the bar (an open browser ends above it, not under it)
-    readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)
+    readonly property bool reserve: on && dc.reserve !== false && (!coverable || pinned) && (!autoHide || pinned)
     readonly property string edge: dc.position === "left" || dc.position === "right" ? dc.position : "bottom"
     readonly property bool vert: edge === "left" || edge === "right"
     readonly property real alpha: Look.flat ? 1 : (dc.opacity !== undefined ? Number(dc.opacity) : 0.78)

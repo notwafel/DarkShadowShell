@@ -13,8 +13,8 @@ bad() { printf 'not ok %d - %s\n' "$n" "$1"; exit 1; }
 
 # it keeps room only while it stays out: no hover-to-reveal, or held open with its pin (the pin and Pinned on startup
 # stay: Settings > Dock, since V4.95)
-grep -q 'readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)' "$dock" \
-  && ok "a dock that hides on hover reserves no room" || bad "the dock still reserves room while it hides"
+grep -q 'readonly property bool reserve: on && dc.reserve !== false && (!coverable || pinned) && (!autoHide || pinned)' "$dock" \
+  && ok "a dock that hides on hover, or when an app covers it, reserves no room" || bad "the dock still reserves room while it hides"
 grep -q 'const open = pinned || hovering || apps.open || edit.open || editing' "$dock" \
   && grep -q 'if (open) return true' "$dock" \
   && ok "the pin and the pointer hold the dock out, even behind a window" || bad "the pin or the pointer no longer brings the dock back"

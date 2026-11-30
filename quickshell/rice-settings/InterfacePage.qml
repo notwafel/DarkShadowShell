@@ -227,8 +227,9 @@ Item {
                 onToggled: function(v) { page.ctl.dset("dock", "hideOver", v ? "on" : "off") }
             }
             ToggleRow {
-                // only a dock that stays out can keep room: one that hides on hover is over the windows when it shows
-                visible: page.dv("hover", true) !== true || page.dv("pinnedStartup", false) === true
+                // only a dock that stays out can keep room: one that hides on hover is over the windows when it shows,
+                // and one that hides when an app covers it would never let a window reach its edge (V7.53)
+                visible: (page.dv("hover", true) !== true && page.dv("hideOver", true) !== true) || page.dv("pinnedStartup", false) === true
                 label: I18n.t("Keep room for it")
                 desc: I18n.t("While the dock stays out, windows end next to it instead of under it (like the bar)")
                 dflt: true; checked: page.dv("reserve", true) === true

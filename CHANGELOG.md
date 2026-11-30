@@ -1,5 +1,9 @@
 # Changelog
 
+## V7.52: the bar and the dock come back (a missing import from V7.50)
+- **Fixed: the bar and the dock did not appear.** V7.50's shared `Clock.qml` and `Tick.qml` singletons imported only `QtQuick`, but their `Singleton` base type comes from `Quickshell`. Without that import the two files fail to load, and every component that reads `Clock` or `Tick` fails with them - `Bar.qml`, `DockMod.qml` and `VBar.qml` among them. The launcher and Hyprland's keybinds do not read them, which is why only the bar and the dock vanished. Both files import `Quickshell` now.
+- **A check so it cannot come back quietly:** `tests/qml-syntax.sh` now fails if a file using the `Singleton` base does not `import Quickshell`. qmllint here cannot see the Quickshell types, so this is checked by reading the imports.
+
 ## V7.51: a deeper security pass - three small holes closed
 - **A zip's symlink can no longer point outside the folder it opens in.** `safe_names()` (Files' extractor) and `safe_extract()` (the cursor pack unpacker) checked the member names but not where a symlink member points; the tar path already checked the link target. A zip whose symlink points at `/` or `../` is refused now too. The extractors refuse to write through a symlink today, so this closes a gap rather than a live escape.
 - **A notification's link only opens http(s).** The body is rich text from any app, and a click passed any URI to `xdg-open` - so a link could open a `file://` path or a custom scheme's handler. Now only `http`/`https` links open; anything else does nothing. This is the same rule as "downloads are data, not instructions", applied to notifications.

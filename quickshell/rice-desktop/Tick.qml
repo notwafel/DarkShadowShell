@@ -1,4 +1,5 @@
 pragma Singleton
+import Quickshell
 import QtQuick
 
 // V7.50: one 50 ms tick for the canvas waves and liquid gauges. Each of them used to keep its own Timer, all firing

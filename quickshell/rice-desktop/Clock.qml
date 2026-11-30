@@ -1,4 +1,5 @@
 pragma Singleton
+import Quickshell
 import QtQuick
 
 // V7.50: one clock for the desktop. Every widget that shows the date or the time of day used to keep its own Timer

@@ -116,3 +116,15 @@ grep -q 'rice-dock-edit-blur' "$root/bin/desktop-set" \
   && grep -q 'NPal { id: pal; theme: "shell"; alpha: 0.72 }' "$root/quickshell/rice-desktop/DeskMenu.qml" \
   && ok "the dock and desktop menus are see-through and blurred behind, like the desktop menu should be" \
   || bad "the dock menu is still an opaque grey slab with nothing blurred behind it"
+
+# V7.56: the desktop menu's Files/Terminal/Browser/Music/Photos draw the same custom glyph on a soft shape as
+# Screenshot/Edit widgets/Settings (before, a mix of real app pictures and glyphs looked patched together)
+dm="$root/quickshell/rice-desktop/DeskMenu.qml"
+grep -q '{ a: "", i: "folder", g: 0xF024B, n: "Files"' "$dm" \
+  && grep -q '{ a: "", i: "terminal", g: 0xF018D, n: "Terminal"' "$dm" \
+  && grep -q '{ a: "", i: "public", g: 0xF0AC, n: "Browser"' "$dm" \
+  && grep -q '{ a: "", i: "music_note", g: 0xF075A, n: "Music"' "$dm" \
+  && grep -q '{ a: "", i: "photo_library", g: 0xF02E9, n: "Photos"' "$dm" \
+  && ! grep -q 'a: "darkshadow-files"' "$dm" \
+  && ok "Files/Terminal/Browser/Music/Photos in the desktop menu use the same glyph icons as the rest" \
+  || bad "the desktop menu still mixes real app pictures with glyph icons"

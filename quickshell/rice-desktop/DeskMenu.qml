@@ -408,11 +408,13 @@ Scope {
                         // opens the editor there, so widgets are arranged on any monitor, not only in Settings
                         model: {
                             const l = [
-                                { a: "darkshadow-files", k: ["files"], n: "Files", c: "\"$HOME/.local/bin/rice-app\" files" },
-                                { a: "utilities-terminal", k: ["terminal"], n: "Terminal", c: "\"$HOME/.local/bin/rice-term\"" },
-                                { a: "web-browser", k: [], n: "Browser", c: "b=\"$(xdg-settings get default-web-browser 2>/dev/null)\"; [ -n \"$b\" ] && gtk-launch \"${b%.desktop}\" || xdg-open https://duckduckgo.com" },
-                                { a: "darkshadow-music", k: ["music"], n: "Music", c: "\"$HOME/.local/bin/rice-app\" music" },
-                                { a: "darkshadow-photos", k: ["photos"], n: "Photos", c: "\"$HOME/.local/bin/rice-app\" photos" },
+                                // V7.55: these five draw the same custom glyph on a soft shape as Screenshot/Edit widgets/Settings,
+                                // instead of the real app pictures (the menu had a mix of both, which read as patched together)
+                                { a: "", i: "folder", g: 0xF024B, n: "Files", c: "\"$HOME/.local/bin/rice-app\" files" },
+                                { a: "", i: "terminal", g: 0xF018D, n: "Terminal", c: "\"$HOME/.local/bin/rice-term\"" },
+                                { a: "", i: "public", g: 0xF0AC, n: "Browser", c: "b=\"$(xdg-settings get default-web-browser 2>/dev/null)\"; [ -n \"$b\" ] && gtk-launch \"${b%.desktop}\" || xdg-open https://duckduckgo.com" },
+                                { a: "", i: "music_note", g: 0xF075A, n: "Music", c: "\"$HOME/.local/bin/rice-app\" music" },
+                                { a: "", i: "photo_library", g: 0xF02E9, n: "Photos", c: "\"$HOME/.local/bin/rice-app\" photos" },
                                 { a: "", i: "screenshot_region", g: 0xF0E51, n: "Screenshot", c: "sleep 0.3; \"$HOME/.local/bin/screenshot\"" },
                                 // V7.45: the editor opens on the screen the menu is on, not always the widgets' own one
                                 { a: "", i: "widgets", g: 0xF072C, n: "Edit widgets",

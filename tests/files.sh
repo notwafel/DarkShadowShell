@@ -213,13 +213,13 @@ grep -q 'PopupWindow {' "$ms" \
   && ok "the Files menu is a popup, blurred by the compositor like the dock's menus" \
   || bad "the Files menu is not a popup, so Hyprland cannot blur behind it"
 
-# V7.54: a click outside the popup on Hyprland clears the grab and closes the menu, and the menu is kept inside the
-# window instead of being placed off it near an edge
-grep -q 'HyprlandFocusGrab {' "$ms" \
-  && grep -q 'onCleared: win.close()' "$ms" \
+# V7.54: a click inside the app but outside the popup closes the menu, the menu is kept inside the window instead of
+# being placed off it near an edge, and no focus grab is used (it could not keep the popup, so it stayed shut)
+grep -q 'ov.layerMenu !== null && ov.layerMenu.opened' "$ov" \
   && grep -q 'Math.min(W - mw - 8, nx)' "$ms" \
-  && ok "the popup closes on an outside click and stays inside the window" \
-  || bad "the popup stays up on an outside click, or opens off the window"
+  && ! grep -q 'HyprlandFocusGrab' "$ms" \
+  && ok "a click outside the popup closes the menu, it stays inside the window, and no focus grab breaks it" \
+  || bad "the popup stays up on an outside click, opens off the window, or a focus grab broke it"
 
 # the still is one frame of the monitor, placed under the menu exactly where the window sits on it
 grep -q 'return { x: t.lastIpcObject.at\[0\] - m.x, y: t.lastIpcObject.at\[1\] - m.y' "$ov" \

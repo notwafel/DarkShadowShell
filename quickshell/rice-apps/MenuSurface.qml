@@ -1,5 +1,4 @@
 import Quickshell
-import Quickshell.Hyprland
 import QtQuick
 
 // V7.48: the Files right-click menu is a real popup window (an xdg_popup of the app's window), because that is what
@@ -28,13 +27,6 @@ PopupWindow {
     onVisibleChanged: if (!visible && opened) { opened = false; const h = host; host = null; if (h) Qt.callLater(function() { h.menuClosed() }) }
     color: "transparent"
     grabFocus: true
-    // V7.54: on Hyprland a click anywhere outside this popup (the file list included) clears the grab and closes the
-    // menu. Without it the popup stayed up on a click to the side, and the next right-click reused it in the old place.
-    HyprlandFocusGrab {
-        windows: [win]
-        active: win.opened
-        onCleared: win.close()
-    }
 
     function open(list, x, y, w) {
         items = list.filter(function(i) { return i && (i.sep || i.text) })

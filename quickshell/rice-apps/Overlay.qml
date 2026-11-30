@@ -101,9 +101,12 @@ Item {
         target: Window.window
         function onActiveChanged() { if (!Window.window.active && !(ov.layerMenu && ov.layerMenu.opened)) ov.closeMenu() }
     }
+    // V7.54: with the menu as a popup window (Hyprland), a click inside the app but outside the popup dismisses it
+    // here. The popup itself is a separate surface, so this only catches clicks on the app; the compositor handles
+    // clicks on other apps and the desktop. No focus grab is used: one that could not keep the popup left it stuck.
     MouseArea {
         anchors.fill: parent
-        visible: menu.open
+        visible: menu.open || (ov.layerMenu !== null && ov.layerMenu.opened)
         acceptedButtons: Qt.AllButtons
         onPressed: ov.closeMenu()
         onWheel: ov.closeMenu()

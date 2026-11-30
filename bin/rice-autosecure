@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# rice-autosecure: turn the firewall on with safe defaults, and ask only which services to let in.
+# Opened from Settings > Security > Auto secure by rice-security term, in a terminal, so you see every step and
+# type your password there. It never opens a port you did not answer yes to.
+set -u
+say() { printf '%s\n' "$*"; }
+ask() { local a; read -r -p "$1 [y/N] " a; [ "$a" = y ] || [ "$a" = Y ] || [ "$a" = yes ]; }
+
+# which firewall this computer has (a running one first, then one that is installed but off)
+fw=""
+for u in ufw firewalld nftables; do
+  systemctl is-active "$u" >/dev/null 2>&1 && { fw="$u"; break; }
+done
+if [ -z "$fw" ]; then
+  command -v ufw >/dev/null 2>&1 && fw=ufw
+  [ -z "$fw" ] && command -v firewall-cmd >/dev/null 2>&1 && fw=firewalld
+fi
+if [ -z "$fw" ]; then
+  say "No firewall found. Install one first, for example:"
+  say "  sudo pacman -S ufw        (Arch)"
+  say "  sudo apt install ufw      (Debian/Ubuntu)"
+  say "Then run Auto secure again."
+  exit 0
+fi
+
+say "Auto secure ($fw): block incoming connections, keep outgoing open, let in only what you choose."
+say "You will be asked your password by sudo."
+say ""
+
+ports=()
+# a running SSH server is easy to lock yourself out of: ask clearly, and say so
+if systemctl is-active sshd >/dev/null 2>&1 || systemctl is-active ssh >/dev/null 2>&1; then
+  say "This computer has an SSH server running."
+  ask "Keep SSH open (port 22)?" && ports+=(22) || say "  SSH stays blocked - you can still log in locally."
+else
+  ask "Let other computers log in over SSH (port 22)?" && ports+=(22)
+fi
+ask "Share files on the local network (Samba, port 445)?" && ports+=(445)
+ask "Open another port (a game or a server)?" && { read -r -p "Port number: " p; [ -n "$p" ] && ports+=("$p"); }
+
+case "$fw" in
+  ufw)
+    sudo ufw default deny incoming || exit 1
+    sudo ufw default allow outgoing || exit 1
+    for p in "${ports[@]}"; do sudo ufw allow "$p"/tcp || exit 1; done
+    sudo ufw --force enable || exit 1
+    say ""; sudo ufw status verbose
+    ;;
+  firewalld)
+    sudo systemctl enable --now firewalld || exit 1
+    sudo firewall-cmd --permanent --set-default-zone=public || exit 1
+    for p in "${ports[@]}"; do sudo firewall-cmd --permanent --add-port="$p"/tcp || exit 1; done
+    sudo firewall-cmd --reload || exit 1
+    say ""; sudo firewall-cmd --list-all
+    ;;
+  *)
+    say "Auto secure does not know how to set up $fw here."
+    exit 0
+    ;;
+esac
+say ""
+if [ "${#ports[@]}" -eq 0 ]; then
+  say "Done. All incoming connections are blocked. Open ports any time: sudo ufw allow PORT/tcp"
+else
+  say "Done. Incoming blocked except: ${ports[*]} (TCP). Change it any time from Settings > Security."
+fi

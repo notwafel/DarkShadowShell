@@ -327,7 +327,9 @@ def clip(op, srcs):
     srcs = [os.path.abspath(s) for s in srcs]
     uris = "\r\n".join("file://" + urllib.parse.quote(s) for s in srcs) + "\r\n"
     os.makedirs(CACHE, exist_ok=True)
-    json.dump({"op": op, "paths": srcs, "uris": uris}, open(CLIPF, "w"))
+    d = {"op": op, "paths": srcs, "uris": uris}
+    json.dump(d, open(CLIPF + ".tmp", "w"))
+    os.replace(CLIPF + ".tmp", CLIPF)
     if shutil.which("wl-copy"):
         try:
             subprocess.Popen(["wl-copy", "-t", "text/uri-list"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -569,6 +571,18 @@ def safe_names(a):
         n = n.strip()
         if n.startswith("/") or ".." in n.split("/"):
             return False
+    # the name list never shows link targets; the long listing does. A link pointing out of the folder is as
+    # dangerous as a name that does (a later copy/open follows it), so refuse it just like install/lib/secure.sh.
+    if shutil.which("bsdtar"):
+        rc, o, _ = run(["bsdtar", "-tvf", a], 120)
+        if rc == 0:
+            for line in o.splitlines():
+                for sep in (" -> ", " link to "):
+                    if sep in line:
+                        tgt = line.split(sep, 1)[1].strip()
+                        if tgt.startswith("/") or ".." in tgt.split("/"):
+                            return False
+                        break
     return True
 
 

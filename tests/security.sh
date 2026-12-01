@@ -167,6 +167,31 @@ with zipfile.ZipFile(sys.argv[4], "w") as z:
 assert m.safe_names(sys.argv[4]) is False, "accepted ../ in zip"
 PYA
 
+# ---- rice-apps-helper: a 7z/rar/iso link pointing outside the folder is refused (tar/zip cover the rest)
+python3 - "$root/bin/rice-apps-helper" "$tmp" <<'PYB' && ok "a 7z/rar link pointing out is refused" || bad "rice-apps-helper would follow a link out of the folder"
+import importlib.machinery, importlib.util, os, sys
+loader = importlib.machinery.SourceFileLoader("ah2", sys.argv[1])
+spec = importlib.util.spec_from_loader("ah2", loader)
+m = importlib.util.module_from_spec(spec)
+loader.exec_module(m)
+tmp = sys.argv[2]
+fake = os.path.join(tmp, "fakebin"); os.makedirs(fake, exist_ok=True)
+# a stand-in bsdtar: -tf lists a normal member, -tvf echoes the link target from tvf.txt next to it
+open(os.path.join(fake, "bsdtar"), "w").write(
+    '#!/usr/bin/env bash\n'
+    'd="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\n'
+    'if [ "$1" = "-tf" ]; then echo pkg/file; exit 0; fi\n'
+    'if [ "$1" = "-tvf" ]; then cat "$d/tvf.txt"; exit 0; fi\n'
+    'exit 1\n')
+os.chmod(os.path.join(fake, "bsdtar"), 0o755)
+arc = os.path.join(tmp, "dummy.7z"); open(arc, "wb").write(b"7z")
+os.environ["PATH"] = fake + os.pathsep + os.environ["PATH"]
+open(os.path.join(fake, "tvf.txt"), "w").write("lrwxrwxrwx 0 u g 0 Jan 1 00:00 pkg/link -> /etc/passwd\n")
+assert m.safe_names(arc) is False, "accepted an absolute link target"
+open(os.path.join(fake, "tvf.txt"), "w").write("lrwxrwxrwx 0 u g 0 Jan 1 00:00 pkg/link -> pkg/inside\n")
+assert m.safe_names(arc) is True, "refused a safe link target"
+PYB
+
 # ---- hypr-set: a command with an accent reaches the Lua config as UTF-8, not as an escape Lua cannot read
 mkdir -p "$tmp/hs/home/.config/hypr" "$tmp/hs/bin"
 printf '#!/usr/bin/env bash\necho ok\n' >"$tmp/hs/bin/hyprctl"

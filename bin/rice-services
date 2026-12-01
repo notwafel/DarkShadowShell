@@ -87,9 +87,13 @@ def dnd_on():
 
 
 def awake_on():
-    st = out([BIN + "/rice-hotcorner", "state"], 6) if os.access(BIN + "/rice-hotcorner", os.X_OK) else ""
+    # read rice-hotcorner's awake.pid directly instead of running "rice-hotcorner state", which loads rice-colors
+    # twice and a few more programs on every Control Center refresh. The pid is only awake while its command is
+    # systemd-inhibit / elogind-inhibit / sleep (rice-sys exec-replaces itself, so it never says "rice-sys").
     try:
-        return json.loads(st).get("awake") is True
+        pid = int(open(HOME + "/.cache/rice/awake.pid").read().strip())
+        os.kill(pid, 0)
+        return any(t in open("/proc/%d/cmdline" % pid).read() for t in ("inhibit", "sleep"))
     except Exception:
         return False
 

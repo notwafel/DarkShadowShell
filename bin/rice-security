@@ -309,7 +309,9 @@ def cmd_scan(what, notify=False):
         st["error"] = "ClamAV stopped with an error (code %d)" % p.returncode
     write_prog(st)
     if st["done"] and not st["error"]:
-        json.dump({"when": st["end"], "what": what, "files": st["files"], "found": st["found"]}, open(LAST, "w"))
+        d = {"when": st["end"], "what": what, "files": st["files"], "found": st["found"]}
+        json.dump(d, open(LAST + ".tmp", "w"))
+        os.replace(LAST + ".tmp", LAST)
     if notify and shutil.which("notify-send"):
         if st["found"]:
             subprocess.run(["notify-send", "-u", "critical", "-i", "security-low", "Virus scan: %d threat(s) found" % len(st["found"]),
@@ -369,8 +371,9 @@ def cmd_quarantine():
             os.chmod(dst, 0o000)
         except Exception:
             continue
-        json.dump({"name": name, "from": src, "virus": it["name"], "when": int(time.time()), "mode": mode},
-                  open(dst + ".json", "w"))
+        side = {"name": name, "from": src, "virus": it["name"], "when": int(time.time()), "mode": mode}
+        json.dump(side, open(dst + ".json.tmp", "w"))
+        os.replace(dst + ".json.tmp", dst + ".json")
         n += 1
     try:
         d = json.load(open(PROG))
@@ -432,8 +435,9 @@ def state():
         pass
     ver = run(["clamscan", "--version"]).strip().split("/")[0]
     hard = {k: sysctl(k) for k, _ in HARDEN}
-    present = [k for k, _ in HARDEN if hard.get(k) is not None]
-    on = bool(present) and all(hard.get(k) == dict(HARDEN)[k] for k in present)
+    # "on" only when the hardening file is really there and every value is readable and equal: a fresh
+    # kernel already matches some defaults, so matching on its own told the user they were hardened.
+    on = os.path.exists(SYSCTL) and all(hard.get(k) == want for k, want in HARDEN)
     return {
         "clam": {"installed": bool(shutil.which("clamscan")), "version": ver, "db_days": db_age_days(), "install": install_cmd(),
                  "update": "sudo freshclam"},
@@ -454,6 +458,11 @@ def weekly_on():
 
 
 def cmd_weekly(on):
+    # without systemd (Artix/OpenRC, Void/runit, Gentoo/OpenRC - all "supported") the switch wrote unit
+    # files and enabled nothing, then read back off. Refuse with a clear reason instead of lying.
+    if not shutil.which("systemctl"):
+        print(json.dumps({"weekly": False, "error": "Weekly scans need systemd (systemctl). This computer uses another init system, so the switch cannot work here."}))
+        return
     d = HOME + "/.config/systemd/user"
     if on:
         os.makedirs(d, exist_ok=True)

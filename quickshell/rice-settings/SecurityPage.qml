@@ -55,7 +55,9 @@ Item {
         stdout: StdioCollector { onStreamFinished: { stateProc.running = true } }
     }
     Timer { interval: 1000; running: page.visible && page.scanning; repeat: true; onTriggered: if (!progProc.running) progProc.running = true }
-    Timer { interval: 8000; running: page.visible && !page.scanning; repeat: true; onTriggered: if (!stateProc.running) stateProc.running = true }
+    // the full state re-hashes every shell file and starts ~10 commands, so refresh it once a minute
+    // (plus on open, after a scan, and with "Check again"), not every few seconds
+    Timer { interval: 60000; running: page.visible && !page.scanning; repeat: true; onTriggered: if (!stateProc.running) stateProc.running = true }
     onVisibleChanged: if (visible) stateProc.running = true
 
     // one line of a list: icon, name, text, and a button when there is one

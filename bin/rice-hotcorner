@@ -605,7 +605,8 @@ def record_locked(mode, geo=None):
     if note:
         notify("Screen recording", note, "media-record")
     open(REC_PID, "w").write(str(p.pid))
-    json.dump({"start": time.time(), "file": f}, open(REC_INFO, "w"))
+    json.dump({"start": time.time(), "file": f}, open(REC_INFO + ".tmp", "w"))
+    os.replace(REC_INFO + ".tmp", REC_INFO)
 
 
 SHOOTING = CACHE + "/shooting"     # exists while a screenshot is being taken: the dashboard stays open

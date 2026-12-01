@@ -115,16 +115,16 @@ if [ "$DRY_RUN" != 1 ] && [ "${RICE_UPDATE_LOCK:-0}" != 1 ]; then
 fi
 
 # ------------------------------------------------------------------ helpers
-# ver_newer A B: true when version A is newer than B ("2.1" == "2.10" > "2.02")
+# ver_newer A B: true when version A is newer than B (minor compared as a whole number: "2.10" > "2.9" > "2.2")
 ver_newer() {
   python3 - "$1" "$2" <<'PY' 2>/dev/null
 import sys
 def k(v):
     a, _, b = v.strip().lstrip("vV").partition(".")
     try:
-        return (int(a or 0), float("0." + (b or "0")))
+        return (int(a or 0), int(b or 0))
     except ValueError:
-        return (0, 0.0)
+        return (0, 0)
 sys.exit(0 if k(sys.argv[1]) > k(sys.argv[2]) else 1)
 PY
 }

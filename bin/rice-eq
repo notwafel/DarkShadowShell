@@ -86,8 +86,10 @@ def main(a):
         k = a[1]
         for d in DIRS:
             os.makedirs(d, exist_ok=True)
-            with open(os.path.join(d, pname(k) + ".json"), "w") as f:
+            p = os.path.join(d, pname(k) + ".json")
+            with open(p + ".tmp", "w") as f:
                 json.dump(preset_json(PRESETS[k]), f, indent=4)
+            os.replace(p + ".tmp", p)
         keep(k)
         if not have():
             sys.exit("easyeffects is not installed: sudo pacman -S easyeffects")

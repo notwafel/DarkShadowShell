@@ -223,14 +223,6 @@ def ensure_shell():
         pass
 
 
-def bar_on():
-    """the DarkShadow bar (the island lives in it) is on"""
-    try:
-        return json.load(open(DIR + "/bar.json")).get("enabled", True) is not False
-    except Exception:
-        return True
-
-
 def classic(c=None):
     """V3.38: the dashboard is gone (the bar's island took its place); this script keeps its data for the island,
     the wallpaper picker and Settings (stats, about, walls, wall) and sends the old keys where things live now"""
@@ -525,13 +517,6 @@ def about():
 
 
 # ---------------- wallpapers ----------------
-def wall_dir():
-    for d in (os.environ.get("WALLPAPER_DIR", ""), HOME + "/Pictures/Wallpapers", HOME + "/Wallpapers", HOME + "/Pictures"):
-        if d and os.path.isdir(d):
-            return d
-    return ""
-
-
 def walls():
     # all your folders (yours, Waypaper's), live wallpapers and the thumbnails: rice-walls
     os.execv(BIN + "/rice-walls", [BIN + "/rice-walls", "list"])

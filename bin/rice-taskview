@@ -89,7 +89,9 @@ def cfg():
 
 def put(c):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
-    json.dump(c, open(CONF, "w"), indent=1)
+    tmp = CONF + ".tmp"
+    json.dump(c, open(tmp, "w"), indent=1)
+    os.replace(tmp, CONF)
 
 
 def tell(mode):

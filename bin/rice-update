@@ -110,17 +110,18 @@ def make_git(r):
 
 
 def key(v):
-    """'2.02' < '2.1' == '2.10' < '3.0' (the part after the dot reads like decimals)"""
+    """'2.02' < '2.1' == '2.10' < '3.0': the part after the dot reads like decimals, the whole number install.sh uses.
+    A dict, not a float, because every V7.x looks the same as 0.7 to a float and two different ones never compare."""
     try:
         major, _, minor = v.strip().lstrip("vV").partition(".")
-        return (int(major), float("0." + (minor or "0")))
+        return (int(major), int(minor or 0))
     except ValueError:
-        return (0, 0.0)
+        return (0, 0)
 
 
 def clean(v):
     v = (v or "").strip().lstrip("vV")
-    return v if v and key(v) > (0, 0.0) else ""
+    return v if v and key(v) > (0, 0) else ""
 
 
 def installed():

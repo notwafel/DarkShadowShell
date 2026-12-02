@@ -10,6 +10,13 @@ Item {
     property bool open: false
     property var info: ({ version: "", title: "", items: [], more: 0, show: false })
     property real t: open ? 1 : 0
+    // V7.36: changelog entries are markdown; render bold and code
+    function md(x) {
+        let t = String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+        t = t.replace(/`([^`]+)`/g, "<font face='monospace'>$1</font>")
+        return t.replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>")
+    }
     Behavior on t { NumberAnimation { duration: wn.open ? 420 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
     visible: t > 0.001
     z: 50
@@ -89,7 +96,7 @@ Item {
                         opacity: Math.min(1, Math.max(0, wn.t * 1.6 - index * 0.06))
                         Blob { x: 14; y: 15; width: 10; height: 10; kind: index % 2 ? "circle" : Prefs.accentShape; color: M3.primary }
                         T { id: it; x: 36; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 50; wrapMode: Text.WordWrap
-                            textFormat: Text.StyledText; text: modelData; font.pixelSize: 13; lineHeight: 1.15 }
+                            textFormat: Text.StyledText; text: wn.md(modelData); font.pixelSize: 13; lineHeight: 1.15 }
                     }
                 }
                 T { visible: wn.info.more > 0; x: 14; text: I18n.t("... and %1 more", wn.info.more); font.pixelSize: 12; color: M3.inkDim }

@@ -21,6 +21,9 @@ FloatingWindow {
     // A floating window cannot resize itself on Wayland, only Hyprland can. rice-settings-size asks it and checks the result.
     property bool sizeAgain: false
     function applySize() {
+        // V7.45: a parked (hidden) Settings has no window on screen; resizing it then hit whatever window was focused
+        // (every app opened at Settings' size). Only a shown Settings asks for its size
+        if (!visible) return
         pin = true
         unpin.restart()
         if (sizer.running) sizeAgain = true; else sizer.running = true
@@ -31,27 +34,26 @@ FloatingWindow {
         onExited: if (win.sizeAgain) { win.sizeAgain = false; running = true }
     }
     Timer { id: unpin; interval: 1200; onTriggered: win.pin = false }
-    Timer { interval: 600; running: true; onTriggered: win.applySize() }
+    Timer { interval: 220; running: win.visible; onTriggered: win.applySize() }
     Timer { id: sizeSoon; interval: 120; onTriggered: win.applySize() }
     Connections { target: Prefs; function onSizeChanged() { sizeSoon.restart() } }
     color: "transparent"
-    // RICE_SETTINGS_HIDDEN=1 (rice-settings preload, at login): it starts hidden and waits, so the first opening is
-    // instant too
-    readonly property bool startHidden: Quickshell.env("RICE_SETTINGS_HIDDEN") === "1"
-    visible: !startHidden
-    // Closed, Settings waits hidden (rice-settings wakes it through ~/.cache/rice/settings-show), so opening it again
-    // is instant. It stays ready; only in Light mode it quits after three minutes, to free the memory.
+    visible: Prefs.configRead
+    // Closed, Settings waits hidden for a minute (rice-settings wakes it through ~/.cache/rice/settings-show), so
+    // opening it again right away is instant; then it quits and the memory is back. V7.50: it is not kept ready.
     // ~/.cache/rice/settings-parked: it is waiting.
     property bool parked: false
+    // V7.44: the first moment (before the saved size is read) is not "closed": parking then also armed the quit timer
+    property bool everShown: false
     function park() {
         parked = true
-        if (flat) parkT.restart()
-        else lazyP.running = true
+        parkT.restart()
         Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; : > \"$HOME/.cache/rice/settings-parked\""])
     }
     onVisibleChanged: {
         Prefs.shown = visible
-        if (!visible) park()
+        if (visible) everShown = true
+        if (!visible) { if (everShown) park(); return }
         else if (parked) {
             parked = false; parkT.stop()
             Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""])
@@ -60,9 +62,7 @@ FloatingWindow {
             stateTimer.restart(); hrefresh.restart()
         }
     }
-    // "Keep Settings ready" turned off (rice-settings lazy): it quits after three minutes, like in Light mode
-    Process { id: lazyP; command: ["bash", "-c", "[ ! -e \"$HOME/.config/rice/settings-keep\" ]"]
-        onExited: function(code) { if (code === 0 && win.parked) parkT.restart() } }
+    // V7.50: parked never means "kept ready": a minute after the last close it quits, like in Light mode
     Timer { id: parkT; interval: 60000; onTriggered: { Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""]); Qt.quit() } }
     // "TIME PAGE" opens it (on that page; "-" keeps the page), "TIME hide" closes it
     property string lastShow: ""
@@ -264,7 +264,7 @@ FloatingWindow {
     // rice-settings PAGE: open on that page (the Settings card of the dashboard uses it)
     Process {
         command: ["bash", "-c", "f=\"$HOME/.cache/rice/settings-page\"; if [ -f \"$f\" ]; then cat \"$f\"; rm -f \"$f\"; " +
-                  "elif grep -q '\"state\": \"running\"' \"$HOME/.cache/rice/update-live.json\" 2>/dev/null; then echo 35; fi"]
+                  "elif \"$HOME/.local/bin/rice-update\" live 2>/dev/null | grep -q '\"state\": \"running\"'; then echo 35; fi"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
@@ -277,6 +277,14 @@ FloatingWindow {
     property var st: ({})
     property string status: ""
     property string colorMode: "auto"
+    // V6.84: "Auto" follows the wallpaper; the cover of what plays is a choice next to it (ColorSchemes, in Themes)
+    property bool coverColors: true
+    FileView {
+        path: win.home + "/.config/rice/vibe.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { const j = JSON.parse(text()); win.coverColors = j.cover !== false } catch (e) { } }
+    }
     property alias stateTimer: stateTimer
     property var dst: ({ widgets: {}, clock: {}, dock: {}, lock: {} })
     property string osName: "Linux"
@@ -314,17 +322,24 @@ FloatingWindow {
     }
     Timer { interval: 1500; running: win.visible; repeat: true; triggeredOnStart: true; onTriggered: if (!flatProc.running) flatProc.running = true }
 
-    function dset(group, key, value) {
+    function dset(group, key, value, screen) {
         const d = JSON.parse(JSON.stringify(dst))
+        // V7.44: a screen with its own widgets ("screens" in desktop.json) takes the change alone; without an entry
+        // the widgets' own screen keeps the main set (desktop-set copies it when --screen is used the first time)
+        const per = group === "widget" && screen && screen !== ""
+        const t = per ? (d.screens && d.screens[screen] ? d.screens[screen] : null) : null
+        const C = t || d
         if (group === "widget") {
-            if (!d.widgets[key]) d.widgets[key] = {}
-            d.widgets[key].enabled = (value === "on")
+            C.widgets = C.widgets || {}
+            if (!C.widgets[key]) C.widgets[key] = {}
+            C.widgets[key].enabled = (value === "on")
         } else {
             if (!d[group]) d[group] = {}
             d[group][key] = (value === "on" || value === "off") ? (value === "on") : value
         }
         dst = d
-        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" \"$@\"", "_", group, key, String(value)])
+        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" \"$@\"", "_"]
+            .concat(per ? ["--screen", screen] : [], [group, key, String(value)]))
         status = "Applied"
         drefresh.restart()
     }
@@ -393,7 +408,7 @@ FloatingWindow {
         { name: "Recorder", icon: "\uf03d" },
         { name: "Dynamic island", icon: "\uf017" },
         { name: "Launcher", icon: "\uf002" },
-        { name: "Color theme", icon: "\udb80\udfd8" },
+        { name: "(removed)", icon: "" },   // 8: Color theme merged into Themes (34)
         { name: "Cursors", icon: "\uf245" },
         { name: "Notifications", icon: "\uf0f3" },
         { name: "Idle & Lockscreen", icon: "\uf023" },
@@ -406,7 +421,7 @@ FloatingWindow {
         { name: "Wallpaper", icon: "\uf03e" },
         { name: "Fonts", icon: "\uf031" },
         { name: "Motion", icon: "\uf1e6" },
-        { name: "Colors", icon: "\uf53f" },
+        { name: "(removed)", icon: "" },   // 21: a read-only color list, removed
         { name: "Components", icon: "\uf1de" },
         { name: "Keyboard", icon: "\uf11c" },
         { name: "Shapes", icon: "\uf5fd" },
@@ -431,7 +446,9 @@ FloatingWindow {
         { name: "Profiles", icon: "\uf0c0" },      // 43 (V6.55)
         { name: "Screen time", icon: "\uf017" },   // 44 (V6.55)
         { name: "Bar styles", icon: "\uf1fc" },    // 45 (V6.60)
-        { name: "Equalizer", icon: "\uf1de" }      // 46 (V6.60)
+        { name: "Equalizer", icon: "\uf1de" },     // 46 (V6.60)
+        { name: "Applications", icon: "\uf15b" },  // 47 (V7.28): how our own apps look
+        { name: "Default apps", icon: "\uf013" }   // 48 (V7.36): which app opens a link, a folder, a song
     ]
 
 
@@ -440,12 +457,13 @@ FloatingWindow {
         { page: 0 },
         { sep: true },
         { group: "wall", name: "Wallpaper", icon: "\uf03e", sym: "wallpaper", pages: [18], caption: I18n.t("Wallpaper and the colors it gives") },
-        { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [39, 40, 42, 34, 8, 21, 19, 24, 22, 9, 14], caption: I18n.t("Presets, Explore, Vibe, themes, colors, fonts, shapes, components, cursors and the dock") },
+        { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [39, 40, 42, 34, 19, 24, 22, 9, 14], caption: I18n.t("Presets, Explore, Vibe, themes and their colors, fonts, shapes, components, cursors and the dock") },
         { group: "motion", name: "Motion", icon: "\uf1e6", sym: "animation", pages: [20], caption: I18n.t("How windows and Settings move") },
         { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: niri ? [29, 12, 25, 36, 4, 11] : [29, 33, 12, 25, 36, 4, 11], caption: I18n.t("Look & feel, widgets, windows, window rules, %1 and the lock screen", wmLabel) },
         { group: "bar", name: "Bar & launcher", icon: "\uf0c9", sym: "toolbar", pages: [2, 45, 3, 6, 7], caption: I18n.t("The bar, its styles, the dynamic island and the launcher") },
         { group: "snd", name: "Sound & language", icon: "\uf028", sym: "graphic_eq", pages: [1, 46, 10, 26], caption: I18n.t("Sounds, the equalizer, notifications, language and region") },
-        { group: "sys", name: "System", icon: "\uf013", sym: "settings", pages: [41, 43, 44, 38, 30, 31, 28, 5, 23, 15], caption: I18n.t("Care, profiles, screen time, your account, keybinds, languages, monitors, recording, keyboard and services") },
+        { group: "apps", name: "Applications", icon: "\uf15b", sym: "folder", pages: [47], caption: I18n.t("How the shell's own apps look") },
+        { group: "sys", name: "System", icon: "\uf013", sym: "settings", pages: [41, 43, 44, 38, 30, 31, 28, 5, 23, 15, 32], caption: I18n.t("Care, profiles, screen time, your account, keybinds, languages, monitors, recording, keyboard, services and security") },
         { group: "game", name: "Gaming", icon: "\uf11b", sym: "sports_esports", pages: [16], caption: I18n.t("Play without distractions") },
         { group: "about", name: "About", icon: "\uf05a", sym: "info", pages: [17], caption: I18n.t("Version, system and credits") },
         { group: "upd", name: "Update Center", icon: "\uf021", sym: "system_update_alt", pages: [35], caption: I18n.t("Get the newest version, right here") }
@@ -546,7 +564,7 @@ FloatingWindow {
         goingBack = true; page = p; goingBack = false
     }
     onPageChanged: { if (!goingBack && prevPage !== page) { const h = hist.concat([prevPage]); hist = h.slice(-30) } navFrom(prevPage, page); prevPage = page; openFor(page); const n = Object.assign({}, lastIn); n[railOf(page)] = page; lastIn = n }
-    Component.onCompleted: { openFor(page); Prefs.shown = !startHidden; if (startHidden) park() }
+    Component.onCompleted: { openFor(page); Prefs.shown = Prefs.configRead }
 
     readonly property string hyprTool: home + "/.local/bin/hypr-set"
     property var hv: ({})
@@ -607,6 +625,13 @@ FloatingWindow {
     function toggleModule(name, on) {
         setSt(name, on)
         run(["toggle", name, on ? "on" : "off"])
+    }
+
+    function setAutoSource(cover) {
+        coverColors = cover
+        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-vibe\" set cover \"$1\"", "_", cover ? "on" : "off"])
+        status = cover ? "Auto: the cover of the song that plays" : "Auto: your wallpaper"
+        stateTimer.restart()
     }
 
     function setColorMode(m) {
@@ -1068,7 +1093,6 @@ FloatingWindow {
             PageSlot { nav: win; idx: 5; cur: win.page; page: Component { RecorderPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 6; cur: win.page; page: Component { IslandPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 7; cur: win.page; page: Component { RofiPage { anchors.fill: parent; ctl: win } } }
-            PageSlot { nav: win; idx: 8; cur: win.page; page: Component { ThemePage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 9; cur: win.page; page: Component { CursorsPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 10; cur: win.page; page: Component { NotificationsPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 11; cur: win.page; page: Component { IdlePage { anchors.fill: parent; ctl: win } } }
@@ -1080,7 +1104,6 @@ FloatingWindow {
             PageSlot { nav: win; idx: 18; cur: win.page; page: Component { WallpaperPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 19; cur: win.page; page: Component { FontsPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 20; cur: win.page; page: Component { MotionPage { anchors.fill: parent; ctl: win } } }
-            PageSlot { nav: win; idx: 21; cur: win.page; page: Component { ColorsPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 22; cur: win.page; page: Component { ComponentsPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 23; cur: win.page; page: Component { KeyboardPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 24; cur: win.page; page: Component { ShapesPage { anchors.fill: parent; ctl: win } } }
@@ -1102,6 +1125,7 @@ FloatingWindow {
             PageSlot { nav: win; idx: 44; cur: win.page; page: Component { ScreenTimePage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 45; cur: win.page; page: Component { BarStylesPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 46; cur: win.page; page: Component { EqualizerPage { anchors.fill: parent; ctl: win } } }
+            PageSlot { nav: win; idx: 47; cur: win.page; page: Component { ApplicationsPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 35; cur: win.page; page: Component { UpdatePage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 36; cur: win.page; page: Component { WindowRulesPage { anchors.fill: parent; ctl: win } } }
             PageSlot { nav: win; idx: 38; cur: win.page; page: Component { AccountPage { anchors.fill: parent; ctl: win } } }

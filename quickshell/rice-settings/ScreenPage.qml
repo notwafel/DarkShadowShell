@@ -16,6 +16,7 @@ Item {
     property string mainName: ""            // the shell lives here (rice-screens main)
     property string widgetsName: ""         // the desktop widgets live here ("" = with the shell; rice-screens widgets)
     property bool barAll: false              // the bar on every screen (rice-screens bar-all)
+    property bool widgetsAll: false          // the widgets on every screen (rice-screens widgets-all)
     property var names: ({})                // your names for the screens
     property var moved: ({})                // Arrange: name -> {x, y} not applied yet
     function label(n) { return names[n] ? names[n] : n }
@@ -108,6 +109,7 @@ Item {
                 page.mainName = j.main || ""
                 page.widgetsName = j.widgets || ""
                 page.barAll = j.bar_all === true
+                page.widgetsAll = j.widgets_all === true
                 page.names = j.names || ({})
                 if (page.sel === "" && page.mons.length) page.sel = page.mons[0].name
             }
@@ -297,6 +299,13 @@ Item {
                             page.rs(["widgets", w], I18n.t("The widgets move to ") + page.label(page.m.name))
                         }
                     }
+                }
+                ToggleRow {
+                    visible: page.mons.length > 1
+                    label: I18n.t("Widgets on every screen")
+                    desc: I18n.t("The desktop widgets on all your screens; each screen keeps its own set and its own places")
+                    checked: page.widgetsAll
+                    onToggled: function(v) { page.widgetsAll = v; page.rs(["widgets-all", v ? "on" : "off"], v ? I18n.t("The widgets are on every screen") : I18n.t("The widgets are on one screen only")) }
                 }
                 ToggleRow {
                     visible: page.mons.length > 1

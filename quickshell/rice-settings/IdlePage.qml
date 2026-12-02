@@ -425,7 +425,11 @@ Item {
         ToggleRow { label: I18n.t("Media"); desc: I18n.t("What is playing right now"); dflt: true; checked: page.v("media", true) === true; onToggled: function(x) { page.setv("media", x ? "on" : "off") } }
         ToggleRow { visible: page.classic || page.glance; label: I18n.t("Resources"); desc: I18n.t("CPU, RAM and GPU usage"); dflt: false; checked: page.v("resources", false) === true; onToggled: function(x) { page.setv("resources", x ? "on" : "off") } }
         ToggleRow { visible: page.classic || page.glance; label: I18n.t("Notifications"); desc: I18n.t("How many notifications are waiting"); dflt: true; checked: page.v("notifications", true) === true; onToggled: function(x) { page.setv("notifications", x ? "on" : "off") } }
-        ToggleRow { visible: page.classic || page.glance; label: I18n.t("Weather"); desc: I18n.t("Current weather from wttr.in"); dflt: false; checked: page.v("weather", false) === true; onToggled: function(x) { page.setv("weather", x ? "on" : "off") } }
+        // always here so Settings search finds it; on Cards there is no weather line, so it says how to get one
+        ToggleRow { enabled: page.classic || page.glance; opacity: enabled ? 1 : 0.45
+            label: I18n.t("Weather")
+            desc: page.classic || page.glance ? I18n.t("Current weather from wttr.in") : I18n.t("Only Classic and Glance have a weather line; Cards shows the music")
+            dflt: false; checked: page.v("weather", false) === true; onToggled: function(x) { page.setv("weather", x ? "on" : "off") } }
 
         LoginScreenCard { ctl: page.ctl }
 

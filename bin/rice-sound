@@ -209,7 +209,9 @@ def main(a):
         else:
             sys.exit(__doc__)
         os.makedirs(os.path.dirname(CONF), exist_ok=True)
-        json.dump(c, open(CONF, "w"))
+        tmp = CONF + ".tmp"
+        json.dump(c, open(tmp, "w"))
+        os.replace(tmp, CONF)
     elif cmd == "get":
         print(round(to_d(now(), c) * 100))
     elif cmd == "step" and len(a) == 3 and re.match(r"^[+-]\d{1,2}$", a[2]):

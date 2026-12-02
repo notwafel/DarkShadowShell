@@ -32,11 +32,13 @@ MARK = "/* rice-rofi */"
 DEFAULTS = {
     "theme": "wallpaper", "layout": "drawer", "position": "center", "width": 620, "radius": 18,
     "transparency": True, "opacity": 0.82, "blur": True, "icons": True, "font_size": 13, "lines": 8,
+    # V7.30: what it finds besides apps (Settings > Launcher > Search results)
+    "files": True, "web": True,
 }
 RANGES = {"width": (360, 1200), "radius": (0, 32), "opacity": (0.3, 1.0), "font_size": (9, 20), "lines": (3, 14)}
 # V4.91: the launcher's styles (the old list, grid, bar, split and classic become the drawer)
 CHOICES = {"layout": ["drawer", "spotlight", "side"], "position": ["top", "center", "bottom"]}
-BOOLS = ("transparency", "blur", "icons")
+BOOLS = ("transparency", "blur", "icons", "files", "web")
 
 # bg = window, alt = input/field, sel = selected row, fg = text, dim = secondary text
 THEMES = {

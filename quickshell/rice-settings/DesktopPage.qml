@@ -40,6 +40,31 @@ Item {
         { k: "outline", n: "Outline", d: "No fill, just a thin line" }
     ]
     function wv(id, key, d) { const w = page.ctl.dst.widgets; return w && w[id] && w[id][key] !== undefined ? w[id][key] : d }
+    // V7.44: with the widgets on every screen (Settings > Monitors), the cards below switch the widgets of one screen
+    // at a time; a screen without its own set shows the widgets' main one until you change it here
+    property var scrNames: (Quickshell.screens || []).map(function(s) { return s.name })
+    property string wOwner: ""
+    property bool wAll: false
+    property string wPick: ""
+    readonly property bool perScreen: wAll && scrNames.length > 1
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/screens.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const j = JSON.parse(text())
+                page.wAll = j.widgets_all === true
+                page.wOwner = j.widgets || j.main || (page.scrNames.length ? page.scrNames[0] : "")
+                if (page.wPick === "" || page.scrNames.indexOf(page.wPick) < 0) page.wPick = page.wOwner
+            } catch (e) { }
+        }
+    }
+    function targetScreen() {
+        if (!perScreen || wPick === "") return ""
+        const e = page.ctl.dst.screens && page.ctl.dst.screens[wPick]
+        return wPick === wOwner && !e ? "" : wPick
+    }
     property color accent: "#9ec9bd"
     Process {
         command: ["bash", "-c", "sed -n 's/^@define-color accent *\\(#[0-9a-fA-F]\\{6\\}\\).*/\\1/p' \"$HOME/.config/waybar/colors.css\" 2>/dev/null | head -1"]
@@ -75,7 +100,8 @@ Item {
     Timer { id: todoDelay; interval: 450; onTriggered: todoProc.running = true }
 
     function wOn(k) {
-        const w = page.ctl.dst.widgets
+        const e = page.perScreen && page.wPick !== "" && page.ctl.dst.screens ? page.ctl.dst.screens[page.wPick] : null
+        const w = e && e.widgets ? e.widgets : page.ctl.dst.widgets
         return w && w[k] ? w[k].enabled === true : false
     }
     function cv(k, d) {
@@ -146,6 +172,23 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
+            Row {
+                visible: page.perScreen
+                width: parent.width
+                height: visible ? 34 : 0
+                spacing: 8
+                T { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Widgets on"); font.pixelSize: 13; color: M3.inkDim }
+                Repeater {
+                    model: page.scrNames
+                    delegate: Btn {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData
+                        variant: page.wPick === modelData ? "tonal" : "text"
+                        onClicked: page.wPick = modelData
+                    }
+                }
+            }
+
             Flickable {
                 id: rowFlick
                 width: parent.width
@@ -184,7 +227,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: page.ctl.dset("widget", modelData.key, card.on ? "off" : "on")
+                                onClicked: page.ctl.dset("widget", modelData.key, card.on ? "off" : "on", page.targetScreen())
                             }
                             Rectangle {
                                 x: 14
@@ -221,6 +264,16 @@ Item {
                 desc: I18n.t("Hide them while a tiled window is open on the screen; floating windows (Settings, pop-ups) leave them alone. Lighter on the computer")
                 checked: page.ctl.dst.autoHide === true
                 onToggled: function(v) { page.ctl.setAutoHide(v) }
+            }
+            ToggleRow {
+                label: I18n.t("Auto-off weather on the desktop")
+                desc: I18n.t("Stop the weather (rain, snow, petals) while a window covers the screen, like the widgets. Off: it keeps falling behind windows")
+                checked: page.ctl.dst.weatherOff === true
+                onToggled: function(v) {
+                    const d = JSON.parse(JSON.stringify(page.ctl.dst)); d.weatherOff = v; page.ctl.dst = d
+                    Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" weather-off \"$1\"", "_", v ? "on" : "off"])
+                    page.ctl.status = I18n.t("Weather on the desktop ") + (v ? I18n.t("auto-off") : I18n.t("always on"))
+                }
             }
             ToggleRow {
                 label: I18n.t("Blur behind widgets")
@@ -348,9 +401,6 @@ Item {
                 id: perf
                 width: parent.width; height: perfCol.implicitHeight
                 property bool lite: false
-                property bool lazy: false
-                Process { running: true; command: ["bash", "-c", "[ ! -e \"$HOME/.config/rice/settings-keep\" ] && echo 1"]
-                    stdout: StdioCollector { onStreamFinished: perf.lazy = text.trim() === "1" } }
                 Process { running: true; command: ["bash", "-c", "\"$HOME/.local/bin/rice-effects\" state 2>/dev/null"]
                     stdout: StdioCollector { onStreamFinished: { try { perf.lite = JSON.parse(text).lite === true } catch (e) { } } } }
                 Column {
@@ -359,9 +409,6 @@ Item {
                     ToggleRow { label: I18n.t("Light mode"); desc: I18n.t("For laptops and older graphics: no blur, no see-through, no shadows, quicker panels, widgets hide behind windows")
                         checked: perf.lite
                         onToggled: function(v) { perf.lite = v; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-effects\" lite \"$1\"", "_", v ? "on" : "off"]) } }
-                    ToggleRow { label: I18n.t("Keep Settings ready in the background"); desc: I18n.t("Opens at once, but waits in memory (about 300 MB). Off: it starts when you open it and quits after you close it")
-                        checked: !perf.lazy
-                        onToggled: function(v) { perf.lazy = !v; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" lazy \"$1\"", "_", v ? "off" : "on"]) } }
                     T { width: parent.width; wrapMode: Text.WordWrap; kind: "dim"
                         text: I18n.t("Less memory: turn off the widgets you do not use (an off widget takes no memory now), and the Visualizer. Panels like the control center are only made when you open them.") }
                 }

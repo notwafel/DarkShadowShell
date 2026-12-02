@@ -292,6 +292,21 @@ Item {
                 onCommitted: function(x) { page.setv("radius", Math.round(x)) }
             }
 
+            SectionTitle { text: I18n.t("Search results") }
+
+            ToggleRow {
+                label: I18n.t("Files from your home")
+                desc: I18n.t("Files appear after three letters; \"/\" in front searches only files")
+                dflt: true; checked: page.v("files", true) !== false
+                onToggled: function(x) { page.setv("files", x ? "on" : "off") }
+            }
+            ToggleRow {
+                label: I18n.t("Search the web")
+                desc: I18n.t("The last row opens your query in DuckDuckGo")
+                dflt: true; checked: page.v("web", true) !== false
+                onToggled: function(x) { page.setv("web", x ? "on" : "off") }
+            }
+
             SectionTitle { text: I18n.t("Icons") }
 
             SliderRow {

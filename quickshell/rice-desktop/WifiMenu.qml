@@ -156,7 +156,7 @@ PanelWindow {
         cx = x
         msg = ""; askFor = ""
         barProc.running = true
-        refresh()
+        rescan()        // a fresh list at once: refresh() alone showed what the last 5 s timer had
         open = true
     }
     function hide() { open = false; askFor = "" }

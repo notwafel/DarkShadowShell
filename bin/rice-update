@@ -105,17 +105,18 @@ def make_git(r):
 
 
 def key(v):
-    """'2.02' < '2.1' == '2.10' < '3.0' (the part after the dot reads like decimals)"""
+    """'2.02' < '2.1' == '2.10' < '3.0': the part after the dot reads like decimals, but as a whole number, the same
+    way install.sh's ver_newer does. As a float every 7.x compared as 0.7, so 7.10 looked no newer than 7.9."""
     try:
         major, _, minor = v.strip().lstrip("vV").partition(".")
-        return (int(major), float("0." + (minor or "0")))
+        return (int(major), int(minor or 0))
     except ValueError:
-        return (0, 0.0)
+        return (0, 0)
 
 
 def clean(v):
     v = (v or "").strip().lstrip("vV")
-    return v if v and key(v) > (0, 0.0) else ""
+    return v if v and key(v) > (0, 0) else ""
 
 
 def installed():

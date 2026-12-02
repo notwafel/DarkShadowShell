@@ -19,6 +19,7 @@ Item {
     readonly property var integ: sec.integrity || ({})
     readonly property int changed: (integ.changed ? integ.changed.length : 0) + (integ.new ? integ.new.length : 0)
     readonly property int attention: found.length + changed
+    readonly property bool firewallOn: { const c = (page.sec.checks || []).filter(function(x) { return x.key === "firewall" }); return c.length > 0 && c[0].ok === true }
 
     function sh(args) { runner.command = ["bash", "-c", "\"$HOME/.local/bin/rice-security\" \"$@\" 2>&1", "_"].concat(args); runner.running = true }
     function term(cmd) { Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-security\" term \"$1\"", "_", cmd]) }
@@ -54,7 +55,9 @@ Item {
         stdout: StdioCollector { onStreamFinished: { stateProc.running = true } }
     }
     Timer { interval: 1000; running: page.visible && page.scanning; repeat: true; onTriggered: if (!progProc.running) progProc.running = true }
-    Timer { interval: 8000; running: page.visible && !page.scanning; repeat: true; onTriggered: if (!stateProc.running) stateProc.running = true }
+    // the full state re-hashes every shell file and starts ~10 commands, so refresh it once a minute
+    // (plus on open, after a scan, and with "Check again"), not every few seconds
+    Timer { interval: 60000; running: page.visible && !page.scanning; repeat: true; onTriggered: if (!stateProc.running) stateProc.running = true }
     onVisibleChanged: if (visible) stateProc.running = true
 
     // one line of a list: icon, name, text, and a button when there is one
@@ -110,15 +113,33 @@ Item {
                 text: page.sec.last && page.sec.last.when ? I18n.t("Last virus scan") + ": " + page.ago(page.sec.last.when) + " · " + page.sec.last.files + " " + I18n.t("files") : I18n.t("No virus scan yet. Start one below.") }
         }
 
+        // ---------- auto secure (V7.55): a firewall with safe defaults, asking only what to let in ----------
+        SectionTitle { text: I18n.t("Auto secure"); sub: I18n.t("Turn the firewall on with safe defaults: block incoming connections, keep outgoing open, and let in only the services you pick. It asks before each port and opens a terminal for your password.") }
+        Row3 {
+            sym: page.firewallOn ? "verified_user" : "gpp_maybe"; glyph: page.firewallOn ? "\uf132" : "\uf132"
+            warn: !page.firewallOn
+            label: page.firewallOn ? I18n.t("The firewall is on") : I18n.t("The firewall is off")
+            desc: I18n.t("Auto secure sets it up in a minute and only asks which services (SSH, file sharing, a game server) should be reachable.")
+            btn: page.firewallOn ? I18n.t("Change what is open") : I18n.t("Set up")
+            btnVariant: page.firewallOn ? "tonal" : "filled"
+            onClicked: page.term("\"$HOME/.local/bin/rice-autosecure\"")
+        }
+
         // ---------- virus scan ----------
-        SectionTitle { text: I18n.t("Virus scan"); sub: I18n.t("ClamAV looks for known viruses in your files. Linux has few, but files you share with Windows can carry them.") }
+        SectionTitle { text: I18n.t("Virus scan (optional)"); sub: I18n.t("You do not need an antivirus to keep Linux safe. ClamAV is here only for those who want it - for example to check files you share with Windows.") }
+        Rectangle {
+            width: parent.width; height: avnote.implicitHeight + 24; radius: M3.sq ? 0 : (M3.rM)
+            color: M3.secondaryContainer
+            T { id: avnote; x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkSecondaryC
+                text: I18n.t("Installing ClamAV is a choice, never required - nothing is downloaded unless you press Install. It helps only for files you pass to Windows, not for your own Linux system.") }
+        }
 
         Row3 {
             visible: !page.sec.clam || !page.sec.clam.installed
             sym: "download"; glyph: ""
             label: I18n.t("ClamAV is not installed")
             desc: I18n.t("It opens a terminal with the command; you type your password there.")
-            btn: I18n.t("Install"); btnVariant: "filled"
+            btn: I18n.t("Install"); btnVariant: "tonal"
             onClicked: page.term(page.sec.clam ? page.sec.clam.install : "")
         }
         Row3 {
@@ -204,6 +225,13 @@ Item {
 
         // ---------- the system ----------
         SectionTitle { text: I18n.t("Check your system"); sub: I18n.t("A quick look at the things that matter. Nothing is changed here.") }
+        Row3 {
+            sym: "refresh"; glyph: "\uf021"
+            label: I18n.t("Re-run the checks")
+            desc: I18n.t("The checks also refresh by themselves; use this once you have fixed something.")
+            btn: I18n.t("Check again"); btnVariant: "tonal"
+            onClicked: { if (stateProc.running) stateProc.running = false; stateProc.running = true }
+        }
         Repeater {
             model: page.sec.checks || []
             delegate: Row3 {

@@ -7,8 +7,8 @@ Item {
     property real bg: 1
     property bool running: true
     property string shape: "flower"
-    property var now: new Date()
-    Timer { interval: 60000; running: dw.running; repeat: true; onTriggered: dw.now = new Date() }
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     Blob {
         anchors.fill: parent
         kind: dw.shape

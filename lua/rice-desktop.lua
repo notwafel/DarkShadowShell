@@ -7,6 +7,16 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/rice-cursor restore")
 end)
 
+-- V7.31: Vesktop / Discord can keep the pointer captured after a screen share. When such a window closes, give the
+-- focus to the previous window: that releases the constraint. (A stream that ends without closing a window still
+-- needs SUPER + SHIFT + P: rice-pointer-free.)
+pcall(hl.on, "window.close", function(w)
+    local c = tostring(w and w.class or ""):lower()
+    if c:find("vesktop") or c:find("discord") then
+        pcall(hl.exec_cmd, (os.getenv("HOME") or "") .. "/.local/bin/rice-pointer-free --quiet")
+    end
+end)
+
 -- blurred Files (see rice-look) and floating pop-up apps.
 -- pcall: if your Hyprland does not know a key, it is skipped instead of breaking the config.
 local function rule(r) pcall(hl.window_rule, r) end

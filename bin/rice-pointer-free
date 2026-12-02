@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""rice-pointer-free: give the pointer back when an app kept it after a screen share.
+
+  rice-pointer-free           focus the window before this one (that releases a locked pointer) and put the
+                              pointer back in the middle of the screen
+  rice-pointer-free --quiet   the same, without the line (rice-desktop runs it when a Vesktop window closes)
+
+Why: Discord / Vesktop can leave a Wayland pointer constraint behind when its stream ends, and then the mouse sits
+dead until the app is focused again. Handing the focus to another window releases the constraint. A stream that
+ends without any window closing cannot be detected from here, so SUPER + SHIFT + P runs this by hand.
+"""
+import json
+import subprocess
+import sys
+
+
+def j(cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+        return json.loads(r.stdout or "null")
+    except Exception:
+        return None
+
+
+def go(cmd):
+    try:
+        subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+    except Exception:
+        pass
+
+
+def main():
+    quiet = "--quiet" in sys.argv
+    clients = j(["hyprctl", "-j", "clients"]) or []
+    cur = j(["hyprctl", "-j", "activewindow"]) or {}
+    cur_addr = cur.get("address") if isinstance(cur, dict) else None
+    prev = None
+    for c in clients:
+        if c.get("address") == cur_addr:
+            continue
+        if prev is None or (c.get("focusHistoryID", 9999) < prev.get("focusHistoryID", 9999)):
+            prev = c
+    if prev:
+        go(["hyprctl", "dispatch", "focuswindow", "address:" + str(prev["address"])])
+    else:
+        go(["hyprctl", "dispatch", "cyclenext"])
+    # a pointer that was captured can stay at the edge: put it back in the middle of the focused screen
+    for m in j(["hyprctl", "-j", "monitors"]) or []:
+        if m.get("focused"):
+            sc = float(m.get("scale") or 1) or 1
+            go(["hyprctl", "dispatch", "movecursor", str(int(m.get("width", 1920) / sc / 2)), str(int(m.get("height", 1080) / sc / 2))])
+            break
+    if not quiet:
+        print("pointer given back")
+
+
+if __name__ == "__main__":
+    main()

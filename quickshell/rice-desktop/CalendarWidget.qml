@@ -5,7 +5,8 @@ Item {
     property real bg: 1   // card background opacity (widget editor)
     property var pal: null
     readonly property color cFg: pal ? pal.fg : "#F6F5F4"
-    property date now: new Date()
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     property int off: 0
     readonly property var days: Tr.week(false)
 
@@ -25,7 +26,6 @@ Item {
         return out
     }
 
-    Timer { interval: 30000; running: true; repeat: true; onTriggered: cal.now = new Date() }
 
     Card { anchors.fill: parent; k: cal.bg; pal: cal.pal }
 

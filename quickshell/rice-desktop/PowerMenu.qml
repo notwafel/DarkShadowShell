@@ -9,19 +9,18 @@ PanelWindow {
     screen: Mon.screen
     id: pw
     // Minimal mode: the bar's own tinted surface, so the menu matches the bar (V5.02: it was near black)
-    NPal { id: sqPal; theme: "shell"; alpha: 0.94 }
+    NPal { id: sqPal; theme: "shell"; alpha: Math.min(1, BarSvc.barAlpha + 0.04) }
     property bool open: false
     property real t: 0
-    // t runs evenly; the menu eases on its own: it grows out of the bar (quick start, soft landing) and
-    // folds back up quickly when it closes
-    Behavior on t { NumberAnimation { duration: pw.open ? 520 : 200; easing.type: Easing.Linear } }
-    readonly property real et: 1 - Math.pow(1 - t, 4)
+    // V7.14: the Dynamic island's motion, 520 ms both ways; DropCard does the growing shape and the gap
+    Behavior on t { NumberAnimation { duration: Look.lite ? 240 : 520; easing.type: Easing.InOutCubic } }
+    readonly property real et: t
     onOpenChanged: t = open ? 1 : 0
 
     readonly property color fg: "#F6F5F4"
     readonly property color dim: Qt.rgba(0.965, 0.961, 0.957, 0.6)
     readonly property color line: Qt.rgba(1, 1, 1, 0.09)
-    readonly property color bg: Look.sq ? sqPal.minSurface : Qt.rgba(0.05, 0.05, 0.05, Look.flat ? 1 : 0.62)
+    readonly property color bg: sqPal.surface
     property var bc: ({})
     // V4.95: opened from the dock ("dock:SPACE" after the place): it opens above the dock, not by the bar
     property real dockSpace: -1
@@ -72,33 +71,27 @@ PanelWindow {
     // if the closing animation ever stalls (the compositor sent no frames for a moment), it still goes away
     Timer { id: closeT; property bool done: false; interval: 600; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
     // niri: blur behind the card (Hyprland blurs this layer with its own rule)
-    NiriBlur { win: pw; items: [card]; radius: Look.sq ? 0 : (card.radius); on: pw.open && pw.et > 0.94 }
+    NiriBlur { win: pw; items: [card.shapeItem]; radius: card.radius; on: pw.open && pw.et > 0.94 }
     color: "transparent"
     anchors { top: true; left: true; right: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-power"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     MouseArea { anchors.fill: parent; onClicked: pw.hide() }
 
-    Rectangle {
+    DropCard {
         id: card
-        Frame { }      // V4.98 Minimal mode
-        width: 220
-        height: col.height + 16
-        x: pw.side ? (pw.atRight ? pw.width - pw.sideSpace - width : pw.sideSpace)
-                     : Math.max(12, Math.min(pw.width - width - 12, pw.cx - width / 2))
-        y: pw.side ? Math.max(12, Math.min(pw.height - height - 12, (pw.cy < 0 ? pw.height / 2 : pw.cy) - 30))
-                     : (pw.atBottom ? pw.height - pw.barSpace - height : pw.barSpace)
-        radius: Look.sq ? 0 : (20)
-        color: pw.bg
-        border.width: 1; border.color: pw.line
-        opacity: Math.min(1, pw.et * 1.6)
-        scale: 0.9 + 0.1 * pw.et
-        transformOrigin: pw.side ? (pw.atRight ? Item.Right : Item.Left) : (pw.atBottom ? Item.Bottom : Item.Top)
-        // it comes out of the bar: down from a top bar, up from a bottom one, sideways from a bar on the side
-        transform: Translate { x: pw.side ? (1 - pw.et) * (pw.atRight ? 26 : -26) : 0
-                               y: pw.side ? 0 : (1 - pw.et) * (pw.atBottom ? 26 : -26) }
+        anchors.fill: parent
+        t: pw.et
+        openW: 220
+        openH: col.height + 16
+        fromW: 38
+        ax: pw.cx; ay: pw.cy
+        side: pw.side; atRight: pw.atRight; down: !pw.atBottom
+        barSpace: pw.barSpace; sideSpace: pw.sideSpace
+        rad: Look.sq ? 0 : 20
+        bg: pw.bg; line: pw.line
         focus: true
         Keys.onEscapePressed: pw.hide()
         MouseArea { anchors.fill: parent }

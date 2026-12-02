@@ -29,6 +29,7 @@ it also ran the hot corner panel, which was removed in V4.52; the name stays so 
                                V6.60: the card after a recording, its frames, a trimmed copy, a GIF (of a part)
   rice-hotcorner show PATH | folder recordings|screenshots
 """
+import contextlib
 import fcntl
 import glob
 import json
@@ -214,6 +215,20 @@ def alive(pidfile, want=""):
         return 0
 
 
+def awake_pid():
+    # rice-sys "inhibit" exec-replaces itself: the process ends up named systemd-inhibit /
+    # elogind-inhibit, or a plain "sleep infinity" when neither is installed. So it never says
+    # "rice-sys" -- look for the real command, or the button shows off the moment it is switched
+    # on (issue #61).
+    try:
+        pid = int(open(AWAKE_PID).read().strip())
+        os.kill(pid, 0)
+        cmd = open("/proc/%d/cmdline" % pid).read()
+        return pid if any(t in cmd for t in ("inhibit", "sleep")) else 0
+    except Exception:
+        return 0
+
+
 def accent():
     try:
         m = re.search(r"@define-color\s+accent\s+(#[0-9a-fA-F]{6})", open(WAYBAR_COLORS).read())
@@ -300,7 +315,7 @@ def state():
             pass
     out = {
         "schemes": schemes, "scheme": scheme,
-        "awake": bool(alive(AWAKE_PID, "rice-sys")), "recording": bool(rec), "rec_start": rec.get("start", 0),
+        "awake": bool(awake_pid()), "recording": bool(rec), "rec_start": rec.get("start", 0),
         "wifi": wifi_on(), "bluetooth": bt_on(), "dnd": dnd_on(), "gaming": gaming_on(), "mic_muted": mic_muted(),
         "recordings": recordings(), "rec_dir": REC_DIR, "walls": wl[0], "wall": wl[1], "shot_dir": SHOT_DIR, "accent": accent(), "tools": tools,
         "now": time.time(),
@@ -340,8 +355,24 @@ def apply_blur(c=None):
         q([os.path.expanduser("~/.local/bin/rice-wm"), "reload"])
 
 
+@contextlib.contextmanager
+def actions_lock():
+    """V7.01: Keep Awake and the recorder are a check, then a start, then a pid file. Two fast presses both saw
+    "not running" and started two processes; the second pid overwrote the first, so one inhibitor or recorder was
+    never tracked (Keep Awake stayed on after "off"). The lock serialises the whole check-and-start."""
+    os.makedirs(CACHE, exist_ok=True)
+    with open(CACHE + "/actions.lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        yield
+
+
 def toggle_awake():
-    pid = alive(AWAKE_PID, "rice-sys")
+    with actions_lock():
+        toggle_awake_locked()
+
+
+def toggle_awake_locked():
+    pid = awake_pid()
     if pid:
         os.kill(pid, signal.SIGTERM)
         os.remove(AWAKE_PID)
@@ -474,6 +505,11 @@ def rec_info():
 
 
 def record(mode, geo=None):
+    with actions_lock():
+        record_locked(mode, geo)
+
+
+def record_locked(mode, geo=None):
     c = load()
     pid = alive(REC_PID, "recorder")
     if mode == "stop" or pid:
@@ -569,7 +605,8 @@ def record(mode, geo=None):
     if note:
         notify("Screen recording", note, "media-record")
     open(REC_PID, "w").write(str(p.pid))
-    json.dump({"start": time.time(), "file": f}, open(REC_INFO, "w"))
+    json.dump({"start": time.time(), "file": f}, open(REC_INFO + ".tmp", "w"))
+    os.replace(REC_INFO + ".tmp", REC_INFO)
 
 
 SHOOTING = CACHE + "/shooting"     # exists while a screenshot is being taken: the dashboard stays open
@@ -615,7 +652,8 @@ def snip(mode, purpose="shot"):
     name, scale, ox, oy = focused_output()
     if not name:
         return False
-    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    run = os.environ.get("XDG_RUNTIME_DIR") or CACHE
+    os.makedirs(run, exist_ok=True)
     # a new name every time: the shell can cache the picture (it draws it three times) without ever showing an old one
     for old in glob.glob(run + "/rice-snip-*.png"):
         try:

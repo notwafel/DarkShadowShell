@@ -8,11 +8,11 @@ Item {
     property var pal: null
     property real bg: 1
     property bool running: true
-    property date now: new Date()
+    // V7.50: one clock for the desktop (Clock.qml)
+    readonly property date now: Clock.now
     readonly property real u: width / 300
     readonly property color fg: pal ? pal.fg : "#F6F5F4"
     readonly property color fg3: pal ? pal.fg3 : "#8a8a8f"
-    Timer { interval: 60000; running: pg.running; repeat: true; triggeredOnStart: true; onTriggered: pg.now = new Date() }
 
     function parts(n) {
         const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate())

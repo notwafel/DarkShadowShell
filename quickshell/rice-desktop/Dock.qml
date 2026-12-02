@@ -1,4 +1,6 @@
 import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import QtQuick
@@ -18,10 +20,42 @@ Scope {
     property bool hovering: false
     readonly property bool on: dc.enabled === true
     readonly property bool autoHide: dc.hover !== false
-    readonly property bool reveal: on && !Infinite.hideUi && (!autoHide || pinned || hovering || apps.open || edit.open || editing)
+    // V7.21 Settings > Dock > Hide when an app covers it: the dock stays out on the empty desktop and steps away once
+    // a window reaches its edge. V7.26: it no longer needs Infinite Desktop on -- without it a window laid over the
+    // dock's edge (a browser, Steam) simply never made the dock step away.
+    property bool hideOver: dc.hideOver !== false
+    readonly property bool coverable: on && hideOver && Wm.hypr
+    readonly property bool hideable: autoHide || coverable
+    property var winRects: []
+    readonly property bool covered: {
+        if (!coverable || winRects.length === 0) return false
+        const sc = Mon.screen
+        if (!sc) return false
+        const sx = sc.x || 0, sy = sc.y || 0, sw = sc.width, sh = sc.height
+        const th = thick + 14
+        let rx, ry, rw, rh
+        if (edge === "left") { rx = sx; ry = sy; rw = th; rh = sh }
+        else if (edge === "right") { rx = sx + sw - th; ry = sy; rw = th; rh = sh }
+        else { rx = sx; ry = sy + sh - th; rw = sw; rh = th }
+        for (let i = 0; i < winRects.length; i++) {
+            const w = winRects[i]
+            if (w.x < rx + rw && w.x + w.w > rx && w.y < ry + rh && w.y + w.h > ry) return true
+        }
+        return false
+    }
+    readonly property bool reveal: {
+        if (!on || Infinite.hideUi) return false
+        const open = pinned || hovering || apps.open || edit.open || editing
+        // V7.26: pointing at it, its pin or its menus always bring it back, even behind a window (the edge strip sets
+        // hovering); then: a dock that hides on hover hides, and one that stays out only steps away behind a window.
+        // The covering check being true by default used to keep the dock out all the time and the strip never showed
+        if (open) return true
+        if (autoHide) return false
+        return !(coverable && covered)
+    }
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),
     // windows keep away from it, like they do from the bar (an open browser ends above it, not under it)
-    readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)
+    readonly property bool reserve: on && dc.reserve !== false && (!coverable || pinned) && (!autoHide || pinned)
     readonly property string edge: dc.position === "left" || dc.position === "right" ? dc.position : "bottom"
     readonly property bool vert: edge === "left" || edge === "right"
     readonly property real alpha: Look.flat ? 1 : (dc.opacity !== undefined ? Number(dc.opacity) : 0.78)
@@ -51,7 +85,18 @@ Scope {
 
     // 0 = hidden, 1 = shown; the window stays until the slide is over
     property real t: reveal ? 1 : 0
-    Behavior on t { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    // V7.27: Settings > Appearance > Dock > Show and hide speed, the slide both ways. 50 is the old 260 ms, 100 is at
+    // once and 0 twice as slow
+    readonly property real speedK: {
+        const s = dc.speed !== undefined ? Number(dc.speed) : 65
+        return Math.max(0, Math.min(2, 2 - s / 50))
+    }
+    readonly property int slideMs: Math.round(260 * speedK)
+    // V7.27: it goes as soon as the pointer leaves it, as macOS does. The small wait (Settings > Appearance > Dock >
+    // Wait before it hides, 0 = at once) only stops a leave reported for one frame while the pointer moves from the
+    // card to the window and back, which would start the slide and pull the dock back right after
+    readonly property int hideWaitMs: dc.hideWait !== undefined ? Math.max(0, Math.min(1000, Math.round(Number(dc.hideWait)))) : 60
+    Behavior on t { NumberAnimation { duration: dock.slideMs; easing.type: Easing.OutCubic } }
 
     property bool initDone: false
     // Settings > Dock > Pinned at startup: at the start, and at once when you switch it (V4.95; before, it waited for the
@@ -64,7 +109,38 @@ Scope {
     }
     // it only hides when the pointer is really off the dock (a stray "exited" while the dock grows or while an icon
     // is clicked made it hide and come back over and over)
-    Timer { id: hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    Timer { id: hideTimer; interval: dock.hideWaitMs; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    // the windows on this workspace, for "Hide when an app covers it" (Hyprland: hyprctl clients gives their place)
+    Process {
+        id: winP
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector { onStreamFinished: {
+            let l = []
+            try { l = JSON.parse(text) } catch (e) { l = [] }
+            const cur = Wm.focusedId, out = []
+            for (let i = 0; i < l.length; i++) {
+                const c = l[i]
+                if (!c || c.mapped === false || c.hidden === true) continue
+                if (c.workspace && c.workspace.id !== undefined && c.workspace.id !== cur) continue
+                const a = c.at || [0, 0], z = c.size || [0, 0]
+                out.push({ x: a[0], y: a[1], w: z[0], h: z[1] })
+            }
+            dock.winRects = out
+        } }
+    }
+    // V7.27: Hyprland says when a window opens, moves, floats or changes workspace, so the read happens right then
+    // instead of waiting for the poll -- the dock steps away at once, not up to 450 ms later. The poll stays as the net
+    // for an event it missed (a window that was already there when the dock started, a reload). niri gets the poll.
+    Connections {
+        target: Wm.hypr ? Hyprland : null
+        function onRawEvent(event) {
+            if (!dock.coverable || dock.autoHide) return
+            if (event === "mousepos" || event === "movecursor" || event === "activewindow") return
+            winPoke.restart()
+        }
+    }
+    Timer { id: winPoke; interval: 40; onTriggered: if (!winP.running) winP.running = true }
+    Timer { interval: 450; repeat: true; running: dock.coverable && !dock.autoHide; onTriggered: if (!winP.running) winP.running = true }
     // V5.01: the pointer on the dock's own card, its apps and modules included. A module or an icon with its own
     // hover took the hover from dockMouse (it lies under the card): the dock hid under the pointer and came back,
     // over and over, when you went from an empty spot of the dock onto an icon
@@ -128,7 +204,7 @@ Scope {
     // V4.92: the modules (Edit mode > Dock > Modules): "music" is the song that plays, the others are DockMod.qml
     readonly property var mods: Array.isArray(dc.mods) ? dc.mods : ["music"]
     readonly property var otherMods: mods.filter(function(m) { return m !== "music" && m !== "apps" && m !== "pin" && m !== "launcher" })
-    readonly property bool showMedia: mods.indexOf("music") >= 0 && dc.media !== false && player !== null
+    readonly property bool showMedia: mods.indexOf("music") >= 0 && dc.media === true && player !== null
     // V4.94: the whole row in order; "apps" is where your apps are. Before V4.94 the list had only the modules
     // (after the apps), with the pin before and the all-apps button after them
     readonly property var layout: {
@@ -246,7 +322,7 @@ Scope {
     PanelWindow {
         screen: Mon.screen
         id: strip
-        visible: dock.on && dock.autoHide && !dock.reveal && dock.t < 0.05
+        visible: dock.on && dock.hideable && !dock.reveal && dock.t < 0.05
         color: "transparent"
         anchors { bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
         implicitWidth: dock.vert ? 3 : Math.max(200, panel.width)
@@ -265,7 +341,10 @@ Scope {
     PanelWindow {
         screen: Mon.screen
         id: dockWin
-        visible: dock.on && (dock.reveal || dock.t > 0.01)
+        // V7.27: the window stays mapped while the dock is on, so showing it is only the slide -- before, it was
+        // mapped the moment you touched the edge, and the compositor took a moment to put it up, so it felt late.
+        // Hidden, its input region is empty (goneRegion), so clicks and the 3 px edge strip still go through
+        visible: dock.on
         color: "transparent"
         anchors {
             bottom: dock.edge === "bottom" || (dock.vert && dock.style === "full")
@@ -280,12 +359,18 @@ Scope {
         readonly property real grow: dock.mag > 0 ? Math.ceil(2.2 * dock.cell * dock.mag) : 0
         implicitWidth: dock.style === "full" ? (dock.vert ? panel.width + popOut : 0) : (dock.vert ? panel.width + 18 + popOut : panel.width - dock.extraSum + 24 + grow)
         implicitHeight: dock.style === "full" ? (dock.vert ? 0 : panel.height + popOut) : (dock.vert ? panel.height - dock.extraSum + 24 + grow : panel.height + 18 + popOut)
-        // only the dock itself takes clicks then (not the room around it for the growing apps)
-        mask: dock.mag > 0 ? magRegion : null
+        // only the dock itself takes clicks then (not the room around it for the growing apps); out of sight it takes
+        // none at all, so the strip under it and the window behind it get the pointer
+        readonly property bool down: dock.reveal || dock.t > 0.01
+        mask: !down ? goneRegion : (dock.mag > 0 ? magRegion : null)
         Region { id: magRegion; item: panel }
-        exclusionMode: dock.reserve ? ExclusionMode.Normal : ExclusionMode.Ignore
+        Item { id: gone; width: 0; height: 0 }
+        Region { id: goneRegion; item: gone }
+        // it reserves room only while it is out (a hidden dock that keeps the edge to itself would sit over the window
+        // that made it step away)
+        exclusionMode: dock.reserve && down ? ExclusionMode.Normal : ExclusionMode.Ignore
         // the panel's width across and its 10 px from the edge
-        exclusiveZone: dock.reserve ? dock.thick + (dock.style === "full" ? 0 : 10) : 0
+        exclusiveZone: dock.reserve && down ? dock.thick + (dock.style === "full" ? 0 : 10) : 0
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-dock"
         // niri: blur behind the dock while it is out (Hyprland blurs this layer with its own rule)
@@ -305,7 +390,9 @@ Scope {
                 dock.over = q.x >= 0 && q.y >= 0 && q.x <= panel.width && q.y <= panel.height
                 dock.magnifyAt(dock.vert ? m.y : m.x)
             }
-            onExited: { dock.over = dock.overPanelItems; if (dock.autoHide && !edit.open) hideTimer.restart() }
+            // V7.22: the timer also runs when the dock only hides behind an app (hover-to-reveal off): before, hovering
+            // latched true there, so once you had pointed at the dock it never stepped away again
+            onExited: { dock.over = dock.overPanelItems; if (dock.hideable && !edit.open) hideTimer.restart() }
         }
 
         Rectangle {
@@ -317,7 +404,7 @@ Scope {
                     dock.overPanelItems = hovered
                     dock.over = hovered
                     if (hovered) { hideTimer.stop(); if (dock.reveal) dock.hovering = true }
-                    else if (dock.autoHide && !edit.open && !dockMouse.containsMouse) hideTimer.restart()
+                    else if (dock.hideable && !edit.open && !dockMouse.containsMouse) hideTimer.restart()
                 }
                 // the magnifying follows the pointer over the icons and modules too
                 onPointChanged: if (hovered && dock.mag > 0) { const q = panel.mapToItem(dockMouse, point.position.x, point.position.y); dock.magnifyAt(dock.vert ? q.y : q.x) }
@@ -429,7 +516,7 @@ Scope {
                         source: dock.player && dock.player.trackArtUrl ? dock.player.trackArtUrl : ""
                     }
                     Column {
-                        visible: dock.dc.nowText !== false && !dock.vert
+                        visible: dock.dc.nowText === true && !dock.vert
                         width: 130
                         T { width: parent.width; elide: Text.ElideRight; font.pixelSize: 12; font.bold: true; text: dock.player ? (dock.player.trackTitle || "") : "" }
                         T { width: parent.width; elide: Text.ElideRight; font.pixelSize: 10; color: pal.dim; text: dock.player ? (dock.player.trackArtist || "") : "" }

@@ -43,7 +43,10 @@ PanelWindow {
     function settings() { close(); Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" 14"]) }
     function edit(sec) { close(); dock.editDock(sec) }
 
-    NPal { id: pal; theme: "shell"; alpha: 0.96 }
+    NPal { id: pal; theme: "shell"; alpha: 0.72 }
+    // Hyprland: this menu's blur rule (desktop-set writes it; once, if it is missing)
+    Component.onCompleted: if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
+        Quickshell.execDetached(["bash", "-c", "grep -q rice-dock-edit \"$HOME/.config/hypr/rice-dock.lua\" 2>/dev/null || \"$HOME/.local/bin/desktop-set\" dock-blur"])
     readonly property var dc: dock ? dock.dc : ({})
     readonly property bool vert: dock ? dock.vert : false
 

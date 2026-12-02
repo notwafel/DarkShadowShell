@@ -7,9 +7,9 @@ Item {
     property var pal: null
     property real bg: 1
     property bool running: true
-    property var now: new Date()
+    // V7.50: one clock for the desktop (Clock.qml); it shows HH:mm, so a per-second timer was pure waste
+    readonly property date now: Clock.now
     property bool h12: false
-    Timer { interval: 1000; running: dp.running; repeat: true; triggeredOnStart: true; onTriggered: dp.now = new Date() }
     Trigger { path: Quickshell.env("HOME") + "/.config/rice/region.json"; every: 10000; onContent: function(t) { dp.h12 = /"clock": *"12"/.test(t) } }
     function two(n) { return n < 10 ? "0" + n : "" + n }
     readonly property string day: Qt.locale().dayName(now.getDay(), Locale.ShortFormat)

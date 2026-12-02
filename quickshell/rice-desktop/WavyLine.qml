@@ -15,15 +15,15 @@ Item {
     property bool seekable: false
     signal moved(real v)
     implicitHeight: 18
-    property real phase: 0
+    // V7.50: the shared 50 ms tick moves the wave instead of a timer of its own
+    readonly property real phase: (Tick.now % 1600) / 1600 * Math.PI * 2
+    property bool wantAnim: wl.visible && wl.moving && wl.wavy && !Look.lite
+    onWantAnimChanged: Tick.use(wl, wantAnim)
+    Component.onCompleted: Tick.use(wl, wantAnim)
+    Component.onDestruction: Tick.use(wl, false)
     readonly property real shown: drag.pressed ? drag.v : value
     // the wave moves about 30 times a second, not once every frame of the screen (on a 144 or 240 Hz screen that
     // was a picture drawn by the processor up to 240 times a second for every moving wave: V4.84)
-    Timer {
-        interval: 50; repeat: true      // V4.96: 20 a second (a canvas drawn by the processor)
-        running: wl.visible && wl.moving && wl.wavy && !Look.lite
-        onTriggered: wl.phase = (Date.now() % 1600) / 1600 * Math.PI * 2
-    }
     onPhaseChanged: cv.requestPaint()
     onShownChanged: cv.requestPaint()
     onThickChanged: cv.requestPaint()

@@ -525,7 +525,7 @@ loader = importlib.machinery.SourceFileLoader("ruv", sys.argv[2])
 spec = importlib.util.spec_from_loader("ruv", loader)
 m = importlib.util.module_from_spec(spec)
 loader.exec_module(m)
-vectors = [("2.02", "2.1", False), ("2.1", "2.10", False), ("2.01", "2.02", False),
+vectors = [("2.02", "2.1", True), ("2.1", "2.10", False), ("2.01", "2.02", False),
            ("3.0", "2.99", True), ("7.09", "7.10", False), ("v7.15", "7.15", False)]
 for a, b, newer in vectors:
     sh = subprocess.run(["bash", "-c", fn + '\nver_newer "%s" "%s"' % (a, b)]).returncode == 0

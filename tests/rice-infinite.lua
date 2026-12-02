@@ -95,6 +95,24 @@ for i = before + 1, #moves do if moves[i].window == "address:0xd" then d = d + 1
 check(d == 0, "screens = 0: a window on a workspace no screen shows stays")
 table.remove(W, 3)
 
+-- V7.29: a fullscreen window hides its monitor's real workspace (Hyprland reports the fullscreen one), so the other
+-- windows of that screen were dropped and the screen was left out of the canvas. They join it now.
+RiceInfinite.cfg.screens = 0
+M1.active_workspace = { id = 1 }
+M2.active_workspace = { id = 99 }
+local fs = win("0x1f", 11, M2, 0, 0, 1920, 1080)
+fs.fullscreen = 2
+W = { win("0xa", 1, M1, 100, 100), win("0xb", 11, M2, 1970, 100), fs }
+before = #moves
+RiceInfinite.set(true)
+RiceInfinite.pan(100, 0)
+b = 0
+for i = before + 1, #moves do if moves[i].window == "address:0xb" then b = b + 1 end end
+check(b > 0, "a fullscreen window no longer leaves its screen out of the canvas")
+RiceInfinite.set(false)
+M2.active_workspace = nil
+RiceInfinite.set(true)
+
 -- a window that opens on the second screen gets its room there, inside that screen
 cursor = { x = 2000, y = 300 }
 local fresh = win("0xc", 11, M2, 2000, 300, 700, 500)
@@ -102,6 +120,9 @@ fresh.floating = false
 W[#W + 1] = fresh
 RiceInfinite.opened(fresh)
 check(fresh.at.x >= 1920 and fresh.at.x + fresh.size.x <= 3840, "the new window stays on its own screen")
+-- V7.29: it opens in the middle of its screen, not beside the last window with the canvas gliding there
+check(math.abs((fresh.at.x - 1920 + fresh.size.x / 2) - 960) < 2 and math.abs((fresh.at.y + fresh.size.y / 2) - 540) < 2,
+    "the new window opens in the middle of its own screen")
 
 -- off: every screen is put back and tiled again
 RiceInfinite.set(false)
@@ -183,8 +204,8 @@ if POLL then
     check(timer.ms == 4, "while the keys are held the pointer is followed every 4 ms")
     move(540)
     check(math.abs(RiceInfinite.ox - ox - 40) < 0.001, "the pointer moves the canvas with it")
-    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == false,
-        "the window move animation is off while the canvas is dragged")
+    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true
+        and anims[#anims].speed == 1, "the window move animation is short but on while the canvas is dragged")
     local live = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/rice-infinite.live")
     local t = live and live:read("a") or ""
     if live then live:close() end
@@ -218,8 +239,8 @@ if POLL then
 
     -- letting go writes the place down and tells the shell
     let_go()
-    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true,
-        "the window move animation is back after the drag")
+    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true
+        and anims[#anims].speed == 3, "the window move animation is back after the drag")
     local st = io.open(os.getenv("HOME") .. "/.config/rice/infinite.state")
     local stt = st and st:read("a") or ""
     if st then st:close() end
@@ -353,3 +374,106 @@ for _, w in ipairs(W) do
         "on again puts " .. w.address .. " back on the canvas where it was")
 end
 RiceInfinite.set(false)
+
+-- ALT + TAB to a window the canvas left far off screen glides the canvas so it sits in the middle of its screen.
+-- Only the axis out of sight moves: a window off to the left at the same height comes in sideways and the canvas
+-- does not drift up or down (a floating app on the left, such as Mullvad, keeps its height).
+D1.active_workspace = { id = 1 }
+active_ws = 1
+local far = win("0x71", 1, U1, 2600, 200, 400, 300)
+W = { far }
+RiceInfinite.cfg.screens = 0
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+RiceInfinite.reveal("0x71")
+check(math.abs(far.at.x + far.size.x - 1920) <= 2, "Alt + Tab from the right puts its right edge on the monitor's right edge")
+check(far.at.y == 200, "Alt + Tab sideways leaves the height of everything alone")
+local before = #moves
+RiceInfinite.reveal("0x71")
+check(#moves == before, "Alt + Tab to a window already in sight leaves the canvas still")
+RiceInfinite.set(false)
+
+-- a window out of sight on both axes moves diagonally, each axis to its own middle
+local corner = win("0x72", 1, U1, 2600, -500, 400, 300)
+W = { corner }
+RiceInfinite.set(false)
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+RiceInfinite.reveal("0x72")
+check(math.abs(corner.at.x + corner.size.x - 1920) <= 2 and math.abs(corner.at.y + corner.size.y / 2 - 540) <= 2,
+    "Alt + Tab to a window out of sight both ways glides diagonally to the edge")
+RiceInfinite.set(false)
+
+-- a window only a little above the screen (or taller than it) still comes in sideways: the canvas is a row, so a
+-- small vertical stick-out must not drag the whole view (and a floating app on the left) up or down
+D1.active_workspace = { id = 1 }
+active_ws = 1
+local edge = win("0x73", 1, U1, 2600, -100, 400, 300)
+W = { edge }
+RiceInfinite.cfg.screens = 0
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+RiceInfinite.reveal("0x73")
+check(edge.at.y == -100, "Alt + Tab keeps the height when the window only sticks out a little above")
+check(math.abs(edge.at.x + edge.size.x - 1920) <= 2, "Alt + Tab still brings that window in sideways, up to the edge")
+RiceInfinite.set(false)
+
+-- a window off the left of the monitor comes in with its left edge on the monitor's left edge (and the same on the
+-- right, above): the glide reaches the edge instead of leaving the window short of it
+D1.active_workspace = { id = 1 }
+active_ws = 1
+local left = win("0x74", 1, U1, -600, 150, 400, 300)
+W = { left }
+RiceInfinite.cfg.screens = 0
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+RiceInfinite.reveal("0x74")
+check(math.abs(left.at.x) <= 2 and left.at.y == 150, "Alt + Tab from the left keeps its left edge on the monitor's left edge")
+RiceInfinite.set(false)
+
+-- two screens: the whole row is the view. A window on the main (right) screen whose left edge is past that screen's
+-- left edge but still on the screen to its left is visible and must not move (before, its own screen alone was the
+-- test and it jumped to the far edge). A window really off the left comes in to the leftmost screen's left edge.
+hl.get_monitors = function() return { U1, U2 } end
+D1.active_workspace = { id = 1 }
+D2.active_workspace = { id = 11 }
+active_ws = 1
+RiceInfinite.cfg.screens = 0
+
+local straddle = win("0x81", 11, U2, 1700, 200, 400, 300)   -- 1700..2100: past U2's left edge (1920), on U1
+W = { straddle }
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+local before2 = #moves
+RiceInfinite.reveal("0x81")
+check(#moves == before2, "Alt + Tab leaves a window alone when it is still on the screen beside its own")
+RiceInfinite.set(false)
+
+local hidden = win("0x82", 11, U2, -600, 200, 400, 300)
+W = { hidden }
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+RiceInfinite.reveal("0x82")
+check(math.abs(hidden.at.x) <= 2, "Alt + Tab from off the far left reaches the leftmost screen's left edge")
+RiceInfinite.set(false)
+hl.get_monitors = nil
+
+-- turning it on / off says so as a short line the island in the bar shows (DynIsland.qml watches island-msg), not a
+-- long system notification
+local H = os.getenv("HOME") or ""
+os.execute("mkdir -p '" .. H .. "/.cache/rice'")
+D1.active_workspace = { id = 1 }
+active_ws = 1
+W = {}
+RiceInfinite.cfg.screens = 0
+RiceInfinite.layouts = {}
+RiceInfinite.set(true)
+local function msgfile()
+    local f = io.open(H .. "/.cache/rice/island-msg", "r")
+    local t = f and f:read("*a") or ""
+    if f then f:close() end
+    return t
+end
+check(msgfile():find("Infinite Desktop on", 1, true) ~= nil, "turning it on writes a short island message")
+RiceInfinite.set(false)
+check(msgfile():find("Infinite Desktop off", 1, true) ~= nil, "turning it off writes a short island message")

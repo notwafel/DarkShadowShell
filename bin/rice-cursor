@@ -66,7 +66,9 @@ def load():
 
 def save(c):
     os.makedirs(os.path.dirname(CFG), exist_ok=True)
-    json.dump(c, open(CFG, "w"))
+    tmp = CFG + ".tmp"
+    json.dump(c, open(tmp, "w"))
+    os.replace(tmp, CFG)
 
 
 def manifest(d):
@@ -452,9 +454,14 @@ def theme_roots(top):
 def safe_extract(arch, kind, dst):
     if kind == "zip":
         with zipfile.ZipFile(arch) as z:
-            for n in z.namelist():
+            for zi in z.infolist():
+                n = zi.filename
                 if n.startswith("/") or ".." in n.split("/"):
                     raise ValueError("bad path in archive")
+                if ((zi.external_attr >> 16) & 0o170000) == 0o120000:   # a symlink: check where it points
+                    tgt = z.read(zi).decode("utf-8", "replace").replace("\\", "/")
+                    if tgt.startswith("/") or ".." in tgt.split("/"):
+                        raise ValueError("bad link in archive")
             z.extractall(dst)
     else:
         with tarfile.open(arch) as t:
@@ -506,7 +513,8 @@ def get_pack(pid):
             names.append(name)
         db = packs_db()
         db[pid] = names
-        json.dump(db, open(PACKS_DB, "w"))
+        json.dump(db, open(PACKS_DB + ".tmp", "w"))
+        os.replace(PACKS_DB + ".tmp", PACKS_DB)
         return names
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

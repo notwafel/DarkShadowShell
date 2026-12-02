@@ -99,7 +99,7 @@ def border_color():
     try:
         s = json.load(open(DIR + "/hypr.json"))
         b = s.get("borders", {})
-        if os.path.exists(DIR + "/border-custom") and b.get("active"):
+        if b.get("mode") == "custom" and b.get("active"):
             return b["active"].lstrip("#")[:6]
     except Exception:
         pass

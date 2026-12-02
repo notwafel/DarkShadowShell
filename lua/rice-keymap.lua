@@ -30,7 +30,8 @@ RK.actions = {
     -- mode 1 meant maximize (the window only filled its tile), not fullscreen
     -- V7.17: a game that runs its own fullscreen (CS2) is asked to leave it through fullscreen_state instead of
     -- having the compositor resize the surface under its running swapchain, which killed the game to a black screen.
-    -- The check has to run on every press, so this action gives a callback rather than one dispatcher bound once.
+    -- The check has to run on every press: the bound dispatcher does the check itself, and only what it returns
+    -- (fullscreen_state or fullscreen) is dispatched.
     fullscreen= { "SUPER + SHIFT + F", function()
         return function()
             local w = hl.get_active_window()
@@ -58,7 +59,6 @@ RK.actions = {
     stack_prev= { "SUPER + CTRL + left", exec(BIN .. "rice-win stack-prev"), true },
     join_left = { "SUPER + CTRL + SHIFT + left", exec(BIN .. "rice-win join left"), true },
     join_right= { "SUPER + CTRL + SHIFT + right", exec(BIN .. "rice-win join right"), true },
-    fullscreen= { "SUPER + SHIFT + F", function() return hl.dsp.window.fullscreen({ mode = "fullscreen" }) end, true },
     maximize  = { "SUPER + CTRL + F",  function() return hl.dsp.window.fullscreen({ mode = "maximized" }) end, true },
     browser   = { "SUPER + B",         exec(BIN .. "rice-browser open"), true },
     infinite  = { "SUPER + F",         function() return function() if RiceInfinite then RiceInfinite.toggle() end end end },

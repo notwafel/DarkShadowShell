@@ -28,9 +28,12 @@ hl = {
 assert(loadfile(path))()
 check(type(fullscreen_key) == "function", "SUPER + SHIFT + F is bound and checked on every press")
 
-fullscreen_key()
+-- Hyprland calls the function given to hl.bind once per press, so a "press" is calling it.
+local function press() if type(fullscreen_key) == "function" then fullscreen_key() end end
+
+press()
 check(calls[#calls] == "state 0/0", "a game that runs its own fullscreen is asked to leave it, not resized by the compositor")
 
 win.fullscreen_client = 0
-fullscreen_key()
+press()
 check(calls[#calls] == "fullscreen", "an ordinary window still gets the normal fullscreen toggle")

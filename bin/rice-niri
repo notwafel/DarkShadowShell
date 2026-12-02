@@ -343,7 +343,7 @@ def default_binds(f, term, files):
 ACTION_KEYS = {
     "terminal": "Mod+Return", "launcher": "Mod+D", "launcher2": "Alt+Space", "settings": "Mod+U", "wallpaper": "Mod+W",
     "quick": "Mod+A", "cc": "Mod+N", "gamebar": "Mod+G", "dashboard": "Mod+Alt+D", "lock": "Mod+L", "close": "Mod+Q",
-    "float": "Mod+Shift+V", "clipboard": "Mod+V", "shot": "Print", "shotfull": "Shift+Print", "record": "Mod+Shift+R", "widgets": "Mod+Alt+W",
+    "float": "Mod+Shift+V", "fullscreen": "Mod+Shift+F", "clipboard": "Mod+V", "shot": "Print", "shotfull": "Shift+Print", "record": "Mod+Shift+R", "widgets": "Mod+Alt+W",
     "taskview": "Mod+Tab", "switcher": "Alt+Tab", "keys": "Mod+Slash",
 }
 
@@ -363,39 +363,6 @@ def action_keys():
                     out[norm_key(ACTION_KEYS[m.group(1)])] = k
     except OSError:
         pass
-    return out
-
-
-def infinite_binds():
-    """Infinite Desktop on niri (rice-canvasd moves the floating windows): on / off, your keys + arrows move the
-    canvas, your other keys + arrows go to the next window. Your keys come from ~/.config/rice/infinite.conf"""
-    k = {"key_toggle": "SUPER + ALT + F", "mod_hold": "SUPER + ALT", "mod_go": "SUPER + ALT + SHIFT"}
-    pan = 180
-    try:
-        for line in open(RICE + "/infinite.conf"):
-            m = re.match(r"^\s*(\w+)\s*=\s*(.*?)\s*$", line)
-            if m and m.group(1) in k and m.group(2):
-                k[m.group(1)] = m.group(2)
-            elif m and m.group(1) == "pan":
-                try:
-                    pan = int(float(m.group(2)))
-                except ValueError:
-                    pass
-    except OSError:
-        pass
-    b = BIN + "/rice-infinite"
-    out = []
-    t = hypr_keys(k["key_toggle"])
-    if t:
-        out.append((t, 'hotkey-overlay-title="Infinite Desktop on / off"', "spawn %s %s;" % (q(b), q("toggle"))))
-    for key, dx, dy in (("Left", pan, 0), ("Right", -pan, 0), ("Up", 0, pan), ("Down", 0, -pan)):
-        h = hypr_keys(k["mod_hold"] + " + " + key)
-        if h:
-            out.append((h, "hotkey-overlay-title=null", "spawn %s %s %s %s;" % (q(b), q("pan"), q(str(dx)), q(str(dy)))))
-    for key in ("Left", "Right", "Up", "Down"):
-        g = hypr_keys(k["mod_go"] + " + " + key)
-        if g:
-            out.append((g, "hotkey-overlay-title=null", "spawn %s %s %s;" % (q(b), q("go"), q(key.lower()))))
     return out
 
 
@@ -584,8 +551,9 @@ def known_outputs():
             new = sorted(set(seen) | set(names))
             if new != sorted(seen):
                 os.makedirs(RICE, exist_ok=True)
-                with open(p, "w") as fh:
+                with open(p + ".tmp", "w") as fh:
                     json.dump(new, fh)
+                os.replace(p + ".tmp", p)
             seen = new
         except Exception:
             pass
@@ -809,12 +777,12 @@ def startup(f, s):
         # the wallpaper (not when Settings > Wallpaper says the shell sets none)
         b + "rice-walls awww",
         b + "rice-notifyd",
+        # apps that put themselves in autostart (Mullvad VPN and the like): ~/.config/autostart, as XDG says
+        b + "rice-autostart",
         "hypridle",
         b + "rice-bar start",
         b + "rice-desktop start",
         b + "rice-cursor restore",
-        # Infinite Desktop: hold your keys (SUPER + ALT) and move the mouse; new windows float while it is on
-        b + "rice-infinite daemon",
         # a password prompt for apps that need admin rights
         "systemctl --user start hyprpolkitagent.service 2>/dev/null || "
         "{ for a in /usr/lib/hyprpolkitagent/hyprpolkitagent /usr/libexec/hyprpolkitagent /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 "

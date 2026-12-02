@@ -1,4 +1,7 @@
 import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Hyprland
 
 // Everything that floats over an app: the menus, the dialogs, the snackbar and the tooltips. One per window; it puts
 // itself into Ui.host, so any part reaches it with Ui.menu(...), Ui.ask(...), Ui.snack(...), Ui.tip(...).
@@ -9,6 +12,47 @@ Item {
     z: 1000
     readonly property bool modal: menu.open || dlg.open
     property var back: null           // what had the keyboard before a menu or a dialog took it
+    // V7.31: Files is see-through; its menus were still solid. The window hands its own alpha here, so a menu is
+    // the same glass as the app and the compositor's blur shows behind both
+    property real glass: 1
+    // V7.36: the compositor blurs what is behind the whole window, never inside it, so a menu drawn over the file
+    // tiles had nothing blurred under it (the tiles themselves). `shot` is the app's own scene: a menu or a dialog
+    // takes one still of it and blurs that, so it reads frosted like the bar's cards do
+    property bool blurMenu: false
+    property real blurAmount: 0.85      // 0..1: how hard the still behind a menu is blurred
+    property Item shot: null
+    // V7.42: a window can never blur what is behind an element inside it. On Hyprland the window's place on its
+    // monitor is known, so the menu frosts the composited screen around it instead: the app or the desktop behind
+    // the Files window included, and Menu blur strength is a real blur here. Elsewhere the in-app still is used
+    property string winTitle: ""
+    property var scrGeo: null
+    // V7.48: over Hyprland the menu is a real popup window of the app (an xdg_popup), because that is what
+    // decoration:blur:popups blurs - the same setting that makes the dock's menus frosted. Null elsewhere, and then
+    // the in-window frost below is used
+    property var layerMenu: null
+    readonly property bool popupMenu: ov.layerMenu !== null && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== ""
+    function screenNamed(name) {
+        const l = Quickshell.screens
+        for (let i = 0; i < l.length; i++) if (l[i].name === name) return l[i]
+        return null
+    }
+    function geometryForMenu() {
+        try {
+            const want = ov.winTitle
+            let t = Hyprland.activeToplevel
+            const ok = function(x) { return x && x.lastIpcObject && x.lastIpcObject.at && x.lastIpcObject.title === want }
+            if (!ok(t)) {
+                const l = Hyprland.toplevels.values || []
+                t = null
+                for (let i = 0; i < l.length; i++) if (ok(l[i])) { t = l[i]; break }
+            }
+            if (!ok(t)) return null
+            const m = t.monitor, s = m ? screenNamed(m.name) : null
+            if (!m || !s) return null
+            // the still is drawn in the screen's own (logical) pixels, which is what the window is measured in too
+            return { x: t.lastIpcObject.at[0] - m.x, y: t.lastIpcObject.at[1] - m.y, w: s.width, h: s.height, screen: s }
+        } catch (e) { return null }
+    }
     Component.onCompleted: Ui.host = ov
     function keep() { back = Window.activeFocusItem }
     function giveBack() { if (back) { try { back.forceActiveFocus() } catch (e) { } } back = null }
@@ -30,15 +74,39 @@ Item {
         menuW = Math.ceil(w) + 12 + 12 + 22 + 12 + 24
         let p = src ? src.mapToItem(ov, mx || 0, my !== undefined ? my : src.height) : Qt.point(mx, my)
         menu.ox = p.x; menu.oy = p.y
+        scrGeo = blurMenu ? geometryForMenu() : null
+        // the real backdrop: a popup of our own, so Hyprland blurs what is under the card (another app included)
+        if (popupMenu && blurMenu) {
+            layerMenu.host = ov
+            layerMenu.open(items, p.x, p.y, menuW)
+            keep()
+            return
+        }
+        if (scrGeo) Qt.callLater(frScr.refresh)
         keep()
         menu.cur = -1
         menu.open = true
         menu.forceActiveFocus()
+        Qt.callLater(frMenu.refresh)
     }
-    function closeMenu() { if (menu.open) { menu.open = false; giveBack() } }
+    function closeMenu() {
+        if (layerMenu && layerMenu.opened) { layerMenu.close(); return }
+        if (menu.open) { menu.open = false; giveBack() }
+    }
+    // the popup menu put itself away (a click outside, Escape, the compositor): let go of the keys too
+    function menuClosed() { giveBack() }
+    // a click on another app or the desktop takes the focus away, and the menu has to go with it (a window cannot
+    // hear clicks outside itself)
+    Connections {
+        target: Window.window
+        function onActiveChanged() { if (!Window.window.active && !(ov.layerMenu && ov.layerMenu.opened)) ov.closeMenu() }
+    }
+    // V7.54: with the menu as a popup window (Hyprland), a click inside the app but outside the popup dismisses it
+    // here. The popup itself is a separate surface, so this only catches clicks on the app; the compositor handles
+    // clicks on other apps and the desktop. No focus grab is used: one that could not keep the popup left it stuck.
     MouseArea {
         anchors.fill: parent
-        visible: menu.open
+        visible: menu.open || (ov.layerMenu !== null && ov.layerMenu.opened)
         acceptedButtons: Qt.AllButtons
         onPressed: ov.closeMenu()
         onWheel: ov.closeMenu()
@@ -56,16 +124,44 @@ Item {
         x: Math.max(8, Math.min(ov.width - width - 8, left ? ox - width : ox))
         y: Math.max(8, Math.min(ov.height - height - 8, up ? oy - height : oy + 4))
         radius: Theme.sq ? 0 : (Theme.rL)
-        color: Theme.surfaceC
+        // V7.33: a lighter surface so the menu does not read as a black slab over the glass.
+        // V7.36: with the frosted still behind it, the tint can be much lighter: the blur does the work
+        color: ov.blurMenu && ov.shot ? "transparent" : (ov.glass < 1 ? Theme.alpha(Theme.surfaceHigh, ov.glass) : Theme.surfaceHigh)
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         visible: opacity > 0.01
         opacity: open ? 1 : 0
-        scale: open ? 1 : 0.9
-        transformOrigin: up ? (toLeft ? Item.BottomRight : Item.BottomLeft) : (toLeft ? Item.TopRight : Item.TopLeft)
+        // V7.44: the frost is a crop of the screen in window coordinates, so it cannot follow a growing card: the
+        // menu fades instead of scaling, or its backdrop lagged behind its corners for the whole animation
         Behavior on opacity { NumberAnimation { duration: Theme.d(menu.open ? 180 : 120) } }
-        Behavior on scale { NumberAnimation { duration: Theme.d(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
-        Rectangle { anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 4; anchors.bottomMargin: -6; radius: Theme.sq ? 0 : (parent.radius + 2); color: Qt.rgba(0, 0, 0, 0.28); z: -1 }
+        // V7.42: the real screen under the menu when Hyprland knows where the window is (another app and the desktop
+        // behind it are blurred for real), otherwise the app's own still
+        ScreenFrost {
+            id: frScr
+            anchors.fill: parent
+            screen: ov.scrGeo ? ov.scrGeo.screen : null
+            winX: ov.scrGeo ? ov.scrGeo.x : 0
+            winY: ov.scrGeo ? ov.scrGeo.y : 0
+            monW: ov.scrGeo ? ov.scrGeo.w : 1
+            monH: ov.scrGeo ? ov.scrGeo.h : 1
+            area: Qt.rect(menu.x, menu.y, menu.width, menu.height)
+            amount: ov.blurAmount
+            tint: 0.6 - 0.2 * ov.blurAmount
+            rad: Theme.sq ? 0 : (Theme.rL)
+            z: -1
+            visible: ov.blurMenu && ov.scrGeo !== null && frScr.ready && menu.visible
+        }
+        Frosted {
+            id: frMenu
+            anchors.fill: parent
+            from: ov.shot
+            area: Qt.rect(menu.x, menu.y, menu.width, menu.height)
+            amount: ov.blurAmount
+            tint: 0.6 - 0.2 * ov.blurAmount
+            rad: Theme.sq ? 0 : (Theme.rL)
+            z: -1
+            visible: ov.blurMenu && (ov.scrGeo === null || !frScr.ready) && ov.shot !== null && menu.visible
+        }
         Keys.onEscapePressed: ov.closeMenu()
         Keys.onDownPressed: step(1)
         Keys.onUpPressed: step(-1)
@@ -132,6 +228,7 @@ Item {
         field.text = o.field !== undefined ? String(o.field) : ""
         keep()
         dlg.open = true
+        Qt.callLater(frDlg.refresh)
         if (o.field !== undefined) {
             field.forceActiveFocus()
             const s = o.select || [0, field.text.length]
@@ -147,9 +244,11 @@ Item {
         if (ok && typeof o.onOk === "function") o.onOk(v)
         if (!ok && typeof o.onCancel === "function") o.onCancel()
     }
+    // V7.36: a grey slab over a blurred window read as flat grey. With the frosted still behind it the scrim can be
+    // light, and it is the same glass as the menus rather than a solid colour
     Rectangle {
         anchors.fill: parent
-        color: Theme.scrim
+        color: ov.blurMenu && ov.shot ? Theme.alpha("#000000", 0.28) : Theme.scrim
         opacity: dlg.open ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: Theme.d(200) } }
@@ -162,12 +261,23 @@ Item {
         height: dc.implicitHeight + 48
         anchors.centerIn: parent
         radius: Theme.sq ? 0 : (Theme.rXL)
-        color: Theme.surfaceHigh
+        color: ov.blurMenu && ov.shot ? "transparent" : Theme.surfaceHigh
         visible: opacity > 0.01
         opacity: open ? 1 : 0
         scale: open ? 1 : 0.92
         Behavior on opacity { NumberAnimation { duration: Theme.d(180) } }
         Behavior on scale { NumberAnimation { duration: Theme.d(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
+        Frosted {
+            id: frDlg
+            anchors.fill: parent
+            from: ov.shot
+            area: Qt.rect(dlg.x, dlg.y, dlg.width, dlg.height)
+            amount: ov.blurAmount
+            tint: 0.68 - 0.18 * ov.blurAmount
+            rad: Theme.sq ? 0 : (Theme.rXL)
+            z: -1
+            visible: ov.blurMenu && ov.shot !== null && dlg.visible
+        }
         Keys.onEscapePressed: ov.answer(false)
         Keys.onReturnPressed: ov.answer(true)
         MouseArea { anchors.fill: parent }
@@ -294,5 +404,44 @@ Item {
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 140 } }
         T { id: tt; anchors.centerIn: parent; text: ov.tipText; role: "small"; color: Theme.dark ? "#303034" : "#e3e2e6" }
+    }
+
+    // a frosted pane: one still of the app behind, blurred, cut to the pane's corners, then tinted like the glass.
+    // The still is taken when the pane opens (live: false), so nothing renders it again while it is up
+    // shortcut: the backdrop is a still, so content that moves under an open menu is not re-blurred until it reopens
+    component Frosted: Item {
+        id: fr
+        property Item from: null
+        property rect area: Qt.rect(0, 0, 1, 1)
+        property real amount: 0.85
+        property real tint: 0.5
+        property real rad: 0
+        function refresh() { ss.scheduleUpdate() }
+        ShaderEffectSource {
+            id: ss
+            sourceItem: fr.from
+            sourceRect: fr.area
+            live: true
+            visible: false
+        }
+        Item {
+            id: msk
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle { anchors.fill: parent; radius: fr.rad; color: "white" }
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: ss
+            blurEnabled: true
+            blur: fr.amount
+            blurMax: 64
+            maskEnabled: true
+            maskSource: msk
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
+        Rectangle { anchors.fill: parent; radius: fr.rad; color: Theme.alpha(Theme.surfaceHigh, fr.tint) }
     }
 }

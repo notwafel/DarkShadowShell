@@ -47,7 +47,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         height: 48
         radius: Theme.sq ? 0 : (24)
-        color: bar.editing ? Theme.surfaceHighest : Theme.surfaceC
+        color: bar.fa.pc(bar.editing ? Theme.surfaceHighest : Theme.surfaceC)
         visible: !bar.searching
         Behavior on color { ColorAnimation { duration: 160 } }
         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: bar.editPath() }

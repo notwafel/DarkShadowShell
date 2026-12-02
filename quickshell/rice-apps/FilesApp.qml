@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import Qt.labs.folderlistmodel
 
@@ -37,10 +38,45 @@ Item {
     property real mx: 0
     property real my: 0
     property bool prefsLoaded: false
+    // V7.28 Settings > Applications > Files: its own glass and the darker blocks (the top bar's field, the list
+    // header, the details preview), apart from the island's. V7.29: a little see-through by default, like the apps
+    // around it, so Hyprland's blur shows behind it
+    property real alpha: 0.72
+    property real panel: 1
+    // V7.43: how light the window's own glass and the darker blocks in it are (Settings > Applications > Files):
+    // 1 keeps the theme's color, above it turns toward white, below it toward black
+    property real bright: 1
+    property real panelBright: 1
+    // V7.36: frost what is behind the right-click menu and the dialogs (the app's own scene, blurred); off leaves
+    // them as flat tinted glass. Settings > Applications > Files
+    property bool menuBlur: true
+    property real menuBlurAmount: 0.85
+    function shade(c, k) { return k === 1 ? c : (k > 1 ? Theme.mix(c, "#ffffff", Math.min(1, k - 1)) : Theme.mix(c, "#000000", Math.min(1, 1 - k))) }
+    function glass(c) { const s = shade(c, bright); return alpha < 1 ? Theme.alpha(s, alpha) : s }
+    function pc(c) { const s = shade(c, panelBright); return panel < 1 ? Theme.alpha(s, panel) : s }
     readonly property bool rail: width < 880
     readonly property var model: mode === "folder" && query === "" ? fm : lm
     readonly property int count: model === fm ? fm.count : lm.count
 
+    // V7.44: Settings writes the prefs file, and a right-click menu has to take the new glass at once instead of
+    // only when Files is opened again (the menu blur strength read as a slider that did nothing)
+    function applyLook(j) {
+        // V7.28: hidden files are on by default now; an older prefs file that says nothing gets them on
+        hidden = j.hidden !== false
+        alpha = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.72
+        panel = j.panel !== undefined ? Math.max(0, Math.min(1, Number(j.panel))) : 1
+        bright = j.bright !== undefined ? Math.max(0, Math.min(2, Number(j.bright))) : 1
+        panelBright = j.panelBright !== undefined ? Math.max(0, Math.min(2, Number(j.panelBright))) : 1
+        menuBlur = j.menuBlur !== false
+        menuBlurAmount = j.menuBlurAmount !== undefined ? Math.max(0, Math.min(1, Number(j.menuBlurAmount))) : 0.85
+    }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/apps/files.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { if (!files.prefsLoaded) return; try { files.applyLook(JSON.parse(text())) } catch (e) { } }
+    }
     function start(args) {
         const a = args && args.length > 0 ? args[0] : ""
         Sys.run(["prefs", "files", "get"], function(j) {
@@ -48,7 +84,7 @@ Item {
             if (j.view) view = j.view
             if (j.sort) sortBy = j.sort
             rev = j.rev === true
-            hidden = j.hidden === true
+            applyLook(j)
             if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
             details = j.details === true
             starred = j.starred || []
@@ -65,7 +101,7 @@ Item {
         view_.forceActiveFocus()
     }
     function savePrefs() { if (prefsLoaded) saveT.restart() }
-    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred }) }
+    Timer { id: saveT; interval: 700; onTriggered: Sys.savePrefs("files", { view: files.view, sort: files.sortBy, rev: files.rev, hidden: files.hidden, zoom: files.zoom, details: files.details, starred: files.starred, alpha: files.alpha, panel: files.panel, bright: files.bright, panelBright: files.panelBright, menuBlur: files.menuBlur, menuBlurAmount: files.menuBlurAmount }) }
     onViewChanged: savePrefs()
     onSortByChanged: { savePrefs(); if (model === lm) fill(listNow()) }
     onRevChanged: { savePrefs(); if (model === lm) fill(listNow()) }
@@ -532,14 +568,18 @@ Item {
     }
     FilesSide { id: side; fa: files; rail: files.rail; anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom }
 
+    // V7.54: the app fills its window now. The pane sat 8px inside the frame and the drawer card 8px inside its own
+    // strip, so a bare ring of wallpaper showed round the app and the content never touched the border. Both cards
+    // reach the edge and share one glass colour, so the whole window reads as a single frosted panel (the compositor
+    // rounds the window itself).
     Rectangle {
         id: pane
         anchors.left: side.right
-        anchors.right: parent.right; anchors.rightMargin: 8
-        anchors.top: parent.top; anchors.topMargin: 8
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-        radius: Theme.sq ? 0 : (Theme.rXL)
-        color: Theme.surfaceLow
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        radius: 0
+        color: files.glass(Theme.surfaceLow)
         clip: true
 
         FilesBar { id: bar; fa: files; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top }
@@ -561,7 +601,7 @@ Item {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 112; height: 112; radius: Theme.sq ? 0 : (40)
-                    color: Theme.surfaceC
+                    color: files.pc(Theme.surfaceC)
                     rotation: 8
                     Ic { anchors.centerIn: parent; rotation: -8; size: 52; color: Theme.primary
                          name: files.mode === "trash" ? "delete" : (files.mode === "search" || files.query !== "" ? "search_off" : (files.mode === "recent" ? "schedule" : (files.mode === "starred" ? "star" : "folder_open"))) }
@@ -577,7 +617,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 24
                 width: 44; height: 44; radius: Theme.sq ? 0 : (22)
-                color: Theme.surfaceHigh
+                color: files.pc(Theme.surfaceHigh)
                 visible: files.loading
                 Ic { anchors.centerIn: parent; name: "progress_activity"; color: Theme.primary
                      RotationAnimation on rotation { running: files.loading; from: 0; to: 360; duration: 900; loops: Animation.Infinite } }

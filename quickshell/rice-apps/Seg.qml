@@ -24,10 +24,18 @@ Rectangle {
                 readonly property bool on: modelData.key === s.value
                 width: inner.implicitWidth + 28
                 height: s.height
-                color: on ? Theme.secondaryContainer : "transparent"
-                Behavior on color { ColorAnimation { duration: 160 } }
-                Rectangle { visible: index > 0; width: 1; height: parent.height; color: Theme.outlineVariant }
-                Layer { area: sm; ink: Theme.inkSecondaryC; radius: Theme.sq ? 0 : (0) }
+                color: "transparent"
+                // V7.31: the selected part is an inset pill (all its corners round). It used to fill the cell to the
+                // edges, and `clip` does not follow a rounded rectangle: the outer corners turned square
+                Rectangle {
+                    visible: on
+                    anchors.fill: parent; anchors.margins: 3
+                    radius: Theme.sq ? 0 : (height / 2)
+                    color: Theme.secondaryContainer
+                    Behavior on color { ColorAnimation { duration: 160 } }
+                }
+                Rectangle { visible: index > 0 && !on; width: 1; height: parent.height; color: Theme.outlineVariant }
+                Layer { area: sm; ink: Theme.inkSecondaryC; radius: Theme.sq ? 0 : (height / 2) }
                 Row {
                     id: inner
                     anchors.centerIn: parent

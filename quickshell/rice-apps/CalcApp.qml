@@ -272,7 +272,7 @@ Item {
                         color: modelData === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(modelData) >= 0 ? Theme.secondaryContainer
                                  : (["+", "-", "*", "/", "%", "^"].indexOf(modelData) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
                         Behavior on radius { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        T { anchors.centerIn: parent; role: "label"; text: calc.labels[modelData] || modelData
+                        T { anchors.centerIn: parent; role: "headline"; text: calc.labels[modelData] || modelData
                             color: modelData === "=" ? Theme.inkPrimary : Theme.ink }
                         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: calc.press(modelData) }

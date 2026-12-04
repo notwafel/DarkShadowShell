@@ -35,9 +35,9 @@ Usage: ./install.sh [options]
       --doctor       check cursor theme, AUR helper and session, print a report to paste and repair the cursor
       --aur          Arch: get yay and every AUR package (without it: only when the shell needs one)
       --no-aur       Arch: never build yay; AUR packages are skipped (the cursor and fonts come from GitHub)
-      --input-group  join the input group (Infinite Desktop: the push at the edge, and before Hyprland 0.56 its
-                     whole mouse). This is the default since V7.23
-      --no-input-group  do not join it (remembered: updates leave it alone too)
+      --input-group / --no-input-group
+                     no longer used: the installer never joins the input group (it reads every key, a keylogger).
+                     Infinite Desktop's push at the edge runs inside Hyprland now. To leave it:  sudo gpasswd -d "$USER" input
       --restore      put back the files from the newest backup
       --reinstall    install everything again, over your own edits too (they are backed up first)
       --uninstall    take DarkShadow's Shell off this computer (same as: rice-uninstall; --help shows its options)
@@ -70,8 +70,7 @@ for a in "$@"; do
     --no-aur) AUR_ARG=no ;;
     --helper=yay|--helper=paru) HELPER_ARG="${a#--helper=}" ;;
     --doctor) DOCTOR=1 ;;
-    --no-input-group) NO_INPUT=1; mkdir -p "$HOME/.config/rice" 2>/dev/null && : >"$HOME/.config/rice/no-input-group" ;;
-    --input-group) NO_INPUT=0; rm -f "$HOME/.config/rice/no-input-group" ;;
+    --no-input-group|--input-group) : ;;   # accepted and ignored: nothing joins the input group any more
     --reinstall) REINSTALL=1; export RICE_OVERWRITE=1 ;;
     --skip=*) SKIP_ARG="$SKIP_ARG ${a#--skip=}"; SKIP_SET=1 ;;
     --minimal) SKIP_ARG="$SKIP_ARG all"; SKIP_SET=1 ;;
@@ -911,27 +910,10 @@ fedora_copr() {
   done
   return 1
 }
-ensure_input_group() {
-  [ "$DRY_RUN" = 1 ] && return 0
-  if id -nG "$USER" 2>/dev/null | tr ' ' '\n' | grep -qx input; then echo "input group: yes"; return 0; fi
-  [ -f "$HOME/.config/rice/no-input-group" ] && NO_INPUT=1
-  if [ "${NO_INPUT:-0}" = 1 ]; then
-    echo "input group: not joined (you chose --no-input-group)"
-    echo "  Infinite Desktop's push at the edge needs it: ./install.sh --input-group, or Settings > Desktop > Infinite Desktop > Allow"
-    return 0
-  fi
-  if [ "$FAMILY" = nixos ]; then
-    echo "NixOS: add \"input\" to users.users.$USER.extraGroups in /etc/nixos/configuration.nix, then sudo nixos-rebuild switch"
-    return 0
-  fi
-  getent group input >/dev/null 2>&1 || { echo "no input group on this system"; return 0; }
-  # the installer asked for your password already; when that ran out, sudo asks once more
-  if sudo ${RICE_GUI:+-n} usermod -aG input "$USER"; then
-    echo "input group: joined (log out and back in once, then the push at the edge works)"
-  else
-    echo "input group: not joined (Settings > Desktop > Infinite Desktop > Allow)"
-  fi
-}
+# Infinite Desktop's push at the edge used to be started here as rice-canvasd, which reads every key and every mouse
+# move from /dev/input and so needs the "input" group (on some systems that is the whole keyboard). That is a keylogger
+# waiting to happen, so the installer never joins the group any more: the push is done inside Hyprland instead, in
+# rice-infinite.lua. If an older version added you to it, take it out:   sudo gpasswd -d "$USER" input
 
 ensure_power_modes() {
   [ "$DRY_RUN" = 1 ] && return 0
@@ -1048,7 +1030,6 @@ step_finish() {
   task "Window manager: $(wm_name)" remember_wm
   task "Graphics card (NVIDIA cursor)" write_gpu
   task "Loading the shell's modules in Hyprland" wire_hypr
-  task "Infinite Desktop: the push at the edge (input group)" ensure_input_group
   local fx; fx="$(mktemp)"
   task "Fitting the config to this computer" fixup "$fx"
   grep -v '^nothing to fix$' "$fx" 2>/dev/null | while IFS= read -r line; do note "$line"; done

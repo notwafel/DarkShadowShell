@@ -153,6 +153,13 @@ Item {
         }
         ToggleRow {
             visible: !page.niri
+            label: I18n.t("Dragging a window to the edge pushes the others")
+            desc: I18n.t("Hold SUPER, drag a window to the edge of the screen and the other windows move away, so it can go on. Done inside Hyprland: nothing reads your keyboard")
+            checked: page.st.push !== 0
+            onToggled: function(v) { page.sh(["set", "push", v ? "1" : "0"]); const n = Object.assign({}, page.st); n.push = v ? 1 : 0; page.st = n }
+        }
+        ToggleRow {
+            visible: !page.niri
             label: I18n.t("The bar and the dock step aside while you move")
             desc: I18n.t("Holding the keys and moving the mouse slides the bar and the dock away; they come back when you let go")
             checked: page.st.hidebar !== 0

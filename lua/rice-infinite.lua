@@ -39,7 +39,7 @@ RI.ws = nil
 RI.z, RI.ox, RI.oy = 1.0, 0, 0
 RI.world = {}      -- address -> { x, y, w, h } on the canvas (screen = offset + canvas * zoom)
 RI.tiled = {}      -- address -> true: it was tiled before, tile it again when turned off
-RI.cfg = { step = 0.12, min = 0.2, max = 1.0, pan = 180, screens = 0, speed = 1.0, dir = 1 }   -- V7.16: every screen by default
+RI.cfg = { step = 0.12, min = 0.2, max = 1.0, pan = 180, screens = 0, speed = 1.0, dir = 1, push = 1 }   -- V7.16: every screen by default
 
 local function run(d)
     if d then pcall(hl.dispatch, d) end
@@ -660,7 +660,12 @@ function RI.opened(w)
     save()
 end
 
--- SUPER + dragging a window against the edge of the screen: the other windows move away, so it can go on
+-- rice-canvasd: the push at the edge while SUPER + drag (and, before 0.56, SUPER + ALT + mouse): it reads the mouse,
+-- Hyprland cannot tell a config how far the pointer went past the edge of the screen
+--
+-- V7.24: nothing reads /dev/input any more (that needed the input group, which reads every key: a keylogger waiting to
+-- happen). The push runs here: a timer notices SUPER + the left button being held while the pointer is on the edge, and
+-- moves the other windows away by steps. rice-canvasd still runs for the canvas on an old Hyprland (no is_key_down).
 function RI.edge_push(dx, dy)
     local a = hl.get_active_window()
     if not (a and a.at and a.floating) then return end
@@ -692,8 +697,59 @@ function RI.edge_push(dx, dy)
     if s then s.x, s.y = (a.at.x - RI.ox) / RI.z, (a.at.y - RI.oy) / RI.z; s.tx = nil end
 end
 
--- rice-canvasd: the push at the edge while SUPER + drag (and, before 0.56, SUPER + ALT + mouse): it reads the mouse,
--- Hyprland cannot tell a config how far the pointer went past the edge of the screen
+-- SUPER + the left button held with the pointer on the edge of the screen: the same push, a step at a time
+local BTN_LEFT = 0x110
+local PUSH_STEP, PUSH_EVERY = 6, 40
+local WAIT = type(hl.timer) == "function" and type(hl.is_key_down) == "function"
+local wait_timer, last_push = nil, 0
+
+local function stop_wait()
+    if wait_timer then pcall(function() wait_timer:stop() end); wait_timer = nil end
+end
+
+local function on_top()
+    local m, c = hl.get_active_monitor(), hl.get_cursor_pos()
+    if not (m and c) then return false end
+    local sc = tonumber(m.scale) or 1
+    if sc <= 0 then sc = 1 end
+    local l, t = m.x or 0, m.y or 0
+    local r, b = l + (m.width or 1920) / sc, t + (m.height or 1080) / sc
+    return c.x <= l + 2 or c.x >= r - 3 or c.y <= t + 2 or c.y >= b - 3
+end
+
+local function wait_push()
+    last_push = os.time() * 1000
+    local ok = pcall(function()
+        wait_timer = hl.timer(function()
+            local held, top = pcall(function() return hl.is_key_down("SUPER_L") or hl.is_key_down("SUPER_R") end)
+            if not (held and top) then stop_wait(); return end
+            local on = pcall(function() return on_top() end)
+            if not on then stop_wait(); return end
+            local now = os.time() * 1000
+            if now - last_push < PUSH_EVERY then return end
+            last_push = now
+            local m, c = hl.get_active_monitor(), hl.get_cursor_pos()
+            if not (m and c) then return end
+            local sc = tonumber(m.scale) or 1
+            if sc <= 0 then sc = 1 end
+            local l, t = m.x or 0, m.y or 0
+            local r, b = l + (m.width or 1920) / sc, t + (m.height or 1080) / sc
+            local dx = (c.x <= l + 2 and -PUSH_STEP) or (c.x >= r - 3 and PUSH_STEP) or 0
+            local dy = (c.y <= t + 2 and -PUSH_STEP) or (c.y >= b - 3 and PUSH_STEP) or 0
+            if dx ~= 0 or dy ~= 0 then pcall(RI.edge_push, dx, dy) end
+        end, { timeout = 16, type = "repeat" })
+    end)
+    if not ok then wait_timer = nil end
+end
+
+local function mouse_down()
+    if not WAIT or tonumber(RI.cfg.push) ~= 1 then return end
+    pcall(function()
+        if not hl.is_key_down("SUPER_L") and not hl.is_key_down("SUPER_R") then return end
+        if on_top() then wait_push() end
+    end)
+end
+
 local function daemon()
     run(hl.dsp.exec_cmd(HOME .. "/.local/bin/rice-infinite daemon" .. (CAN_POLL and " push" or "")))
 end
@@ -726,8 +782,9 @@ bind_keys = function()
     pcall(hl.unbind, "SUPER + mouse_up")
     pcall(hl.bind, k(zoom, "mouse_down"), function() RI.zoom(-1) end)
     pcall(hl.bind, k(zoom, "mouse_up"), function() RI.zoom(1) end)
-    pcall(hl.bind, "SUPER + mouse_down", function() RI.pan(0, -p()) end)
-    pcall(hl.bind, "SUPER + mouse_up", function() RI.pan(0, p()) end)
+    -- V7.24: SUPER + the left button on the edge of the screen is the push (mouse_down); the steps are the arrows
+    pcall(hl.bind, "SUPER + mouse_down", function() mouse_down() end)
+    pcall(hl.bind, "SUPER + mouse_up", function() stop_wait() end)
     pcall(hl.bind, "SUPER + SHIFT + mouse_down", function() RI.pan(-p(), 0) end)
     pcall(hl.bind, "SUPER + SHIFT + mouse_up", function() RI.pan(p(), 0) end)
     pcall(hl.bind, k(hold, "left"), function() RI.pan(p(), 0) end, { repeating = true })
@@ -742,6 +799,7 @@ bind_keys = function()
 end
 
 unbind_keys = function()
+    if stop_wait then stop_wait() end
     for _, key in ipairs(KEYS) do pcall(hl.unbind, key) end
     pcall(hl.unbind, "SUPER + mouse_down")
     pcall(hl.unbind, "SUPER + mouse_up")

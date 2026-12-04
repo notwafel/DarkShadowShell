@@ -2,8 +2,9 @@
 # Infinite Desktop is based on the idea of Sarods2D: https://github.com/sarodscommits/hyprland-infinitie-desktop-v2 (MIT)
 # rice-infinite: Infinite Desktop (Settings > Desktop > Infinite Desktop). On Hyprland the work is done inside
 # Hyprland by ~/.config/hypr/rice-infinite.lua. Hyprland only (on niri it was rice-canvasd; gone in V4.23).
-# The mouse needs no permission on Hyprland 0.56+ (the Lua config follows the pointer). rice-canvasd reads the mouse
-# directly only for the push at the edge of the screen (and for all of it on 0.55), which needs the input group.
+# Nothing reads /dev/input any more (that needed the input group, which reads every key: a keylogger waiting to happen).
+# On Hyprland 0.56+ the mouse and the push at the edge are inside Hyprland (rice-infinite.lua); rice-canvasd runs only
+# on 0.55, where the mouse itself has to come from there.
 #   rice-infinite on | off | toggle
 #   rice-infinite pan DX DY | go left|right|up|down     (niri used these; now it says Hyprland only)
 #   rice-infinite key key_toggle|mod_hold|mod_go|mod_zoom "SUPER + ALT"   your keys
@@ -15,7 +16,7 @@
 #                                       screens are; 1: the canvas is only the workspace you turned it on)
 #   rice-infinite daemon [push|full] | daemon-stop  (Hyprland runs these) rice-canvasd; push: only the push at the edge,
 #                                       full: also the mouse (only when Hyprland cannot follow the pointer)
-#   rice-infinite allow                 join the input group, for the push at the edge on 0.56+ (on 0.55: the mouse)
+#   rice-infinite allow                 a note: the input group is not needed any more (and how to leave it)
 #   rice-infinite check                 what rice-canvasd finds (keyboards, mice, may it read them)
 c="$HOME/.config/rice"      # the installer and the Lua config use this, whatever XDG_CONFIG_HOME says
 st="$c/infinite.state" conf="$c/infinite.conf"
@@ -54,17 +55,13 @@ case "$1" in
     if hypr; then hyprctl eval "if RiceInfinite then (RiceInfinite.reload or RiceInfinite.load_cfg)() end" >/dev/null
     elif niri; then "$HOME/.local/bin/rice-niri" apply >/dev/null 2>&1; fi ;;
   daemon)
-    # SUPER + ALT + mouse (Hyprland starts it when Infinite Desktop turns on)
-    # you joined the input group (it is in /etc/group) but this login started before: the groups of a login are
-    # fixed when it starts, so without logging out the daemon is started with the group by sg (no password: you are
-    # a member). Then the push at the edge (on 0.55: the mouse) works right away.
+    # rice-canvasd reads /dev/input, which needs the input group: on 0.56+ it is not started at all (Hyprland has the
+    # mouse and the push; nothing of it needs a permission). On 0.55 it runs only for someone already in the group,
+    # and the installer never puts anyone there any more.
+    polling && exit 0
+    id -nG 2>/dev/null | tr ' ' '\n' | grep -qx input || exit 0
     cmd="$HOME/.local/bin/rice-canvasd"; more=()
-    # 0.56+: Hyprland follows the pointer itself, so only the push at the edge reads the mouse (full asks for all of it)
-    if [ "${2:-}" = push ] || { [ "${2:-}" != full ] && polling; }; then more=(--push-only); fi
-    if ! id -nG | tr ' ' '\n' | grep -qx input && getent group input 2>/dev/null | cut -d: -f4 | tr ',' '\n' | grep -qx "$USER" \
-       && command -v sg >/dev/null 2>&1; then
-      setsid -f sg input -c "exec \"$cmd\" ${more[*]}" >/dev/null 2>&1 </dev/null && exit 0
-    fi
+    [ "${2:-}" != push ] && [ "${2:-}" != full ] || more=("--push-only")
     command -v setsid >/dev/null 2>&1 && setsid -f "$cmd" "${more[@]}" >/dev/null 2>&1 </dev/null \
       || { nohup "$cmd" "${more[@]}" >/dev/null 2>&1 </dev/null & } ;;
   daemon-stop)
@@ -73,29 +70,18 @@ case "$1" in
   check)
     exec "$HOME/.local/bin/rice-canvasd" --check ;;
   allow)
-    # what Settings > Allow runs in a terminal
-    if grep -qs '^ID=nixos' /etc/os-release; then
-      echo "NixOS keeps the groups in your configuration. Add \"input\" to your user in /etc/nixos/configuration.nix:"
-      echo
-      echo "  users.users.$USER.extraGroups = [ \"input\" ];      (next to the groups you already have)"
-      echo
-      echo "then run:  sudo nixos-rebuild switch   and log out and back in."
-      exit 0
-    fi
-    echo "SUPER + ALT + mouse reads the mouse and the keyboard directly. For that your user joins the 'input' group."
+    # Settings used to run this to join the group. It never joins anything now: the group reads every key.
+    echo "Infinite Desktop needs no permission any more: the push at the edge runs inside Hyprland."
     echo
-    echo "This is a real permission, not a setting of this shell: every program you run (including one that got"
-    echo "in through something else) can read every keyboard on this computer, not only this shell's keys."
-    echo "Everything else in the shell works without it."
-    echo
-    if [ ! -t 0 ]; then
-      echo "Not joining without a confirmation: run  rice-infinite allow  in a terminal." >&2
-      exit 1
+    if id -nG 2>/dev/null | tr ' ' '\n' | grep -qx input; then
+      echo "You are in the 'input' group."
     fi
-    printf 'Join the input group? [y/N] '
-    read -r a || a=""
-    case "$a" in y | Y | yes | YES) ;; *) echo "Nothing was changed."; exit 1 ;; esac
-    sudo usermod -aG input "$USER" && echo && echo "Done. Log out and back in, then it works." ;;
+    echo "The 'input' group is not a setting of this shell: every program you run can read every keyboard and every"
+    echo "mouse. If an older version put you in it, take it out with:"
+    echo
+    echo "  sudo gpasswd -d \"$USER\" input"
+    echo
+    echo "then log out and back in." ;;
   state)
     on=$(val on "$st"); z=$(val z "$st")
     if niri; then grep -qs '"on": *true' "$c/infinite-niri.json" && on=1 || on=0; z=1; fi

@@ -1135,7 +1135,7 @@ def exif(p):
 
 # ---------------------------------------------------------------- the apps' icons
 
-ICON_APPS = ("files", "photos", "music", "videos", "settings")
+ICON_APPS = ("files", "photos", "music", "videos", "calc", "settings")
 
 
 def hexrgb(h):
@@ -1189,6 +1189,10 @@ def icon_svg(app, pal):
     elif app == "music":
         bg, glyph, glyph_back = mixc(p["primary"], p["surface"], 0.58), mixc(p["primary"], "#ffffff", 0.45), p["primary"]
         shape = "cookie"
+    elif app == "calc":
+        # a calculator: the display and a 3 x 2 pad
+        bg, glyph, glyph_back = mixc(p["tertiary"], p["surface"], 0.55), mixc(p["tertiary"], "#ffffff", 0.4), p["tertiary"]
+        shape = "square"
     elif app == "settings":
         bg, glyph, glyph_back = p["secondary_container"], mixc(p["primary"], "#ffffff", 0.3), p["secondary_container"]
         shape = "square"
@@ -1212,6 +1216,11 @@ def icon_svg(app, pal):
              '<rect x="90" y="36" width="8" height="42" rx="3" fill="{f}"/>'
              '<ellipse cx="49" cy="87" rx="13" ry="10.5" fill="{f}" transform="rotate(-18 49 87)"/>'
              '<ellipse cx="83" cy="79" rx="13" ry="10.5" fill="{f}" transform="rotate(-18 83 79)"/>')
+    elif app == "calc":
+        g = '<rect x="38" y="30" width="52" height="18" rx="6" fill="{f}"/>'
+        for row in range(2):
+            for col in range(3):
+                g += '<rect x="%d" y="%d" width="13" height="13" rx="4" fill="%s"/>' % (38 + col * 19.5, 58 + row * 19.5, "{f}")
     elif app == "settings":
         import math
         pts = []
@@ -1321,13 +1330,48 @@ def migrate():
     out({"ok": True, "changed": True})
 
 
+def pick(a):
+    """what the file picker shows: a folder's files and folders, the folder-only mode and a MIME filter"""
+    d = a[0]
+    only = "--dirs-only" in a
+    exts = set()
+    filtered = "--filter" in a and a.index("--filter") + 1 < len(a)
+    if filtered:
+        for m in a[a.index("--filter") + 1].split(";"):
+            if m.strip():
+                for e in mimetypes.guess_all_extensions(m.strip()):
+                    exts.add(e.lower())
+    items = []
+    try:
+        names = sorted(os.listdir(d))
+    except OSError as ex:
+        out({"error": str(ex), "dir": d, "items": []})
+        return
+    for n in names:
+        p = os.path.join(d, n)
+        try:
+            e = entry(p)
+        except OSError:
+            e = None
+        if not e:
+            continue
+        # a filter narrows files only: folders are how you get to the file. A type with no known extension takes
+        # nothing (an empty set is not "everything")
+        if not e["fileIsDir"] and (only or (filtered and "." + e["fileSuffix"] not in exts)):
+            continue
+        items.append(e)
+    out({"dir": d, "items": items})
+
+
 def main():
     a = sys.argv[1:]
     if not a:
         print(__doc__)
         return
     c = a[0]
-    if c == "places":
+    if c == "pick" and len(a) >= 2:
+        pick(a[1:])
+    elif c == "places":
         places()
     elif c == "recent":
         recent()

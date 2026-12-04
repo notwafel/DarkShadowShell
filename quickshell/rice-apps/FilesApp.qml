@@ -9,7 +9,7 @@ Item {
     id: files
     objectName: "app"
     focus: true
-    readonly property string title: "Files — " + placeName
+    readonly property string title: (pickReq !== "" ? (pick.save ? "Save" : (pick.folder ? "Choose a folder" : "Open")) + " — " : "Files — ") + placeName
     readonly property string placeName: mode === "trash" ? "Trash" : (mode === "recent" ? "Recent" : (mode === "starred" ? "Starred"
                                         : (mode === "search" ? "Search" : (cur === Theme.home ? "Home" : (cur === "/" ? "Computer" : cur.replace(/^.*\//, ""))))))
 
@@ -51,6 +51,11 @@ Item {
     // them as flat tinted glass. Settings > Applications > Files
     property bool menuBlur: true
     property real menuBlurAmount: 0.85
+    // the picker (xdg-desktop-portal's file chooser): a request file from rice-fileportal, an answer file back
+    property string pickReq: ""       // ~/.cache/rice/picker/<handle>.json while this window is a picker
+    property var pick: ({})           // save, multi, folder, filter, name — what the app asked for
+    property string pickName: ""      // Save: the file name being typed
+    property string pickFilter: ""    // the MIME types the app accepts, ";"-joined ("" is everything)
     function shade(c, k) { return k === 1 ? c : (k > 1 ? Theme.mix(c, "#ffffff", Math.min(1, k - 1)) : Theme.mix(c, "#000000", Math.min(1, 1 - k))) }
     function glass(c) { const s = shade(c, bright); return alpha < 1 ? Theme.alpha(s, alpha) : s }
     function pc(c) { const s = shade(c, panelBright); return panel < 1 ? Theme.alpha(s, panel) : s }
@@ -79,6 +84,7 @@ Item {
     }
     function start(args) {
         const a = args && args.length > 0 ? args[0] : ""
+        if (a.indexOf("picker:") === 0) { beginPick(a.substring(7)); return }
         Sys.run(["prefs", "files", "get"], function(j) {
             j = j || {}
             if (j.view) view = j.view
@@ -296,6 +302,14 @@ Item {
     // ---------------------------------------------------------------- doing things
     function openE(e, newWin) {
         if (!e) return
+        // the picker: a folder is walked into (double click), a file is the answer
+        if (pickReq !== "") {
+            // a folder chooser takes the folder you are in; otherwise a folder is walked into and a file is the answer
+            if (e.dir) { if (mode === "folder") go(e.path); return }
+            if (!pickerCanTake(e)) return
+            pickerAnswer([e.path])
+            return
+        }
         if (e.dir) { if (newWin) Sys.app("files", [e.path]); else if (mode === "trash") return; else go(e.path); return }
         if (mode === "trash") { quick.show(e); return }
         Sys.open(e.path)
@@ -312,6 +326,143 @@ Item {
         if (media.length === files.length && media.length > 1) { Sys.app("player", media.map(function(e) { return e.path })); return }
         for (let i = 0; i < files.length && i < 12; i++) Sys.open(files[i].path)
     }
+    // ---------------------------------------------------------------- the picker
+    // Firefox (and the GTK apps) ask the portal; rice-fileportal writes this request and opens us here.
+    function beginPick(req) {
+        pickReq = req
+        pickerWindow.visible = false
+        Sys.run(["prefs", "files", "get"], function(j) {
+            j = j || {}
+            applyLook(j)
+            if (j.view) view = j.view
+            if (j.sort) sortBy = j.sort
+            rev = j.rev === true
+            if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
+            prefsLoaded = true
+        })
+        let o = {}
+        // read it through a Process: the window is already up, the request is on disk
+        reqProc.command = ["python3", "-c", "import json,sys;print(json.dumps(json.load(open(sys.argv[1]))))", req]
+        reqProc.running = true
+        loadPlaces()
+    }
+    function reqLoaded(o) {
+        // a request that cannot be read is a cancel: the bar says so, the app is not left waiting
+        if (!o || typeof o !== "object") { pick = ({ ok: false }); pickerWindow.visible = true; pickerCancel(); return }
+        pick = o
+        pick.ok = true
+        pickFilter = pick.filter || ""
+        pickName = pick.name || ""
+        // a folder chooser starts in Documents when it has one; everything else in Home
+        const docs = pick.folder ? (places.dirs || []).filter(function(d) { return /Documents/.test(d.path) }) : []
+        go(docs.length > 0 ? docs[0].path : Theme.home, true)
+        pickerWindow.visible = true
+    }
+    Process {
+        id: reqProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let o = {}
+                try { o = JSON.parse(text) } catch (e) { o = {} }
+                files.reqLoaded(o)
+            }
+        }
+    }
+    // only what the app can take: a folder chooser gets folders, never a folder in a file answer, never a filtered file
+    function pickerCanTake(e) {
+        if (!e) return false
+        if (pick.folder) return e.dir === true
+        if (e.dir) return false
+        if (pickFilter === "") return true
+        // the filter is MIME types; a file's kind is what it can be opened as (Theme.kind has the extensions)
+        const m = ({ image: ["image/"], video: ["video/"], audio: ["audio/"], pdf: ["application/pdf"],
+                     doc: ["text/", "application/pdf", "application/vnd.oasis", "application/msword", "application/vnd.openxmlformats"],
+                     archive: ["application/zip", "application/x-tar", "application/x-7z", "application/gzip"],
+                     code: ["text/", "application/json", "application/javascript"] })[Theme.kind(e.name)] || []
+        return pickFilter.split(";").some(function(t) {
+            return m.some(function(p) { return t.indexOf(p) === 0 })
+        })
+    }
+    function pickerChoose() {
+        if (!pick.ok) { pickerAnswer([]); return }
+        const l = selected().filter(pickerCanTake)
+        if (pick.save) {
+            const name = pickName.trim()
+            // one name, never a path: "../x" would write outside the folder you are in
+            if (name === "" || name.indexOf("/") >= 0) { Ui.snack("A name, without “/”"); return }
+            const full = cur.replace(/\/$/, "") + "/" + name
+            Sys.run(["stat", full], function(r) {
+                if (r && r.length > 0) Ui.ask({ icon: "warning", title: "“" + name + "” is already here", text: "Saving over it replaces it.", ok: "Replace",
+                    onOk: function() { pickerAnswer([full]) } })
+                else pickerAnswer([full])
+            })
+            return
+        }
+        if (l.length === 0) {
+            if (pick.folder) { pickerAnswer([cur]); return }
+            Ui.snack("Choose a file"); return
+        }
+        pickerAnswer((pick.multi ? l : l.slice(0, 1)).map(function(e) { return e.path }))
+    }
+    function pickerAnswer(paths) {
+        if (pickReq === "") { Qt.quit(); return }
+        const rq = pickReq
+        pickReq = ""
+        // written atomically (tmp + rename), so the backend sees either nothing or the whole answer
+        Quickshell.execDetached(["python3", "-c", "import json,os,sys\na=sys.argv[1]\nf=open(a+'.ans.tmp','w')\njson.dump({'paths':sys.argv[2:]},f)\nf.flush()\nos.fsync(f.fileno())\nf.close()\nos.replace(a+'.ans.tmp',a+'.ans')", rq].concat(paths))
+        Qt.quit()
+    }
+    function pickerCancel() { pickerAnswer([]) }
+
+    // the picker's bottom bar: it floats over the file list, in the same glass as the rest of the window
+    Rectangle {
+        id: pickerWindow
+        visible: false
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 18
+        width: Math.min(parent.width - 64, 640)
+        height: picker.pick.save ? 64 : 56
+        radius: Theme.sq ? 0 : Theme.rXS
+        color: files.glass(Theme.surfaceHigh)
+        border.width: 1
+        border.color: Theme.alpha("#ffffff", 0.08)
+
+        TextInput {
+            id: pickField
+            visible: picker.pick.save === true
+            anchors.left: parent.left; anchors.leftMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 220
+            font.family: Theme.font; font.pixelSize: 15
+            color: Theme.ink
+            selectionColor: Theme.alpha(Theme.primary, 0.4)
+            selectedTextColor: Theme.ink
+            selectByMouse: true
+            clip: true
+            text: files.pickName
+            onTextChanged: files.pickName = text
+            onAccepted: files.pickerChoose()
+        }
+        T {
+            visible: picker.pick.save !== true
+            anchors.left: parent.left; anchors.leftMargin: 20
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 230
+            elide: Text.ElideMiddle
+            color: Theme.inkVar
+            text: files.pick.folder ? files.cur : (files.selPaths().length === 0 ? "Nothing chosen" : files.selPaths().length + " chosen")
+        }
+        Row {
+            anchors.right: parent.right; anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            Btn { text: "Cancel"; kind: "text"; onClicked: files.pickerCancel() }
+            Btn { text: files.pick.save ? "Save" : "Open"; kind: "filled"
+                onClicked: files.pickerChoose() }
+        }
+    }
+
     function busy(text) { Ui.progress(text, -1) }
     function done(r, okText) {
         Ui.progress("", 1)
@@ -519,6 +670,10 @@ Item {
     function keys(k) {
         if (Ui.busy() || quick.open) return
         const ctrl = k.modifiers & Qt.ControlModifier, shift = k.modifiers & Qt.ShiftModifier, alt = k.modifiers & Qt.AltModifier
+        // the picker has no delete, rename or paste: ESC and Ctrl+Enter cancel, before Enter's own branch
+        if (pickReq !== "" && (k.key === Qt.Key_Escape || (ctrl && k.key === Qt.Key_Return))) {
+            pickerCancel(); k.accepted = true; return
+        }
         const v = view_.cur
         const cols = view === "grid" ? Math.max(1, view_.cols) : 1
         function move(d) {

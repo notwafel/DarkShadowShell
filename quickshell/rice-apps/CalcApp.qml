@@ -1,0 +1,316 @@
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+// Calculator: GNOME Calculator's shape — the expression on top, the answer under it, a keypad and a mode
+// switch (Basic, Advanced, Programming) — in the apps' design (Theme, Btn, Seg, the same glass as Files).
+// The maths is here, not in the helper: a key press is one token and one number on a stack.
+Item {
+    id: calc
+    objectName: "app"
+    focus: true
+    readonly property string title: "Calculator"
+
+    // V7.28's Settings > Applications > Calculator, in ~/.config/rice/apps/calc.json (rice-apps-helper prefs calc)
+    property real alpha: 0.72
+    property real bright: 1
+    property bool prefsLoaded: false
+    function shade(c, k) { return k === 1 ? c : (k > 1 ? Theme.mix(c, "#ffffff", Math.min(1, k - 1)) : Theme.mix(c, "#000000", Math.min(1, 1 - k))) }
+    function glass(c) { const s = shade(c, bright); return alpha < 1 ? Theme.alpha(s, alpha) : s }
+
+    property string mode: "basic"        // basic, advanced, programming
+    property string expr: ""
+    property string result: "0"
+    property string shown: "0"           // after "=" the result is the new expression until you type a number
+    property var num: null               // the last answer as a number (the base switches read this)
+    property bool evaluated: false
+    property bool error: false
+    property real mem: 0
+    property bool memOn: false
+    property int base: 10                // programming: 10, 16, 8, 2
+    property var history: []             // [{e: "2+3", r: "5"}], the last 30
+
+    function start(args) {
+        Sys.run(["prefs", "calc", "get"], function(j) {
+            j = j || {}
+            if (j.alpha !== undefined) alpha = Number(j.alpha)
+            if (j.bright !== undefined) bright = Number(j.bright)
+            prefsLoaded = true
+        })
+    }
+
+    // ---------------------------------------------------------------- the maths
+    // tokens: numbers, + - * / ^ % ( ) and the words of the advanced pad. Shunting-yard to RPN, then one stack.
+    function tokenize(s) {
+        const t = []
+        let i = 0
+        while (i < s.length) {
+            const c = s[i]
+            if (c === " ") { i++; continue }
+            if (/[0-9.]/.test(c)) {
+                let j = i
+                while (j < s.length && /[0-9.]/.test(s[j])) j++
+                t.push(s.substring(i, j)); i = j; continue
+            }
+            if (/[a-z]/i.test(c)) {
+                let j = i
+                while (j < s.length && /[a-z0-9]/i.test(s[j])) j++
+                t.push(s.substring(i, j)); i = j; continue
+            }
+            t.push(c); i++
+        }
+        return t
+    }
+    readonly property var prec: ({ "+": 1, "-": 1, "*": 2, "/": 2, "%": 2, "^": 3, "neg": 4 })
+    readonly property var funcs: ({ "sqrt": Math.sqrt, "sin": function(x) { return Math.sin(x) }, "cos": function(x) { return Math.cos(x) },
+                                    "tan": function(x) { return Math.tan(x) }, "log": function(x) { return Math.log10(x) },
+                                    "ln": Math.log, "fact": function(x) { let r = 1; for (let k = 2; k <= Math.floor(x); k++) r *= k; return r } })
+    function evaluate(s) {
+        const t = tokenize(s)
+        const out = [], ops = []
+        let prev = ""
+        for (let i = 0; i < t.length; i++) {
+            const x = t[i]
+            if (/^[0-9.]+$/.test(x)) { out.push(parseFloat(x)); prev = "num"; continue }
+            if (x in funcs) { ops.push(x); prev = "fn"; continue }
+            if (x === "pi") { out.push(Math.PI); prev = "num"; continue }
+            if (x === "e") { out.push(Math.E); prev = "num"; continue }
+            if (x === "(") { ops.push(x); prev = "("; continue }
+            if (x === ")") {
+                while (ops.length && ops[ops.length - 1] !== "(") out.push(ops.pop())
+                if (!ops.length) throw new Error("bracket")
+                ops.pop()
+                if (ops.length && (ops[ops.length - 1] in funcs)) out.push(ops.pop())
+                prev = "num"; continue
+            }
+            if (x === "!") {
+                // a postfix operator: it binds tighter than + and -, looser than ^
+                while (ops.length && ops[ops.length - 1] !== "(" && (ops[ops.length - 1] in prec) && prec[ops[ops.length - 1]] >= 2)
+                    out.push(ops.pop())
+                out.push("fact"); prev = "num"; continue
+            }
+            if (x in prec) {
+                // a minus right after an operator, a bracket or nothing is a sign, not a subtraction
+                if (x === "-" && (prev === "" || prev === "op" || prev === "(" || prev === "fn")) { ops.push("neg"); prev = "op"; continue }
+                while (ops.length && (ops[ops.length - 1] in prec) && prec[ops[ops.length - 1]] >= prec[x] && !(x === "^" && ops[ops.length - 1] === "^"))
+                    out.push(ops.pop())
+                ops.push(x); prev = "op"; continue
+            }
+            throw new Error("token")
+        }
+        while (ops.length) { const o = ops.pop(); if (o === "(") throw new Error("bracket"); out.push(o) }
+        const st = []
+        for (const x of out) {
+            if (typeof x === "number") { st.push(x); continue }
+            if (x in funcs) { if (!st.length) throw new Error("token"); const a = st.pop(); const r = funcs[x](a); if (!isFinite(r) || isNaN(r)) throw new Error("math"); st.push(r); continue }
+            if (x === "neg") { if (!st.length) throw new Error("token"); st.push(-st.pop()); continue }
+            if (st.length < 2) throw new Error("token")
+            const b = st.pop(), a = st.pop()
+            let r
+            if (x === "+") r = a + b
+            else if (x === "-") r = a - b
+            else if (x === "*") r = a * b
+            else if (x === "/") { if (b === 0) throw new Error("zero"); r = a / b }
+            else if (x === "%") { if (b === 0) throw new Error("zero"); r = a % b }
+            else if (x === "^") r = Math.pow(a, b)
+            else throw new Error("token")
+            if (!isFinite(r) || isNaN(r)) throw new Error("math")
+            st.push(r)
+        }
+        if (st.length !== 1) throw new Error("token")
+        return st[0]
+    }
+    function show(n) {
+        // 1/3 is 0.3333333333333333; 12 digits is what a calculator shows
+        if (Math.abs(n) >= 1e15 || (n !== 0 && Math.abs(n) < 1e-9)) return n.toExponential(9).replace(/e\+?/, "e")
+        const s = String(Math.round(n * 1e12) / 1e12)
+        return s
+    }
+    function toBase(n) {
+        // the sign stays: -10 in hex is -A, not A
+        const sg = n < 0 ? "-" : ""
+        const v = Math.trunc(Math.abs(n))
+        if (base === 16) return sg + v.toString(16).toUpperCase()
+        if (base === 8) return sg + v.toString(8)
+        if (base === 2) return sg + v.toString(2)
+        return sg + String(v)
+    }
+
+    // ---------------------------------------------------------------- the keys
+    function press(k) {
+        error = false
+        if (k === "C") { expr = ""; result = "0"; shown = "0"; num = null; evaluated = false; return }
+        if (k === "CE") { expr = ""; shown = "0"; evaluated = false; return }
+        if (k === "back") { expr = expr.substring(0, Math.max(0, expr.length - 1)); shown = expr === "" ? "0" : expr; evaluated = false; return }
+        if (k === "=") {
+            if (expr === "") return
+            try {
+                const r = evaluate(expr)
+                num = r
+                const text = mode === "programming" ? toBase(r) : show(r)
+                history = [{ e: expr, r: text }].concat(history).slice(0, 30)
+                result = text
+                shown = text
+                evaluated = true
+            } catch (e) {
+                error = true
+                result = e.message === "zero" ? "Cannot divide by zero" : "Error"
+                shown = result
+            }
+            return
+        }
+        if (k === "+/-") {
+            if (evaluated) { expr = result; evaluated = false }
+            if (/^-?\d*\.?\d*$/.test(expr) && expr !== "") expr = expr[0] === "-" ? expr.substring(1) : "-" + expr
+            else expr = "-(" + expr + ")"
+            shown = expr; return
+        }
+        if (k in { "sqrt": 1, "sin": 1, "cos": 1, "tan": 1, "log": 1, "ln": 1 }) { expr += k + "("; shown = expr; evaluated = false; return }
+        if (k === "fact") { expr += "!"; shown = expr; evaluated = false; return }        if (k === "pi" || k === "e") { expr += k; shown = expr; evaluated = false; return }
+        if (k === "hex" || k === "dec" || k === "oct" || k === "bin") {
+            base = ({ hex: 16, dec: 10, oct: 8, bin: 2 })[k]
+            // the answer is re-shown in the new base, from the number it was, not from its old text
+            if (!error && num !== null) { result = toBase(num); shown = result }
+            return
+        }
+        // a digit or an operator after "=" starts from the answer
+        if (evaluated) {
+            // a digit after "=" starts a new number; an operator works on the answer
+            expr = /^[0-9.]$/.test(k) ? "" : result
+            evaluated = false
+        }
+        if (/^[0-9a-fA-F]$/.test(k) && mode === "programming") {
+            // only the digits the base has
+            const ok = base === 16 ? true : (base === 10 ? /[0-9]/.test(k) : (base === 8 ? /[0-7]/.test(k) : /[01]/.test(k)))
+            if (!ok) return
+        }
+        expr += k
+        shown = expr
+    }
+
+    function key(k) {
+        // the pad and the keyboard end up in the same place
+        if (k === "Enter") { press("="); return }
+        if (k === "Escape") { press("C"); return }
+        if (k === "Backspace") { press("back"); return }
+        press(k)
+    }
+
+    // ---------------------------------------------------------------- the pads
+    readonly property var pads: ({
+        basic: [["C", "CE", "%", "/"], ["7", "8", "9", "*"], ["4", "5", "6", "-"], ["1", "2", "3", "+"], ["+/-", "0", ".", "="]],
+        advanced: [["C", "CE", "%", "/", "sqrt"], ["7", "8", "9", "*", "^"], ["4", "5", "6", "-", "pi"],
+                   ["1", "2", "3", "+", "e"], ["+/-", "0", ".", "=", "!"], ["sin", "cos", "tan", "log", "ln"]],
+        programming: [["C", "CE", "(", ")", "/"], ["7", "8", "9", "back", "*"], ["4", "5", "6", "+/-", "-"],
+                      ["1", "2", "3", "hex", "+"], ["0", "A", "B", "C", "="], ["D", "E", "F", "bin", "dec"]]
+    })
+    readonly property var labels: ({ "%": "%", "/": "÷", "*": "×", "-": "−", "+": "+", "=": "=", "+/-": "±", "back": "⌫",
+                                     "sqrt": "√", "^": "xʸ", "!": "n!", "pi": "π", "hex": "HEX", "dec": "DEC", "oct": "OCT",
+                                     "bin": "BIN", "sin": "sin", "cos": "cos", "tan": "tan", "log": "log", "ln": "ln" })
+
+    // ---------------------------------------------------------------- the window
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.sq ? 0 : Theme.rXL
+        color: calc.glass(Theme.surface)
+        border.width: 1
+        border.color: Theme.alpha("#ffffff", 0.06)
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 18
+            spacing: 12
+
+            // the mode switch, like GNOME's header
+            Row {
+                width: parent.width
+                spacing: 10
+                Seg {
+                    anchors.verticalCenter: parent.verticalCenter
+                    options: [{ key: "basic", text: "Basic" }, { key: "advanced", text: "Advanced" }, { key: "programming", text: "Programming" }]
+                    value: calc.mode
+                    onPicked: function(k) { calc.mode = k; if (k !== "programming") calc.base = 10 }
+                }
+                Item { width: Math.max(0, parent.width - 520); height: 1 }
+                Btn { anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"; text: "History"
+                    enabledBtn: calc.history.length > 0
+                    onClicked: calc.showHistory = !calc.showHistory }
+            }
+
+            // the expression and the answer
+            Rectangle {
+                width: parent.width
+                height: 116
+                radius: Theme.sq ? 0 : Theme.rM
+                color: Theme.alpha(Theme.surfaceLow, 0.6)
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 4
+                    T { width: parent.width; horizontalAlignment: Text.AlignRight; role: "body"; color: Theme.inkVar
+                        elide: Text.ElideLeft; maximumLineCount: 1
+                        text: calc.expr === "" ? " " : calc.expr }
+                    T { width: parent.width; horizontalAlignment: Text.AlignRight; role: "headline"; color: calc.error ? Theme.error : Theme.ink
+                        elide: Text.ElideLeft; maximumLineCount: 1; font.pixelSize: 34
+                        text: calc.shown === "" ? "0" : calc.shown }
+                }
+            }
+
+            // the pad
+            Grid {
+                width: parent.width
+                columns: 5
+                spacing: 8
+                Repeater {
+                    model: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: (parent.width - 4 * parent.spacing) / 5
+                        height: 54
+                        radius: Theme.sq ? 0 : (ma.pressed ? 12 : Theme.rS)
+                        color: modelData === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(modelData) >= 0 ? Theme.secondaryContainer
+                                 : (["+", "-", "*", "/", "%", "^"].indexOf(modelData) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
+                        Behavior on radius { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        T { anchors.centerIn: parent; role: "label"; text: calc.labels[modelData] || modelData
+                            color: modelData === "=" ? Theme.inkPrimary : Theme.ink }
+                        MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: calc.press(modelData) }
+                    }
+                }
+            }
+
+            // the history, GNOME's way: what you worked out, one touch puts the answer back
+            Column {
+                visible: calc.showHistory
+                width: parent.width
+                spacing: 2
+                Repeater {
+                    model: calc.history
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: parent.width; height: 34; radius: Theme.sq ? 0 : Theme.rXS
+                        color: hm.containsMouse ? Theme.surfaceHigh : "transparent"
+                        T { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width * 0.6; elide: Text.ElideRight; color: Theme.inkVar; text: modelData.e }
+                        T { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width * 0.35; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; text: modelData.r }
+                        MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { calc.expr = modelData.r; calc.shown = modelData.r; calc.result = modelData.r
+                                calc.evaluated = false; calc.showHistory = false } }
+                    }
+                }
+            }
+        }
+    }
+    property bool showHistory: false
+
+    // the keyboard: what a calculator takes
+    Keys.onPressed: function(k) {
+        const c = k.text
+        if (k.key === Qt.Key_Return || k.key === Qt.Key_Enter) { calc.key("Enter"); k.accepted = true; return }
+        if (k.key === Qt.Key_Escape) { calc.key("Escape"); k.accepted = true; return }
+        if (k.key === Qt.Key_Backspace) { calc.key("Backspace"); k.accepted = true; return }
+        if (/^[0-9.+\-*/%()^]$/.test(c) || (calc.mode === "programming" && /^[a-fA-F]$/.test(c))) { calc.key(c); k.accepted = true }
+    }
+}

@@ -602,9 +602,6 @@ set_look() {
   # a theme folder that has no cursors inside (a broken package) is no theme: rice-cursor gets a working one
   [ -f "$HOME/.config/rice/cursor.json" ] || { mkdir -p "$HOME/.config/rice"; echo '{"theme": "Bibata-Modern-Ice", "size": 24}' >"$HOME/.config/rice/cursor.json"; }
   [ -x "$ROOT/bin/rice-cursor" ] && T=120 t "$ROOT/bin/rice-cursor" restore
-  # Nautilus opens folders
-  command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/org.gnome.Nautilus.desktop ] &&
-    xdg-mime default org.gnome.Nautilus.desktop inode/directory
   return 0
 }
 put_wallpapers() {
@@ -831,6 +828,22 @@ step_apps() {
   [ "$DRY_RUN" = 1 ] || { [ -x "$BIN/rice-app" ] && task "Files, Photos, Music and Videos in the app menu" "$BIN/rice-app" install
     # our Files is the file manager (picked, or nothing picked yet): the old one leaves the app menu
     case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in ""|darkshadow) "$BIN/rice-app" hide-old on >/dev/null 2>&1 ;; esac; }
+  # our Files opens folders (Firefox, "Open the folder"): Firefox and the desktop ask the MIME type, not rice-files.
+  # Nautilus used to be forced here, so it took folders back even when our Files was picked; only fill in "nothing picked"
+  [ "$DRY_RUN" = 1 ] || case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in
+    ""|darkshadow) [ -x "$BIN/rice-app" ] && "$BIN/rice-app" defaults on >/dev/null 2>&1 ;; esac
+  # and once: an update must not put it back over the app you picked in Settings for folders (Firefox, "Open the folder").
+  # "on" writes a marker; after that the picker in Settings is the only thing that changes folders
+  [ "$DRY_RUN" = 1 ] || { [ -f "$HOME/.config/rice/apps/defaults-set" ] || {
+    [ -x "$BIN/rice-app" ] && "$BIN/rice-app" defaults set-once >/dev/null 2>&1; }; }
+  # V7.24: our Files answers the file dialog (community/portal in the repo, rice-app portal sets it up). The files are
+  # copied next to it first, so an installed copy can set itself up without the repo; a portals.conf you wrote stays
+  if [ "$DRY_RUN" != 1 ] && [ -f "$ROOT/community/portal/rice-fileportal" ] && [ -f "$ROOT/community/portal/portals.conf" ]; then
+    mkdir -p "$HOME/.config/rice/portal"
+    put "$ROOT/community/portal/rice-fileportal" "$HOME/.config/rice/portal/rice-fileportal"
+    put "$ROOT/community/portal/portals.conf" "$HOME/.config/rice/portal/portals.conf"
+    [ -x "$BIN/rice-app" ] && "$BIN/rice-app" portal >/dev/null 2>&1
+  fi
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"
   fi

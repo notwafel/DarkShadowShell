@@ -262,5 +262,13 @@
  "Workspace": "Spațiu de lucru",
  "You are up to date": "Ești la zi",
  "Your system": "Sistemul tău",
- "week ": "săptămâna "
+ "week ": "săptămâna ",
+ "Calculator": "Calculator",
+ "Basic": "De bază",
+ "Adv.": "Avansat",
+ "Prog.": "Prog.",
+ "History": "Istoric",
+ "Nothing worked out yet": "Încă nimic calculat",
+ "Cannot divide by zero": "Nu se poate împărți la zero",
+ "Error": "Eroare"
 }

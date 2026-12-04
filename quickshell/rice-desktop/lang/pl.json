@@ -584,5 +584,13 @@
  "Width  ·  ": "Szerokość  ·  ",
  "What Auto follows": "Co śledzi Auto",
  "Your wallpaper (as it always did), or the cover of the song that plays": "Twoja tapeta (tak jak zawsze) albo okładka granego utworu",
- "Now playing": "Teraz gra"
+ "Now playing": "Teraz gra",
+ "Calculator": "Kalkulator",
+ "Basic": "Podstawowy",
+ "Adv.": "Zaawans.",
+ "Prog.": "Program.",
+ "History": "Historia",
+ "Nothing worked out yet": "Nic jeszcze nie policzone",
+ "Cannot divide by zero": "Nie można dzielić przez zero",
+ "Error": "Błąd"
 }

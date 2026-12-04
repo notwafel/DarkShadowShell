@@ -17,13 +17,15 @@
 - **`rice-app calc`**, and an entry in the app menu: Basic, Advanced and Programming (HEX/DEC/OCT/BIN), history, the keyboard, expression on top and the answer under it, like GNOME's.
 - **Its own small window**: 380×600, centered, on top of the windows, takes the keyboard, and no Hyprland or niri rule is needed for it. ESC clears what you typed; empty, it closes the window.
 - Square keys that stay readable in a narrow window, and a history that scrolls inside the window instead of pushing the keypad out.
+- **It starts now.** Three `a in b` tests in its maths made QML read the file as a property binding and refuse it; the maths asks the same question another way. `tests/qml-in.py` looks for that mistake in every QML file.
+- **In your language**: its title, its words and its entry in the app menu (Calculator, Rechner, Kalkulator, 電卓 …) follow Settings > System > Languages, from the same table as the desktop (19 languages).
 
 **Infinite Desktop**
 - **The push at the edge is a switch** in Settings > Desktop > Infinite Desktop.
 - The canvas, the mouse and the push work without any extra permission.
 
 **Tests**
-- `tests/security.sh` checks that nothing joins the input group and that an update takes it out; `tests/fileportal.sh` for the picker; `tests/calc.sh` for the Calculator's maths (27 cases) and its window; `tests/files.sh` knows the new window colour.
+- `tests/security.sh` checks that nothing joins the input group and that an update takes it out; `tests/fileportal.sh` for the picker; `tests/calc.sh` for the Calculator's maths (27 cases) and its window; `tests/qml-in.py` for `a in b` in a QML file (it does not load); `tests/files.sh` knows the new window colour.
 
 ## V7.23: Keys that work, a lighter shell, Christmas
 **Keybinds**

@@ -24,7 +24,7 @@ const funcs = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, lo
                 fact: x => { let r = 1; for (let k = 2; k <= Math.floor(x); k++) r *= k; return r } }
 // toBase reads the mode's base (a property in the app): here it is the one the test asks for
 const calcFns = (base) => new Function('prec', 'funcs', 'base',
-  grab('evaluate') + '\n' + grab('tokenize') + '\n' + grab('show') + '\n' + grab('toBase') +
+  grab('hasOwn') + '\n' + grab('evaluate') + '\n' + grab('tokenize') + '\n' + grab('show') + '\n' + grab('toBase') +
   '\nreturn {evaluate, show, toBase}')(prec, funcs, base)
 const { evaluate, show } = calcFns(10)
 const hex = calcFns(16), bin = calcFns(2)

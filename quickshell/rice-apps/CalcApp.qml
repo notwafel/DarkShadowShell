@@ -9,7 +9,7 @@ Item {
     id: calc
     objectName: "app"
     focus: true
-    readonly property string title: "Calculator"
+    readonly property string title: Tr.t("Calculator")
 
     // V7.28's Settings > Applications > Calculator, in ~/.config/rice/apps/calc.json (rice-apps-helper prefs calc)
     property real alpha: 0.72
@@ -62,6 +62,9 @@ Item {
         return t
     }
     readonly property var prec: ({ "+": 1, "-": 1, "*": 2, "/": 2, "%": 2, "^": 3, "neg": 4 })
+    // "in" is a property binding to the QML compiler ("a in b" reads as a name with a condition); this is the same
+    // test: does the object have this key of its own
+    function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k) }
     readonly property var funcs: ({ "sqrt": Math.sqrt, "sin": function(x) { return Math.sin(x) }, "cos": function(x) { return Math.cos(x) },
                                     "tan": function(x) { return Math.tan(x) }, "log": function(x) { return Math.log10(x) },
                                     "ln": Math.log, "fact": function(x) { let r = 1; for (let k = 2; k <= Math.floor(x); k++) r *= k; return r } })
@@ -72,7 +75,7 @@ Item {
         for (let i = 0; i < t.length; i++) {
             const x = t[i]
             if (/^[0-9.]+$/.test(x)) { out.push(parseFloat(x)); prev = "num"; continue }
-            if (x in funcs) { ops.push(x); prev = "fn"; continue }
+            if (hasOwn(funcs, x)) { ops.push(x); prev = "fn"; continue }
             // the pad writes these with a capital, so "2e3" cannot be read as 2 × e × 3
             if (x === "pi") { out.push(Math.PI); prev = "num"; continue }
             if (x === "e") { out.push(Math.E); prev = "num"; continue }
@@ -81,19 +84,19 @@ Item {
                 while (ops.length && ops[ops.length - 1] !== "(") out.push(ops.pop())
                 if (!ops.length) throw new Error("bracket")
                 ops.pop()
-                if (ops.length && (ops[ops.length - 1] in funcs)) out.push(ops.pop())
+                if (ops.length && hasOwn(funcs, ops[ops.length - 1])) out.push(ops.pop())
                 prev = "num"; continue
             }
             if (x === "!") {
                 // a postfix operator: it binds tighter than + and -, looser than ^
-                while (ops.length && ops[ops.length - 1] !== "(" && (ops[ops.length - 1] in prec) && prec[ops[ops.length - 1]] >= 2)
+                while (ops.length && ops[ops.length - 1] !== "(" && hasOwn(prec, ops[ops.length - 1]) && prec[ops[ops.length - 1]] >= 2)
                     out.push(ops.pop())
                 out.push("fact"); prev = "num"; continue
             }
-            if (x in prec) {
+            if (hasOwn(prec, x)) {
                 // a minus right after an operator, a bracket or nothing is a sign, not a subtraction
                 if (x === "-" && (prev === "" || prev === "op" || prev === "(" || prev === "fn")) { ops.push("neg"); prev = "op"; continue }
-                while (ops.length && (ops[ops.length - 1] in prec) && prec[ops[ops.length - 1]] >= prec[x] && !(x === "^" && ops[ops.length - 1] === "^"))
+                while (ops.length && hasOwn(prec, ops[ops.length - 1]) && prec[ops[ops.length - 1]] >= prec[x] && !(x === "^" && ops[ops.length - 1] === "^"))
                     out.push(ops.pop())
                 ops.push(x); prev = "op"; continue
             }
@@ -103,7 +106,7 @@ Item {
         const st = []
         for (const x of out) {
             if (typeof x === "number") { st.push(x); continue }
-            if (x in funcs) { if (!st.length) throw new Error("token"); const a = st.pop(); const r = funcs[x](a); if (!isFinite(r) || isNaN(r)) throw new Error("math"); st.push(r); continue }
+            if (hasOwn(funcs, x)) { if (!st.length) throw new Error("token"); const a = st.pop(); const r = funcs[x](a); if (!isFinite(r) || isNaN(r)) throw new Error("math"); st.push(r); continue }
             if (x === "neg") { if (!st.length) throw new Error("token"); st.push(-st.pop()); continue }
             if (st.length < 2) throw new Error("token")
             const b = st.pop(), a = st.pop()
@@ -155,7 +158,7 @@ Item {
                 evaluated = true
             } catch (e) {
                 error = true
-                result = e.message === "zero" ? "Cannot divide by zero" : "Error"
+                result = Tr.t(e.message === "zero" ? "Cannot divide by zero" : "Error")
                 shown = result
             }
             return
@@ -166,7 +169,7 @@ Item {
             else expr = "-(" + expr + ")"
             shown = expr; return
         }
-        if (k in { "sqrt": 1, "sin": 1, "cos": 1, "tan": 1, "log": 1, "ln": 1 }) { expr += k + "("; shown = expr; evaluated = false; return }
+        if (["sqrt", "sin", "cos", "tan", "log", "ln"].indexOf(k) >= 0) { expr += k + "("; shown = expr; evaluated = false; return }
         if (k === "fact") { expr += "!"; shown = expr; evaluated = false; return }        if (k === "pi" || k === "e") { expr += k; shown = expr; evaluated = false; return }
         if (k === "hex" || k === "dec" || k === "oct" || k === "bin") {
             base = ({ hex: 16, dec: 10, oct: 8, bin: 2 })[k]
@@ -210,7 +213,19 @@ Item {
                                      "bin": "BIN", "sin": "sin", "cos": "cos", "tan": "tan", "log": "log", "ln": "ln" })
 
     // ---------------------------------------------------------------- the window
+    // no window manager draws a frame or a shadow under this one (it is a layer surface), so the glass carries its own
+    // shadow: the rounded body, blurred dark, a little lower
+    MultiEffect {
+        anchors.fill: body
+        source: body
+        shadowEnabled: true
+        shadowColor: "#000000"
+        shadowOpacity: 0.5
+        shadowBlur: 0.5
+        shadowVerticalOffset: 6
+    }
     Rectangle {
+        id: body
         anchors.fill: parent
         radius: Theme.sq ? 0 : Theme.rXL
         color: calc.glass(Theme.surface)
@@ -229,11 +244,11 @@ Item {
                 Seg {
                     anchors.verticalCenter: parent.verticalCenter
                     // short, like GNOME's title: the window is narrow
-                    options: [{ key: "basic", text: "Basic" }, { key: "advanced", text: "Adv." }, { key: "programming", text: "Prog." }]
+                    options: [{ key: "basic", text: Tr.t("Basic") }, { key: "advanced", text: Tr.t("Adv.") }, { key: "programming", text: Tr.t("Prog.") }]
                     value: calc.mode
                     onPicked: function(k) { calc.mode = k; if (k !== "programming") calc.base = 10 }
                 }
-                Btn { anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"; text: "History"
+                Btn { anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"; text: Tr.t("History")
                     enabledBtn: calc.history.length > 0
                     onClicked: calc.showHistory = !calc.showHistory }
             }
@@ -295,7 +310,7 @@ Item {
                 model: calc.history
                 boundsBehavior: Flickable.StopAtBounds
                 T { visible: calc.history.length === 0; anchors.centerIn: parent; color: Theme.inkDim
-                    text: "Nothing worked out yet" }
+                    text: Tr.t("Nothing worked out yet") }
                 delegate: Rectangle {
                         required property var modelData
                         width: parent.width; height: 34; radius: Theme.sq ? 0 : Theme.rXS

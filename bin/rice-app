@@ -21,6 +21,24 @@ IMAGES="image/jpeg image/png image/webp image/gif image/bmp image/avif image/tif
 AUDIO="audio/mpeg audio/flac audio/x-flac audio/ogg audio/x-vorbis+ogg audio/opus audio/wav audio/x-wav audio/mp4 audio/x-m4a audio/aac audio/x-aiff"
 VIDEO="video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/x-m4v video/ogg video/x-flv"
 
+lang_code() {   # the language chosen in Settings > System > Languages (settings-app.json "lang"), "" for English
+  python3 -c 'import json,sys
+try: j=json.load(open(sys.argv[1]))
+except Exception: j={}
+l=j.get("lang") or ""
+print(l if l and l != "en" else "")' "$HOME/.config/rice/settings-app.json" 2>/dev/null
+}
+
+name_in_lang() {   # name in English, name in Polish (the old way), the language -> the name in that language
+  [ -n "$3" ] || { printf '%s' "$2"; return; }
+  python3 - "$HOME/.config/quickshell/rice-desktop/lang/$3.json" "$1" "$2" <<'PY' 2>/dev/null || printf '%s' "$2"
+import json, sys
+try: t = json.load(open(sys.argv[1]))
+except Exception: t = {}
+print(t.get(sys.argv[2]) or sys.argv[3])
+PY
+}
+
 entry() {   # id name generic app mimes categories keywords polish-name
   local f="$LA/darkshadow-$1.desktop"
   mkdir -p "$LA"
@@ -28,7 +46,9 @@ entry() {   # id name generic app mimes categories keywords polish-name
     echo "[Desktop Entry]"
     echo "Type=Application"
     echo "Name=$2"
-    echo "Name[pl]=$8"
+    # a word that is the same in the language or an old one (Calculator, Kalkulator) is translated by the table the
+    # shell reads (rice-desktop/lang/<code>.json: xdg-desktop-portal, the launchers and the dock all look there)
+    echo "Name[$(lang_code)]=$(name_in_lang "$2" "$8" "$(lang_code)")"
     echo "GenericName=$3"
     echo "Comment=$3 of DarkShadow's Shell"
     echo "Icon=darkshadow-$1"

@@ -263,5 +263,13 @@
  "You are up to date": "Você está atualizado",
  "Your system": "Seu sistema",
  "week ": "semana ",
- "Width  ·  ": "Largura  ·  "
+ "Width  ·  ": "Largura  ·  ",
+ "Calculator": "Calculadora",
+ "Basic": "Básica",
+ "Adv.": "Avançada",
+ "Prog.": "Prog.",
+ "History": "Histórico",
+ "Nothing worked out yet": "Nada calculado ainda",
+ "Cannot divide by zero": "Não é possível dividir por zero",
+ "Error": "Erro"
 }

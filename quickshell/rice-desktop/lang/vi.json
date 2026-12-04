@@ -262,5 +262,13 @@
  "Workspace": "Không gian làm việc",
  "You are up to date": "Bạn đang dùng bản mới nhất",
  "Your system": "Hệ thống của bạn",
- "week ": "tuần "
+ "week ": "tuần ",
+ "Calculator": "Máy tính",
+ "Basic": "Cơ bản",
+ "Adv.": "Nâng cao",
+ "Prog.": "Lập trình",
+ "History": "Lịch sử",
+ "Nothing worked out yet": "Chưa tính gì",
+ "Cannot divide by zero": "Không chia được cho 0",
+ "Error": "Lỗi"
 }

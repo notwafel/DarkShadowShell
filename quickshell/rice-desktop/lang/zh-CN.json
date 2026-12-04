@@ -263,5 +263,13 @@
  "You are up to date": "已是最新版本",
  "Your system": "你的系统",
  "week ": "周 ",
- "Width  ·  ": "宽度  ·  "
+ "Width  ·  ": "宽度  ·  ",
+ "Calculator": "计算器",
+ "Basic": "基本",
+ "Adv.": "高级",
+ "Prog.": "程序员",
+ "History": "历史记录",
+ "Nothing worked out yet": "还没有计算",
+ "Cannot divide by zero": "不能除以零",
+ "Error": "错误"
 }

@@ -263,5 +263,13 @@
  "You are up to date": "Je bent bijgewerkt",
  "Your system": "Je systeem",
  "week ": "week ",
- "Width  ·  ": "Breedte  ·  "
+ "Width  ·  ": "Breedte  ·  ",
+ "Calculator": "Rekenmachine",
+ "Basic": "Basis",
+ "Adv.": "Gevorderd",
+ "Prog.": "Progr.",
+ "History": "Geschiedenis",
+ "Nothing worked out yet": "Nog niets berekend",
+ "Cannot divide by zero": "Delen door nul kan niet",
+ "Error": "Fout"
 }

@@ -832,6 +832,14 @@ step_apps() {
   # Nautilus used to be forced here, so it took folders back even when our Files was picked; only fill in "nothing picked"
   [ "$DRY_RUN" = 1 ] || case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in
     ""|darkshadow) [ -x "$BIN/rice-app" ] && "$BIN/rice-app" defaults on >/dev/null 2>&1 ;; esac
+  # V7.24: our Files answers the file dialog (community/portal in the repo, rice-app portal sets it up). The files are
+  # copied next to it first, so an installed copy can set itself up without the repo; a portals.conf you wrote stays
+  if [ "$DRY_RUN" != 1 ] && [ -f "$ROOT/community/portal/rice-fileportal" ] && [ -f "$ROOT/community/portal/portals.conf" ]; then
+    mkdir -p "$HOME/.config/rice/portal"
+    put "$ROOT/community/portal/rice-fileportal" "$HOME/.config/rice/portal/rice-fileportal"
+    put "$ROOT/community/portal/portals.conf" "$HOME/.config/rice/portal/portals.conf"
+    [ -x "$BIN/rice-app" ] && "$BIN/rice-app" portal >/dev/null 2>&1
+  fi
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"
   fi

@@ -159,7 +159,16 @@ case "${1:-}" in
   files|photos) app="$1"; shift; need_entries "$app"; run_app "$app" "" "$@" ;;
   music|player) shift; need_entries music; run_app player home "$@" ;;
   videos) shift; need_entries videos; run_app player videos "$@" ;;
+  picker) shift; run_app files "" "picker:${1:-}" ;;
   install) install_entries; echo "Files, Photos, Music and Videos are in the app menu" ;;
+  portal) # the file dialog: our Files answers it (community/portal in the repo; the installer puts it in place)
+    src="$HOME/.config/rice/portal"
+    [ -f "$src/rice-fileportal" ] || { echo "rice-app: no portal in $src (run rice-update)"; exit 1; }
+    cp -f "$src/rice-fileportal" "$BIN/rice-fileportal" && chmod +x "$BIN/rice-fileportal" || exit 1
+    mkdir -p "$HOME/.config/xdg-desktop-portal"
+    [ -f "$HOME/.config/xdg-desktop-portal/portals.conf" ] || cp -f "$src/portals.conf" "$HOME/.config/xdg-desktop-portal/portals.conf"
+    command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
+    echo "the file dialog is our Files" ;;
   icons) icons; echo "icons colored" ;;
   defaults) defaults "${2:-state}" ;;
   hide-old) hide_old "${2:-on}" ;;

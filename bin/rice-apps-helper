@@ -1321,13 +1321,46 @@ def migrate():
     out({"ok": True, "changed": True})
 
 
+def pick(a):
+    """what the file picker shows: a folder's files and folders, the folder-only mode and a MIME filter"""
+    d = a[0]
+    only = "--dirs-only" in a
+    exts = set()
+    if "--filter" in a and a.index("--filter") + 1 < len(a):
+        for m in a[a.index("--filter") + 1].split(";"):
+            if m.strip():
+                for e in mimetypes.guess_all_extensions(m.strip()):
+                    exts.add(e.lower())
+    items = []
+    try:
+        names = sorted(os.listdir(d))
+    except OSError as ex:
+        out({"error": str(ex), "dir": d, "items": []})
+        return
+    for n in names:
+        p = os.path.join(d, n)
+        try:
+            e = entry(p)
+        except OSError:
+            e = None
+        if not e:
+            continue
+        # a filter narrows files only: folders are how you get to the file
+        if not e["fileIsDir"] and (only or (exts and "." + e["fileSuffix"] not in exts)):
+            continue
+        items.append(e)
+    out({"dir": d, "items": items})
+
+
 def main():
     a = sys.argv[1:]
     if not a:
         print(__doc__)
         return
     c = a[0]
-    if c == "places":
+    if c == "pick" and len(a) >= 2:
+        pick(a[1:])
+    elif c == "places":
         places()
     elif c == "recent":
         recent()

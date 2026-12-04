@@ -449,7 +449,6 @@ Item {
                 onClicked: files.pickerChoose() }
         }
     }
-    Keys.onEscapePressed: function(k) { if (files.pickReq !== "") { files.pickerCancel(); k.accepted = true } }
 
     function busy(text) { Ui.progress(text, -1) }
     function done(r, okText) {
@@ -658,6 +657,10 @@ Item {
     function keys(k) {
         if (Ui.busy() || quick.open) return
         const ctrl = k.modifiers & Qt.ControlModifier, shift = k.modifiers & Qt.ShiftModifier, alt = k.modifiers & Qt.AltModifier
+        // the picker has no delete, rename or paste: it only walks folders and picks
+        if (pickReq !== "" && (k.key === Qt.Key_Escape || ((ctrl || alt) && k.key === Qt.Key_Return))) {
+            pickerCancel(); k.accepted = true; return
+        }
         const v = view_.cur
         const cols = view === "grid" ? Math.max(1, view_.cols) : 1
         function move(d) {

@@ -73,6 +73,7 @@ Item {
             const x = t[i]
             if (/^[0-9.]+$/.test(x)) { out.push(parseFloat(x)); prev = "num"; continue }
             if (x in funcs) { ops.push(x); prev = "fn"; continue }
+            // the pad writes these with a capital, so "2e3" cannot be read as 2 × e × 3
             if (x === "pi") { out.push(Math.PI); prev = "num"; continue }
             if (x === "e") { out.push(Math.E); prev = "num"; continue }
             if (x === "(") { ops.push(x); prev = "("; continue }

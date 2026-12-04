@@ -832,6 +832,10 @@ step_apps() {
   # Nautilus used to be forced here, so it took folders back even when our Files was picked; only fill in "nothing picked"
   [ "$DRY_RUN" = 1 ] || case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in
     ""|darkshadow) [ -x "$BIN/rice-app" ] && "$BIN/rice-app" defaults on >/dev/null 2>&1 ;; esac
+  # and once: an update must not put it back over the app you picked in Settings for folders (Firefox, "Open the folder").
+  # "on" writes a marker; after that the picker in Settings is the only thing that changes folders
+  [ "$DRY_RUN" = 1 ] || { [ -f "$HOME/.config/rice/apps/defaults-set" ] || {
+    [ -x "$BIN/rice-app" ] && "$BIN/rice-app" defaults set-once >/dev/null 2>&1; }; }
   # V7.24: our Files answers the file dialog (community/portal in the repo, rice-app portal sets it up). The files are
   # copied next to it first, so an installed copy can set itself up without the repo; a portals.conf you wrote stays
   if [ "$DRY_RUN" != 1 ] && [ -f "$ROOT/community/portal/rice-fileportal" ] && [ -f "$ROOT/community/portal/portals.conf" ]; then

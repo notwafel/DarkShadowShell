@@ -19,6 +19,12 @@ r="$("$H" pick "$T" --filter image/png)" || fail "pick --filter exited non-zero"
 printf '%s' "$r" | grep -q '"b.png"' || fail "b.png missing with the image/png filter"
 printf '%s' "$r" | grep -q '"a.txt"' && fail "a.txt shown with the image/png filter"
 printf '%s' "$r" | grep -q '"d1"' || fail "folders must stay visible with a file filter"
+: >"$T/z.mp3"
+r="$("$H" pick "$T" --filter audio/mpeg)" || fail "pick --filter audio/mpeg exited non-zero"
+printf '%s' "$r" | grep -q '"z.mp3"' || fail "z.mp3 missing with the audio/mpeg filter"
+# a type the computer does not know has no extension: nothing is taken, it does not fall back to every file
+r="$("$H" pick "$T" --filter application/x-nothing-like-this)" || fail "pick of an unknown type exited non-zero"
+printf '%s' "$r" | grep -q '"a.txt"' && fail "an unknown filter let every file through"
 
 # a folder that is not there (or not readable) is an error, not a crash
 r="$("$H" pick "$T/nope")" || fail "pick of a missing folder exited non-zero"

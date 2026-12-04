@@ -22,6 +22,7 @@ Item {
     property string expr: ""
     property string result: "0"
     property string shown: "0"           // after "=" the result is the new expression until you type a number
+    property var num: null               // the last answer as a number (the base switches read this)
     property bool evaluated: false
     property bool error: false
     property real mem: 0
@@ -126,23 +127,26 @@ Item {
         return s
     }
     function toBase(n) {
+        // the sign stays: -10 in hex is -A, not A
+        const sg = n < 0 ? "-" : ""
         const v = Math.trunc(Math.abs(n))
-        if (base === 16) return v.toString(16).toUpperCase()
-        if (base === 8) return v.toString(8)
-        if (base === 2) return v.toString(2)
-        return String(v)
+        if (base === 16) return sg + v.toString(16).toUpperCase()
+        if (base === 8) return sg + v.toString(8)
+        if (base === 2) return sg + v.toString(2)
+        return sg + String(v)
     }
 
     // ---------------------------------------------------------------- the keys
     function press(k) {
         error = false
-        if (k === "C") { expr = ""; result = "0"; shown = "0"; evaluated = false; return }
+        if (k === "C") { expr = ""; result = "0"; shown = "0"; num = null; evaluated = false; return }
         if (k === "CE") { expr = ""; shown = "0"; evaluated = false; return }
         if (k === "back") { expr = expr.substring(0, Math.max(0, expr.length - 1)); shown = expr === "" ? "0" : expr; evaluated = false; return }
         if (k === "=") {
             if (expr === "") return
             try {
                 const r = evaluate(expr)
+                num = r
                 const text = mode === "programming" ? toBase(r) : show(r)
                 history = [{ e: expr, r: text }].concat(history).slice(0, 30)
                 result = text
@@ -165,12 +169,14 @@ Item {
         if (k === "fact") { expr += "!"; shown = expr; evaluated = false; return }        if (k === "pi" || k === "e") { expr += k; shown = expr; evaluated = false; return }
         if (k === "hex" || k === "dec" || k === "oct" || k === "bin") {
             base = ({ hex: 16, dec: 10, oct: 8, bin: 2 })[k]
-            if (result !== "" && !error) { try { result = toBase(evaluate(shown)) } catch (e) { } }
+            // the answer is re-shown in the new base, from the number it was, not from its old text
+            if (!error && num !== null) { result = toBase(num); shown = result }
             return
         }
         // a digit or an operator after "=" starts from the answer
         if (evaluated) {
-            expr = /[0-9.]/.test(k) && mode !== "programming" ? "" : result
+            // a digit after "=" starts a new number; an operator works on the answer
+            expr = /^[0-9.]$/.test(k) ? "" : result
             evaluated = false
         }
         if (/^[0-9a-fA-F]$/.test(k) && mode === "programming") {

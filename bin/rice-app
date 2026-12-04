@@ -176,6 +176,13 @@ case "${1:-}" in
     echo "the file dialog is our Files" ;;
   icons) icons; echo "icons colored" ;;
   defaults) defaults "${2:-state}" ;;
+  # the installer's line: what "defaults on" does, once, then a marker (an update never puts it back over your pick)
+  set-once)
+    mkdir -p "$HOME/.config/rice/apps"
+    if [ ! -f "$HOME/.config/rice/apps/defaults-set" ]; then
+      [ -f "$OLD" ] || defaults on >/dev/null 2>&1
+      : >"$HOME/.config/rice/apps/defaults-set"
+    fi ;;
   hide-old) hide_old "${2:-on}" ;;
   *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

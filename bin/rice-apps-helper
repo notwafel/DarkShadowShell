@@ -1335,7 +1335,8 @@ def pick(a):
     d = a[0]
     only = "--dirs-only" in a
     exts = set()
-    if "--filter" in a and a.index("--filter") + 1 < len(a):
+    filtered = "--filter" in a and a.index("--filter") + 1 < len(a)
+    if filtered:
         for m in a[a.index("--filter") + 1].split(";"):
             if m.strip():
                 for e in mimetypes.guess_all_extensions(m.strip()):
@@ -1354,8 +1355,9 @@ def pick(a):
             e = None
         if not e:
             continue
-        # a filter narrows files only: folders are how you get to the file
-        if not e["fileIsDir"] and (only or (exts and "." + e["fileSuffix"] not in exts)):
+        # a filter narrows files only: folders are how you get to the file. A type with no known extension takes
+        # nothing (an empty set is not "everything")
+        if not e["fileIsDir"] and (only or (filtered and "." + e["fileSuffix"] not in exts)):
             continue
         items.append(e)
     out({"dir": d, "items": items})

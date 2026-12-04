@@ -304,8 +304,9 @@ Item {
         if (!e) return
         // the picker: a folder is walked into (double click), a file is the answer
         if (pickReq !== "") {
-            if (e.dir) { if (newWin || mode === "folder") go(e.path); return }
-            if (pick.folder) return
+            // a folder chooser takes the folder you are in; otherwise a folder is walked into and a file is the answer
+            if (e.dir) { if (mode === "folder") go(e.path); return }
+            if (!pickerCanTake(e)) return
             pickerAnswer([e.path])
             return
         }
@@ -346,7 +347,10 @@ Item {
         loadPlaces()
     }
     function reqLoaded(o) {
-        pick = o || {}
+        // a request that cannot be read is a cancel: the bar says so, the app is not left waiting
+        if (!o || typeof o !== "object") { pick = ({ ok: false }); pickerWindow.visible = true; pickerCancel(); return }
+        pick = o
+        pick.ok = true
         pickFilter = pick.filter || ""
         pickName = pick.name || ""
         // a folder chooser starts in Documents when it has one; everything else in Home
@@ -364,12 +368,13 @@ Item {
             }
         }
     }
+    // only what the app can take: a folder chooser gets folders, never a folder in a file answer, never a filtered file
     function pickerCanTake(e) {
         if (!e) return false
-        if (pick.folder) return e.dir
-        if (e.dir) return true
+        if (pick.folder) return e.dir === true
+        if (e.dir) return false
         if (pickFilter === "") return true
-        // the filter is MIME types; what an app can open is what a file's kind is (Theme.kind has the extensions)
+        // the filter is MIME types; a file's kind is what it can be opened as (Theme.kind has the extensions)
         const m = ({ image: ["image/"], video: ["video/"], audio: ["audio/"], pdf: ["application/pdf"],
                      doc: ["text/", "application/pdf", "application/vnd.oasis", "application/msword", "application/vnd.openxmlformats"],
                      archive: ["application/zip", "application/x-tar", "application/x-7z", "application/gzip"],
@@ -379,11 +384,18 @@ Item {
         })
     }
     function pickerChoose() {
+        if (!pick.ok) { pickerAnswer([]); return }
         const l = selected().filter(pickerCanTake)
         if (pick.save) {
             const name = pickName.trim()
-            if (name === "") { Ui.snack("Type a name for the file"); return }
-            pickerAnswer([cur.replace(/\/$/, "") + "/" + name])
+            // one name, never a path: "../x" would write outside the folder you are in
+            if (name === "" || name.indexOf("/") >= 0) { Ui.snack("A name, without “/”"); return }
+            const full = cur.replace(/\/$/, "") + "/" + name
+            Sys.run(["stat", full], function(r) {
+                if (r && r.length > 0) Ui.ask({ icon: "warning", title: "“" + name + "” is already here", text: "Saving over it replaces it.", ok: "Replace",
+                    onOk: function() { pickerAnswer([full]) } })
+                else pickerAnswer([full])
+            })
             return
         }
         if (l.length === 0) {
@@ -396,7 +408,8 @@ Item {
         if (pickReq === "") { Qt.quit(); return }
         const rq = pickReq
         pickReq = ""
-        Quickshell.execDetached(["python3", "-c", "import json,sys;json.dump({'paths':sys.argv[2:]},open(sys.argv[1]+'.ans.tmp','w'));import os;os.replace(sys.argv[1]+'.ans.tmp',sys.argv[1]+'.ans')", rq].concat(paths))
+        // written atomically (tmp + rename), so the backend sees either nothing or the whole answer
+        Quickshell.execDetached(["python3", "-c", "import json,os,sys\na=sys.argv[1]\nf=open(a+'.ans.tmp','w')\njson.dump({'paths':sys.argv[2:]},f)\nf.flush()\nos.fsync(f.fileno())\nf.close()\nos.replace(a+'.ans.tmp',a+'.ans')", rq].concat(paths))
         Qt.quit()
     }
     function pickerCancel() { pickerAnswer([]) }
@@ -657,8 +670,8 @@ Item {
     function keys(k) {
         if (Ui.busy() || quick.open) return
         const ctrl = k.modifiers & Qt.ControlModifier, shift = k.modifiers & Qt.ShiftModifier, alt = k.modifiers & Qt.AltModifier
-        // the picker has no delete, rename or paste: it only walks folders and picks
-        if (pickReq !== "" && (k.key === Qt.Key_Escape || ((ctrl || alt) && k.key === Qt.Key_Return))) {
+        // the picker has no delete, rename or paste: ESC and Ctrl+Enter cancel, before Enter's own branch
+        if (pickReq !== "" && (k.key === Qt.Key_Escape || (ctrl && k.key === Qt.Key_Return))) {
             pickerCancel(); k.accepted = true; return
         }
         const v = view_.cur

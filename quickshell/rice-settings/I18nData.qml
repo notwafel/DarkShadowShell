@@ -2159,6 +2159,7 @@ Singleton {
             "YOUR SCREEN": "TWÓJ EKRAN",
             "YOUR SHAPE": "TWÓJ KSZTAŁT",
             "YOUR TERMINAL": "TWÓJ TERMINAL",
+            "Basic, Advanced and Programming, in its own small window (rice-app calc).": "Podstawowy, Zaawansowany i Programowanie, w swoim małym oknie (rice-app calc).",
             "You are in the input group now; it counts after the next login.": "Jesteś już w grupie input; zadziała po następnym zalogowaniu.",
             "Dragging a window to the edge pushes the others": "Przeciągnięcie okna do krawędzi odpycha pozostałe",
             "Hold SUPER, drag a window to the edge of the screen and the other windows move away, so it can go on. Done inside Hyprland: nothing reads your keyboard": "Przytrzymaj SUPER i przeciągnij okno do krawędzi ekranu, a pozostałe okna odsuną się, żeby mogło jechać dalej. Robi to Hyprland: nic nie czyta twojej klawiatury",

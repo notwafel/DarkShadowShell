@@ -228,11 +228,11 @@ Item {
                 spacing: 10
                 Seg {
                     anchors.verticalCenter: parent.verticalCenter
-                    options: [{ key: "basic", text: "Basic" }, { key: "advanced", text: "Advanced" }, { key: "programming", text: "Programming" }]
+                    // short, like GNOME's title: the window is narrow
+                    options: [{ key: "basic", text: "Basic" }, { key: "advanced", text: "Adv." }, { key: "programming", text: "Prog." }]
                     value: calc.mode
                     onPicked: function(k) { calc.mode = k; if (k !== "programming") calc.base = 10 }
                 }
-                Item { width: Math.max(0, parent.width - 520); height: 1 }
                 Btn { anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"; text: "History"
                     enabledBtn: calc.history.length > 0
                     onClicked: calc.showHistory = !calc.showHistory }
@@ -257,18 +257,20 @@ Item {
                 }
             }
 
-            // the pad
+            // the pad: square keys (GNOME's shape), the newest row at the bottom; it shrinks with a narrow window
+            // and stops growing on a wide one
             Grid {
                 width: parent.width
                 columns: 5
                 spacing: 8
+                readonly property real keySize: Math.min(64, (width - 4 * spacing) / 5)
                 Repeater {
                     model: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
                     delegate: Rectangle {
                         required property var modelData
                         required property int index
-                        width: (parent.width - 4 * parent.spacing) / 5
-                        height: 54
+                        width: parent.keySize
+                        height: parent.keySize
                         radius: Theme.sq ? 0 : (ma.pressed ? 12 : Theme.rS)
                         color: modelData === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(modelData) >= 0 ? Theme.secondaryContainer
                                  : (["+", "-", "*", "/", "%", "^"].indexOf(modelData) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
@@ -281,14 +283,20 @@ Item {
                 }
             }
 
-            // the history, GNOME's way: what you worked out, one touch puts the answer back
-            Column {
+            // the history, GNOME's way: what you worked out, one touch puts the answer back. It takes what the pad
+            // leaves (a ListView, so 30 answers do not push it out of the window), and scrolls
+            ListView {
+                id: hist
                 visible: calc.showHistory
                 width: parent.width
+                height: Math.max(0, Math.min(180, parent.height - 160))
+                clip: true
                 spacing: 2
-                Repeater {
-                    model: calc.history
-                    delegate: Rectangle {
+                model: calc.history
+                boundsBehavior: Flickable.StopAtBounds
+                T { visible: calc.history.length === 0; anchors.centerIn: parent; color: Theme.inkDim
+                    text: "Nothing worked out yet" }
+                delegate: Rectangle {
                         required property var modelData
                         width: parent.width; height: 34; radius: Theme.sq ? 0 : Theme.rXS
                         color: hm.containsMouse ? Theme.surfaceHigh : "transparent"
@@ -299,7 +307,6 @@ Item {
                         MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { calc.expr = modelData.r; calc.shown = modelData.r; calc.result = modelData.r
                                 calc.evaluated = false; calc.showHistory = false } }
-                    }
                 }
             }
         }
@@ -310,7 +317,11 @@ Item {
     Keys.onPressed: function(k) {
         const c = k.text
         if (k.key === Qt.Key_Return || k.key === Qt.Key_Enter) { calc.key("Enter"); k.accepted = true; return }
-        if (k.key === Qt.Key_Escape) { calc.key("Escape"); k.accepted = true; return }
+        // ESC: a GNOME calculator clears what you typed; empty, it closes the window like the shell's other ones
+        if (k.key === Qt.Key_Escape) {
+            if (calc.expr !== "") calc.key("Escape") else Qt.quit()
+            k.accepted = true; return
+        }
         if (k.key === Qt.Key_Backspace) { calc.key("Backspace"); k.accepted = true; return }
         if (/^[0-9.+\-*/%()^]$/.test(c) || (calc.mode === "programming" && /^[a-fA-F]$/.test(c))) { calc.key(c); k.accepted = true }
     }

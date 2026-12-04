@@ -153,7 +153,7 @@ Item {
                 x: 66; anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
                 T { text: I18n.t("Calculator"); font.pixelSize: 14; font.weight: Font.DemiBold }
-                T { text: I18n.t("Basic, Advanced and Programming (rice-app calc)."); font.pixelSize: 11; color: M3.inkDim }
+                T { text: I18n.t("Basic, Advanced and Programming, in its own small window (rice-app calc)."); font.pixelSize: 11; color: M3.inkDim }
             }
             Icon { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 name: page.calcOpen ? "expand_less" : "expand_more"; glyph: ""; size: 20; color: M3.inkDim }

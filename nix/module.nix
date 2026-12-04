@@ -3,7 +3,7 @@
 #
 #   imports = [ /path/to/shadows-shell/nix/module.nix ];      (or the flake: inputs.shadows-shell.nixosModules.default)
 #   programs.shadows-shell.user = "shadow";                   your user (login screen wallpaper follows it)
-#   programs.shadows-shell.inputGroup = false;                the default is true (Infinite Desktop: the push at the edge); false keeps it off
+#   programs.shadows-shell.inputGroup = false;                off (default); true only for an old Hyprland (0.55) with Infinite Desktop
 #
 # Options (all optional): enable (true), user (null), niri (true), extras (true: live wallpapers, video previews),
 # sddm (false: the shell's login screen; it follows your wallpaper when user is set).
@@ -30,12 +30,11 @@ in
     };
     inputGroup = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
-        Put the user in the "input" group, so Infinite Desktop can read the keyboard and the mouse directly. Hyprland
-        0.56+ moves the canvas with the pointer without it; this is for the push at the edge (SUPER + drag a window
-        against it), and for the whole mouse on 0.55. That is a real permission: every program the user runs can then
-        read every keyboard on this machine. Off by default; everything else in the shell works without it.
+        Put the user in the "input" group. Nothing needs it any more: the push at the edge and the mouse are inside
+        Hyprland. It is a real permission (every program the user runs can read every keyboard and every mouse on this
+        machine), so it is off; on Hyprland 0.55, where the mouse has to be read from /dev/input, turn it on yourself.
       '';
     };
     niri = lib.mkOption {

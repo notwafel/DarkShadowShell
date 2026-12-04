@@ -1,5 +1,30 @@
 # Changelog
 
+## V7.24: The input group is gone, a file dialog of our own, a Calculator
+**Security: your keyboard**
+- **The installer no longer puts you in the `input` group.** That group is raw access to every `/dev/input` device: every key you press and every mouse move, readable by every program you run. It was joined automatically for Infinite Desktop's `rice-canvasd`, and nothing warned you. The push at the edge now runs inside Hyprland (a timer while SUPER and the left button are held at the edge), so the group is not needed. `--input-group` / `--no-input-group` are accepted and do nothing.
+- **An update takes you out of it** (`sudo gpasswd -d "$USER" input`, no new password prompt). NixOS keeps groups in its configuration: the update prints the line to remove, and `programs.shadows-shell.inputGroup` is now `false`. `rice-infinite allow` no longer joins anything; it says how to leave.
+
+**Files**
+- **Firefox, "Open the folder", the desktop: our Files opens, not Nautilus.** The installer used to force Nautilus as the handler for folders after ours was chosen. It does not any more, and the default is filled in once.
+- **The file dialog is our Files** (Save an image in Firefox, Ctrl+O, GTK apps): a small `xdg-desktop-portal` backend (`community/portal/rice-fileportal`), the same glass, the same sidebar, the same keys. Ctrl+Enter or ESC cancels, a file the asking app cannot open stays dimmed, Save asks before replacing a file. A `portals.conf` you wrote yourself is never overwritten. `rice-app portal` sets it up, `community/portal/README.md` says how to turn it off.
+
+**Settings**
+- **Settings > Applications > Default apps could not be reached**: the page existed, the group listed every page but that one. Fixed.
+- **Calculator settings** in Settings > Applications, the same way as Files: its glass (transparency, brightness).
+
+**Calculator (new)**
+- **`rice-app calc`**, and an entry in the app menu: Basic, Advanced and Programming (HEX/DEC/OCT/BIN), history, the keyboard, expression on top and the answer under it, like GNOME's.
+- **Its own small window**: 380×600, centered, on top of the windows, takes the keyboard, and no Hyprland or niri rule is needed for it. ESC clears what you typed; empty, it closes the window.
+- Square keys that stay readable in a narrow window, and a history that scrolls inside the window instead of pushing the keypad out.
+
+**Infinite Desktop**
+- **The push at the edge is a switch** in Settings > Desktop > Infinite Desktop.
+- The canvas, the mouse and the push work without any extra permission.
+
+**Tests**
+- `tests/security.sh` checks that nothing joins the input group and that an update takes it out; `tests/fileportal.sh` for the picker; `tests/calc.sh` for the Calculator's maths (27 cases) and its window; `tests/files.sh` knows the new window colour.
+
 ## V7.23: Keys that work, a lighter shell, Christmas
 **Keybinds**
 - **A fullscreen key made in Settings now works** ("it doesn't work when I put it through settings"): the preset ran `hyprctl dispatch` as a program, which Hyprland 0.55+ does not take. Fullscreen, maximize, close, float and pin are now bound as real dispatchers, and the keys are written in one spelling (`super+shift+f` is `SUPER + SHIFT + F`), so a key you add always replaces the one that had it.

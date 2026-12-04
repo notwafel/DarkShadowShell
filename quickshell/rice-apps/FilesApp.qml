@@ -9,7 +9,7 @@ Item {
     id: files
     objectName: "app"
     focus: true
-    readonly property string title: "Files — " + placeName
+    readonly property string title: (pickReq !== "" ? (pick.save ? "Save" : (pick.folder ? "Choose a folder" : "Open")) + " — " : "Files — ") + placeName
     readonly property string placeName: mode === "trash" ? "Trash" : (mode === "recent" ? "Recent" : (mode === "starred" ? "Starred"
                                         : (mode === "search" ? "Search" : (cur === Theme.home ? "Home" : (cur === "/" ? "Computer" : cur.replace(/^.*\//, ""))))))
 
@@ -51,6 +51,11 @@ Item {
     // them as flat tinted glass. Settings > Applications > Files
     property bool menuBlur: true
     property real menuBlurAmount: 0.85
+    // the picker (xdg-desktop-portal's file chooser): a request file from rice-fileportal, an answer file back
+    property string pickReq: ""       // ~/.cache/rice/picker/<handle>.json while this window is a picker
+    property var pick: ({})           // save, multi, folder, filter, name — what the app asked for
+    property string pickName: ""      // Save: the file name being typed
+    property string pickFilter: ""    // the MIME types the app accepts, ";"-joined ("" is everything)
     function shade(c, k) { return k === 1 ? c : (k > 1 ? Theme.mix(c, "#ffffff", Math.min(1, k - 1)) : Theme.mix(c, "#000000", Math.min(1, 1 - k))) }
     function glass(c) { const s = shade(c, bright); return alpha < 1 ? Theme.alpha(s, alpha) : s }
     function pc(c) { const s = shade(c, panelBright); return panel < 1 ? Theme.alpha(s, panel) : s }
@@ -79,6 +84,7 @@ Item {
     }
     function start(args) {
         const a = args && args.length > 0 ? args[0] : ""
+        if (a.indexOf("picker:") === 0) { beginPick(a.substring(7)); return }
         Sys.run(["prefs", "files", "get"], function(j) {
             j = j || {}
             if (j.view) view = j.view
@@ -296,6 +302,13 @@ Item {
     // ---------------------------------------------------------------- doing things
     function openE(e, newWin) {
         if (!e) return
+        // the picker: a folder is walked into (double click), a file is the answer
+        if (pickReq !== "") {
+            if (e.dir) { if (newWin || mode === "folder") go(e.path); return }
+            if (pick.folder) return
+            pickerAnswer([e.path])
+            return
+        }
         if (e.dir) { if (newWin) Sys.app("files", [e.path]); else if (mode === "trash") return; else go(e.path); return }
         if (mode === "trash") { quick.show(e); return }
         Sys.open(e.path)
@@ -312,6 +325,132 @@ Item {
         if (media.length === files.length && media.length > 1) { Sys.app("player", media.map(function(e) { return e.path })); return }
         for (let i = 0; i < files.length && i < 12; i++) Sys.open(files[i].path)
     }
+    // ---------------------------------------------------------------- the picker
+    // Firefox (and the GTK apps) ask the portal; rice-fileportal writes this request and opens us here.
+    function beginPick(req) {
+        pickReq = req
+        pickerWindow.visible = false
+        Sys.run(["prefs", "files", "get"], function(j) {
+            j = j || {}
+            applyLook(j)
+            if (j.view) view = j.view
+            if (j.sort) sortBy = j.sort
+            rev = j.rev === true
+            if (j.zoom) zoom = Math.max(72, Math.min(220, j.zoom))
+            prefsLoaded = true
+        })
+        let o = {}
+        // read it through a Process: the window is already up, the request is on disk
+        reqProc.command = ["python3", "-c", "import json,sys;print(json.dumps(json.load(open(sys.argv[1]))))", req]
+        reqProc.running = true
+        loadPlaces()
+    }
+    function reqLoaded(o) {
+        pick = o || {}
+        pickFilter = pick.filter || ""
+        pickName = pick.name || ""
+        // a folder chooser starts in Documents when it has one; everything else in Home
+        const docs = pick.folder ? (places.dirs || []).filter(function(d) { return /Documents/.test(d.path) }) : []
+        go(docs.length > 0 ? docs[0].path : Theme.home, true)
+        pickerWindow.visible = true
+    }
+    Process {
+        id: reqProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let o = {}
+                try { o = JSON.parse(text) } catch (e) { o = {} }
+                files.reqLoaded(o)
+            }
+        }
+    }
+    function pickerCanTake(e) {
+        if (!e) return false
+        if (pick.folder) return e.dir
+        if (e.dir) return true
+        if (pickFilter === "") return true
+        // the filter is MIME types; what an app can open is what a file's kind is (Theme.kind has the extensions)
+        const m = ({ image: ["image/"], video: ["video/"], audio: ["audio/"], pdf: ["application/pdf"],
+                     doc: ["text/", "application/pdf", "application/vnd.oasis", "application/msword", "application/vnd.openxmlformats"],
+                     archive: ["application/zip", "application/x-tar", "application/x-7z", "application/gzip"],
+                     code: ["text/", "application/json", "application/javascript"] })[Theme.kind(e.name)] || []
+        return pickFilter.split(";").some(function(t) {
+            return m.some(function(p) { return t.indexOf(p) === 0 })
+        })
+    }
+    function pickerChoose() {
+        const l = selected().filter(pickerCanTake)
+        if (pick.save) {
+            const name = pickName.trim()
+            if (name === "") { Ui.snack("Type a name for the file"); return }
+            pickerAnswer([cur.replace(/\/$/, "") + "/" + name])
+            return
+        }
+        if (l.length === 0) {
+            if (pick.folder) { pickerAnswer([cur]); return }
+            Ui.snack("Choose a file"); return
+        }
+        pickerAnswer((pick.multi ? l : l.slice(0, 1)).map(function(e) { return e.path }))
+    }
+    function pickerAnswer(paths) {
+        if (pickReq === "") { Qt.quit(); return }
+        const rq = pickReq
+        pickReq = ""
+        Quickshell.execDetached(["python3", "-c", "import json,sys;json.dump({'paths':sys.argv[2:]},open(sys.argv[1]+'.ans.tmp','w'));import os;os.replace(sys.argv[1]+'.ans.tmp',sys.argv[1]+'.ans')", rq].concat(paths))
+        Qt.quit()
+    }
+    function pickerCancel() { pickerAnswer([]) }
+
+    // the picker's bottom bar: it floats over the file list, in the same glass as the rest of the window
+    Rectangle {
+        id: pickerWindow
+        visible: false
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 18
+        width: Math.min(parent.width - 64, 640)
+        height: picker.pick.save ? 64 : 56
+        radius: Theme.sq ? 0 : Theme.rXS
+        color: files.glass(Theme.surfaceHigh)
+        border.width: 1
+        border.color: Theme.alpha("#ffffff", 0.08)
+
+        TextInput {
+            id: pickField
+            visible: picker.pick.save === true
+            anchors.left: parent.left; anchors.leftMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 220
+            font.family: Theme.font; font.pixelSize: 15
+            color: Theme.ink
+            selectionColor: Theme.alpha(Theme.primary, 0.4)
+            selectedTextColor: Theme.ink
+            selectByMouse: true
+            clip: true
+            text: files.pickName
+            onTextChanged: files.pickName = text
+            onAccepted: files.pickerChoose()
+        }
+        T {
+            visible: picker.pick.save !== true
+            anchors.left: parent.left; anchors.leftMargin: 20
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 230
+            elide: Text.ElideMiddle
+            color: Theme.inkVar
+            text: files.pick.folder ? files.cur : (files.selPaths().length === 0 ? "Nothing chosen" : files.selPaths().length + " chosen")
+        }
+        Row {
+            anchors.right: parent.right; anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            Btn { text: "Cancel"; kind: "text"; onClicked: files.pickerCancel() }
+            Btn { text: files.pick.save ? "Save" : "Open"; kind: "filled"
+                onClicked: files.pickerChoose() }
+        }
+    }
+    Keys.onEscapePressed: function(k) { if (files.pickReq !== "") { files.pickerCancel(); k.accepted = true } }
+
     function busy(text) { Ui.progress(text, -1) }
     function done(r, okText) {
         Ui.progress("", 1)

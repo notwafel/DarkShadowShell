@@ -4,6 +4,9 @@
 #   rice-app photos [PICTURE|FOLDER]  Photos
 #   rice-app music [FILE...]          Music (the player); one player: a new file goes to the one that is open
 #   rice-app videos [FILE...]         Videos (the same player, on your videos)
+#   rice-app calc                     Calculator
+#   rice-app picker REQUEST.json      Files as the file dialog (rice-fileportal writes the request)
+#   rice-app portal                   the file dialog: our Files answers it (Firefox, the GTK apps)
 #   rice-app install                  their entries and icons in the app menu (the icons take the wallpaper's colors)
 #   rice-app icons                    color the icons again (the wallpaper changed)
 #   rice-app defaults on|off|state    open folders, pictures, music and videos in them (off: what you had before)
@@ -52,6 +55,7 @@ install_entries() {
   entry photos "Photos" "Photo viewer" photos "$IMAGES" "Graphics;Viewer;Photography;" "pictures;gallery;images;" "Zdjęcia"
   entry music "Music" "Music player" music "$AUDIO" "AudioVideo;Audio;Player;" "songs;albums;player;" "Muzyka"
   entry videos "Videos" "Video player" videos "$VIDEO" "AudioVideo;Video;Player;" "movies;player;" "Filmy"
+  entry calc "Calculator" "Calculator" calc "" "Utility;Calculator;" "calc;math;liczby;" "Kalkulator"
   # V4.95: Settings in the launcher (and so it can be pinned to the dock)
   {
     echo "[Desktop Entry]"
@@ -157,6 +161,7 @@ run_app() {   # app tab arg...
 need_entries() { [ -f "$LA/darkshadow-$1.desktop" ] || install_entries >/dev/null 2>&1; }
 case "${1:-}" in
   files|photos) app="$1"; shift; need_entries "$app"; run_app "$app" "" "$@" ;;
+  calc) app=calc; shift; need_entries calc; run_app calc "" "$@" ;;
   music|player) shift; need_entries music; run_app player home "$@" ;;
   videos) shift; need_entries videos; run_app player videos "$@" ;;
   picker) shift; run_app files "" "picker:${1:-}" ;;

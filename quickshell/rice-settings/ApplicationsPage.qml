@@ -11,6 +11,33 @@ Item {
     property bool ready: false
     // V7.43: the Files settings start folded away; the page stays short when more apps arrive
     property bool filesOpen: false
+    // V7.24: the Calculator's own glass, the same way
+    property bool calcOpen: false
+    property var cf: ({})
+    function cval(k, d) { return page.cf[k] !== undefined ? Number(page.cf[k]) : d }
+    function setc(k, v) {
+        const n = Object.assign({}, page.cf)
+        n[k] = v
+        page.cf = n
+        setcProc.command = ["bash", "-c", "\"$1\" prefs calc set \"$2\"", "_", page.helper, JSON.stringify(n)]
+        setcProc.running = true
+    }
+    Process {
+        id: setcProc
+        running: false
+    }
+    Process {
+        id: getcProc
+        command: ["bash", "-c", "\"$1\" prefs calc get 2>/dev/null", "_", page.helper]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let j = {}
+                try { j = JSON.parse(text) } catch (e) { j = {} }
+                page.cf = j || {}
+            }
+        }
+    }
 
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/rice-apps-helper"
 
@@ -53,7 +80,7 @@ Item {
     PageScroll {
         anchors.fill: parent
 
-        SectionTitle { text: I18n.t("Applications"); sub: I18n.t("How the shell's own apps look. It starts with Files; more come here.") }
+        SectionTitle { text: I18n.t("Applications"); sub: I18n.t("How the shell's own apps look: Files and the Calculator.") }
 
         Rectangle {
             width: parent.width; height: 66
@@ -108,6 +135,43 @@ Item {
             from: 0; to: 1; step: 0.05; decimals: 2
             dflt: 0.85; value: page.val("menuBlurAmount", 0.85)
             onCommitted: function(x) { page.setv("menuBlurAmount", Number(x.toFixed(2))) } }
+        }
+
+        // V7.24: the Calculator, the same way — its own glass, folded away like Files
+        Rectangle {
+            width: parent.width; height: 66
+            radius: M3.sq ? 0 : (16)
+            color: cmouse.containsMouse ? M3.surfaceHigh : M3.surfaceC
+            Behavior on color { ColorAnimation { duration: 140 } }
+            Rectangle {
+                x: 14; anchors.verticalCenter: parent.verticalCenter
+                width: 40; height: 40; radius: M3.sq ? 0 : (12)
+                color: M3.secondaryContainer
+                Icon { anchors.centerIn: parent; name: "calculate"; glyph: ""; size: 19; color: M3.inkSecondaryC }
+            }
+            Column {
+                x: 66; anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                T { text: I18n.t("Calculator"); font.pixelSize: 14; font.weight: Font.DemiBold }
+                T { text: I18n.t("Basic, Advanced and Programming (rice-app calc)."); font.pixelSize: 11; color: M3.inkDim }
+            }
+            Icon { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                name: page.calcOpen ? "expand_less" : "expand_more"; glyph: ""; size: 20; color: M3.inkDim }
+            MouseArea { id: cmouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: page.calcOpen = !page.calcOpen }
+        }
+        Column {
+            width: parent.width
+            spacing: 10
+            visible: page.calcOpen
+            SliderRow { label: I18n.t("Transparency"); desc: I18n.t("Lower is more see-through, like the dynamic island; blur sits behind it when blur is on")
+                from: 0.3; to: 1; step: 0.02; decimals: 2
+                dflt: 0.72; value: page.cval("alpha", 0.72)
+                onCommitted: function(x) { page.setc("alpha", Number(x.toFixed(2))) } }
+            SliderRow { label: I18n.t("Background brightness"); desc: I18n.t("Lighter or darker than the theme (1 keeps it); above 1 turns toward white, below it toward black")
+                from: 0; to: 2; step: 0.05; decimals: 2
+                dflt: 1; value: page.cval("bright", 1)
+                onCommitted: function(x) { page.setc("bright", Number(x.toFixed(2))) } }
         }
     }
 }

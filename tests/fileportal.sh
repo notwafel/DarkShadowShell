@@ -24,4 +24,6 @@ printf '%s' "$r" | grep -q '"d1"' || fail "folders must stay visible with a file
 r="$("$H" pick "$T/nope")" || fail "pick of a missing folder exited non-zero"
 printf '%s' "$r" | grep -q '"error"' || fail "a missing folder has no error in the answer"
 
+"$ROOT/bin/rice-fileportal" --self-test >/dev/null 2>&1 || fail "rice-fileportal --self-test"
+
 echo "fileportal: ok"

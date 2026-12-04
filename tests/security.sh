@@ -1001,6 +1001,30 @@ assert f == "nautilus", f
 assert written[m.FILESFILE].strip() == "nautilus", written
 PYT
 
+# ---- rice-look files: picking Files runs the repair (the entry with %f, the portal, the handler), not a bare xdg-mime
+python3 - "$root/bin/rice-look" <<'PYT' && ok "picking Files puts back what Firefox's Open the folder needs" || bad "picking Files left the folder handler half set"
+import importlib.machinery, importlib.util, sys
+ldr = importlib.machinery.SourceFileLoader("rlk3", sys.argv[1])
+spec = importlib.util.spec_from_loader("rlk3", ldr); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+calls = []
+m.read = lambda p: ""
+m.write = lambda p, v: ""
+m.files_installed = lambda f: True
+m.desktop_exists = lambda n: True
+m.shutil.which = lambda name: "/usr/bin/" + name if name == "xdg-mime" else None
+m.run = lambda cmd, timeout=5: (calls.append(cmd), "")[1]
+m.spawn = lambda cmd: None
+f = m.apply_files_choice({"files": "darkshadow"}, "darkshadow")
+assert f == "darkshadow", f
+assert any(c[-1:] == ["repair"] for c in calls), calls
+assert not any(c[:1] == ["xdg-mime"] for c in calls), calls
+PYT
+
+# ---- rice-app: the Files entry takes a folder (%f); a browser that hands one over must not find it without
+grep -q 'echo %f || echo %U' "$root/bin/rice-app" && ok "the Files entry takes the folder Firefox opens (%f)" || bad "the Files entry still takes %U only"
+grep -q 'repair)' "$root/bin/rice-app" && ok "rice-app repair puts the folder handler back" || bad "no rice-app repair"
+
 # ---- rice-taskview: focusing a window also asks Infinite Desktop to glide the canvas to it
 python3 - "$root/bin/rice-taskview" <<'PYT' && ok "the switcher asks Infinite Desktop to glide to the window it picks" || bad "the switcher leaves the canvas where it was"
 import importlib.machinery, importlib.util, sys

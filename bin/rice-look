@@ -930,9 +930,14 @@ def apply_files_choice(c, want=None):
             run([BIN + "/rice-app", "install"], 10)      # its entry in the app menu (the default for folders needs it)
         # ours picked: the old file manager leaves the app menu (it comes back when you pick it again)
         run([BIN + "/rice-app", "hide-old", "on" if f == "darkshadow" else "off"], 10)
-    # every "open folder" (the browser's downloads, other apps) opens it too
+    # every "open folder" (the browser's downloads, other apps) opens it too. Ours: first the entry the portal picks by
+    # (darkshadow-files takes %f, the folder; an old copy without it made Firefox keep Nautilus), then the portal that
+    # asks, then the handler
     if shutil.which("xdg-mime") and desktop_exists(info["desktop"]):
-        run(["xdg-mime", "default", info["desktop"], "inode/directory"], 5)
+        if f == "darkshadow":
+            run([BIN + "/rice-app", "repair"], 20)
+        else:
+            run(["xdg-mime", "default", info["desktop"], "inode/directory"], 5)
     # niri: SUPER + E is in its config
     if os.environ.get("NIRI_SOCKET") and os.access(BIN + "/rice-niri", os.X_OK):
         spawn([BIN + "/rice-niri", "apply"])
@@ -1119,6 +1124,10 @@ def main(a):
         # the default for folders only once you picked one in Settings (an update does not change yours)
         if c["files"]:
             apply_files_choice(c)
+        elif current_files(c) == "darkshadow":
+            # never picked, and ours already opens folders: the entry and the portal are put back all the same (an old
+            # entry without %f is why Firefox kept Nautilus for "Open the folder")
+            run([BIN + "/rice-app", "repair"], 20)
         apply_files_theme(c)
         print("Look & Feel applied")
     else:

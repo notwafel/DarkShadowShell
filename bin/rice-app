@@ -47,12 +47,16 @@ entry() {   # id name generic app mimes categories keywords polish-name
     echo "Type=Application"
     echo "Name=$2"
     # a word that is the same in the language or an old one (Calculator, Kalkulator) is translated by the table the
-    # shell reads (rice-desktop/lang/<code>.json: xdg-desktop-portal, the launchers and the dock all look there)
-    echo "Name[$(lang_code)]=$(name_in_lang "$2" "$8" "$(lang_code)")"
+    # shell reads (rice-desktop/lang/<code>.json: xdg-desktop-portal, the launchers and the dock all look there); no
+    # language, no line (an empty Name[] is not valid)
+    local lc; lc="$(lang_code)"
+    [ -n "$lc" ] && echo "Name[$lc]=$(name_in_lang "$2" "$8" "$lc")"
     echo "GenericName=$3"
     echo "Comment=$3 of DarkShadow's Shell"
     echo "Icon=darkshadow-$1"
-    echo "Exec=$BIN/rice-app $4 %U"
+    # a file manager gets %f: xdg-desktop-portal (Firefox's "Open the folder", gio open) hands it the folder, and %U
+    # alone would lose it
+    echo "Exec=$BIN/rice-app $4 $([ "$1" = files ] && echo %f || echo %U)"
     echo "Terminal=false"
     echo "StartupNotify=false"
     echo "Categories=$6"
@@ -179,6 +183,7 @@ run_app() {   # app tab arg...
 }
 
 need_entries() { [ -f "$LA/darkshadow-$1.desktop" ] || install_entries >/dev/null 2>&1; }
+
 case "${1:-}" in
   files|photos) app="$1"; shift; need_entries "$app"; run_app "$app" "" "$@" ;;
   calc) app=calc; shift; need_entries calc; run_app calc "" "$@" ;;
@@ -196,6 +201,15 @@ case "${1:-}" in
     echo "the file dialog is our Files" ;;
   icons) icons; echo "icons colored" ;;
   defaults) defaults "${2:-state}" ;;
+  # "Open the folder" stopped opening our Files: the entry, the portal and the handler are put back. The cause is usually
+  # an old entry (no %f, so Firefox found no file manager that takes a folder and kept the one it had)
+  repair)
+    [ -f "$HOME/.config/xdg-desktop-portal/portals.conf" ] || "$0" portal >/dev/null 2>&1
+    install_entries   # the name follows the language: rewritten on every repair, cheap
+    xdg-mime default darkshadow-files.desktop inode/directory
+    # the portal keeps the handlers it was started with: it reads them again only when it restarts
+    command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
+    echo "folders open in Files: $(xdg-mime query default inode/directory 2>/dev/null)" ;;
   # the installer's line: what "defaults on" does, once, then a marker (an update never puts it back over your pick)
   set-once)
     mkdir -p "$HOME/.config/rice/apps"

@@ -602,9 +602,6 @@ set_look() {
   # a theme folder that has no cursors inside (a broken package) is no theme: rice-cursor gets a working one
   [ -f "$HOME/.config/rice/cursor.json" ] || { mkdir -p "$HOME/.config/rice"; echo '{"theme": "Bibata-Modern-Ice", "size": 24}' >"$HOME/.config/rice/cursor.json"; }
   [ -x "$ROOT/bin/rice-cursor" ] && T=120 t "$ROOT/bin/rice-cursor" restore
-  # Nautilus opens folders
-  command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/org.gnome.Nautilus.desktop ] &&
-    xdg-mime default org.gnome.Nautilus.desktop inode/directory
   return 0
 }
 put_wallpapers() {
@@ -831,6 +828,10 @@ step_apps() {
   [ "$DRY_RUN" = 1 ] || { [ -x "$BIN/rice-app" ] && task "Files, Photos, Music and Videos in the app menu" "$BIN/rice-app" install
     # our Files is the file manager (picked, or nothing picked yet): the old one leaves the app menu
     case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in ""|darkshadow) "$BIN/rice-app" hide-old on >/dev/null 2>&1 ;; esac; }
+  # our Files opens folders (Firefox, "Open the folder"): Firefox and the desktop ask the MIME type, not rice-files.
+  # Nautilus used to be forced here, so it took folders back even when our Files was picked; only fill in "nothing picked"
+  [ "$DRY_RUN" = 1 ] || case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in
+    ""|darkshadow) [ -x "$BIN/rice-app" ] && "$BIN/rice-app" defaults on >/dev/null 2>&1 ;; esac
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"
   fi

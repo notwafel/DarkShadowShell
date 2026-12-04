@@ -4,35 +4,25 @@ import QtQuick
 
 // DarkShadow's own apps: Files, Photos, Music and Videos (rice-app files|photos|music|videos).
 // One window per run; it quits when the window closes, so nothing stays in memory.
+// V7.24: one window for every app, the Calculator too (it used to be a layer surface of its own: on some setups the
+// screen showed nothing and the keyboard stayed with it, so no other app took a key).
 ShellRoot {
     id: root
     readonly property string app: ["files", "photos", "player", "calc"].indexOf(Quickshell.env("RICE_APP")) >= 0 ? Quickshell.env("RICE_APP") : "files"
     readonly property var args: String(Quickshell.env("RICE_ARGS") || "").split("\n").filter(function(x) { return x !== "" })
-
-    // the Calculator has a window of its own (CalcWindow): small and centered like GNOME's, and it does not need
-    // Hyprland or niri to float it
-    CalcWindow { id: calcWin; visible: root.app === "calc"; source: root.app === "calc" ? "CalcApp.qml" : "" }
-
-    // the Calculator's window closed (ESC): nothing is left, so the process ends with it. The other apps quit from
-    // theirs; this one has no visible FloatingWindow to do that
-    Connections {
-        target: root.app === "calc" ? calcWin : null
-        ignoreUnknownSignals: true
-        function onVisibleChanged() { if (!calcWin.visible) Qt.quit() }
-    }
 
     FloatingWindow {
         id: win
         // Hyprland and niri find the windows by these titles ("^(Files|Photos|Music|Videos)( — |$)")
         title: loader.item && loader.item.title ? loader.item.title : ({ files: "Files", photos: "Photos", player: "Music" })[root.app]
         readonly property var scr0: Quickshell.screens && Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-        implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : 1200)
-        implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, 760)
-        minimumSize: Qt.size(root.app === "player" ? 400 : 560, 420)
+        implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : (root.app === "calc" ? 380 : 1200))
+        implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "calc" ? 600 : 760)
+        minimumSize: Qt.size(root.app === "player" ? 400 : (root.app === "calc" ? 320 : 560), 420)
         // V7.32: Files draws its own glass card; the window itself is clear so the card is the only dark layer (it
         // used to stack its colour under the card: darker than it should be, and the blur behind barely showed).
         // Photos and the Player stay solid
-        color: root.app === "files" ? "transparent" : Theme.surface
+        color: root.app === "files" || root.app === "calc" ? "transparent" : Theme.surface
         visible: true
         onVisibleChanged: if (!visible) Qt.quit()
         // the Player's "fill the window" also makes the window fullscreen (newer Quickshell has this)
@@ -49,7 +39,7 @@ ShellRoot {
                 id: loader
                 anchors.fill: parent
                 focus: true
-                source: root.app === "photos" ? "PhotosApp.qml" : (root.app === "player" ? "PlayerApp.qml" : "FilesApp.qml")
+                source: root.app === "photos" ? "PhotosApp.qml" : (root.app === "player" ? "PlayerApp.qml" : (root.app === "calc" ? "CalcApp.qml" : "FilesApp.qml"))
                 onLoaded: { item.start(root.args); item.forceActiveFocus() }
             }
             // it could not be loaded (the Player needs QtMultimedia: qt6-multimedia)

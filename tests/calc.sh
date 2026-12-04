@@ -6,11 +6,13 @@ d="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$d/.." && pwd)"
 n=0
 if command -v node >/dev/null 2>&1; then node "$d/calc.js" || exit 1; else echo "calc maths: skipped (no node)"; fi
-# the window: small, centered, on top, and it takes the keyboard (no Hyprland rule needed for it)
-w="$root/quickshell/rice-apps/CalcWindow.qml"
-for p in 'PanelWindow' 'aboveWindows: true' 'WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive' 'implicitWidth: Math.min((scr ? scr.width : 1280) - 2 * pad, 380)'; do
-  grep -qF "$p" "$w" || { n=$((n + 1)); echo "not ok - CalcWindow misses: $p"; }
+# the window: one window for every app (a layer surface of its own once left the screen empty and the keyboard with
+# it), small and clear, so the Calculator's own glass is what shows
+w="$root/quickshell/rice-apps/shell.qml"
+for p in 'root.app === "calc" ? "CalcApp.qml"' 'root.app === "calc" ? 380 : 1200' 'root.app === "calc" ? 600 : 760' 'root.app === "files" || root.app === "calc" ? "transparent"'; do
+  grep -qF "$p" "$w" || { n=$((n + 1)); echo "not ok - the Calculator's window misses: $p"; }
 done
+[ ! -e "$root/quickshell/rice-apps/CalcWindow.qml" ] || { n=$((n + 1)); echo "not ok - CalcWindow.qml is back (the layer surface)"; }
 [ "$n" = 0 ] && echo "calc window: ok"
 # the window starts at all: "a in b" in the maths is read as a property binding and the file does not load
 if ! python3 "$d/qml-in.py" "$root/quickshell"; then

@@ -1021,6 +1021,31 @@ assert any(c[-1:] == ["repair"] for c in calls), calls
 assert not any(c[:1] == ["xdg-mime"] for c in calls), calls
 PYT
 
+# ---- rice-apps-helper oldfiles: the old file managers leave the app menu and the "open with" lists (a hidden copy over
+# the system's entry), and come back; the system's own files are never touched
+python3 - "$root/bin/rice-apps-helper" <<'PYT' && ok "the old file managers can be hidden and brought back" || bad "oldfiles broke an entry or the system's files"
+import importlib.machinery, importlib.util, os, sys, tempfile
+home = tempfile.mkdtemp(); sysdir = tempfile.mkdtemp()
+os.makedirs(home + "/.local/share/applications")
+open(sysdir + "/org.gnome.Nautilus.desktop", "w").write("[Desktop Entry]\nType=Application\nName=Files\nExec=nautilus %U\nMimeType=inode/directory;\n")
+ldr = importlib.machinery.SourceFileLoader("h", sys.argv[1])
+spec = importlib.util.spec_from_loader("h", ldr); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.HOME = home
+m.desktop_dirs = lambda: [home + "/.local/share/applications", sysdir]
+m.out = lambda x: None
+m.hide_old_files(True)
+f = home + "/.local/share/applications/org.gnome.Nautilus.desktop"
+t = open(f).read()
+assert "Hidden=true" in t and "Exec=nautilus" in t, t
+m.hide_old_files(False)
+assert not os.path.exists(f)
+assert os.path.exists(sysdir + "/org.gnome.Nautilus.desktop")
+PYT
+
+# ---- rice-app repair hides the old managers too, and the Settings choice brings them back
+grep -q 'oldfiles on' "$root/bin/rice-app" && ok "repair hides the old file managers from Firefox's list" || bad "repair leaves Nautilus in the open-with list"
+grep -q 'oldfiles", "off"' "$root/bin/rice-look" && ok "picking another file manager in Settings brings the old ones back" || bad "picking Nautilus in Settings left it hidden"
+
 # ---- rice-app: the Files entry takes a folder (%f); a browser that hands one over must not find it without
 grep -q 'echo %f || echo %U' "$root/bin/rice-app" && ok "the Files entry takes the folder Firefox opens (%f)" || bad "the Files entry still takes %U only"
 grep -q 'repair)' "$root/bin/rice-app" && ok "rice-app repair puts the folder handler back" || bad "no rice-app repair"

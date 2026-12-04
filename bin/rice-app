@@ -201,12 +201,27 @@ case "${1:-}" in
     echo "the file dialog is our Files" ;;
   icons) icons; echo "icons colored" ;;
   defaults) defaults "${2:-state}" ;;
-  # "Open the folder" stopped opening our Files: the entry, the portal and the handler are put back. The cause is usually
-  # an old entry (no %f, so Firefox found no file manager that takes a folder and kept the one it had)
+  # the old file managers (Nautilus, Thunar, Nemo, Dolphin, PCManFM) out of the app menu and every "open with" list, or
+  # back. Their packages stay: they are your distro's. Removing the package (pacman -Rns nautilus) is the fuller answer
+  oldfiles) python3 "$BIN/rice-apps-helper" oldfiles "${2:-on}" ;;
+  # every file manager the system has, and what "open a folder" is set to now (one line, for a bug report)
+  folder-handlers)
+    xdg-mime query default inode/directory 2>/dev/null
+    for d in "$HOME/.local/share/applications" /usr/local/share/applications /usr/share/applications; do
+      [ -d "$d" ] || continue
+      grep -l -E '^(MimeType=.*inode/directory|Categories=.*FileManager)' "$d"/*.desktop 2>/dev/null
+    done | while read -r f; do
+      h="$(grep -c '^Hidden=true' "$f" 2>/dev/null)"
+      printf '%s  hidden=%s  %s\n' "$(basename "$f")" "${h:-0}" "$(grep -m1 '^Name=' "$f" 2>/dev/null | cut -d= -f2-)"
+    done ;;
+  # "Open the folder" stopped opening our Files: the entry, the portal and the handler are put back. The causes were an
+  # old entry (no %f, so Firefox found no file manager that takes a folder) and the old managers still in its list
   repair)
     [ -f "$HOME/.config/xdg-desktop-portal/portals.conf" ] || "$0" portal >/dev/null 2>&1
     install_entries   # the name follows the language: rewritten on every repair, cheap
     xdg-mime default darkshadow-files.desktop inode/directory
+    # the old managers leave the lists too: with them there the browser still offered Nautilus first
+    python3 "$BIN/rice-apps-helper" oldfiles on >/dev/null 2>&1
     # the portal keeps the handlers it was started with: it reads them again only when it restarts
     command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
     echo "folders open in Files: $(xdg-mime query default inode/directory 2>/dev/null)" ;;

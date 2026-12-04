@@ -938,6 +938,8 @@ def apply_files_choice(c, want=None):
             run([BIN + "/rice-app", "repair"], 20)
         else:
             run(["xdg-mime", "default", info["desktop"], "inode/directory"], 5)
+            # and the old managers come back: the choice was theirs
+            run([BIN + "/rice-apps-helper", "oldfiles", "off"], 20)
     # niri: SUPER + E is in its config
     if os.environ.get("NIRI_SOCKET") and os.access(BIN + "/rice-niri", os.X_OK):
         spawn([BIN + "/rice-niri", "apply"])

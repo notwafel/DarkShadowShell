@@ -1137,5 +1137,19 @@ hl="$(grep -c ' = ' "$tmp/harden.conf")"; ht="$(grep -o ' = ' "$tmp/harden.conf"
 grep -q '\\n' "$tmp/harden.conf" && bad "hardening config holds a literal \\n (sysctl would reject it)" || ok "hardening config holds no literal \\n"
 grep -q 'hardening on' "$root/bin/rice-autosecure" && ok "Auto secure applies the kernel hardening too" || bad "Auto secure does not apply the kernel hardening"
 
+# the input group reads every keyboard: nothing may put anyone in it, and an update takes them out
+grep -q 'usermod -aG input' "$root/install.sh" && bad "install.sh joins the input group (every key, by any program)" \
+  || ok "install.sh never joins the input group"
+grep -q 'gpasswd -d' "$root/install.sh" && grep -q 'leave_input_group' "$root/install.sh" \
+  && ok "an update leaves the input group (those who were put in it)" || bad "an update does not take the input group out"
+rg=''
+sed -n '/^leave_input_group()/,/^}/p' "$root/install.sh" > "$tmp/leave.sh"
+bash -n "$tmp/leave.sh" && ok "the input-group removal is valid bash" || bad "the input-group removal is not valid bash"
+grep -q 'sudo -n gpasswd -d' "$tmp/leave.sh" && ok "it removes the group without a new password prompt" \
+  || bad "it would ask for a password again"
+grep -q 'nixos-rebuild' "$tmp/leave.sh" && ok "NixOS gets the line to remove (groups live in its config)" \
+  || bad "NixOS is left with the group and no word about it"
+grep -q 'return 0' "$tmp/leave.sh" && ! grep -q 'usermod' "$tmp/leave.sh" && ok "the removal never adds anyone to anything" \
+  || bad "the removal runs usermod"
 bash -n "$root/install.sh" && ok "install.sh parses" || bad "install.sh syntax"
 echo "# $n checks passed"

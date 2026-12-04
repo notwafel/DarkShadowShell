@@ -915,6 +915,24 @@ fedora_copr() {
 # waiting to happen, so the installer never joins the group any more: the push is done inside Hyprland instead, in
 # rice-infinite.lua. If an older version added you to it, take it out:   sudo gpasswd -d "$USER" input
 
+leave_input_group() {
+  # an old installer joined the input group for Infinite Desktop's rice-canvasd. The push is inside Hyprland now, so
+  # the group only grants every program you run raw access to every keyboard: it goes. (A removable by hand still.)
+  id -nG "$USER" 2>/dev/null | tr ' ' '\n' | grep -qx input || return 0
+  if [ "$FAMILY" = nixos ]; then
+    echo "input group: your NixOS configuration still has it. Take \"input\" out of users.users.$USER.extraGroups,"
+    echo "              then run:  sudo nixos-rebuild switch"
+    return 0
+  fi
+  getent group input >/dev/null 2>&1 || return 0
+  # the installer asked for your password already, and keeps it alive while it works
+  if sudo -n gpasswd -d "$USER" input >/dev/null 2>&1; then
+    echo "input group: left (it reads every keyboard: Infinite Desktop needs no permission any more)"
+  else
+    echo "input group: not left (Settings > Desktop > Infinite Desktop > Allow shows the command)"
+  fi
+}
+
 ensure_power_modes() {
   [ "$DRY_RUN" = 1 ] && return 0
   local other=0
@@ -1035,6 +1053,10 @@ step_finish() {
   grep -v '^nothing to fix$' "$fx" 2>/dev/null | while IFS= read -r line; do note "$line"; done
   rm -f "$fx"
   [ "${WANT[4]:-0}" = 1 ] && have_settings && step_settings
+  # an older version put you in the input group (for rice-canvasd, which reads /dev/input: every key and every
+  # mouse of the computer). Nothing needs it any more, and it is a keylogger permission, so an update takes it out.
+  # NixOS keeps groups in its configuration: it only gets the line to remove
+  [ "$DRY_RUN" = 1 ] || task "Infinite Desktop: leaving the input group (it reads every key)" leave_input_group
   if [ "$MODE" = update ]; then
     # V7.0: your Hyprland settings written again by this version (V6.x wrote touchpad tap-to-click with a name
     # Hyprland's Lua does not know: the setting did nothing and every reload showed an error)

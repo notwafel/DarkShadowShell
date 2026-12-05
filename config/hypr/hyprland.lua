@@ -462,6 +462,17 @@ hl.window_rule({
     -- no size here: the window picks one that fits your screen
 })
 
+-- the Calculator: a small floating window in the middle, the size its own glass is drawn for (Settings gets the
+-- same). A QML window cannot ask for either, so the rule does; a rule rather than a launch-time command, because the
+-- command ran before Hyprland knew the window and did nothing
+hl.window_rule({
+    name  = "rice-calc",
+    match = { title = "^Calculator( — |$)" },
+    float = true,
+    center = true,
+    size = { 360, 560 },
+})
+
 hl.window_rule({
     name  = "zenity-float",
     match = { class = ".*[Zz]enity.*" },

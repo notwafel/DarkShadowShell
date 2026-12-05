@@ -660,6 +660,8 @@ def window_rules(f, s, flat):
     # pop-up apps float in the middle, like on Hyprland
     floats = [
         ('title="^Rice Settings$"', None),
+        # the Calculator: a small window in the middle, the size its glass is drawn for (Hyprland has the same rule)
+        ('title="^Calculator( — |$)"', (360, 560)),
         ('app-id="^org\\\\.pulseaudio\\\\.pavucontrol$"', (900, 650)),
         ('app-id="^io\\\\.github\\\\.kaii_lb\\\\.Overskride$"', (900, 650)),
         ('app-id="^waypaper$"', (900, 650)),

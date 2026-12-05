@@ -15,8 +15,8 @@ done
 [ ! -e "$root/quickshell/rice-apps/CalcWindow.qml" ] || { n=$((n + 1)); echo "not ok - CalcWindow.qml is back (the layer surface)"; }
 [ "$n" = 0 ] && echo "calc window: ok"
 # floating like Settings: the compositor places it (a QML window cannot), the size is the one it opened with
-grep -qF 'Quickshell.execDetached(["rice-wm", "float", win.title' "$w" \
-  && grep -q 'rice-wm float TITLE W H' "$root/bin/rice-wm" \
+grep -q 'title = "^Calculator( — |$)"' "$root/config/hypr/hyprland.lua" \
+  && grep -qF "(360, 560)" "$root/bin/rice-niri" \
   && echo "calc float: ok (a floating window in the middle, like Settings)" \
   || { echo "not ok - the Calculator is not floated by the window manager"; n=$((n + 1)); }
 

@@ -41,13 +41,7 @@ ShellRoot {
                 anchors.fill: parent
                 focus: true
                 source: root.app === "photos" ? "PhotosApp.qml" : (root.app === "player" ? "PlayerApp.qml" : (root.app === "calc" ? "CalcApp.qml" : "FilesApp.qml"))
-                onLoaded: {
-                    item.start(root.args)
-                    item.forceActiveFocus()
-                    // the Calculator a floating window in the middle, the size it asks for (Settings gets the same):
-                    // Quickshell's window cannot ask for that itself, the compositor decides
-                    if (root.app === "calc") Qt.callLater(function() { Quickshell.execDetached(["rice-wm", "float", win.title, String(win.width), String(win.height)]) })
-                }
+                onLoaded: { item.start(root.args); item.forceActiveFocus() }
             }
             // it could not be loaded (the Player needs QtMultimedia: qt6-multimedia)
             Column {

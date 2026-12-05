@@ -217,7 +217,13 @@ case "${1:-}" in
     [ -f "$src/rice-fileportal" ] || { echo "rice-app: no portal in $src (run rice-update)"; exit 1; }
     cp -f "$src/rice-fileportal" "$BIN/rice-fileportal" && chmod +x "$BIN/rice-fileportal" || exit 1
     mkdir -p "$HOME/.config/xdg-desktop-portal"
-    [ -f "$HOME/.config/xdg-desktop-portal/portals.conf" ] || cp -f "$src/portals.conf" "$HOME/.config/xdg-desktop-portal/portals.conf"
+    pc="$HOME/.config/xdg-desktop-portal/portals.conf"
+    # a portals.conf of your own is never replaced: the one line is put into it (a portal that is not listed falls
+    # back to the distro's GTK one, which is where "Open the folder" ended up)
+    if [ ! -f "$pc" ]; then cp -f "$src/portals.conf" "$pc"
+    elif ! grep -q '^org.freedesktop.impl.portal.FileChooser=' "$pc"; then
+      { echo '[preferred]'; grep -v '^\[preferred\]' "$pc"; echo 'org.freedesktop.impl.portal.FileChooser=darkshadow'; } >"$pc.tmp" && mv -f "$pc.tmp" "$pc"
+    fi
     command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
     echo "the file dialog is our Files" ;;
   icons) icons; echo "icons colored" ;;

@@ -1277,7 +1277,7 @@ def icon_svg(app, pal):
         g = '<path d="' + gear + '" fill="{f}"/><circle cx="64" cy="64" r="13" fill="{b}"/>'
     else:
         g = '<path d="M54 45 L54 83 L87 64 Z" fill="{f}" stroke="{f}" stroke-width="12" stroke-linejoin="round"/>'
-    g = g.format(b=glyph_back, f=glyph, bg=bg)
+    g = g.replace("{f}", glyph).replace("{b}", glyph_back).replace("{bg}", bg)   # not .format: a CSS colour has { }
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">'
             '<defs><linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1">'
             '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs>'

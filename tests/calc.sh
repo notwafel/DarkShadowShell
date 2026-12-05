@@ -30,6 +30,15 @@ else
   echo "not ok - the pad's rows are a Grid's items: one key a row"; n=$((n + 1))
 fi
 
+# the history is kept the way Files keeps its prefs (Sys.savePrefs + a Timer), not with a detached helper that was
+# never on the PATH (it wrote nothing), and "C" does not wipe it
+if grep -q 'Sys.savePrefs("calc"' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && ! grep -q 'if (k === "C") { history = \[\]' "$root/quickshell/rice-apps/CalcApp.qml"; then
+  echo "calc store: ok (the history is written like Files' prefs)"
+else
+  echo "not ok - the history is not kept"; n=$((n + 1))
+fi
+
 # the history is a frosted menu (Ui.menu: the app overlay's card, the same as Files'), not a list pushed into the
 # column that shoves the pad away
 if grep -q 'Ui.menu(items, histBtn' "$root/quickshell/rice-apps/CalcApp.qml" \

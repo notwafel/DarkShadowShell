@@ -29,8 +29,8 @@ Item {
     property int base: 10                // programming: 10, 16, 8, 2
     property var history: []             // [{e: "2+3", r: "5"}], the last 30
 
-    // the history lives in the app's own store (~/.config/rice/apps/calc.json, rice-apps-helper prefs calc set):
-    // GNOME Calculator keeps it across launches, and a calculator that forgets what you worked out is half a calculator
+    // the store (~/.config/rice/apps/calc.json), read and written the way Files does it: rice-apps-helper prefs, a
+    // moment after the last change. GNOME Calculator keeps its history across launches
     FileView {
         path: Quickshell.env("HOME") + "/.config/rice/apps/calc.json"
         watchChanges: true
@@ -48,11 +48,9 @@ Item {
             prefsLoaded = true
         })
     }
-    function remember() {
-        // written after the window is up (the store is read on load): the last 30 answers
-        if (!prefsLoaded) return
-        Quickshell.execDetached(["rice-apps-helper", "prefs", "calc", "set", JSON.stringify({ history: history.slice(0, 30) })])
-    }
+    function remember() { if (prefsLoaded) saveT.restart() }
+    Timer { id: saveT; interval: 700
+        onTriggered: Sys.savePrefs("calc", { history: calc.history.slice(0, 30), alpha: calc.alpha, bright: calc.bright }) }
 
     // ---------------------------------------------------------------- the maths
     // tokens: numbers, + - * / ^ % ( ) and the words of the advanced pad. Shunting-yard to RPN, then one stack.
@@ -158,6 +156,8 @@ Item {
     // ---------------------------------------------------------------- the keys
     function press(k) {
         error = false
+        // C clears what you typed, as GNOME's does: the history is what "=" put there, and Clear history empties it
+        // (a press of C that wiped it made the menu look broken)
         if (k === "C") { expr = ""; result = "0"; shown = "0"; num = null; evaluated = false; return }
         if (k === "CE") { expr = ""; shown = "0"; evaluated = false; return }
         if (k === "back") { expr = expr.substring(0, Math.max(0, expr.length - 1)); shown = expr === "" ? "0" : expr; evaluated = false; return }

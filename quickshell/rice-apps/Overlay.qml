@@ -64,6 +64,8 @@ Item {
     FontMetrics { id: fmS; font.family: Theme.font; font.pixelSize: 12 }
     function openMenu(list, src, mx, my) {
         hideTip(null)
+        // a second call before the first one is shown (a press and a click on the same button) toggles it away
+        if (menu.open || (layerMenu && layerMenu.opened)) { closeMenu(); return }
         items = list.filter(function(i) { return i && (i.sep || i.text) })
         let w = 0
         for (let i = 0; i < items.length; i++) {

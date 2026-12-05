@@ -19,7 +19,9 @@ import time
 import urllib.parse
 import uuid
 
-NAME = "org.freedesktop.impl.portal.FileChooser"
+# the name a .portal file's DBusName names (the FileChooser interface lives on this object): taken under the
+# interface's name, xdg-desktop-portal found no backend at the name it looks for and every request failed
+NAME = "org.freedesktop.impl.portal.desktop.rice"
 OBJ = "/org/freedesktop/portal/desktop"
 CACHE = os.path.expanduser("~/.cache/rice/picker")
 RICE_APP = os.path.expanduser("~/.local/bin/rice-app")

@@ -7,6 +7,10 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/d1" "$T/d2"; : >"$T/a.txt"; : >"$T/b.png"
 fail() { echo "FAIL: $*"; exit 1; }
 
+# the backend takes the name its .portal file names (DBusName): under any other name the portal finds no backend
+grep -q '^NAME = "org.freedesktop.impl.portal.desktop.rice"$' "$ROOT/community/portal/rice-fileportal" \
+  || fail "rice-fileportal does not take the DBusName the .portal file names"
+
 r="$("$H" pick "$T")" || fail "pick $T exited non-zero"
 printf '%s' "$r" | grep -q '"d1"' || fail "folder d1 missing"
 printf '%s' "$r" | grep -q '"a.txt"' || fail "file a.txt missing"

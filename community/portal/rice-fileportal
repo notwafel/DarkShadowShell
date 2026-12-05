@@ -27,6 +27,8 @@ PICKER_TIMEOUT = 600
 LOG = os.path.expanduser("~/.cache/rice/fileportal.log")   # rice-app log shows it: the app only says "error"
 # one dialog at a time: two apps asking the same moment would open two windows over each other
 PICK = threading.Lock()
+# where the portal's answer goes: the Request object /org/freedesktop/portal/desktop/request/<sender>/<token>
+REQ_PREFIX = "/org/freedesktop/portal/desktop/request/"
 
 
 # ---------------------------------------------------------------- the wire format
@@ -35,6 +37,19 @@ class Var:
     """a value with its D-Bus type (for variants)"""
     def __init__(self, sig, val):
         self.sig, self.val = sig, val
+
+
+def tok(s):
+    """a handle token the portal's naming uses: a letter first, letters, digits and _ after (a token the app did not
+    give is made here, the way the portal makes it)"""
+    s = "".join(c for c in str(s) if c.isalnum() or c == "_")
+    if not s or not s[0].isalpha():
+        s = "t" + s
+    return s[:64]
+
+
+def handle_for(parent, token):
+    return parent + ("" if parent.endswith("/") else "/") + token
 
 
 def split_sig(sig):
@@ -300,6 +315,10 @@ def self_test():
     assert wait_picker(rq) == []
     # an empty selection is a cancel
     assert answer(0, []) == (1, {})
+    # the handle: <parent>/<token>, the token made from handle_token or made here (a letter first)
+    assert handle_for("/org/freedesktop/portal/desktop/request/1_2", tok("my_token")) == \
+        "/org/freedesktop/portal/desktop/request/1_2/my_token"
+    assert handle_for("/p", tok("2bad token!"))[3:] == "t2badtoken"
     print("fileportal: self-test ok")
 
 
@@ -324,18 +343,18 @@ def serve():
     b.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello")
     b.request(NAME)
 
-    def later(m, o, save):
-        # the dialog, then the answer, on its own thread
+    def later(m, o, save, path):
+        # the portal answers its caller at once (the handle) and waits for us on the Request object: that is where the
+        # result goes. A reply on the method call instead is a request the caller never hears of ("ContentManagement_Error_")
         with PICK:
+            rq = ""
             try:
                 rq = open_picker(pick_request(o, save=save))
             except OSError as e:
                 log_error("the picker did not open: %s" % e)
-                b.reply(m, "ua{sv}", [1, {}])
-                return
-            paths = wait_picker(rq)
+            paths = wait_picker(rq) if rq else []
         code, res = answer(0 if paths else 1, paths)
-        b.reply(m, "ua{sv}", [code, {k: Var("as", v) for k, v in res.items()}])
+        b.respond(m, path, code, {k: Var("as", v) for k, v in res.items()})
 
     while True:
         try:
@@ -362,7 +381,12 @@ def serve():
                     if len(a) < 4:
                         b.error(m, "org.freedesktop.DBus.Error.InvalidArgs", m["member"] + " needs (parent, handle, app, options)")
                         continue
-                    threading.Thread(target=later, args=(m, options_of(a[-1]), m["member"] == "SaveFile"),
+                    # the portal's own reply to the call (the handle it just took), then the dialog
+                    parent = a[1] if isinstance(a[1], str) else ""
+                    # <parent>/<token>: the token is the handle_token the app asked for, or one the portal made itself
+                    path = handle_for(parent, tok(options_of(a[-1]).get("handle_token") or "t" + uuid.uuid4().hex))
+                    b.reply(m, "o", [path])
+                    threading.Thread(target=later, args=(m, options_of(a[-1]), m["member"] == "SaveFile", path),
                                      daemon=True).start()
                 else:
                     # the portal asks for names it does not know too: never leave it waiting
@@ -448,6 +472,15 @@ class Bus:
         if msg.get("sender"):
             f[F_DEST] = ("s", msg["sender"])
         self.send(3, f, "s", [text], flags=1)
+
+    def respond(self, msg, path, code, results):
+        """the portal's result: a signal on its Request object for this handle (<parent>/<token>)"""
+        if not path:
+            log_error("no handle in the request: " + str(msg["args"][:2]))
+            return
+        f = {F_PATH: ("o", path), F_IFACE: ("s", "org.freedesktop.portal.Request"), F_MEMBER: ("s", "Response"),
+             F_DEST: ("s", msg["sender"])}
+        self.send(4, f, "ua{sv}", [code, results])
 
     def reply(self, msg, sig="", args=()):
         f = {F_REPLY: ("u", msg["serial"])}

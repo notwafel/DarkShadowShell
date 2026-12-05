@@ -14,6 +14,13 @@ for p in 'root.app === "calc" ? "CalcApp.qml"' 'root.app === "calc" ? 380 : 1200
 done
 [ ! -e "$root/quickshell/rice-apps/CalcWindow.qml" ] || { n=$((n + 1)); echo "not ok - CalcWindow.qml is back (the layer surface)"; }
 [ "$n" = 0 ] && echo "calc window: ok"
+# the keypad fits the window: a key sized by its width alone pushed the last row ("=") under the fixed height
+if grep -qF 'calc.height - 320 - (rows - 1) * spacing) / rows' "$root/quickshell/rice-apps/CalcApp.qml"; then
+  echo "calc keys: ok (the keypad fits the window's height)"
+else
+  echo "not ok - the keypad can run under the window's edge"; n=$((n + 1))
+fi
+
 # the window starts at all: "a in b" in the maths is read as a property binding and the file does not load
 if ! python3 "$d/qml-in.py" "$root/quickshell"; then
   echo "not ok - a in b in a QML file"; n=$((n + 1))

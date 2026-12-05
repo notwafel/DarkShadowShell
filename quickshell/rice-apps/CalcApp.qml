@@ -216,8 +216,9 @@ Item {
     Rectangle {
         id: body
         anchors.fill: parent
-        radius: Theme.sq ? 0 : Theme.rXL
-        color: calc.glass(Theme.surface)
+        radius: Theme.sq ? 0 : Theme.rL
+        // the same glass as Files (its own setting, Settings > Applications > Calculator): the window is clear
+        color: calc.glass(Theme.surfaceLow)
         border.width: 1
         border.color: Theme.alpha("#ffffff", 0.06)
 
@@ -247,7 +248,7 @@ Item {
                 width: parent.width
                 height: 116
                 radius: Theme.sq ? 0 : Theme.rM
-                color: Theme.alpha(Theme.surfaceLow, 0.6)
+                color: Theme.alpha(Theme.surface, 0.6)
                 Column {
                     anchors.fill: parent
                     anchors.margins: 14
@@ -261,13 +262,15 @@ Item {
                 }
             }
 
-            // the pad: square keys (GNOME's shape), the newest row at the bottom; it shrinks with a narrow window
-            // and stops growing on a wide one
+            // the pad: square keys (GNOME's shape), the newest row at the bottom. The window is fixed and its rows do not
+            // make it taller (a Column does not clip), so the keys are sized to what is left: a key wider than its room
+            // pushed the last row (and "=") under the edge
             Grid {
+                readonly property int rows: Math.ceil((calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]).length / columns)
                 width: parent.width
                 columns: 5
                 spacing: 8
-                readonly property real keySize: Math.min(64, (width - 4 * spacing) / 5)
+                readonly property real keySize: Math.max(24, Math.min(64, (width - 4 * spacing) / 5, (calc.height - 320 - (rows - 1) * spacing) / rows))
                 Repeater {
                     model: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
                     delegate: Rectangle {

@@ -111,7 +111,7 @@ grep -q 'anchors.fill: parent; anchors.margins: 3' "$seg" && grep -q 'radius: Th
 # V7.31: the menus are the same glass as the app
 ov="$root/quickshell/rice-apps/Overlay.qml"
 grep -q 'property real glass: 1' "$ov" && grep -q 'Theme.alpha(Theme.surfaceHigh, ov.glass)' "$ov" \
-  && grep -q 'Overlay { glass: root.app === "files"' "$root/quickshell/rice-apps/shell.qml" \
+  && grep -q 'Overlay { glass: loader.item && loader.item.alpha !== undefined' "$root/quickshell/rice-apps/shell.qml" \
   && ok "the Files menus (right click, the three dots) are see-through like the window" \
   || bad "the Files menus are still solid blocks"
 
@@ -134,7 +134,7 @@ grep -q 'function onModeChanged()' "$fv" && grep -q 'enterA.restart()' "$fv" \
 # inside a window), and the Files settings can turn that frost off
 grep -q 'component Frosted: Item' "$ov" && grep -q 'blurEnabled: true' "$ov" \
   && grep -q 'sourceItem: fr.from' "$ov" \
-  && grep -q 'blurMenu: root.app === "files"' "$root/quickshell/rice-apps/shell.qml" \
+  && grep -q 'blurMenu: loader.item && loader.item.menuBlur !== undefined' "$root/quickshell/rice-apps/shell.qml" \
   && grep -q 'menuBlur: files.menuBlur' "$app" \
   && grep -q 'Frost the menus' "$page" \
   && ok "the right-click menu and the dialogs are frosted, with a switch in Settings" \

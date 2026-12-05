@@ -271,5 +271,6 @@
  "History": "Verlauf",
  "Nothing worked out yet": "Noch nichts berechnet",
  "Cannot divide by zero": "Teilen durch null nicht möglich",
- "Error": "Fehler"
+ "Error": "Fehler",
+ "Clear history": "Verlauf löschen"
 }

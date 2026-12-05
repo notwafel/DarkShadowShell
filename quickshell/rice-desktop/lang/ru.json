@@ -271,5 +271,6 @@
  "History": "История",
  "Nothing worked out yet": "Пока ничего не посчитано",
  "Cannot divide by zero": "На ноль делить нельзя",
- "Error": "Ошибка"
+ "Error": "Ошибка",
+ "Clear history": "Очистить историю"
 }

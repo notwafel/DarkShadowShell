@@ -23,10 +23,20 @@ fi
 
 # one key per key: the pad is a list of rows, and a Grid takes one item per row as one cell (every row came out as
 # one key with its texts joined: "CC%/")
-if grep -q 'readonly property string key: padGrid.pad\[index\]' "$root/quickshell/rice-apps/CalcApp.qml"; then
+if grep -q 'readonly property var keys: calc.padKeys(calc.mode)' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -q 'required property string modelData' "$root/quickshell/rice-apps/CalcApp.qml"; then
   echo "calc grid: ok (one key per key)"
 else
   echo "not ok - the pad's rows are a Grid's items: one key a row"; n=$((n + 1))
+fi
+
+# the history is a frosted menu (Ui.menu: the app overlay's card, the same as Files'), not a list pushed into the
+# column that shoves the pad away
+if grep -q 'Ui.menu(items, histBtn' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -q 'property bool menuBlur: true' "$root/quickshell/rice-apps/CalcApp.qml"; then
+  echo "calc history: ok (a frosted menu, as in Files)"
+else
+  echo "not ok - the history is not a menu"; n=$((n + 1))
 fi
 
 # every key of the pad does something: "!" used to be typed as the word "fact" (never evaluated) and √ π e were
@@ -55,7 +65,7 @@ fi
 python3 - "$root" <<'PY' || n=$((n + 1))
 import json, glob, sys, os
 root = sys.argv[1]
-need = ["Calculator", "History", "Basic", "Adv.", "Prog.", "Nothing worked out yet", "Cannot divide by zero", "Error"]
+need = ["Calculator", "History", "Basic", "Adv.", "Prog.", "Nothing worked out yet", "Cannot divide by zero", "Error", "Clear history"]
 missing = 0
 for f in sorted(glob.glob(root + "/quickshell/rice-desktop/lang/*.json")):
     t = json.load(open(f, encoding="utf-8"))

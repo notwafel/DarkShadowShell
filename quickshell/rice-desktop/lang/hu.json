@@ -271,5 +271,6 @@
  "History": "Előzmények",
  "Nothing worked out yet": "Még nincs számítás",
  "Cannot divide by zero": "Nullával nem osztható",
- "Error": "Hiba"
+ "Error": "Hiba",
+ "Clear history": "Előzmények törlése"
 }

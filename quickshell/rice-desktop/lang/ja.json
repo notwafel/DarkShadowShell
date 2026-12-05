@@ -271,5 +271,6 @@
  "History": "履歴",
  "Nothing worked out yet": "まだ計算はありません",
  "Cannot divide by zero": "0 では割れません",
- "Error": "エラー"
+ "Error": "エラー",
+ "Clear history": "履歴を消去"
 }

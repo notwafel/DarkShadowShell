@@ -271,5 +271,6 @@
  "History": "Historial",
  "Nothing worked out yet": "Todavía no hay nada calculado",
  "Cannot divide by zero": "No se puede dividir entre cero",
- "Error": "Error"
+ "Error": "Error",
+ "Clear history": "Borrar historial"
 }

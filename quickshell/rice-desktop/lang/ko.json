@@ -271,5 +271,6 @@
  "History": "기록",
  "Nothing worked out yet": "아직 계산한 것이 없습니다",
  "Cannot divide by zero": "0으로 나눌 수 없습니다",
- "Error": "오류"
+ "Error": "오류",
+ "Clear history": "기록 지우기"
 }

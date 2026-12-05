@@ -226,6 +226,15 @@ Item {
         programming: [["C", "CE", "(", ")", "/"], ["7", "8", "9", "back", "*"], ["4", "5", "6", "+/-", "-"],
                       ["1", "2", "3", "hex", "+"], ["0", "A", "B", "C", "="], ["D", "E", "F", "bin", "dec"]]
     })
+    // the keys laid out flat, row by row: a Grid takes one item per cell, so a list of rows showed a row as one key
+    function padKeys(m) {
+        const rows = pads[m] || pads.basic
+        let out = []
+        for (let r = 0; r < rows.length; r++) out = out.concat(rows[r])
+        return out
+    }
+    readonly property int cols: mode === "basic" ? 4 : 5
+
     readonly property var labels: ({ "%": "%", "/": "÷", "*": "×", "-": "−", "+": "+", "=": "=", "+/-": "±", "back": "⌫",
                                      "sqrt": "√", "^": "xʸ", "!": "n!", "pi": "π", "hex": "HEX", "dec": "DEC", "oct": "OCT",
                                      "bin": "BIN", "sin": "sin", "cos": "cos", "tan": "tan", "log": "log", "ln": "ln" })
@@ -250,7 +259,9 @@ Item {
 
             // the mode switch, like GNOME's header
             Row {
+                id: header
                 width: parent.width
+                height: 36
                 spacing: 10
                 Seg {
                     anchors.verticalCenter: parent.verticalCenter
@@ -259,9 +270,12 @@ Item {
                     value: calc.mode
                     onPicked: function(k) { calc.mode = k; if (k !== "programming") calc.base = 10 }
                 }
-                Btn { anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"; text: Tr.t("History")
+                // the history: a frosted menu over the window (Ui.menu, the same card as Files' right click), not a list
+                // pushed into the column — that is what made the pad jump away when it opened
+                Btn { id: histBtn; anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"
+                    text: Tr.t("History")
                     enabledBtn: calc.history.length > 0
-                    onClicked: calc.showHistory = !calc.showHistory }
+                    onClicked: calc.historyMenu() }
             }
 
             // the expression and the answer
@@ -284,75 +298,54 @@ Item {
             }
 
             // the pad: square keys (GNOME's shape), the newest row at the bottom. The window is fixed and its rows do not
-            // make it taller (a Column does not clip), so the keys are sized to what is left: a key wider than its room
-            // pushed the last row (and "=") under the edge. The basic pad is 4 columns (GNOME's), so its keys can be
-            // bigger; the height is counted from the rows, not a guess at the header's height
+            // make it taller (a Column does not clip), so the keys are sized to what is left, width and height both
             Grid {
-                id: padGrid
-                readonly property var pad: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
-                readonly property int cols: calc.mode === "basic" ? 4 : 5
-                readonly property int rows: pad.length / cols
+                readonly property var keys: calc.padKeys(calc.mode)
+                readonly property int rows: keys.length / calc.cols
                 width: parent.width
                 height: rows * keySize + (rows - 1) * spacing
                 visible: !calc.showHistory
-                columns: cols
+                columns: calc.cols
                 spacing: 8
                 readonly property real keySize: Math.max(24, Math.min(64, (width - (columns - 1) * spacing) / columns,
                     (calc.height - 310 - (rows - 1) * spacing) / rows))
-                // the keys, placed by hand: a Grid lays its children out by their index, and the pad is a list of rows
-                // (a list of keys) — one item per row, so every row came out as one key with the row's text joined
                 Repeater {
-                    model: pad.length
+                    model: keys
                     delegate: Rectangle {
-                        required property int index
-                        readonly property string key: padGrid.pad[index]
-                        x: (index % padGrid.cols) * (padGrid.keySize + padGrid.spacing)
-                        y: Math.floor(index / padGrid.cols) * (padGrid.keySize + padGrid.spacing)
-                        width: padGrid.keySize
-                        height: padGrid.keySize
+                        required property string modelData
+                        width: parent.keySize
+                        height: parent.keySize
                         radius: Theme.sq ? 0 : (ma.pressed ? 12 : Theme.rS)
-                        color: key === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(key) >= 0 ? Theme.secondaryContainer
-                                 : (["+", "-", "*", "/", "%", "^"].indexOf(key) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
+                        color: modelData === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(modelData) >= 0 ? Theme.secondaryContainer
+                                 : (["+", "-", "*", "/", "%", "^"].indexOf(modelData) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
                         Behavior on radius { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        T { anchors.centerIn: parent; role: "headline"; text: calc.labels[key] || key
-                            color: key === "=" ? Theme.inkPrimary : Theme.ink }
+                        T { anchors.centerIn: parent; role: "headline"; text: calc.labels[modelData] || modelData
+                            color: modelData === "=" ? Theme.inkPrimary : Theme.ink }
                         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: calc.press(key) }
+                            onClicked: calc.press(modelData) }
                     }
-                }
-            }
-
-            // the history, GNOME's way: what you worked out, one touch puts the answer back. It takes what the pad
-            // leaves (a ListView, so 30 answers do not push it out of the window), and scrolls
-            ListView {
-                id: hist
-                visible: calc.showHistory
-                width: parent.width
-                // the pad is what the window's height was counted for: the history takes its room (the pad goes, it
-                // used to stay and the history landed under the edge)
-                height: calc.showHistory ? Math.max(0, parent.height - 110) : 0
-                clip: true
-                spacing: 2
-                model: calc.history
-                boundsBehavior: Flickable.StopAtBounds
-                T { visible: calc.history.length === 0; anchors.centerIn: parent; color: Theme.inkDim
-                    text: Tr.t("Nothing worked out yet") }
-                delegate: Rectangle {
-                        required property var modelData
-                        width: parent.width; height: 34; radius: Theme.sq ? 0 : Theme.rXS
-                        color: hm.containsMouse ? Theme.surfaceHigh : "transparent"
-                        T { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width * 0.6; elide: Text.ElideRight; color: Theme.inkVar; text: modelData.e }
-                        T { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width * 0.35; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; text: modelData.r }
-                        MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: { calc.expr = modelData.r; calc.shown = modelData.r; calc.result = modelData.r
-                                calc.evaluated = false; calc.showHistory = false } }
                 }
             }
         }
     }
+
     property bool showHistory: false
+    // GNOME Calculator's history is a menu: what you worked out, a click puts the answer back. Ui.menu is the app
+    // overlay's card (frosted over this window on Hyprland, the same glass as Files' menus)
+    function historyMenu() {
+        if (history.length === 0) return
+        const items = history.map(function(h) {
+            return { text: h.e + " = " + h.r, act: function() { calc.pickHistory(h.r) } } })
+        items.push({ sep: true })
+        items.push({ icon: "delete", text: Tr.t("Clear history"), act: function() { calc.clearHistory() } })
+        Ui.menu(items, histBtn, histBtn.width, histBtn.height + 4)
+    }
+    function pickHistory(r) { expr = r; shown = r; result = r; evaluated = false }
+    function clearHistory() { history = []; remember() }
+    // the menus frost like Files' (the overlay in shell.qml takes the still of this scene): its own glass and the
+    // same setting name, so Settings > Calculator can turn it off the way Files' does
+    property bool menuBlur: true
+    property real menuBlurAmount: 0.85
 
     // the keyboard: what a calculator takes
     Keys.onPressed: function(k) {

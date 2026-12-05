@@ -11,6 +11,7 @@
 - **`rice-app log`** shows the file dialog's last errors (`~/.cache/rice/fileportal.log`) and `rice-app portal-verbose` runs it with a log of every call and whether the bus name was taken.
 
 **Calculator**
+- **The history is a menu.** It opens as the same frosted card as Files' right click (`Ui.menu`) over the window instead of a list pushed into the column, which shoved the pad out of view; the app overlay in `shell.qml` gives every app the frost now (Files before, the Calculator too).
 - **The pad has keys.** The pad is a list of rows (a list of keys) and a `Grid` takes one item per cell: every row came out as a single key with its texts joined ("CC%/"). The keys are placed from the pad's flat list now, one per key; `tests/calc.sh` checks it.
 - **Every key works.** √ π e and n! were on the advanced pad and `press()` ignored them (`!` was typed as the word "fact", which the maths never reads). `tests/calc.sh` now fails on a key the pad shows and nothing handles.
 - **The advanced pad is GNOME's:** the functions on a row of their own, then 5×6.

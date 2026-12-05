@@ -1323,7 +1323,9 @@ wm_packages
 # V6.83: the extras you left out: --skip= / --minimal now, or what you chose before (~/.config/rice/skip)
 SKIP_FILE="$HOME/.config/rice/skip"
 case "$SKIP_SET" in
-  0) SKIP_NOW="$(tr '\n' ' ' <"$SKIP_FILE" 2>/dev/null)" ;;
+  # (2>/dev/null on the whole thing: the redirection is made before tr runs, so its own "No such file" leaked to the
+  # terminal on an install that never skipped anything)
+  0) SKIP_NOW="$({ tr '\n' ' ' <"$SKIP_FILE"; } 2>/dev/null)" ;;
   2) SKIP_NOW="" ;;
   *) SKIP_NOW=""
      for x in ${SKIP_ARG//,/ }; do

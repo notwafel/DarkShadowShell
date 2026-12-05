@@ -7,6 +7,7 @@
 - **The file dialog has a `version`.** `xdg-desktop-portal` reads it from every FileChooser backend before it asks for a file; ours did not answer, so a request from a Flatpak ended as `ContentManagement_Error_`. It answers 3.
 - **The dialog's bottom bar showed nothing.** `picker.pick` named the picker's window by an id that does not exist (`pickerWindow`), so the bar that says what is chosen, Cancel and Open was never built — the picker opened with no way to answer. Its fields are `files.` now.
 - **`rice-app portal` works on an install that kept the repo's files where they were.** It copies the backend from `~/.config/rice/portal`, and from the folder it ships in when that one is empty.
+- **The installer stops printing `~/.config/rice/skip: No such file or directory`.** The redirect is made before `tr` runs, so silencing `tr`'s error never covered it: an install that never left an extra out got a red line on every update.
 - **`rice-app log`** shows the file dialog's last errors (`~/.cache/rice/fileportal.log`) and `rice-app portal-verbose` runs it with a log of every call and whether the bus name was taken.
 
 **Calculator**

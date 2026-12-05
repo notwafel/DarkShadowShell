@@ -213,17 +213,6 @@ Item {
                                      "bin": "BIN", "sin": "sin", "cos": "cos", "tan": "tan", "log": "log", "ln": "ln" })
 
     // ---------------------------------------------------------------- the window
-    // no window manager draws a frame or a shadow under this one (it is a layer surface), so the glass carries its own
-    // shadow: the rounded body, blurred dark, a little lower
-    MultiEffect {
-        anchors.fill: body
-        source: body
-        shadowEnabled: true
-        shadowColor: "#000000"
-        shadowOpacity: 0.5
-        shadowBlur: 0.5
-        shadowVerticalOffset: 6
-    }
     Rectangle {
         id: body
         anchors.fill: parent

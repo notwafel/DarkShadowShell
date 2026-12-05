@@ -31,5 +31,14 @@ while IFS= read -r f; do
     bad=1
   fi
 done < <(find "$root/quickshell" -name '*.qml' -print)
+# a type of another module (MultiEffect is QtQuick.Effects, Singleton is Quickshell) with its import missing: qmllint
+# cannot see it here, and at run time the component does not load ("This app could not start")
+while IFS= read -r f; do
+  for pair in "MultiEffect:QtQuick.Effects" "Singleton:Quickshell"; do
+    ty="${pair%%:*}"; mod="${pair#*:}"
+    grep -qE "(^|[^A-Za-z])$ty *\{" "$f" || continue
+    grep -qE "^import $mod( |$)" "$f" || { echo "not ok - ${f#"$root"/}: $ty without import $mod"; bad=1; }
+  done
+done < <(find "$root/quickshell" -name '*.qml' -print)
 [ "$bad" = 0 ] && echo "ok - every QML file parses, nothing bound twice"
 exit "$bad"

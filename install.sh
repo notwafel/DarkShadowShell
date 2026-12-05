@@ -450,6 +450,28 @@ step_packages() {
           warn "The system update (sudo pacman -Syu) did not finish, so the rest of your packages are still old. See $LOG, run  sudo pacman -Syu  yourself, then  ./install.sh --update  again."
         fi
       fi
+      # Quickshell is built against one Qt: a system update that brings a newer Qt (6.12.0 -> 6.12.1) makes it
+      # crash at random, and the only fix is a rebuild. It is done before the other packages so the shell works at
+      # the end of the update; one that is not installed yet is built by the package step below
+      if [ "$DRY_RUN" != 1 ] && pacman -Q quickshell >/dev/null 2>&1; then
+        local qs_q qt_q
+        qs_q="$(pacman -Qi quickshell 2>/dev/null | sed -n 's/^Depends On *: *//p')"
+        qt_q="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')"
+        if [ -n "$qt_q" ] && printf '%s' "$qs_q" | tr ' ' '\n' | grep -q "^qt6-base=$qt_q$"; then
+          ok "Quickshell is built for the Qt you have ($qt_q)"
+        else
+          local helper_q; helper_q="$(aur_helper)"
+          if [ -n "$helper_q" ]; then
+            local extra_q=(--sudoloop)
+            [ "$helper_q" = paru ] && extra_q+=(--skipreview)
+            task "Rebuilding Quickshell for this Qt (a stale one crashes: no app starts)" \
+              timeout 1800 "$helper_q" -S --rebuild --noconfirm "${extra_q[@]}" quickshell \
+              || warn "The Quickshell rebuild failed. The shell's apps may crash until it works: $helper_q -S --rebuild quickshell"
+          else
+            warn "Quickshell is built for another Qt and there is no AUR helper to rebuild it: the shell's apps may crash. Install one (paru or yay), then: paru -S --rebuild quickshell"
+          fi
+        fi
+      fi
       task "Checking where each package comes from" pkg_check
       pkg_load
       note "${#REPO_PKGS[@]} from the official repositories, ${#AUR_PKGS[@]} from the AUR"

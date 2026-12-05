@@ -312,6 +312,7 @@ INTRO = """<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection
  <interface name="org.freedesktop.portal.FileChooser">
   <method name="OpenFile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/><arg type="a{sv}" direction="out"/></method>
   <method name="SaveFile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/><arg type="a{sv}" direction="out"/></method>
+  <property name="version" type="u" access="read"/>
  </interface>
 </node>"""
 
@@ -347,6 +348,15 @@ def serve():
             try:
                 if m["member"] == "Introspect":
                     b.reply(m, "s", [INTRO])
+                elif m["member"] == "Get" and m.get("iface", "").endswith("Properties"):
+                    # version 3: what xdg-desktop-portal reads before it asks for a file (without it: an error)
+                    prop = m["args"][0] if m["args"] else ""
+                    if prop == "version":
+                        b.reply(m, "v", [Var("u", 3)])
+                    else:
+                        b.error(m, "org.freedesktop.DBus.Error.InvalidArgs", "no property " + str(prop))
+                elif m["member"] == "GetAll" and m.get("iface", "").endswith("Properties"):
+                    b.reply(m, "a{sv}", [{"version": Var("u", 3)}])
                 elif m["member"] in ("OpenFile", "SaveFile"):
                     a = m["args"]
                     if len(a) < 4:
@@ -430,7 +440,11 @@ class Bus:
                       F_MEMBER: ("s", "RequestName"), F_DEST: ("s", "org.freedesktop.DBus")}, "su", [name, 4])
 
     def error(self, msg, name, text):
+        # an error names the method it answers: a reply to org.freedesktop.DBus.Properties.Get carries no interface
+        # field, and a portal that cannot match it waits
         f = {F_REPLY: ("u", msg["serial"]), F_ERROR: ("s", name)}
+        if msg.get("iface"):
+            f[F_MEMBER] = ("s", msg["member"])
         if msg.get("sender"):
             f[F_DEST] = ("s", msg["sender"])
         self.send(3, f, "s", [text], flags=1)

@@ -288,32 +288,36 @@ Item {
             // pushed the last row (and "=") under the edge. The basic pad is 4 columns (GNOME's), so its keys can be
             // bigger; the height is counted from the rows, not a guess at the header's height
             Grid {
+                id: padGrid
                 readonly property var pad: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
-                // 4 or 5, both divisors of every pad (20, 25, 30 keys): a count that does not divide a list with a
-                // binding on the same property is how "columns" read 0 (one key a row) — columns counts the model's
-                // items one at a time, so its own value is not in the sum here
-                readonly property int rows: pad.length / (calc.mode === "basic" ? 4 : 5)
+                readonly property int cols: calc.mode === "basic" ? 4 : 5
+                readonly property int rows: pad.length / cols
                 width: parent.width
+                height: rows * keySize + (rows - 1) * spacing
                 visible: !calc.showHistory
-                columns: calc.mode === "basic" ? 4 : 5
+                columns: cols
                 spacing: 8
                 readonly property real keySize: Math.max(24, Math.min(64, (width - (columns - 1) * spacing) / columns,
                     (calc.height - 310 - (rows - 1) * spacing) / rows))
+                // the keys, placed by hand: a Grid lays its children out by their index, and the pad is a list of rows
+                // (a list of keys) — one item per row, so every row came out as one key with the row's text joined
                 Repeater {
-                    model: parent.pad
+                    model: pad.length
                     delegate: Rectangle {
-                        required property var modelData
                         required property int index
-                        width: parent.keySize
-                        height: parent.keySize
+                        readonly property string key: padGrid.pad[index]
+                        x: (index % padGrid.cols) * (padGrid.keySize + padGrid.spacing)
+                        y: Math.floor(index / padGrid.cols) * (padGrid.keySize + padGrid.spacing)
+                        width: padGrid.keySize
+                        height: padGrid.keySize
                         radius: Theme.sq ? 0 : (ma.pressed ? 12 : Theme.rS)
-                        color: modelData === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(modelData) >= 0 ? Theme.secondaryContainer
-                                 : (["+", "-", "*", "/", "%", "^"].indexOf(modelData) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
+                        color: key === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(key) >= 0 ? Theme.secondaryContainer
+                                 : (["+", "-", "*", "/", "%", "^"].indexOf(key) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))
                         Behavior on radius { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        T { anchors.centerIn: parent; role: "headline"; text: calc.labels[modelData] || modelData
-                            color: modelData === "=" ? Theme.inkPrimary : Theme.ink }
+                        T { anchors.centerIn: parent; role: "headline"; text: calc.labels[key] || key
+                            color: key === "=" ? Theme.inkPrimary : Theme.ink }
                         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: calc.press(modelData) }
+                            onClicked: calc.press(key) }
                     }
                 }
             }

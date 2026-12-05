@@ -21,6 +21,14 @@ else
   echo "not ok - the keypad can run under the window's edge"; n=$((n + 1))
 fi
 
+# one key per key: the pad is a list of rows, and a Grid takes one item per row as one cell (every row came out as
+# one key with its texts joined: "CC%/")
+if grep -q 'readonly property string key: padGrid.pad\[index\]' "$root/quickshell/rice-apps/CalcApp.qml"; then
+  echo "calc grid: ok (one key per key)"
+else
+  echo "not ok - the pad's rows are a Grid's items: one key a row"; n=$((n + 1))
+fi
+
 # every key of the pad does something: "!" used to be typed as the word "fact" (never evaluated) and √ π e were
 # dropped by press() — the keys were there and did nothing
 python3 - "$root/quickshell/rice-apps/CalcApp.qml" <<'PY' || n=$((n + 1))

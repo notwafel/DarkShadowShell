@@ -11,6 +11,7 @@
 - **`rice-app log`** shows the file dialog's last errors (`~/.cache/rice/fileportal.log`) and `rice-app portal-verbose` runs it with a log of every call and whether the bus name was taken.
 
 **Calculator**
+- **The pad has keys.** The pad is a list of rows (a list of keys) and a `Grid` takes one item per cell: every row came out as a single key with its texts joined ("CC%/"). The keys are placed from the pad's flat list now, one per key; `tests/calc.sh` checks it.
 - **Every key works.** √ π e and n! were on the advanced pad and `press()` ignored them (`!` was typed as the word "fact", which the maths never reads). `tests/calc.sh` now fails on a key the pad shows and nothing handles.
 - **The advanced pad is GNOME's:** the functions on a row of their own, then 5×6.
 - **The history is kept.** It is written to `~/.config/rice/apps/calc.json` and read back on the next launch, as GNOME Calculator does; `rice-apps-helper prefs … set` merges now, so the history and the glass picked in Settings do not overwrite each other.

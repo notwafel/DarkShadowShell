@@ -24,6 +24,7 @@ OBJ = "/org/freedesktop/portal/desktop"
 CACHE = os.path.expanduser("~/.cache/rice/picker")
 RICE_APP = os.path.expanduser("~/.local/bin/rice-app")
 PICKER_TIMEOUT = 600
+LOG = os.path.expanduser("~/.cache/rice/fileportal.log")   # rice-app log shows it: the app only says "error"
 # one dialog at a time: two apps asking the same moment would open two windows over each other
 PICK = threading.Lock()
 
@@ -214,6 +215,16 @@ def answer(response, paths):
     return 0, {"uris": ["file://" + urllib.parse.quote(p, safe="/") for p in paths]}
 
 
+def log_error(text):
+    """the reason of a failed request, for rice-app log (the app that asked shows a number, not a reason)"""
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%H:%M:%S ") + text.strip().replace("\n", " | ") + "\n")
+    except OSError:
+        pass
+
+
 def open_picker(req):
     """shows our Files as the picker; returns the request path (the answer comes later, in the background)"""
     os.makedirs(CACHE, exist_ok=True)
@@ -317,7 +328,8 @@ def serve():
         with PICK:
             try:
                 rq = open_picker(pick_request(o, save=save))
-            except OSError:
+            except OSError as e:
+                log_error("the picker did not open: %s" % e)
                 b.reply(m, "ua{sv}", [1, {}])
                 return
             paths = wait_picker(rq)
@@ -346,6 +358,7 @@ def serve():
                     # the portal asks for names it does not know too: never leave it waiting
                     b.error(m, "org.freedesktop.DBus.Error.UnknownMethod", "no " + str(m["member"]))
             except (ValueError, IndexError, KeyError, TypeError) as ex:
+                log_error("%s: %s" % (m["member"], ex))
                 b.error(m, "org.freedesktop.DBus.Error.Failed", str(ex))
 
 

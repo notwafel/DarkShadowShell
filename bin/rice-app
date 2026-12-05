@@ -201,6 +201,8 @@ run_app() {   # app tab arg...
 # the error log of the last rice-app that did not start (the window only says "could not start")
 show_log() {
   if [ -s "$C/last.log" ]; then cat "$C/last.log"; else echo "no failed start: $C/last.log is empty"; fi
+  # the file dialog's backend keeps its own (the app that asks shows a number, not a reason)
+  if [ -s "$C/fileportal.log" ]; then echo; echo "the file dialog:"; tail -20 "$C/fileportal.log"; fi
 }
 
 need_entries() { [ -f "$LA/darkshadow-$1.desktop" ] || install_entries >/dev/null 2>&1; }

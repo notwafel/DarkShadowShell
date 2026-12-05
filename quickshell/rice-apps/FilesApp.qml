@@ -349,10 +349,11 @@ Item {
     function reqLoaded(o) {
         // a request that cannot be read is a cancel: the bar says so, the app is not left waiting
         if (!o || typeof o !== "object") { pick = ({ ok: false }); pickerWindow.visible = true; pickerCancel(); return }
-        pick = o
-        pick.ok = true
-        pickFilter = pick.filter || ""
-        pickName = pick.name || ""
+        // a plain object: the answer from the request file, not a read-only object of another type
+        pick = ({ save: o.save === true, multi: o.multi === true, folder: o.folder === true,
+                  filter: String(o.filter || ""), name: String(o.name || ""), start: String(o.start || ""), ok: true })
+        pickFilter = pick.filter
+        pickName = pick.name
         // a folder chooser starts in Documents when it has one; everything else in Home
         const docs = pick.folder ? (places.dirs || []).filter(function(d) { return /Documents/.test(d.path) }) : []
         go(docs.length > 0 ? docs[0].path : Theme.home, true)
@@ -387,9 +388,10 @@ Item {
         if (!pick.ok) { pickerAnswer([]); return }
         const l = selected().filter(pickerCanTake)
         if (pick.save) {
-            const name = pickName.trim()
             // one name, never a path: "../x" would write outside the folder you are in
-            if (name === "" || name.indexOf("/") >= 0) { Ui.snack("A name, without “/”"); return }
+            const raw = pickName.trim()
+            if (raw === "" || raw.indexOf("/") >= 0) { Ui.snack("A name, without “/”"); return }
+            const name = raw
             const full = cur.replace(/\/$/, "") + "/" + name
             Sys.run(["stat", full], function(r) {
                 if (r && r.length > 0) Ui.ask({ icon: "warning", title: "“" + name + "” is already here", text: "Saving over it replaces it.", ok: "Replace",

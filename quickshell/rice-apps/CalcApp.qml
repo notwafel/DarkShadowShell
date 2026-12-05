@@ -334,10 +334,11 @@ Item {
         if (k.key === Qt.Key_Return || k.key === Qt.Key_Enter) { calc.key("Enter"); k.accepted = true; return }
         // ESC: a GNOME calculator clears what you typed; empty, it closes the window like the shell's other ones
         if (k.key === Qt.Key_Escape) {
-            if (calc.expr !== "") calc.key("Escape") else Qt.quit()
+            if (calc.expr !== "") { calc.key("Escape") } else { Qt.quit() }
             k.accepted = true; return
         }
         if (k.key === Qt.Key_Backspace) { calc.key("Backspace"); k.accepted = true; return }
+        // a key that makes a character is a key of the keypad (the character itself, so a keyboard layout gives its own)
         if (/^[0-9.+\-*/%()^]$/.test(c) || (calc.mode === "programming" && /^[a-fA-F]$/.test(c))) { calc.key(c); k.accepted = true }
     }
 }

@@ -14,9 +14,12 @@ if ! find "$root/quickshell" -name '*.qml' -print0 >"$list" 2>/dev/null || [ ! -
 fi
 bad=0
 while IFS= read -r -d '' f; do
-  if qmllint "$f" 2>&1 | grep -qE 'syntax\]|duplicate-property-binding'; then
+  # qmllint's own exit code too: it found "if (a) x else y" and the check above read only the text it prints (a
+  # warning about the Quickshell types that is not a syntax error must not fail the file)
+  out="$(qmllint "$f" 2>&1)"; rc=$?
+  if printf '%s\n' "$out" | grep -qE 'syntax\]|duplicate-property-binding' || [ "$rc" = 255 ]; then
     echo "not ok - ${f#"$root"/}"
-    qmllint "$f" 2>&1 | grep -E 'syntax\]|duplicate-property-binding' | head -3
+    printf '%s\n' "$out" | grep -E 'syntax\]|duplicate-property-binding' | head -3
     bad=1
   fi
 done <"$list"

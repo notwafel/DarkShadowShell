@@ -86,6 +86,10 @@ grep -q 'anchors.verticalCenterOffset: 0' "$nav" \
   && ok "a drive's icon is centred in its tinted square, not drifting up" \
   || bad "the drive icon still drifts up inside its square"
 
+# the icons of the apps are all drawn: one drawing that fails (the Calculator's pad) left the app menu without icons
+python3 "$helper" icons | grep -q 'darkshadow-calc.svg' && [ -s "$T/.local/share/icons/hicolor/scalable/apps/darkshadow-calc.svg" ] \
+  && ok "every app icon is drawn, the Calculator's too" || bad "an app icon is missing (the Calculator's pad?)"
+
 # V7.32: the window is clear and the card is the only dark layer (it used to stack two, dark with no blur to show)
 grep -q 'root.app === "files" || root.app === "calc" ? "transparent" : Theme.surface' "$root/quickshell/rice-apps/shell.qml" \
   && ok "Files is one glass layer, not two (lighter, and the blur shows)" \

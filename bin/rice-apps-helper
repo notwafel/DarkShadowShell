@@ -1262,7 +1262,9 @@ def icon_svg(app, pal):
         g = '<rect x="38" y="30" width="52" height="18" rx="6" fill="{f}"/>'
         for row in range(2):
             for col in range(3):
-                g += '<rect x="%d" y="%d" width="13" height="13" rx="4" fill="%s"/>' % (38 + col * 19.5, 58 + row * 19.5, "{f}")
+                # the pad is laid out as the numbers are (the coordinates used to go through "%s": a TypeError, so the
+                # icon was never written)
+                g += '<rect x="%d" y="%d" width="13" height="13" rx="4" fill="{f}"/>' % (38 + col * 19.5, 58 + row * 19.5)
     elif app == "settings":
         import math
         pts = []
@@ -1301,7 +1303,10 @@ def icons(outdir=None):
     made = []
     for a in ICON_APPS:
         f = os.path.join(outdir, "darkshadow-%s.svg" % a)
-        svg = icon_svg(a, pal)
+        try:
+            svg = icon_svg(a, pal)
+        except Exception:
+            continue   # one icon's drawing must not leave the app menu with no icons at all
         try:
             if open(f).read() == svg:
                 made.append(f)

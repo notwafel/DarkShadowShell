@@ -12,6 +12,7 @@
   rice-wm monitors                 JSON: [{name, width, height, x, y, pw, ph, scale, rate, focused}]
                                    (width/height: logical size, pw/ph: pixels)
   rice-wm window TITLE             "MONITOR x y w h" of the window with this title (relative to its monitor)
+  rice-wm float TITLE W H          make the window with this title a floating one, W by H (logical), in the middle
   rice-wm kbd-next                 next keyboard layout
   rice-wm kbd                      JSON: {names: [...], active: "Polish"}
 
@@ -169,6 +170,28 @@ def window_rect(title):
     return ""
 
 
+def float_window(title, w, h):
+    """a small window of ours (the Calculator) a floating one in the middle, the size it asks for: the same place
+    Settings gets, so it is not tiled and keeps the size its own glass was drawn for"""
+    wm = detect()
+    try:
+        w, h = int(w), int(h)
+    except ValueError:
+        return False
+    if wm == "hyprland":
+        # the rule by the title, then the size: Hyprland applies a rule to a window that is already open when it
+        # arrives, and a new one by the rule; a resize right after says the size either way
+        quiet(["hyprctl", "dispatch", 'hl.dsp.window.float({ action = "toggle", window = "title:%s" })' % title])
+        quiet(["hyprctl", "dispatch", 'hl.dsp.window.resize({ x = %d, y = %d, window = "title:%s" })' % (w, h, title)])
+        return quiet(["hyprctl", "dispatch", 'hl.dsp.window.move({ x = "center", y = "center", window = "title:%s" })' % title]) or True
+    if wm == "niri":
+        # niri floats the focused window, then takes the size it is given
+        return quiet(["niri", "msg", "action", "move-window-to-floating"]) and \
+            quiet(["niri", "msg", "action", "set-window-width", str(w)]) and \
+            quiet(["niri", "msg", "action", "set-window-height", str(h)])
+    return False
+
+
 def workspace(n):
     wm = detect()
     if wm == "niri":
@@ -276,6 +299,8 @@ def main(a):
         sys.exit(0 if reload() else 1)
     elif c == "monitors":
         print(json.dumps(monitors()))
+    elif c == "float" and len(r) >= 3:
+        sys.exit(0 if float_window(" ".join(r[:-2]), r[-2], r[-1]) else 1)
     elif c == "window" and r:
         s = window_rect(" ".join(r))
         if not s:

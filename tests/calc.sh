@@ -9,11 +9,17 @@ if command -v node >/dev/null 2>&1; then node "$d/calc.js" || exit 1; else echo 
 # the window: one window for every app (a layer surface of its own once left the screen empty and the keyboard with
 # it), small and clear, so the Calculator's own glass is what shows
 w="$root/quickshell/rice-apps/shell.qml"
-for p in 'root.app === "calc" ? "CalcApp.qml"' 'root.app === "calc" ? 380 : 1200' 'root.app === "calc" ? 600 : 760' 'root.app === "files" || root.app === "calc" ? "transparent"'; do
+for p in 'root.app === "calc" ? "CalcApp.qml"' 'root.app === "calc" ? 360 : 1200' 'root.app === "calc" ? 560 : 760' 'root.app === "files" || root.app === "calc" ? "transparent"'; do
   grep -qF "$p" "$w" || { n=$((n + 1)); echo "not ok - the Calculator's window misses: $p"; }
 done
 [ ! -e "$root/quickshell/rice-apps/CalcWindow.qml" ] || { n=$((n + 1)); echo "not ok - CalcWindow.qml is back (the layer surface)"; }
 [ "$n" = 0 ] && echo "calc window: ok"
+# floating like Settings: the compositor places it (a QML window cannot), the size is the one it opened with
+grep -qF 'Quickshell.execDetached(["rice-wm", "float", win.title' "$w" \
+  && grep -q 'rice-wm float TITLE W H' "$root/bin/rice-wm" \
+  && echo "calc float: ok (a floating window in the middle, like Settings)" \
+  || { echo "not ok - the Calculator is not floated by the window manager"; n=$((n + 1)); }
+
 # the keypad fits the window: a key sized by its width alone pushed the last row ("=") under the fixed height
 if grep -qF '(calc.height - 310 - (rows - 1) * spacing) / rows' "$root/quickshell/rice-apps/CalcApp.qml"; then
   echo "calc keys: ok (the keypad fits the window's height)"

@@ -162,12 +162,16 @@ Item {
         if (k === "CE") { expr = ""; shown = "0"; evaluated = false; return }
         if (k === "back") { expr = expr.substring(0, Math.max(0, expr.length - 1)); shown = expr === "" ? "0" : expr; evaluated = false; return }
         if (k === "=") {
-            if (expr === "") return
+            // after "=" the expression is the answer (evaluated): pressing it again changes nothing, as in GNOME's,
+            // and used to add "5 = 5" to the history every time
+            if (expr === "" || evaluated) return
+            // one sum in the history, however it is typed: "1+2=" and then "1+2" again are the same line
+            const line = expr.replace(/\s+/g, "")
             try {
                 const r = evaluate(expr)
                 num = r
                 const text = mode === "programming" ? toBase(r) : show(r)
-                history = [{ e: expr, r: text }].concat(history).slice(0, 30)
+                history = [{ e: line, r: text }].concat(history.filter(function(h) { return h.e !== line })).slice(0, 30)
                 remember()
                 result = text
                 shown = text

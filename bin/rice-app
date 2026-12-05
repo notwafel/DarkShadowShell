@@ -193,7 +193,9 @@ run_app() {   # app tab arg...
   local log="$C/last.log"
   QS_APP_ID="$aid" RICE_APP="$app" RICE_TAB="$tab" RICE_ARGS="$args" qs -p "$APPS" >"$log" 2>&1
   local rc=$?
-  # a window that was closed but whose process stayed: it takes the app id, and the next launch gets no window
+  # a window that was closed but whose process stayed: it takes the app id, and the next launch gets no window.
+  # A run that quit with 0 IS that process: nothing is left, the log goes (it made every launch wait for the last
+  # one's session bus, which costs a second or more)
   [ "$rc" -ne 0 ] && [ -s "$log" ] || rm -f "$log"
   exit "$rc"
 }
@@ -228,7 +230,11 @@ need_entries() { [ -f "$LA/darkshadow-$1.desktop" ] || install_entries >/dev/nul
 
 case "${1:-}" in
   files|photos) app="$1"; shift; need_entries "$app"; run_app "$app" "" "$@" ;;
-  calc) app=calc; shift; need_entries calc; run_app calc "" "$@" ;;
+  calc) app=calc; shift; need_entries calc
+    # a second launch opened nothing: a copy that had a window and was closed keeps the app id, so this is a restart.
+    # The first-run copy of Quickshell is slow; this is too
+    pkill -f "QS_APP_ID=darkshadow-calc" 2>/dev/null && sleep 0.4
+    run_app calc "" "$@" ;;
   music|player) shift; need_entries music; run_app player home "$@" ;;
   videos) shift; need_entries videos; run_app player videos "$@" ;;
   picker) shift; run_app files "" "picker:${1:-}" ;;

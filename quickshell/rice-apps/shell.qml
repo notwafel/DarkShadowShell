@@ -16,9 +16,10 @@ ShellRoot {
         // Hyprland and niri find the windows by these titles ("^(Files|Photos|Music|Videos)( — |$)")
         title: loader.item && loader.item.title ? loader.item.title : ({ files: "Files", photos: "Photos", player: "Music", calc: "Calculator" })[root.app] || "Calculator"
         readonly property var scr0: Quickshell.screens && Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-        implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : (root.app === "calc" ? 380 : 1200))
-        implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "calc" ? 600 : 760)
-        minimumSize: Qt.size(root.app === "player" ? 400 : (root.app === "calc" ? 320 : 560), 420)
+        // the Calculator is a small window: it opens 360x560, never under 300x420, and the pad grows with it
+        implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : (root.app === "calc" ? 360 : 1200))
+        implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "calc" ? 560 : 760)
+        minimumSize: Qt.size(root.app === "player" ? 400 : (root.app === "calc" ? 300 : 560), root.app === "calc" ? 420 : 420)
         // V7.32: Files draws its own glass card; the window itself is clear so the card is the only dark layer (it
         // used to stack its colour under the card: darker than it should be, and the blur behind barely showed).
         // Photos and the Player stay solid
@@ -40,7 +41,13 @@ ShellRoot {
                 anchors.fill: parent
                 focus: true
                 source: root.app === "photos" ? "PhotosApp.qml" : (root.app === "player" ? "PlayerApp.qml" : (root.app === "calc" ? "CalcApp.qml" : "FilesApp.qml"))
-                onLoaded: { item.start(root.args); item.forceActiveFocus() }
+                onLoaded: {
+                    item.start(root.args)
+                    item.forceActiveFocus()
+                    // the Calculator a floating window in the middle, the size it asks for (Settings gets the same):
+                    // Quickshell's window cannot ask for that itself, the compositor decides
+                    if (root.app === "calc") Qt.callLater(function() { Quickshell.execDetached(["rice-wm", "float", win.title, String(win.width), String(win.height)]) })
+                }
             }
             // it could not be loaded (the Player needs QtMultimedia: qt6-multimedia)
             Column {

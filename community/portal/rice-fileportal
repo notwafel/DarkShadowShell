@@ -25,6 +25,7 @@ CACHE = os.path.expanduser("~/.cache/rice/picker")
 RICE_APP = os.path.expanduser("~/.local/bin/rice-app")
 PICKER_TIMEOUT = 600
 LOG = os.path.expanduser("~/.cache/rice/fileportal.log")   # rice-app log shows it: the app only says "error"
+VERBOSE = "--verbose" in sys.argv                              # every call and answer, while the dialog is being fixed
 # one dialog at a time: two apps asking the same moment would open two windows over each other
 PICK = threading.Lock()
 # where the portal's answer goes: the Request object /org/freedesktop/portal/desktop/request/<sender>/<token>
@@ -240,6 +241,12 @@ def log_error(text):
         pass
 
 
+def trace(text):
+    """--verbose: what the portal asked and what we answered (a log that says only "no failed start" helps nobody)"""
+    if VERBOSE:
+        log_error(text)
+
+
 def open_picker(req):
     """shows our Files as the picker; returns the request path (the answer comes later, in the background)"""
     os.makedirs(CACHE, exist_ok=True)
@@ -352,7 +359,9 @@ def serve():
                 rq = open_picker(pick_request(o, save=save))
             except OSError as e:
                 log_error("the picker did not open: %s" % e)
+            trace("asked: %s -> %s" % (path, rq))
             paths = wait_picker(rq) if rq else []
+            trace("answer: %s -> %r" % (path, paths))
         code, res = answer(0 if paths else 1, paths)
         # the Request object exists only while the portal waits on it: a Response sent into nothing is logged by
         # the portal as a failed request, and the app shows its error number instead of our dialog
@@ -372,6 +381,7 @@ def serve():
         for m in msgs:
             if m["type"] != 1:
                 continue
+            trace("%s.%s %s" % (m.get("path"), m.get("iface"), m["member"]))
             try:
                 if m["member"] == "Introspect":
                     b.reply(m, "s", [INTRO])

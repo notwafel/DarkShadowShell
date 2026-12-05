@@ -199,6 +199,23 @@ run_app() {   # app tab arg...
 }
 
 # the error log of the last rice-app that did not start (the window only says "could not start")
+# the file dialog's backend, with a terminal of its own and a log of every call: what the portal asks and what is
+# answered, while the dialog is being fixed (the app that asks shows only a number)
+portal_verbose() {
+  mkdir -p "$C"
+  pkill -f "$HOME/.local/bin/rice-fileportal" 2>/dev/null || true
+  if command -v kitty >/dev/null 2>&1; then
+    kitty -e "$HOME/.local/bin/rice-fileportal --verbose" >/dev/null 2>&1 &
+  elif command -v xterm >/dev/null 2>&1; then
+    xterm -e "$HOME/.local/bin/rice-fileportal --verbose" >/dev/null 2>&1 &
+  else
+    echo "no terminal to run it in (kitty or xterm): run  ~/.local/bin/rice-fileportal --verbose  yourself"
+    return 1
+  fi
+  sleep 0.5
+  echo "the file dialog is running in its own window; ask for a file and then: rice-app log"
+}
+
 show_log() {
   if [ -s "$C/last.log" ]; then cat "$C/last.log"; else echo "no failed start: $C/last.log is empty"; fi
   # the file dialog's backend keeps its own (the app that asks shows a number, not a reason)
@@ -213,6 +230,7 @@ case "${1:-}" in
   music|player) shift; need_entries music; run_app player home "$@" ;;
   videos) shift; need_entries videos; run_app player videos "$@" ;;
   picker) shift; run_app files "" "picker:${1:-}" ;;
+  portal-verbose) portal_verbose ;;
   install) install_entries; echo "Files, Photos, Music and Videos are in the app menu" ;;
   portal) # the file dialog: our Files answers it (community/portal in the repo; the installer puts it in place)
     src="$HOME/.config/rice/portal"

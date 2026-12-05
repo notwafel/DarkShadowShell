@@ -345,12 +345,32 @@ INTRO = """<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection
 </node>"""
 
 
+def check_name(b, serial, wait=2.0):
+    """the bus's answer to RequestName, in the log: 1 is ours, 2 is a queue, 3 is another copy's, 4 is refused"""
+    end = time.time() + wait
+    while time.time() < end:
+        try:
+            for m in b.read():
+                if m["type"] == 2 and m.get("reply") == serial:
+                    code = m["args"][0]
+                    log_error("the bus name %s: %s" % (NAME, {1: "ours", 2: "in the queue", 3: "another copy has it",
+                                                              4: "refused"}.get(code, code)))
+                    return
+        except OSError:
+            return
+        time.sleep(0.05)
+    log_error("the bus did not answer RequestName in %.1fs: this copy is not on the bus" % wait)
+
+
 def serve():
     """the portal's backend: a call opens our Files and answers when the window closes. The wait runs in a thread,
     so another app's call, or the portal's own questions, are answered meanwhile."""
     b = Bus()
     b.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello")
-    b.request(NAME)
+    name_call = b.request(NAME)
+    # RequestName answers at once (1 = we have it): without that answer this copy is not on the bus, and the portal
+    # finds no backend however right the rest is. That is what this line is for
+    threading.Thread(target=check_name, args=(b, name_call), daemon=True).start()
 
     def later(m, o, save, path):
         # the portal answers its caller at once (the handle) and waits for us on the Request object: that is where the
@@ -480,8 +500,8 @@ class Bus:
     def request(self, name):
         # one host per session: a second copy (a restart the moment the first quits) says so on its answer instead of
         # taking the name with REPLACE_EXISTING, which would make the first copy answer into the void
-        self.send(1, {F_PATH: ("o", "/org/freedesktop/DBus"), F_IFACE: ("s", "org.freedesktop.DBus"),
-                      F_MEMBER: ("s", "RequestName"), F_DEST: ("s", "org.freedesktop.DBus")}, "su", [name, 4])
+        return self.send(1, {F_PATH: ("o", "/org/freedesktop/DBus"), F_IFACE: ("s", "org.freedesktop.DBus"),
+                             F_MEMBER: ("s", "RequestName"), F_DEST: ("s", "org.freedesktop.DBus")}, "su", [name, 4])
 
     def error(self, msg, name, text):
         # an error names the method it answers: a reply to org.freedesktop.DBus.Properties.Get carries no interface
@@ -532,6 +552,8 @@ class Bus:
             msg = {"type": m[1], "serial": serial, "path": fields.get(F_PATH), "iface": fields.get(F_IFACE),
                    "member": fields.get(F_MEMBER), "sender": fields.get(F_SENDER), "sig": fields.get(F_SIG, ""),
                    "reply": fields.get(F_REPLY), "args": []}
+            if msg["type"] == 3:
+                log_error("D-Bus error: %s" % (fields.get(F_ERROR),))
             if msg["sig"]:
                 br = R(m, hlen)
                 try:

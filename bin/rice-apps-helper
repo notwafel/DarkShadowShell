@@ -1467,6 +1467,17 @@ def main():
         set_default(a[1], a[2])
     elif c == "oldfiles" and len(a) == 2 and a[1] in ("on", "off"):
         hide_old_files(a[1] == "on")
+    elif c == "kill" and len(a) == 2 and a[1] in ("files", "photos", "player", "calc"):
+        # the app in the background (its window was closed, the process stayed): one left behind keeps the next
+        # launch of the same id from getting a window
+        rc, o, _ = run(["pgrep", "-f", "qs -p " + HOME + "/.config/quickshell/rice-apps"], 5)
+        pids = [x for x in o.split() if x.strip().isdigit()]
+        for pid in pids:
+            try:
+                os.kill(int(pid), 15)
+            except OSError:
+                pass
+        out({"killed": len(pids)})
     elif c == "defapps":
         defapps(a[1:])
     elif c == "photos":

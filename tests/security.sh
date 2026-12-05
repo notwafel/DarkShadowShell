@@ -1042,6 +1042,25 @@ assert not os.path.exists(f)
 assert os.path.exists(sysdir + "/org.gnome.Nautilus.desktop")
 PYT
 
+# ---- the Files entry lists a plain file type too: a browser hands a folder over as application/octet-stream, and an
+# entry without it is never offered in "Choose an application"
+python3 - "$root/bin/rice-app" <<'PYT' && ok "the Files entry is offered for the file a browser hands over" || bad "the Files entry lists only inode/directory"
+import subprocess, sys, tempfile, os
+home = tempfile.mkdtemp()
+os.makedirs(home + "/.local/bin"); os.makedirs(home + "/.local/share/applications")
+open(home + "/.local/bin/rice-app", "w").write(open(sys.argv[1]).read())
+src = open(sys.argv[1]).read()
+fns = []
+for name in ("lang_code()", "name_in_lang()", "entry()"):
+    i = src.index("\n" + name + " {")
+    fns.append(src[i + 1:src.index("\n}\n", i) + 3])
+script = "BIN=%s/.local/bin; LA=%s/.local/share/applications\n" % (home, home) + "\n".join(fns) + \
+    '\nentry files Files "File manager" files "inode/directory" "System;" "folder;" "Pliki"\n'
+subprocess.run(["bash", "-c", script], check=True, env=dict(os.environ, HOME=home))
+t = open(home + "/.local/share/applications/darkshadow-files.desktop").read()
+assert "MimeType=inode/directory;application/octet-stream;" in t, t
+PYT
+
 # ---- rice-app repair hides the old managers too, and the Settings choice brings them back
 grep -q 'oldfiles on' "$root/bin/rice-app" && ok "repair hides the old file managers from Firefox's list" || bad "repair leaves Nautilus in the open-with list"
 grep -q 'oldfiles", "off"' "$root/bin/rice-look" && ok "picking another file manager in Settings brings the old ones back" || bad "picking Nautilus in Settings left it hidden"

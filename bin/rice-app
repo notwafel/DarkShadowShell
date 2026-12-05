@@ -11,6 +11,13 @@
 #   rice-app icons                    color the icons again (the wallpaper changed)
 #   rice-app defaults on|off|state    open folders, pictures, music and videos in them (off: what you had before)
 #   rice-app hide-old on|off          take the old file manager (Nautilus ...) out of the app menu, or put it back
+#   rice-app repair                   "open a folder" in our Files again: the entry (%f), the old managers hidden, the
+#                                     portal and the handler put back
+#   rice-app oldfiles on|off          the old file managers out of the app menu and every "open with" list, or back
+#   rice-app folder-handlers          what opens a folder now, and every file manager entry (hidden or not)
+#   rice-app log                      why the last app of ours did not start (the window only says "could not start")
+#   rice-app kill files|photos|music|calc   stop one of ours that stayed in the background (it keeps the app id, so
+#                                     the next launch gets no window); rice-app running lists them
 APPS="$HOME/.config/quickshell/rice-apps"
 C="$HOME/.cache/rice"
 BIN="$HOME/.local/bin"
@@ -61,8 +68,11 @@ entry() {   # id name generic app mimes categories keywords polish-name
     echo "StartupNotify=false"
     echo "Categories=$6"
     echo "Keywords=$7"
+    # a folder is a file the browser hands over: without a plain file type the entry is never offered for one
+    # ("Choose an application" listed no Files), and the first file type is the one its icon takes
+    local mimes="$5"; [ "$1" = files ] && mimes="inode/directory application/octet-stream"
     # shellcheck disable=SC2086  # the list is split on purpose
-    echo "MimeType=$(printf '%s;' $5)"
+    echo "MimeType=$(printf '%s;' $mimes)"
   } >"$f"
 }
 
@@ -179,7 +189,18 @@ run_app() {   # app tab arg...
   # the window's app id (newer Quickshell): docks and launchers match it to our entry and icon
   local aid="darkshadow-$app"
   [ "$app" = player ] && aid="darkshadow-${tab/songs/music}"
-  QS_APP_ID="$aid" RICE_APP="$app" RICE_TAB="$tab" RICE_ARGS="$args" exec qs -p "$APPS" >/dev/null 2>&1
+  # the log of the last run: when an app does not start, its window says "Run rice-update" and this file says why
+  local log="$C/last.log"
+  QS_APP_ID="$aid" RICE_APP="$app" RICE_TAB="$tab" RICE_ARGS="$args" qs -p "$APPS" >"$log" 2>&1
+  local rc=$?
+  # a window that was closed but whose process stayed: it takes the app id, and the next launch gets no window
+  [ "$rc" -ne 0 ] && [ -s "$log" ] || rm -f "$log"
+  exit "$rc"
+}
+
+# the error log of the last rice-app that did not start (the window only says "could not start")
+show_log() {
+  if [ -s "$C/last.log" ]; then cat "$C/last.log"; else echo "no failed start: $C/last.log is empty"; fi
 }
 
 need_entries() { [ -f "$LA/darkshadow-$1.desktop" ] || install_entries >/dev/null 2>&1; }
@@ -200,6 +221,13 @@ case "${1:-}" in
     command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
     echo "the file dialog is our Files" ;;
   icons) icons; echo "icons colored" ;;
+  log) show_log ;;
+  # the apps of ours that are still running (a window was closed and the process stayed: it keeps the app id, so the
+  # next launch of that app gets no window)
+  kill) python3 "$BIN/rice-apps-helper" kill "${2:-files}" ;;
+  # the apps of ours that are running, with the app id of each
+  running)
+    pgrep -af "qs -p $APPS" || echo "nothing of ours is running" ;;
   defaults) defaults "${2:-state}" ;;
   # the old file managers (Nautilus, Thunar, Nemo, Dolphin, PCManFM) out of the app menu and every "open with" list, or
   # back. Their packages stay: they are your distro's. Removing the package (pacman -Rns nautilus) is the fuller answer

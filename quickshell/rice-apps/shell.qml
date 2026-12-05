@@ -14,7 +14,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         // Hyprland and niri find the windows by these titles ("^(Files|Photos|Music|Videos)( — |$)")
-        title: loader.item && loader.item.title ? loader.item.title : ({ files: "Files", photos: "Photos", player: "Music" })[root.app]
+        title: loader.item && loader.item.title ? loader.item.title : ({ files: "Files", photos: "Photos", player: "Music", calc: "Calculator" })[root.app] || "Calculator"
         readonly property var scr0: Quickshell.screens && Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
         implicitWidth: Math.min(scr0 ? scr0.width - 80 : 1280, root.app === "player" ? 1120 : (root.app === "calc" ? 380 : 1200))
         implicitHeight: Math.min(scr0 ? scr0.height - 100 : 800, root.app === "calc" ? 600 : 760)

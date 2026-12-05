@@ -354,6 +354,14 @@ def serve():
                 log_error("the picker did not open: %s" % e)
             paths = wait_picker(rq) if rq else []
         code, res = answer(0 if paths else 1, paths)
+        # the Request object exists only while the portal waits on it: a Response sent into nothing is logged by
+        # the portal as a failed request, and the app shows its error number instead of our dialog
+        if not path.startswith("/"):
+            log_error("the portal gave no handle: " + str(path))
+            return
+        if not os.path.exists(path):
+            log_error("the portal's request %s is gone before the answer: nothing to signal" % path)
+            return
         b.respond(m, path, code, {k: Var("as", v) for k, v in res.items()})
 
     while True:

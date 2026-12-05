@@ -264,15 +264,18 @@ Item {
 
             // the pad: square keys (GNOME's shape), the newest row at the bottom. The window is fixed and its rows do not
             // make it taller (a Column does not clip), so the keys are sized to what is left: a key wider than its room
-            // pushed the last row (and "=") under the edge
+            // pushed the last row (and "=") under the edge. The basic pad is 4 columns (GNOME's), so its keys can be
+            // bigger; the height is counted from the rows, not a guess at the header's height
             Grid {
-                readonly property int rows: Math.ceil((calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]).length / columns)
+                readonly property var pad: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
+                readonly property int rows: Math.ceil(pad.length / columns)
                 width: parent.width
-                columns: 5
+                columns: calc.mode === "basic" ? 4 : 5
                 spacing: 8
-                readonly property real keySize: Math.max(24, Math.min(64, (width - 4 * spacing) / 5, (calc.height - 320 - (rows - 1) * spacing) / rows))
+                readonly property real keySize: Math.max(24, Math.min(64, (width - (columns - 1) * spacing) / columns,
+                    (calc.height - 310 - (rows - 1) * spacing) / rows))
                 Repeater {
-                    model: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
+                    model: parent.pad
                     delegate: Rectangle {
                         required property var modelData
                         required property int index

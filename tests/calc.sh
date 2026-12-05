@@ -15,7 +15,7 @@ done
 [ ! -e "$root/quickshell/rice-apps/CalcWindow.qml" ] || { n=$((n + 1)); echo "not ok - CalcWindow.qml is back (the layer surface)"; }
 [ "$n" = 0 ] && echo "calc window: ok"
 # the keypad fits the window: a key sized by its width alone pushed the last row ("=") under the fixed height
-if grep -qF 'calc.height - 320 - (rows - 1) * spacing) / rows' "$root/quickshell/rice-apps/CalcApp.qml"; then
+if grep -qF '(calc.height - 310 - (rows - 1) * spacing) / rows' "$root/quickshell/rice-apps/CalcApp.qml"; then
   echo "calc keys: ok (the keypad fits the window's height)"
 else
   echo "not ok - the keypad can run under the window's edge"; n=$((n + 1))

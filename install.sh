@@ -842,6 +842,8 @@ step_apps() {
     put "$ROOT/community/portal/rice-fileportal" "$HOME/.config/rice/portal/rice-fileportal"
     put "$ROOT/community/portal/portals.conf" "$HOME/.config/rice/portal/portals.conf"
     [ -x "$BIN/rice-app" ] && "$BIN/rice-app" portal >/dev/null 2>&1
+    # an installed copy from before the .portal file (the portal could not find our backend: it was not started)
+    [ -f "$HOME/.local/share/xdg-desktop-portal/portals/darkshadow.portal" ] || [ ! -x "$BIN/rice-app" ] || "$BIN/rice-app" portal >/dev/null 2>&1
   fi
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"

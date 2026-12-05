@@ -1061,6 +1061,12 @@ t = open(home + "/.local/share/applications/darkshadow-files.desktop").read()
 assert "MimeType=inode/directory;application/octet-stream;" in t, t
 PYT
 
+# ---- rice-app portal writes the .portal file the portal needs to find our backend (without it: no backend, the GTK
+# portal answers, and a folder opens in Nautilus)
+grep -q 'portals/darkshadow.portal' "$root/bin/rice-app" \
+  && grep -q 'DBusName=org.freedesktop.impl.portal.desktop.rice' "$root/bin/rice-app" \
+  && ok "the portal's backend file is written, so the portal can start it" || bad "no .portal file: the portal never starts our backend"
+
 # ---- rice-app repair hides the old managers too, and the Settings choice brings them back
 grep -q 'oldfiles on' "$root/bin/rice-app" && ok "repair hides the old file managers from Firefox's list" || bad "repair leaves Nautilus in the open-with list"
 grep -q 'oldfiles", "off"' "$root/bin/rice-look" && ok "picking another file manager in Settings brings the old ones back" || bad "picking Nautilus in Settings left it hidden"

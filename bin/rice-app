@@ -216,6 +216,16 @@ case "${1:-}" in
     src="$HOME/.config/rice/portal"
     [ -f "$src/rice-fileportal" ] || { echo "rice-app: no portal in $src (run rice-update)"; exit 1; }
     cp -f "$src/rice-fileportal" "$BIN/rice-fileportal" && chmod +x "$BIN/rice-fileportal" || exit 1
+    # the portal finds a backend only through this file: without it our name in portals.conf is skipped and the GTK
+    # portal (Nautilus for a folder) answers
+    mkdir -p "$HOME/.local/share/xdg-desktop-portal/portals"
+    cat >"$HOME/.local/share/xdg-desktop-portal/portals/darkshadow.portal" <<'PORTAL'
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.rice
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=hyprland;niri;river;wayfire;sway;wlroots;
+PORTAL
+    # (no Desktop=: on KDE and GNOME the distro's own file dialog is right, ours would take it)
     mkdir -p "$HOME/.config/xdg-desktop-portal"
     pc="$HOME/.config/xdg-desktop-portal/portals.conf"
     # a portals.conf of your own is never replaced: the one line is put into it (a portal that is not listed falls

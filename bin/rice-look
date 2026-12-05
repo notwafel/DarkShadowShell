@@ -923,7 +923,19 @@ def apply_files_choice(c, want=None):
     f = want or current_files(c)
     if not f:
         return ""
+    # the look that runs once, at login, before the store (this choice in Settings > Applications > Files) was read:
+    # it was putting the old file manager back over the one picked. A choice made there is the one that stays
+    if not want and os.path.exists(CFG + "/rice/apps/files.json"):
+        return f
     write(FILESFILE, f + "\n")
+    # the store gets it too, or current_files keeps the old echo (an update's apply ran with no choice and changed it)
+    try:
+        j = json.load(open(STATE))
+        if isinstance(j, dict) and j.get("files") != f:
+            j["files"] = f
+            save(j)
+    except Exception:
+        pass
     info = next(x for x in FILES if x["id"] == f)
     if os.access(BIN + "/rice-app", os.X_OK):
         if f == "darkshadow":

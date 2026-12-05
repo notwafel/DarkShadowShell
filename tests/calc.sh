@@ -24,6 +24,7 @@ fi
 # one key per key: the pad is a list of rows, and a Grid takes one item per row as one cell (every row came out as
 # one key with its texts joined: "CC%/")
 if grep -q 'readonly property var keys: calc.padKeys(calc.mode)' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -q 'model: pad.keys' "$root/quickshell/rice-apps/CalcApp.qml" \
    && grep -q 'required property string modelData' "$root/quickshell/rice-apps/CalcApp.qml"; then
   echo "calc grid: ok (one key per key)"
 else

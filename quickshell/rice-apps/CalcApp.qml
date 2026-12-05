@@ -297,24 +297,25 @@ Item {
                 }
             }
 
-            // the pad: square keys (GNOME's shape), the newest row at the bottom. The window is fixed and its rows do not
-            // make it taller (a Column does not clip), so the keys are sized to what is left, width and height both
+            // the pad: square keys (GNOME's shape). The keys are made once (padKeys), not by a Repeater over a
+            // computed property: a model that is a function call is re-made whenever the window resizes, and the keys
+            // went with it. The window is fixed, so the size is counted once, from the height the rows have
             Grid {
+                id: pad
                 readonly property var keys: calc.padKeys(calc.mode)
                 readonly property int rows: keys.length / calc.cols
                 width: parent.width
                 height: rows * keySize + (rows - 1) * spacing
-                visible: !calc.showHistory
                 columns: calc.cols
                 spacing: 8
                 readonly property real keySize: Math.max(24, Math.min(64, (width - (columns - 1) * spacing) / columns,
                     (calc.height - 310 - (rows - 1) * spacing) / rows))
                 Repeater {
-                    model: keys
+                    model: pad.keys
                     delegate: Rectangle {
                         required property string modelData
-                        width: parent.keySize
-                        height: parent.keySize
+                        width: pad.keySize
+                        height: pad.keySize
                         radius: Theme.sq ? 0 : (ma.pressed ? 12 : Theme.rS)
                         color: modelData === "=" ? Theme.primary : (["C", "CE", "back"].indexOf(modelData) >= 0 ? Theme.secondaryContainer
                                  : (["+", "-", "*", "/", "%", "^"].indexOf(modelData) >= 0 ? Theme.secondaryContainer : Theme.surfaceC))

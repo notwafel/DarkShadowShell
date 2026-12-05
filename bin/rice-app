@@ -236,7 +236,11 @@ case "${1:-}" in
   install) install_entries; echo "Files, Photos, Music and Videos are in the app menu" ;;
   portal) # the file dialog: our Files answers it (community/portal in the repo; the installer puts it in place)
     src="$HOME/.config/rice/portal"
-    [ -f "$src/rice-fileportal" ] || { echo "rice-app: no portal in $src (run rice-update)"; exit 1; }
+    # the copy next to this script is the one that came with it: an install that did not put the repo's files in
+    # ~/.config/rice/portal still has a working backend, and "portal" must not be the thing that is missing
+    [ -f "$src/rice-fileportal" ] || src="$(cd "$(dirname "$0")/.." && pwd)/community/portal"
+    [ -f "$src/rice-fileportal" ] || { echo "rice-app: no rice-fileportal in ~/.config/rice/portal or next to this script (run rice-update)"; exit 1; }
+    [ -f "$src/portals.conf" ] || src="$HOME/.config/rice/portal"
     cp -f "$src/rice-fileportal" "$BIN/rice-fileportal" && chmod +x "$BIN/rice-fileportal" || exit 1
     # the portal finds a backend only through this file: without it our name in portals.conf is skipped and the GTK
     # portal (Nautilus for a folder) answers
@@ -252,7 +256,7 @@ PORTAL
     pc="$HOME/.config/xdg-desktop-portal/portals.conf"
     # a portals.conf of your own is never replaced: the one line is put into it (a portal that is not listed falls
     # back to the distro's GTK one, which is where "Open the folder" ended up)
-    if [ ! -f "$pc" ]; then cp -f "$src/portals.conf" "$pc"
+    if [ ! -f "$pc" ] && [ -f "$src/portals.conf" ]; then cp -f "$src/portals.conf" "$pc"
     elif ! grep -q '^org.freedesktop.impl.portal.FileChooser=' "$pc"; then
       { echo '[preferred]'; grep -v '^\[preferred\]' "$pc"; echo 'org.freedesktop.impl.portal.FileChooser=darkshadow'; } >"$pc.tmp" && mv -f "$pc.tmp" "$pc"
     fi

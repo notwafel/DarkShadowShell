@@ -1,5 +1,22 @@
 # Changelog
 
+## V7.25: The file dialog opens, the Calculator has keys
+**Files**
+- **The file dialog was never found by the portal.** `rice-fileportal` took the bus name `org.freedesktop.impl.portal.FileChooser` (the interface's name), while its `.portal` file names `org.freedesktop.impl.portal.desktop.rice`: `xdg-desktop-portal` looked for a backend at a name nobody held, so every request — Steam's and a Flatpak's — ended as `ContentManagement_Error_` and our Files never opened. The backend takes the name the `.portal` file gives; `tests/fileportal.sh` checks the two agree.
+- **The answer goes where the portal waits for it.** Our backend replied on the method call; `xdg-desktop-portal` answers the app at once (the handle) and waits for the result on that handle's Request object (`Response`). It replies with the handle, then signals `Response` on it, and nothing is signalled once the portal stopped waiting.
+- **The file dialog has a `version`.** `xdg-desktop-portal` reads it from every FileChooser backend before it asks for a file; ours did not answer, so a request from a Flatpak ended as `ContentManagement_Error_`. It answers 3.
+- **The dialog's bottom bar showed nothing.** `picker.pick` named the picker's window by an id that does not exist (`pickerWindow`), so the bar that says what is chosen, Cancel and Open was never built — the picker opened with no way to answer. Its fields are `files.` now.
+- **`rice-app portal` works on an install that kept the repo's files where they were.** It copies the backend from `~/.config/rice/portal`, and from the folder it ships in when that one is empty.
+- **`rice-app log`** shows the file dialog's last errors (`~/.cache/rice/fileportal.log`) and `rice-app portal-verbose` runs it with a log of every call and whether the bus name was taken.
+
+**Calculator**
+- **It starts at all.** Its shadow used `MultiEffect` without `import QtQuick.Effects`, and its key handler had `if (a) x else y` on one line: a file with either does not load ("This app could not start"). `tests/qml-syntax.sh` reads `qmllint`'s exit code too and refuses a `MultiEffect` or a `Singleton` without its import.
+- **It has keys.** `Math.ceil(pad.length / columns)` read `columns` (bound on the same property) before it was set, so it was 0 and every key went on its own row. The pad is GNOME's 4 columns, sized to what the window's height leaves.
+- **It looks like GNOME's.** The history takes the pad's place behind the History button, the glass is Files' own, and the window's title is "Calculator".
+
+**Apps**
+- **It is a window like Files** (380×600): it was a layer surface of its own, and on some setups nothing showed while it kept the keyboard.
+
 ## V7.24: The input group is gone, a file dialog of our own, a Calculator
 **Security: your keyboard**
 - **The installer no longer puts you in the `input` group.** That group is raw access to every `/dev/input` device: every key you press and every mouse move, readable by every program you run. It was joined automatically for Infinite Desktop's `rice-canvasd`, and nothing warned you. The push at the edge now runs inside Hyprland (a timer while SUPER and the left button are held at the edge), so the group is not needed. `--input-group` / `--no-input-group` are accepted and do nothing.

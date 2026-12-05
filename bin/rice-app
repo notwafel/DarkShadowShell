@@ -203,6 +203,8 @@ run_app() {   # app tab arg...
 # answered, while the dialog is being fixed (the app that asks shows only a number)
 portal_verbose() {
   mkdir -p "$C"
+  # the backend is installed by  portal  (and by the installer); this command only runs it with its log
+  [ -x "$BIN/rice-fileportal" ] || { echo "rice-app: $BIN/rice-fileportal is not installed: run  rice-app portal  first"; return 1; }
   pkill -f "$HOME/.local/bin/rice-fileportal" 2>/dev/null || true
   if command -v kitty >/dev/null 2>&1; then
     kitty -e "$HOME/.local/bin/rice-fileportal --verbose" >/dev/null 2>&1 &

@@ -1333,6 +1333,16 @@ def prefs(app, op, val=None):
     except Exception:
         return out({"ok": False})
     os.makedirs(os.path.dirname(f), exist_ok=True)
+    # set is a merge, not a replace: the Calculator writes its history into calc.json, and the glass picked in
+    # Settings lives there too — a set of one used to drop the other
+    if op == "set" and isinstance(j, dict):
+        try:
+            old = json.load(open(f))
+        except Exception:
+            old = {}
+        if isinstance(old, dict):
+            old.update(j)
+            j = old
     json.dump(j, open(f + ".tmp", "w"), indent=1)
     os.replace(f + ".tmp", f)
     out({"ok": True})

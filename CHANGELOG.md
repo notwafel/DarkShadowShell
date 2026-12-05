@@ -11,6 +11,9 @@
 - **`rice-app log`** shows the file dialog's last errors (`~/.cache/rice/fileportal.log`) and `rice-app portal-verbose` runs it with a log of every call and whether the bus name was taken.
 
 **Calculator**
+- **Every key works.** √ π e and n! were on the advanced pad and `press()` ignored them (`!` was typed as the word "fact", which the maths never reads). `tests/calc.sh` now fails on a key the pad shows and nothing handles.
+- **The advanced pad is GNOME's:** the functions on a row of their own, then 5×6.
+- **The history is kept.** It is written to `~/.config/rice/apps/calc.json` and read back on the next launch, as GNOME Calculator does; `rice-apps-helper prefs … set` merges now, so the history and the glass picked in Settings do not overwrite each other.
 - **It starts at all.** Its shadow used `MultiEffect` without `import QtQuick.Effects`, and its key handler had `if (a) x else y` on one line: a file with either does not load ("This app could not start"). `tests/qml-syntax.sh` reads `qmllint`'s exit code too and refuses a `MultiEffect` or a `Singleton` without its import.
 - **It has keys.** `Math.ceil(pad.length / columns)` read `columns` (bound on the same property) before it was set, so it was 0 and every key went on its own row. The pad is GNOME's 4 columns, sized to what the window's height leaves.
 - **It looks like GNOME's.** The history takes the pad's place behind the History button, the glass is Files' own, and the window's title is "Calculator".

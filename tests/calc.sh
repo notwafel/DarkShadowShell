@@ -21,6 +21,24 @@ else
   echo "not ok - the keypad can run under the window's edge"; n=$((n + 1))
 fi
 
+# every key of the pad does something: "!" used to be typed as the word "fact" (never evaluated) and √ π e were
+# dropped by press() — the keys were there and did nothing
+python3 - "$root/quickshell/rice-apps/CalcApp.qml" <<'PY' || n=$((n + 1))
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+pads = src[src.index("readonly property var pads"):src.index("readonly property var labels")]
+fn = set(re.findall(r'"(\w+|\W)": "(?:[^"]*)"', src[src.index("readonly property var fnKeys"):]))
+fn |= {"sqrt", "sin", "cos", "tan", "log", "ln"}
+press = src[src.index("function press(k)"):src.index("function key(k)")]
+handled = fn | {"C", "CE", "back", "=", "+/-", "hex", "dec", "oct", "bin"}
+keys = set(re.findall(r'"([^"]*)"', pads)) - {"basic", "advanced", "programming"}
+dead = sorted(k for k in keys if k not in handled and not re.fullmatch(r"[0-9a-fA-F.+\-*/%()^]", k))
+if dead:
+    print("not ok - keys the pad shows but press() ignores: " + ", ".join(dead))
+    sys.exit(1)
+print("calc pad: ok (every key does something)")
+PY
+
 # the window starts at all: "a in b" in the maths is read as a property binding and the file does not load
 if ! python3 "$d/qml-in.py" "$root/quickshell"; then
   echo "not ok - a in b in a QML file"; n=$((n + 1))

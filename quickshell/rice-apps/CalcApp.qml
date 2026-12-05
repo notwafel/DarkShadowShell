@@ -8,7 +8,6 @@ import QtQuick
 Item {
     id: calc
     objectName: "app"
-    focus: true
     readonly property string title: Tr.t("Calculator")
 
     // V7.28's Settings > Applications > Calculator, in ~/.config/rice/apps/calc.json (rice-apps-helper prefs calc)
@@ -30,13 +29,29 @@ Item {
     property int base: 10                // programming: 10, 16, 8, 2
     property var history: []             // [{e: "2+3", r: "5"}], the last 30
 
+    // the history lives in the app's own store (~/.config/rice/apps/calc.json, rice-apps-helper prefs calc set):
+    // GNOME Calculator keeps it across launches, and a calculator that forgets what you worked out is half a calculator
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/apps/calc.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { if (!calc.prefsLoaded) return
+            try { const j = JSON.parse(text()); if (j && Array.isArray(j.history)) calc.history = j.history.slice(0, 30) } catch (e) { } }
+    }
     function start(args) {
         Sys.run(["prefs", "calc", "get"], function(j) {
             j = j || {}
             if (j.alpha !== undefined) alpha = Number(j.alpha)
             if (j.bright !== undefined) bright = Number(j.bright)
+            if (Array.isArray(j.history)) history = j.history.slice(0, 30)
             prefsLoaded = true
         })
+    }
+    function remember() {
+        // written after the window is up (the store is read on load): the last 30 answers
+        if (!prefsLoaded) return
+        Quickshell.execDetached(["rice-apps-helper", "prefs", "calc", "set", JSON.stringify({ history: history.slice(0, 30) })])
     }
 
     // ---------------------------------------------------------------- the maths
@@ -153,6 +168,7 @@ Item {
                 num = r
                 const text = mode === "programming" ? toBase(r) : show(r)
                 history = [{ e: expr, r: text }].concat(history).slice(0, 30)
+                remember()
                 result = text
                 shown = text
                 evaluated = true
@@ -169,8 +185,7 @@ Item {
             else expr = "-(" + expr + ")"
             shown = expr; return
         }
-        if (["sqrt", "sin", "cos", "tan", "log", "ln"].indexOf(k) >= 0) { expr += k + "("; shown = expr; evaluated = false; return }
-        if (k === "fact") { expr += "!"; shown = expr; evaluated = false; return }        if (k === "pi" || k === "e") { expr += k; shown = expr; evaluated = false; return }
+        if (Object.prototype.hasOwnProperty.call(fnKeys, k)) { expr += fnKeys[k]; shown = expr; evaluated = false; return }
         if (k === "hex" || k === "dec" || k === "oct" || k === "bin") {
             base = ({ hex: 16, dec: 10, oct: 8, bin: 2 })[k]
             // the answer is re-shown in the new base, from the number it was, not from its old text
@@ -201,16 +216,22 @@ Item {
     }
 
     // ---------------------------------------------------------------- the pads
+    // GNOME Calculator's pads, row for row: Basic 4×5, Advanced 5×6 (the functions on their own row above), and
+    // Programming 5×6 with the digits in hex on the bottom rows
     readonly property var pads: ({
         basic: [["C", "CE", "%", "/"], ["7", "8", "9", "*"], ["4", "5", "6", "-"], ["1", "2", "3", "+"], ["+/-", "0", ".", "="]],
-        advanced: [["C", "CE", "%", "/", "sqrt"], ["7", "8", "9", "*", "^"], ["4", "5", "6", "-", "pi"],
-                   ["1", "2", "3", "+", "e"], ["+/-", "0", ".", "=", "!"], ["sin", "cos", "tan", "log", "ln"]],
+        advanced: [["sqrt", "pi", "e", "!", "log"], ["C", "CE", "%", "/", "^"],
+                   ["7", "8", "9", "*", "ln"], ["4", "5", "6", "-", "sin"],
+                   ["1", "2", "3", "+", "cos"], ["+/-", "0", ".", "=", "tan"]],
         programming: [["C", "CE", "(", ")", "/"], ["7", "8", "9", "back", "*"], ["4", "5", "6", "+/-", "-"],
                       ["1", "2", "3", "hex", "+"], ["0", "A", "B", "C", "="], ["D", "E", "F", "bin", "dec"]]
     })
     readonly property var labels: ({ "%": "%", "/": "÷", "*": "×", "-": "−", "+": "+", "=": "=", "+/-": "±", "back": "⌫",
                                      "sqrt": "√", "^": "xʸ", "!": "n!", "pi": "π", "hex": "HEX", "dec": "DEC", "oct": "OCT",
                                      "bin": "BIN", "sin": "sin", "cos": "cos", "tan": "tan", "log": "log", "ln": "ln" })
+    // the keys the pad sends as one token: "!" was typed as "fact" and never evaluated, √ π e as nothing at all
+    readonly property var fnKeys: ({ "sqrt": "sqrt(", "sin": "sin(", "cos": "cos(", "tan": "tan(", "log": "log(", "ln": "ln(",
+                                     "!": "!", "pi": "pi", "e": "e" })
 
     // ---------------------------------------------------------------- the window
     Rectangle {

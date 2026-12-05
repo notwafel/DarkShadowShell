@@ -268,8 +268,12 @@ Item {
             // bigger; the height is counted from the rows, not a guess at the header's height
             Grid {
                 readonly property var pad: calc.mode === "basic" ? calc.pads.basic : calc.pads[calc.mode]
-                readonly property int rows: Math.ceil(pad.length / columns)
+                // 4 or 5, both divisors of every pad (20, 25, 30 keys): a count that does not divide a list with a
+                // binding on the same property is how "columns" read 0 (one key a row) — columns counts the model's
+                // items one at a time, so its own value is not in the sum here
+                readonly property int rows: pad.length / (calc.mode === "basic" ? 4 : 5)
                 width: parent.width
+                visible: !calc.showHistory
                 columns: calc.mode === "basic" ? 4 : 5
                 spacing: 8
                 readonly property real keySize: Math.max(24, Math.min(64, (width - (columns - 1) * spacing) / columns,
@@ -299,7 +303,9 @@ Item {
                 id: hist
                 visible: calc.showHistory
                 width: parent.width
-                height: Math.max(0, Math.min(180, parent.height - 160))
+                // the pad is what the window's height was counted for: the history takes its room (the pad goes, it
+                // used to stay and the history landed under the edge)
+                height: calc.showHistory ? Math.max(0, parent.height - 110) : 0
                 clip: true
                 spacing: 2
                 model: calc.history

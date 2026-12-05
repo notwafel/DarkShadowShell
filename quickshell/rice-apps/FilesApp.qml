@@ -424,7 +424,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 18
         width: Math.min(parent.width - 64, 640)
-        height: picker.pick.save ? 64 : 56
+        height: files.pick.save ? 64 : 56
         radius: Theme.sq ? 0 : Theme.rXS
         color: files.glass(Theme.surfaceHigh)
         border.width: 1
@@ -432,7 +432,7 @@ Item {
 
         TextInput {
             id: pickField
-            visible: picker.pick.save === true
+            visible: files.pick.save === true
             anchors.left: parent.left; anchors.leftMargin: 16
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 220
@@ -447,7 +447,7 @@ Item {
             onAccepted: files.pickerChoose()
         }
         T {
-            visible: picker.pick.save !== true
+            visible: files.pick.save !== true
             anchors.left: parent.left; anchors.leftMargin: 20
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 230

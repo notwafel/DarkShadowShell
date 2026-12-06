@@ -11,7 +11,8 @@
 - **The history is a lighter card in the app's own glass** (it did not load at all with a blur: `Frosted` is a component inside `Overlay.qml`, and an app cannot name it — the Calculator showed "This app could not start").
 
 **Desktop**
-- **A window on the whole screen keeps its own corners.** With Infinite Desktop on, a game got every click except the top-right one: the shell's layers still sat over it (Infinite's canvas, the bar, the dock and the strip that brings the dock back) and took that corner. While the focused window is fullscreen (Hyprland `fullscreen`, niri `is_fullscreen`) the canvas is out, the bar and the dock are not drawn and the strip is off.
+- **A window on the whole screen keeps every click.** In a game, a click in the top-right corner went to the shell under it: our layers (Infinite Desktop's canvas, the bar, the dock, and the strip that brings the dock back) were still there and took it. Hiding them was not enough, because a layer keeps the clicks it was mapped with and a remapped one is not put back until the game is left. So while the focused window is fullscreen (Hyprland `fullscreen`, niri `is_fullscreen`) the bar's and the dock's input region is emptied (their mask), the strip that brings the dock back is not drawn, and Infinite Desktop's canvas is off.
+- **`rice-busy` counted a game as off the screen.** A fullscreen window drawn bigger than the monitor (or over the Infinite Desktop's canvas) was read as not on this screen, so the desktop widgets stayed up over it. A fullscreen window counts on every screen now.
 
 **Known, not fixed here**
 - **A Vesktop stream on with several desktops freezes the shell** — `.ai/TECH_DEBT.md` #31, with what to collect.

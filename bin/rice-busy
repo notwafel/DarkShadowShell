@@ -55,7 +55,11 @@ def mon_rect(m):
 
 
 def on_screen(c, r):
-    """a window counts only when it is on that screen: on the Infinite Desktop's canvas it can sit far away"""
+    """a window counts only when it is on that screen: on the Infinite Desktop's canvas it can sit far away. A
+    window on the whole screen counts wherever it is drawn: a game there may be made bigger than the monitor, and a
+    reading that said "not on this screen" let the shell's widgets and layers sit over it and take its clicks"""
+    if c.get("fullscreen", 0):
+        return True
     try:
         x, y = (float(v) for v in (c.get("at") or (0, 0))[:2])
         w, h = (float(v) for v in (c.get("size") or (0, 0))[:2])
@@ -209,6 +213,16 @@ def main():
     if os.environ.get("NIRI_SOCKET"):
         return niri_main(mon)
     last = None
+
+    if os.environ.get("RICE_BUSY_SELFTEST"):
+        # a window on the whole screen counts on any screen, even one drawn bigger than the monitor: it said "not on
+        # this screen" once, and with the desktop's widgets shown the shell's layers took the corner clicks
+        big = {"at": (-2000, 0), "size": (9000, 5000), "fullscreen": 2}
+        assert on_screen(big, mon_rect({"x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1})), "a fullscreen window off the rect"
+        far = {"at": (9000, 0), "size": (800, 600), "fullscreen": 0}
+        assert not on_screen(far, mon_rect({"x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1})), "a window far away counts"
+        print("rice-busy: self-test ok", file=sys.stderr)
+        return 0
 
     def say():
         nonlocal last

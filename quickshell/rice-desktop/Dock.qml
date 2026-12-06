@@ -345,8 +345,10 @@ Scope {
         // V7.27: the window stays mapped while the dock is on, so showing it is only the slide -- before, it was
         // mapped the moment you touched the edge, and the compositor took a moment to put it up, so it felt late.
         // Hidden, its input region is empty (goneRegion), so clicks and the 3 px edge strip still go through
-        // V7.28: a window on the whole screen (a game) keeps its own corners: the dock is not drawn over it
-        visible: dock.on && !Wm.activeFullscreen
+        // V7.28: a window on the whole screen (a game) keeps its own corners: the dock takes no clicks over it (it is
+        // still drawn: a layer keeps the input region it was mapped with; the mask says "none" here)
+        visible: dock.on
+        readonly property bool fullscreenWin: Wm.activeFullscreen
         color: "transparent"
         anchors {
             bottom: dock.edge === "bottom" || (dock.vert && dock.style === "full")
@@ -364,7 +366,7 @@ Scope {
         // only the dock itself takes clicks then (not the room around it for the growing apps); out of sight it takes
         // none at all, so the strip under it and the window behind it get the pointer
         readonly property bool down: dock.reveal || dock.t > 0.01
-        mask: !down ? goneRegion : (dock.mag > 0 ? magRegion : null)
+        mask: (dockWin.fullscreenWin || !down) ? goneRegion : (dock.mag > 0 ? magRegion : null)
         Region { id: magRegion; item: panel }
         Item { id: gone; width: 0; height: 0 }
         Region { id: goneRegion; item: gone }

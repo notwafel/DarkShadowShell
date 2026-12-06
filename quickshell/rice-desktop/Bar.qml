@@ -220,8 +220,9 @@ PanelWindow {
     exclusionMode: ignoreZone ? ExclusionMode.Ignore : ExclusionMode.Normal
     exclusiveZone: ignoreZone ? -1 : barH + gap * 2
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
-    mask: Region { item: bar.sticky ? hitAll : (!bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip))
-        Region { item: hitRec } Region { item: hitIsl } Region { item: hitMenu } Region { item: hitPop } }
+    mask: Region { item: bar.fullscreenWin ? hitNone : (bar.sticky ? hitAll : (!bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip)))
+        Region { item: bar.fullscreenWin ? hitNone : hitRec } Region { item: bar.fullscreenWin ? hitNone : hitIsl }
+        Region { item: bar.fullscreenWin ? hitNone : hitMenu } Region { item: bar.fullscreenWin ? hitNone : hitPop } }
     Item { id: hitMenu; x: bar.gap + trayMenu.x; y: body.y + trayMenu.y; width: trayMenu.visible ? trayMenu.width : 0; height: trayMenu.height }
     Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
     // a card of the island or the tray menu is open: a click outside it (shell.qml) or the same icon closes it.
@@ -281,8 +282,10 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "rice-bar"
     // V7.28: a window on the whole screen (a game) keeps its own corners: the bar is a layer of the shell, and a
-    // click at its edge went under the game, to the shell. It is not drawn while that window is fullscreen
-    visible: !Wm.activeFullscreen
+    // click at its edge went under the game, to the shell. It takes no clicks while that window is fullscreen (the
+    // widget is still drawn: a layer mapped before the window went fullscreen keeps its input region, and a
+    // remapped one is not put back until the game is left; its mask says "no clicks" instead)
+    readonly property bool fullscreenWin: Wm.activeFullscreen
 
     // ---------- screen recording (rice-hotcorner record): the island under the bar ----------
     readonly property bool recOn: BarSvc.recOn

@@ -245,7 +245,17 @@ c = client(100, 100); c["visible"] = False
 assert check(c, False), "a window not visible right now counted"
 c = client(100, 100); c["workspace"] = {"id": 2}; c["visible"] = True
 assert check(c, True), "a stale active workspace left the widgets hidden"
+# a window on the whole screen counts on any screen: drawn bigger than the monitor (a game), it said "off the screen",
+# and the widgets stayed up while the shell's layers took the corner clicks
+c = client(-2000, 0, 9000, 5000); c["fullscreen"] = 2
+assert check(c, True), "a fullscreen window off the rect left the widgets up"
 PYB
+# and the bar and the dock take no clicks while it is fullscreen (a layer keeps its input region from when it was
+# mapped, so a hidden one still swallows the corner: the mask says "none")
+grep -q 'bar.fullscreenWin ? hitNone' "$root/quickshell/rice-desktop/Bar.qml" \
+  && grep -q 'dockWin.fullscreenWin || !down' "$root/quickshell/rice-desktop/Dock.qml" \
+  && grep -q 'readonly property bool activeFullscreen' "$root/quickshell/rice-desktop/Wm.qml" \
+  && ok "a fullscreen window gets the bar's and the dock's pixels, its corners too" || bad "the bar or the dock still takes clicks over a fullscreen window"
 grep -q 'function hideOn(n) { return autoHide && busyOf\[n\] === true && !editing && !locked }' "$root/quickshell/rice-desktop/shell.qml" \
   && ok "a window over the desktop hides the widgets, on the Infinite Desktop's canvas too" || bad "auto-hide still skips the canvas"
 

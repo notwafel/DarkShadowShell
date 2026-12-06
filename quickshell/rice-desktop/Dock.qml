@@ -323,7 +323,7 @@ Scope {
         screen: Mon.screen
         id: strip
         // V7.28: not over a window on the whole screen (a game): its corner is the game's, not the dock's
-        visible: dock.on && dock.hideable && !dock.reveal && dock.t < 0.05 && !Wm.activeFullscreen
+        visible: dock.on && dock.hideable && !dock.reveal && dock.t < 0.05 && !Wm.fullscreen
         color: "transparent"
         anchors { bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
         implicitWidth: dock.vert ? 3 : Math.max(200, panel.width)
@@ -348,7 +348,7 @@ Scope {
         // V7.28: a window on the whole screen (a game) keeps its own corners: the dock takes no clicks over it (it is
         // still drawn: a layer keeps the input region it was mapped with; the mask says "none" here)
         visible: dock.on
-        readonly property bool fullscreenWin: Wm.activeFullscreen
+        readonly property bool fullscreenWin: Wm.fullscreen
         color: "transparent"
         anchors {
             bottom: dock.edge === "bottom" || (dock.vert && dock.style === "full")

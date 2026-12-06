@@ -285,7 +285,7 @@ PanelWindow {
     // click at its edge went under the game, to the shell. It takes no clicks while that window is fullscreen (the
     // widget is still drawn: a layer mapped before the window went fullscreen keeps its input region, and a
     // remapped one is not put back until the game is left; its mask says "no clicks" instead)
-    readonly property bool fullscreenWin: Wm.activeFullscreen
+    readonly property bool fullscreenWin: Wm.fullscreen
 
     // ---------- screen recording (rice-hotcorner record): the island under the bar ----------
     readonly property bool recOn: BarSvc.recOn

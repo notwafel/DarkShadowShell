@@ -153,15 +153,19 @@ Singleton {
     readonly property string activeTitle: focusedWindow ? focusedWindow.title : ""
     readonly property string activeApp: focusedWindow ? focusedWindow.appId : ""
     // a window on the whole screen (a game, a film): the desktop's own panels step out of its way. `tick` changes on
-    // every event of the window manager, so this follows a window that goes fullscreen or back
-    readonly property bool activeFullscreen: {
+    // every event of the window manager, so this follows a window that goes fullscreen or back. V7.29: the layout's
+    // own flag too (activeWorkspace.hasFullscreen): the focused window's says nothing while a fullscreen one sits on
+    // another workspace, and it was read late, so the bar and the dock stayed away after a game was left
+    // shortcut: niri has no layout flag here; there the fullscreen window on screen (or focused) is the answer
+    readonly property bool fullscreen: {
         tick; titleTick
         if (niri) {
             const w = nFocusWin !== null ? nWin[nFocusWin] : null
             return !!(w && w.is_fullscreen === true)
         }
-        const t = Hyprland.activeToplevel
-        return !!(t && t.lastIpcObject && t.lastIpcObject.fullscreen)
+        // the monitor you are on: a fullscreen window on another one leaves this screen's bar and dock alone
+        const m = Hyprland.focusedMonitor
+        return !!(m && m.activeWorkspace && m.activeWorkspace.hasFullscreen === true)
     }
 
     // go to a workspace: a number, or "e+1" / "e-1" for the next / previous one

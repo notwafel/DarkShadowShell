@@ -253,9 +253,11 @@ PYB
 # and the bar and the dock take no clicks while it is fullscreen (a layer keeps its input region from when it was
 # mapped, so a hidden one still swallows the corner: the mask says "none")
 grep -q 'bar.fullscreenWin ? hitNone' "$root/quickshell/rice-desktop/Bar.qml" \
+  && ! grep -q 'visible: !Wm.fullscreen' "$root/quickshell/rice-desktop/Bar.qml" \
+  && grep -q 'visible: dock.on$' "$root/quickshell/rice-desktop/Dock.qml" \
   && grep -q 'dockWin.fullscreenWin || !down' "$root/quickshell/rice-desktop/Dock.qml" \
-  && grep -q 'readonly property bool activeFullscreen' "$root/quickshell/rice-desktop/Wm.qml" \
-  && ok "a fullscreen window gets the bar's and the dock's pixels, its corners too" || bad "the bar or the dock still takes clicks over a fullscreen window"
+  && grep -q 'readonly property bool fullscreen' "$root/quickshell/rice-desktop/Wm.qml" \
+  && ok "a fullscreen window gets the bar's and the dock's pixels, and they stay drawn" || bad "the bar or the dock is hidden over a fullscreen window"
 grep -q 'function hideOn(n) { return autoHide && busyOf\[n\] === true && !editing && !locked }' "$root/quickshell/rice-desktop/shell.qml" \
   && ok "a window over the desktop hides the widgets, on the Infinite Desktop's canvas too" || bad "auto-hide still skips the canvas"
 

@@ -27,13 +27,13 @@ Singleton {
     property bool held: false
     property bool moved: false           // this hold moved the canvas
     property bool live: false            // the last change came from a hold (short smoothing), not from a glide
-    readonly property bool here: Wm.hypr && on && (screens === 0 || Wm.focusedId === ws) && !Wm.activeFullscreen
+    readonly property bool here: Wm.hypr && on && (screens === 0 || Wm.focusedId === ws)
     readonly property bool moving: here && held && moved
     // the bar and the dock go while you move it, and come back when you let go.
     // (V7.22: a plain binding, not an event with a 260 ms timer: a missed transition left the bar hidden)
-    // V7.28: a window on the whole screen (a game, a film) has every corner: the bar and the dock stay out even when
-    // they are set to stay
-    readonly property bool hideUi: (moving && hideBarOn) || Wm.activeFullscreen
+    // V7.29: not hidden over a fullscreen window: the bar keeps being drawn and only its clicks are taken away (Bar.qml's
+    // mask), so a game keeps its corner without the bar ever disappearing (a late fullscreen flag once left it gone)
+    readonly property bool hideUi: moving && hideBarOn
 
     function msg(line) {
         const p = String(line).trim().split(/\s+/)

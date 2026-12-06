@@ -52,7 +52,7 @@ grep -q 'readonly property int slideMs: Math.round(260 \* speedK)' "$dock" \
   || bad "the dock still waits before it hides, or its slide is still fixed at 260"
 # V7.27: the window stays mapped and takes no input while it is out of sight, so showing it is only the slide
 grep -q 'visible: dock.on' "$dock" \
-  && grep -q 'mask: !down ? goneRegion : (dock.mag > 0 ? magRegion : null)' "$dock" \
+  && grep -q 'mask: (dockWin.fullscreenWin || !down) ? goneRegion : (dock.mag > 0 ? magRegion : null)' "$dock" \
   && grep -q 'Region { id: goneRegion; item: gone }' "$dock" \
   && grep -q 'exclusionMode: dock.reserve && down ? ExclusionMode.Normal : ExclusionMode.Ignore' "$dock" \
   && ok "the dock window waits mapped and out of the way, so it appears without the compositor's pause" \

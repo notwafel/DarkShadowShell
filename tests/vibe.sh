@@ -15,7 +15,7 @@ grep -q 'function beatOn' "$isl" && ! grep -q 'CavaUser { active: isl.breathe }'
   && ok "the island's beat is not tied to what hides over a fullscreen window" \
   || bad "the island stops listening for the beat while a window is fullscreen"
 
-grep -q 'CavaUser { active: isl.beatOn() }' "$isl" \
+grep -q 'VibeUser { active: isl.beatOn() }' "$isl" \
   && grep -q 'readonly property bool listening: need > 0' "$root/quickshell/rice-desktop/Vibe.qml" \
   && ok "one cava for the island (Vibe.need), and it keeps running" \
   || bad "the island's beat has no listener that stays on"

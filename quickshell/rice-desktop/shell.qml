@@ -907,6 +907,22 @@ ShellRoot {
 
     // ---- dashboard (middle of the bar edge, SUPER + W for wallpapers)
     // made when it is first opened, let go after 10 minutes closed (V4.84: it held every app's icon from the start)
+    // V7.28: the app list is read once, when the shell starts, and Quickshell deletes the old entries on a new read
+    // (the launcher, the dock and Edit mode look them up by id, so they follow it). Flatpak writes its apps into
+    // folders nobody watches: an install --user showed up only after a reboot. The two folders are watched here, a
+    // second at a time, and a new file in them is a new read
+    // shortcut: a folder is watched, so a change anywhere in it is a read of the whole list, once a second at most
+    DesktopEntries {
+        id: apps
+        sortMode: DesktopEntries.SortMode.LaunchCount
+        onWatchedFilesChanged: apps.updateApplications()
+    }
+    // the two flatpak folders (a --user install and the system one): a file in them that is new is the read
+    function flatAppDirs() {
+        const h = Quickshell.env("HOME")
+        return [h + "/.local/share/flatpak/exports/share/applications", "/var/lib/flatpak/exports/share/applications"]
+    }
+    Timer { interval: 1000; repeat: true; running: true; onTriggered: apps.watchFiles = flatAppDirs() }
     LazyPanel { name: "launcher-open"; keep: 600000; Launcher { } }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }

@@ -10,6 +10,10 @@
 - **A sum reads as it is written on the pad:** `×`, `÷`, `√(`, `π` on the screen and in the history, not `*`, `/`, `sqrt(`.
 - **The history is a lighter card in the app's own glass** (it did not load at all with a blur: `Frosted` is a component inside `Overlay.qml`, and an app cannot name it — the Calculator showed "This app could not start").
 
+**Launcher**
+- **A flatpak installed with `--user` showed up only after a reboot.** Quickshell reads the app list once, when the shell starts, and Flatpak writes a new app's file into its own exports folder, which nothing watched. The shell watches the two Flatpak folders now (the `--user` one and the system one) and reads the list again when a file appears, and the launcher asks for the list each time, so a new app is there a second after the install.
+- **The first `flatpak install --user`** also needs Flatpak's folder to be known before Flatpak made it: `rice-desktop` keeps both in `XDG_DATA_DIRS` whether they exist or not.
+
 **Desktop**
 - **A window on the whole screen keeps every click.** In a game, a click in the top-right corner went to the shell under it: our layers (Infinite Desktop's canvas, the bar, the dock, and the strip that brings the dock back) were still there and took it. Hiding them was not enough, because a layer keeps the clicks it was mapped with and a remapped one is not put back until the game is left. So while the focused window is fullscreen (Hyprland `fullscreen`, niri `is_fullscreen`) the bar's and the dock's input region is emptied (their mask), the strip that brings the dock back is not drawn, and Infinite Desktop's canvas is off.
 - **`rice-busy` counted a game as off the screen.** A fullscreen window drawn bigger than the monitor (or over the Infinite Desktop's canvas) was read as not on this screen, so the desktop widgets stayed up over it. A fullscreen window counts on every screen now.

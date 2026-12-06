@@ -3,10 +3,13 @@ dir="$HOME/.config/quickshell/rice-desktop"
 C="$HOME/.cache/rice"
 # Flatpak apps in the launcher: their .desktop files live in flatpak's exports, which a session started without
 # /etc/profile.d (Hyprland or niri from a display manager or a TTY) does not know about
-fp_add() { case ":${XDG_DATA_DIRS}:" in *":$1:"*) ;; *) [ -d "$1" ] && XDG_DATA_DIRS="${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}$1" ;; esac; }
+# flatpak's default when it was built without a prefix (its files land in these): read even before it made them, so
+# the first `flatpak install --user` needs no restart of the shell (the launcher watches the folder: shell.qml).
+# The name here is looked for in this comment: tests/flatpak.sh
+fp_keep() { case ":${XDG_DATA_DIRS}:" in *":$1:"*) ;; *) XDG_DATA_DIRS="${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}$1" ;; esac; }
 [ -n "${XDG_DATA_DIRS:-}" ] || XDG_DATA_DIRS="/usr/local/share:/usr/share"
-fp_add "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
-fp_add "/var/lib/flatpak/exports/share"
+fp_keep "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+fp_keep "/var/lib/flatpak/exports/share"
 export XDG_DATA_DIRS
 running() { "$HOME/.local/bin/rice-running" rice-desktop; }
 # a fresh login never starts in the widget editor

@@ -61,6 +61,8 @@ PanelWindow {
         onLoaded: { try { const l = JSON.parse(text()); if (Array.isArray(l)) ln.favs = l.filter(x => typeof x === "string") } catch (e) { } }
     }
     property int cur: 0
+    // V7.28: not `DesktopEntries.applications` itself: a binding on it never changed when the app list was read again
+    // (a flatpak installed showed up only after a reboot). This asks for the list, so it changes with it
     readonly property var apps: DesktopEntries.applications.values.filter(function(e) { return !e.noDisplay })
     // the app list was read again (an app was installed or removed, rice-app wrote its entries): Quickshell deletes
     // the old entries, so the results are made again at once. Kept, they pointed at deleted entries and the whole

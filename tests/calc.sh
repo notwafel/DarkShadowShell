@@ -62,10 +62,9 @@ grep -q 'function pretty(s)' "$root/quickshell/rice-apps/CalcApp.qml" \
 # not a menu: a menu needs a click outside itself to close, and in a small window it sat on the keys
 if grep -q 'id: histList' "$root/quickshell/rice-apps/CalcApp.qml" \
    && grep -q 'model: calc.history' "$root/quickshell/rice-apps/CalcApp.qml" \
-   && grep -q 'Frosted {' "$root/quickshell/rice-apps/CalcApp.qml" \
-   && grep -q 'property: "shot"' "$root/quickshell/rice-apps/shell.qml" \
+   && grep -q 'color: calc.glass(Theme.surfaceHigh)' "$root/quickshell/rice-apps/CalcApp.qml" \
    && ! grep -q 'Ui.menu(items, histBtn' "$root/quickshell/rice-apps/CalcApp.qml"; then
-  echo "calc history: ok (a list in the window, frosted like Files' menus)"
+  echo "calc history: ok (a list in the window, in the app's glass)"
 else
   echo "not ok - the history is not a list in the window"; n=$((n + 1))
 fi

@@ -53,3 +53,29 @@ for base, dirs, files in os.walk(ROOT):
             p = os.path.join(base, f)
             check(p, open(p, encoding="utf-8").read())
 sys.exit(1 if bad else 0)
+
+# ---- an inline `component NAME` lives inside one file and cannot be named from another: the Calculator's history
+# used Overlay.qml's Frosted and the whole app did not load ("This app could not start"). A name used in a file that
+# is a component of another one (and not of this file) is found here
+INLINE = re.compile(r"^\s*component\s+([A-Z][A-Za-z0-9_]*)\s*:", re.M)
+comp = {}
+for base, dirs, files in os.walk(ROOT):
+    for f in files:
+        if f.endswith(".qml"):
+            p = os.path.join(base, f)
+            for name in INLINE.findall(open(p, encoding="utf-8").read()):
+                comp.setdefault(name, set()).add(p)
+bad2 = 0
+for base, dirs, files in os.walk(ROOT):
+    for f in files:
+        if not f.endswith(".qml"):
+            continue
+        p = os.path.join(base, f)
+        src = open(p, encoding="utf-8").read()
+        for name, owners in comp.items():
+            if p in owners:
+                continue
+            if re.search(r"(?<![\w.])" + name + r"\s*\{", src):
+                print("%s: uses %s, a component inside %s (does not load)" % (p, name, ", ".join(sorted(owners))))
+                bad2 += 1
+sys.exit(1 if (bad or bad2) else 0)

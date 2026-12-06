@@ -62,9 +62,6 @@ ShellRoot {
                 shot: loader.item
                 winTitle: win.title
                 layerMenu: layerMenu }
-            // the Calculator's history frosts from the window itself (its own Frosted, not a menu): it needs the still
-            Binding { target: loader.item; property: "shot"; value: overlay; restoreMode: Binding.RestoreNone
-                when: root.app === "calc" && loader.item !== null }
         }
     }
 

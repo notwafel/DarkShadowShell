@@ -367,28 +367,11 @@ Item {
                 visible: opacity > 0.01
                 opacity: calc.showHistory ? 1 : 0
                 radius: Theme.sq ? 0 : Theme.rM
-                // frosted like Files' right-click menu (the overlay's Frosted): the still is taken the moment it
-                // opens, before this card is drawn over it, so the pad and the keys are what blurs
-                color: calc.menuBlur && calc.shot ? Theme.alpha(Theme.surfaceHigh, 0.35) : calc.glass(Theme.surfaceLow)
+                // the app's glass, a little lighter, over the blurred window behind it (the same look as Files' menus)
+                color: calc.glass(Theme.surfaceHigh)
                 border.width: 1
                 border.color: Theme.alpha("#ffffff", 0.06)
                 Behavior on opacity { NumberAnimation { duration: Theme.d(calc.showHistory ? 160 : 120) } }
-                // behind the list, not over it (a child is drawn after its parent's background, before the rest)
-                Loader {
-                    anchors.fill: parent
-                    z: -1
-                    active: calc.menuBlur && calc.shot !== null
-                    sourceComponent: Component {
-                        Frosted {
-                            from: calc.shot
-                            area: Qt.rect(hist.x, hist.y, hist.width, hist.height)
-                            amount: calc.menuBlurAmount
-                            tint: 0.6 - 0.2 * calc.menuBlurAmount
-                            rad: Theme.sq ? 0 : Theme.rM
-                        }
-                    }
-                    onLoaded: item.refresh()
-                }
                 Row {
                     id: histHead
                     x: 14; y: 10
@@ -434,8 +417,6 @@ Item {
     }
 
     property bool showHistory: false
-    // the still of this window the overlay frosts with (shell.qml hands it to Overlay.shot; it is this scene)
-    property var shot: null
     function pickHistory(r) { expr = r; shown = r; result = r; evaluated = false }
     function clearHistory() { history = []; remember() }
     // the menus frost like Files' (the overlay in shell.qml takes the still of this scene): its own glass and the

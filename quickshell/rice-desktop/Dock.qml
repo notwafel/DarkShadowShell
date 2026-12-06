@@ -322,7 +322,8 @@ Scope {
     PanelWindow {
         screen: Mon.screen
         id: strip
-        visible: dock.on && dock.hideable && !dock.reveal && dock.t < 0.05
+        // V7.28: not over a window on the whole screen (a game): its corner is the game's, not the dock's
+        visible: dock.on && dock.hideable && !dock.reveal && dock.t < 0.05 && !Wm.activeFullscreen
         color: "transparent"
         anchors { bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
         implicitWidth: dock.vert ? 3 : Math.max(200, panel.width)
@@ -344,7 +345,8 @@ Scope {
         // V7.27: the window stays mapped while the dock is on, so showing it is only the slide -- before, it was
         // mapped the moment you touched the edge, and the compositor took a moment to put it up, so it felt late.
         // Hidden, its input region is empty (goneRegion), so clicks and the 3 px edge strip still go through
-        visible: dock.on
+        // V7.28: a window on the whole screen (a game) keeps its own corners: the dock is not drawn over it
+        visible: dock.on && !Wm.activeFullscreen
         color: "transparent"
         anchors {
             bottom: dock.edge === "bottom" || (dock.vert && dock.style === "full")

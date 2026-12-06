@@ -8,11 +8,13 @@
 **Calculator**
 - **The history is saved.** A press of `=` recorded the sum under its own text and its answer under `r`, while the saved key and the list read `r` only: the file got no `r`, and every launch started empty. The line is `{ e: "2 × 3", r: "6", x: "2*3" }` now; a click puts back `x`.
 - **A sum reads as it is written on the pad:** `×`, `÷`, `√(`, `π` on the screen and in the history, not `*`, `/`, `sqrt(`.
-- **The history frosts like Files' right-click menu** (the app's own still behind it, blurred), not a solid card.
+- **The history is a lighter card in the app's own glass** (it did not load at all with a blur: `Frosted` is a component inside `Overlay.qml`, and an app cannot name it — the Calculator showed "This app could not start").
+
+**Desktop**
+- **A window on the whole screen keeps its own corners.** With Infinite Desktop on, a game got every click except the top-right one: the shell's layers still sat over it (Infinite's canvas, the bar, the dock and the strip that brings the dock back) and took that corner. While the focused window is fullscreen (Hyprland `fullscreen`, niri `is_fullscreen`) the canvas is out, the bar and the dock are not drawn and the strip is off.
 
 **Known, not fixed here**
-- **A game on the whole screen and Infinite Desktop:** the top-right corner is still the shell's, not the game's.
-- **A Vesktop stream on with several desktops freezes the shell.** Both are in `.ai/TECH_DEBT.md` with what to collect when they happen.
+- **A Vesktop stream on with several desktops freezes the shell** — `.ai/TECH_DEBT.md` #31, with what to collect.
 
 ## V7.26: A folder opens in our Files, the Calculator is a corner you can drag
 **Files**

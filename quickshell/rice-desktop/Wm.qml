@@ -152,6 +152,17 @@ Singleton {
     }
     readonly property string activeTitle: focusedWindow ? focusedWindow.title : ""
     readonly property string activeApp: focusedWindow ? focusedWindow.appId : ""
+    // a window on the whole screen (a game, a film): the desktop's own panels step out of its way. `tick` changes on
+    // every event of the window manager, so this follows a window that goes fullscreen or back
+    readonly property bool activeFullscreen: {
+        tick; titleTick
+        if (niri) {
+            const w = nFocusWin !== null ? nWin[nFocusWin] : null
+            return !!(w && w.is_fullscreen === true)
+        }
+        const t = Hyprland.activeToplevel
+        return !!(t && t.lastIpcObject && t.lastIpcObject.fullscreen)
+    }
 
     // go to a workspace: a number, or "e+1" / "e-1" for the next / previous one
     // Next / previous: at most one step every 0.22 s. A fast wheel (or a high-resolution one) sent a step for every

@@ -280,6 +280,9 @@ PanelWindow {
     }
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "rice-bar"
+    // V7.28: a window on the whole screen (a game) keeps its own corners: the bar is a layer of the shell, and a
+    // click at its edge went under the game, to the shell. It is not drawn while that window is fullscreen
+    visible: !Wm.activeFullscreen
 
     // ---------- screen recording (rice-hotcorner record): the island under the bar ----------
     readonly property bool recOn: BarSvc.recOn

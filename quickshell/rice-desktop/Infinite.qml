@@ -27,11 +27,13 @@ Singleton {
     property bool held: false
     property bool moved: false           // this hold moved the canvas
     property bool live: false            // the last change came from a hold (short smoothing), not from a glide
-    readonly property bool here: Wm.hypr && on && (screens === 0 || Wm.focusedId === ws)
+    readonly property bool here: Wm.hypr && on && (screens === 0 || Wm.focusedId === ws) && !Wm.activeFullscreen
     readonly property bool moving: here && held && moved
     // the bar and the dock go while you move it, and come back when you let go.
     // (V7.22: a plain binding, not an event with a 260 ms timer: a missed transition left the bar hidden)
-    readonly property bool hideUi: moving && hideBarOn
+    // V7.28: a window on the whole screen (a game, a film) has every corner: the bar and the dock stay out even when
+    // they are set to stay
+    readonly property bool hideUi: (moving && hideBarOn) || Wm.activeFullscreen
 
     function msg(line) {
         const p = String(line).trim().split(/\s+/)

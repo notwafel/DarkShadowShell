@@ -1,5 +1,19 @@
 # Changelog
 
+## V7.27: Steam's folder is our Files, the Calculator reads like GNOME's
+**Files**
+- **Steam's "Add a library folder" opened GNOME Files.** The file dialog's `.portal` file lists the desktops it answers (`UseIn`), and Steam is not one of them, so `xdg-desktop-portal` gave that request to the GTK portal. `steam` is in the list now (`rice-app repair` rewrites it).
+- **The dialog opened in nothing.** The backend read the portal's call as the app-facing `OpenFile` (an extra title), so every argument was one place off and the app id arrived as the parent folder. The backend's `OpenFile` is `(handle, app_id, parent, title, options)` and `SaveFile` one more (`current_name`); `rice-fileportal --self-test` checks the order.
+
+**Calculator**
+- **The history is saved.** A press of `=` recorded the sum under its own text and its answer under `r`, while the saved key and the list read `r` only: the file got no `r`, and every launch started empty. The line is `{ e: "2 × 3", r: "6", x: "2*3" }` now; a click puts back `x`.
+- **A sum reads as it is written on the pad:** `×`, `÷`, `√(`, `π` on the screen and in the history, not `*`, `/`, `sqrt(`.
+- **The history frosts like Files' right-click menu** (the app's own still behind it, blurred), not a solid card.
+
+**Known, not fixed here**
+- **A game on the whole screen and Infinite Desktop:** the top-right corner is still the shell's, not the game's.
+- **A Vesktop stream on with several desktops freezes the shell.** Both are in `.ai/TECH_DEBT.md` with what to collect when they happen.
+
 ## V7.26: A folder opens in our Files, the Calculator is a corner you can drag
 **Files**
 - **A program that asked for a folder still got the old Files.** `rice-app portal` also wrote `~/.config/rice/portal/portals.conf` with `FileChooser=darkshadow`, but the `.portal` file names `org.freedesktop.impl.portal.desktop.rice`: `xdg-desktop-portal` looked for a backend named `darkshadow` and found none, and a FileChooser request fell back to the distro's portal (Nautilus, the theme that is not ours). It names `rice` now, and `rice-app repair` rewrites that line in a `portals.conf` that has it (`rice` is how the portal shortens `…desktop.rice`).

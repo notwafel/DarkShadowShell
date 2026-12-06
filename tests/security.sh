@@ -1085,6 +1085,10 @@ PYT
 # a program that asked for a folder)
 grep -q 'fix_folders()' "$root/bin/rice-update" && ok "an update repairs the folder handlers too" || bad "only an install repairs the folder handlers"
 
+# ---- Steam asks for its library folder through the portal, from a name that is not a desktop: the backend is listed
+# for steam too, or that dialog is the GTK one (GNOME Files)
+grep -q 'UseIn=.*steam;' "$root/bin/rice-app" && ok "the file dialog answers Steam's Add a library folder" || bad "Steam's folder dialog stays the GTK one"
+
 # ---- rice-app: the Files entry takes a folder (%f); a browser that hands one over must not find it without
 grep -q 'echo %f || echo %U' "$root/bin/rice-app" && ok "the Files entry takes the folder Firefox opens (%f)" || bad "the Files entry still takes %U only"
 grep -q 'repair)' "$root/bin/rice-app" && ok "rice-app repair puts the folder handler back" || bad "no rice-app repair"

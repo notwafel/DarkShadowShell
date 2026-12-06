@@ -51,12 +51,21 @@ else
   echo "not ok - the history is not kept"; n=$((n + 1))
 fi
 
+# a sum is read as it is written on the pad (2 × 3, not 2*3), and the history keeps the typed form to put back
+grep -q 'function pretty(s)' "$root/quickshell/rice-apps/CalcApp.qml" \
+  && grep -q 'text: calc.expr === "" ? " " : calc.pretty(calc.expr)' "$root/quickshell/rice-apps/CalcApp.qml" \
+  && grep -q 'history = \[{ e: pretty(line), r: text, x: line }\]' "$root/quickshell/rice-apps/CalcApp.qml" \
+  && echo "calc look: ok (× and ÷ on the screen and in the history)" \
+  || { echo "not ok - the screen or the history shows the raw * and /"; n=$((n + 1)); }
+
 # the history is a list inside the window (GNOME's History mode), drawn over the pad, not pushed into the column and
 # not a menu: a menu needs a click outside itself to close, and in a small window it sat on the keys
 if grep -q 'id: histList' "$root/quickshell/rice-apps/CalcApp.qml" \
    && grep -q 'model: calc.history' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -q 'Frosted {' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -q 'property: "shot"' "$root/quickshell/rice-apps/shell.qml" \
    && ! grep -q 'Ui.menu(items, histBtn' "$root/quickshell/rice-apps/CalcApp.qml"; then
-  echo "calc history: ok (a list in the window)"
+  echo "calc history: ok (a list in the window, frosted like Files' menus)"
 else
   echo "not ok - the history is not a list in the window"; n=$((n + 1))
 fi

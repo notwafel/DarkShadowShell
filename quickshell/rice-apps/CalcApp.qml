@@ -185,7 +185,8 @@ Item {
                 const r = evaluate(expr)
                 num = r
                 const text = mode === "programming" ? toBase(r) : show(r)
-                history = [{ e: line, r: text }].concat(history.filter(function(h) { return h.e !== line })).slice(0, 30)
+                // what the list shows is what you read (2 × 3), what the maths takes back is what it typed
+                history = [{ e: pretty(line), r: text, x: line }].concat(history.filter(function(h) { return h.e !== pretty(line) })).slice(0, 30)
                 remember()
                 result = text
                 shown = text
@@ -259,6 +260,11 @@ Item {
     // the keys the pad sends as one token: "!" was typed as "fact" and never evaluated, √ π e as nothing at all
     readonly property var fnKeys: ({ "sqrt": "sqrt(", "sin": "sin(", "cos": "cos(", "tan": "tan(", "log": "log(", "ln": "ln(",
                                      "!": "!", "pi": "pi", "e": "e" })
+    // what you read: a sum is "2 × 3", not "2*3", and √ ( π come out as they look on the pad. The maths keeps * / sqrt
+    function pretty(s) {
+        return String(s).replace(/\*/g, "×").replace(/\//g, "÷").replace(/sqrt\(/g, "√(")
+            .replace(/\bpi\b/g, "π").replace(/(?<![A-Za-z])e(?![A-Za-z])/g, "e")
+    }
 
     // ---------------------------------------------------------------- the window
     Rectangle {
@@ -312,7 +318,7 @@ Item {
                     spacing: 4
                     T { width: parent.width; horizontalAlignment: Text.AlignRight; role: "body"; color: Theme.inkVar
                         elide: Text.ElideLeft; maximumLineCount: 1
-                        text: calc.expr === "" ? " " : calc.expr }
+                        text: calc.expr === "" ? " " : calc.pretty(calc.expr) }
                     T { width: parent.width; horizontalAlignment: Text.AlignRight; role: "headline"; color: calc.error ? Theme.error : Theme.ink
                         elide: Text.ElideLeft; maximumLineCount: 1; font.pixelSize: 34
                         text: calc.shown === "" ? "0" : calc.shown }
@@ -361,10 +367,28 @@ Item {
                 visible: opacity > 0.01
                 opacity: calc.showHistory ? 1 : 0
                 radius: Theme.sq ? 0 : Theme.rM
-                color: calc.glass(Theme.surfaceLow)
+                // frosted like Files' right-click menu (the overlay's Frosted): the still is taken the moment it
+                // opens, before this card is drawn over it, so the pad and the keys are what blurs
+                color: calc.menuBlur && calc.shot ? Theme.alpha(Theme.surfaceHigh, 0.35) : calc.glass(Theme.surfaceLow)
                 border.width: 1
                 border.color: Theme.alpha("#ffffff", 0.06)
                 Behavior on opacity { NumberAnimation { duration: Theme.d(calc.showHistory ? 160 : 120) } }
+                // behind the list, not over it (a child is drawn after its parent's background, before the rest)
+                Loader {
+                    anchors.fill: parent
+                    z: -1
+                    active: calc.menuBlur && calc.shot !== null
+                    sourceComponent: Component {
+                        Frosted {
+                            from: calc.shot
+                            area: Qt.rect(hist.x, hist.y, hist.width, hist.height)
+                            amount: calc.menuBlurAmount
+                            tint: 0.6 - 0.2 * calc.menuBlurAmount
+                            rad: Theme.sq ? 0 : Theme.rM
+                        }
+                    }
+                    onLoaded: item.refresh()
+                }
                 Row {
                     id: histHead
                     x: 14; y: 10
@@ -374,7 +398,7 @@ Item {
                     Item { width: 1; height: 1 }
                 }
                 IconBtn { anchors.right: parent.right; anchors.rightMargin: 10; anchors.top: parent.top; anchors.topMargin: 8
-                    icon: "delete"; tip: Tr.t("Clear history"); enabledBtn: calc.history.length > 0
+                    z: 2; icon: "delete"; tip: Tr.t("Clear history"); enabledBtn: calc.history.length > 0
                     onClicked: calc.clearHistory() }
                 ListView {
                     id: histList
@@ -399,7 +423,7 @@ Item {
                             width: parent.width * 0.45; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft
                             maximumLineCount: 1; role: "body"; color: Theme.ink; text: "= " + hrow.modelData.r }
                         MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: { calc.pickHistory(hrow.modelData.r); calc.showHistory = false; calc.forceActiveFocus() } }
+                            onClicked: { calc.pickHistory(hrow.modelData.x || hrow.modelData.e); calc.showHistory = false; calc.forceActiveFocus() } }
                     }
                 }
                 // an empty history says so, instead of a blank card
@@ -410,6 +434,8 @@ Item {
     }
 
     property bool showHistory: false
+    // the still of this window the overlay frosts with (shell.qml hands it to Overlay.shot; it is this scene)
+    property var shot: null
     function pickHistory(r) { expr = r; shown = r; result = r; evaluated = false }
     function clearHistory() { history = []; remember() }
     // the menus frost like Files' (the overlay in shell.qml takes the still of this scene): its own glass and the

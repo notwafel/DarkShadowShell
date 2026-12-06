@@ -24,6 +24,10 @@ Status: `[fixed]` = fixed on a branch; `[open]` = still there.
 - `tests/hotcorner.py` runs the two Keep-Awake presses as two processes. **[added]**
 - `tests/gentoo.sh` cannot run on macOS bash 3.2 (see below), so Gentoo package picking is only checked in CI.
 
+## Open, reported by the user (2026-12-06)
+- **#30 A game on the whole screen, Infinite Desktop on: the top-right corner is the shell's, not the game's.** A fullscreen window should get every corner; something of the shell still takes the pointer there (Infinite Desktop's canvas or a corner surface). Needs: the window under the pointer (`hyprctl -j activewindow`/`clients`), whether `rice-wallcanvas` is mapped then (`hyprctl -j layers`), and which of our layers has a `MouseArea` at the top-right. Not reproduced here (no live Hyprland).
+- **#31 A Vesktop stream started, then opened, freezes the whole shell** (no mouse, needs a reboot) when several desktops are free with Infinite Desktop off. Suspect the screen capture: `WallCanvas.qml` keeps a whole-screen `PanelWindow` (layer background) and big pictures; a capture path that re-renders it every frame, or a Qt Wayland client crash in `QWaylandWindow::calculateExposure` (already seen once with this surface, NVIDIA), would do it. Needs: which process hung (`ps`/`journalctl --user -b`), the last lines of the shell's log, the GPU, and whether the freeze comes back with Infinite Desktop off entirely. Do not "fix" it blind.
+
 ## Process / architectural notes
 - ~28 `bin/` scripts each redefine `run`/`save`/`load`; intentional (standalone, copied to `~/.local/bin`) — do **not** "fix" by adding a shared lib without discussing.
 - `rice-services state` is the known hotspot behind several "laggy panel" issues (#6, #14 upstream).

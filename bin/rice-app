@@ -276,6 +276,9 @@ Interfaces=org.freedesktop.impl.portal.FileChooser;
 UseIn=hyprland;niri;river;wayfire;sway;wlroots;
 PORTAL
     # (no Desktop=: on KDE and GNOME the distro's own file dialog is right, ours would take it)
+    # Steam is not a desktop, but its "Add a library folder" asks the portal for a folder through xdg-desktop-portal-
+    # gtk (GNOME Files): it is one of the desktops whose dialog ours answers
+    sed -i 's/^UseIn=.*/UseIn=hyprland;niri;river;wayfire;sway;wlroots;steam;/' "$HOME/.local/share/xdg-desktop-portal/portals/darkshadow.portal"
     mkdir -p "$HOME/.config/xdg-desktop-portal"
     pc="$HOME/.config/xdg-desktop-portal/portals.conf"
     # a portals.conf of your own is never replaced: the one line is put into it (a portal that is not listed falls

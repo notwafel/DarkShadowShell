@@ -55,12 +55,16 @@ ShellRoot {
                     text: root.app === "player" ? "The Player needs Qt Multimedia: sudo pacman -S qt6-multimedia" : "Run rice-update, then open it again" }
             }
             // the Calculator's menus frost like Files' (its history, the mode switch): the same overlay, its own glass
-            Overlay { glass: loader.item && loader.item.alpha !== undefined ? loader.item.alpha : 1
+            Overlay { id: overlay
+                glass: loader.item && loader.item.alpha !== undefined ? loader.item.alpha : 1
                 blurMenu: loader.item && loader.item.menuBlur !== undefined ? loader.item.menuBlur !== false : false
                 blurAmount: loader.item && loader.item.menuBlurAmount !== undefined ? loader.item.menuBlurAmount : 0.85
                 shot: loader.item
                 winTitle: win.title
                 layerMenu: layerMenu }
+            // the Calculator's history frosts from the window itself (its own Frosted, not a menu): it needs the still
+            Binding { target: loader.item; property: "shot"; value: overlay; restoreMode: Binding.RestoreNone
+                when: root.app === "calc" && loader.item !== null }
         }
     }
 

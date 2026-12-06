@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The picker's backend on the session bus (org.freedesktop.impl.portal.FileChooser). Firefox and the GTK apps ask
-here instead of xdg-desktop-portal-gtk; it shows our Files in its picker mode and answers with what you picked.
+"""The picker's backend on the session bus (org.freedesktop.impl.portal.FileChooser). Firefox, Steam and the GTK
+apps ask here instead of xdg-desktop-portal-gtk; it shows our Files in its picker mode and answers with what you picked.
 
 Plain Python: it speaks D-Bus itself (the same wire code as rice-player-mpris, which is not importable once installed).
   rice-fileportal            run it (xdg-desktop-portal starts it when it is the portal's FileChooser backend)
-  rice-fileportal --self-test  check the wire code and the answer format, no bus needed
+  rice-fileportal --self-test  check the wire code, the backend's argument order and the answer format, no bus needed
 """
 import json
 import os
@@ -328,6 +328,16 @@ def self_test():
     assert handle_for("/org/freedesktop/portal/desktop/request/1_2", tok("my_token")) == \
         "/org/freedesktop/portal/desktop/request/1_2/my_token"
     assert handle_for("/p", tok("2bad token!"))[3:] == "t2badtoken"
+    # the backend's OpenFile is (handle, app_id, parent, title, options): an earlier copy read it as the app-facing one
+    # (with the title added after the parent), so the parent came out as the app id and the dialog opened in nothing
+    import re
+    src = open(os.path.abspath(__file__)).read()
+    impl = re.search(r'interface name="org\.freedesktop\.impl\.portal\.FileChooser">(.*?)</interface>', src, re.S).group(1)
+    for m in re.finditer(r'<method name="(\w+)">(.*?)</method>', impl, re.S):
+        args = re.findall(r'<arg type="(a\{sv\}|s)" direction="in"', m.group(2))
+        want = {"OpenFile": ["s", "s", "s", "s", "a{sv}"], "SaveFile": ["s", "s", "s", "s", "s", "a{sv}"]}[m.group(1)]
+        assert args == want, (m.group(1), args)
+    assert 'options_of(a[4])' in src and 'a[2] if isinstance(a[2], str)' in src, "the backend's arguments are read off by one"
     print("fileportal: self-test ok")
 
 
@@ -340,6 +350,11 @@ INTRO = """<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection
  <interface name="org.freedesktop.portal.FileChooser">
   <method name="OpenFile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/><arg type="a{sv}" direction="out"/></method>
   <method name="SaveFile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/><arg type="a{sv}" direction="out"/></method>
+  <property name="version" type="u" access="read"/>
+ </interface>
+ <interface name="org.freedesktop.impl.portal.FileChooser">
+  <method name="OpenFile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/><arg type="a{sv}" direction="out"/></method>
+  <method name="SaveFile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/><arg type="u" direction="out"/><arg type="a{sv}" direction="out"/></method>
   <property name="version" type="u" access="read"/>
  </interface>
 </node>"""
@@ -416,17 +431,20 @@ def serve():
                         b.error(m, "org.freedesktop.DBus.Error.InvalidArgs", "no property " + str(prop))
                 elif m["member"] == "GetAll" and m.get("iface", "").endswith("Properties"):
                     b.reply(m, "a{sv}", [{"version": Var("u", 3)}])
-                elif m["member"] in ("OpenFile", "SaveFile"):
+                elif m["member"] in ("OpenFile", "SaveFile") and str(m.get("iface", "")).endswith("impl.portal.FileChooser"):
+                    # the backend's call (xdg-desktop-portal asks here): (handle, app_id, parent, title, options), and
+                    # SaveFile one more (current_name). The reply is the request's id (the handle it is known by) and
+                    # the result goes later as Response on <parent>/<token>. Read as the app-facing FileChooser's call
+                    # (an extra title), every argument was one place off: the app id came in as the parent, and the
+                    # dialog opened in nothing
                     a = m["args"]
-                    if len(a) < 4:
-                        b.error(m, "org.freedesktop.DBus.Error.InvalidArgs", m["member"] + " needs (parent, handle, app, options)")
+                    if len(a) < 5:
+                        b.error(m, "org.freedesktop.DBus.Error.InvalidArgs", m["member"] + " needs (handle, app, parent, title, options)")
                         continue
-                    # the portal's own reply to the call (the handle it just took), then the dialog
-                    parent = a[1] if isinstance(a[1], str) else ""
-                    # <parent>/<token>: the token is the handle_token the app asked for, or one the portal made itself
-                    path = handle_for(parent, tok(options_of(a[-1]).get("handle_token") or "t" + uuid.uuid4().hex))
+                    parent = a[2] if isinstance(a[2], str) else ""
+                    path = handle_for(parent, tok(options_of(a[4]).get("handle_token") or "t" + uuid.uuid4().hex))
                     b.reply(m, "o", [path])
-                    threading.Thread(target=later, args=(m, options_of(a[-1]), m["member"] == "SaveFile", path),
+                    threading.Thread(target=later, args=(m, options_of(a[4]), m["member"] == "SaveFile", path),
                                      daemon=True).start()
                 else:
                     # the portal asks for names it does not know too: never leave it waiting
@@ -518,6 +536,8 @@ class Bus:
         if not path:
             log_error("no handle in the request: " + str(msg["args"][:2]))
             return
+        # the Request object lives at the backend's name (the portal made it there); the bus routes a signal only to
+        # the names that asked for it, so the portal gets it
         f = {F_PATH: ("o", path), F_IFACE: ("s", "org.freedesktop.portal.Request"), F_MEMBER: ("s", "Response"),
              F_DEST: ("s", msg["sender"])}
         self.send(4, f, "ua{sv}", [code, results])

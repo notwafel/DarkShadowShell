@@ -14,17 +14,22 @@ for p in 'root.app === "calc" ? "CalcApp.qml"' 'root.app === "calc" ? 360 : 1200
 done
 [ ! -e "$root/quickshell/rice-apps/CalcWindow.qml" ] || { n=$((n + 1)); echo "not ok - CalcWindow.qml is back (the layer surface)"; }
 [ "$n" = 0 ] && echo "calc window: ok"
-# floating like Settings: the compositor places it (a QML window cannot), the size is the one it opened with
-grep -q 'title = "^Calculator( — |$)"' "$root/config/hypr/hyprland.lua" \
-  && grep -qF "(360, 560)" "$root/bin/rice-niri" \
-  && echo "calc float: ok (a floating window in the middle, like Settings)" \
-  || { echo "not ok - the Calculator is not floated by the window manager"; n=$((n + 1)); }
+# floating like Settings: the compositor floats it and then gives it the size (a QML window cannot resize itself);
+# a rule that keeps a size would hold the window while its corner is dragged, so the size is not in the rule
+grep -q 'title = "^Calculator$"' "$root/config/hypr/hyprland.lua" \
+  && ! grep -q 'rice-calc' -A6 "$root/config/hypr/hyprland.lua" | grep -q 'size =' \
+  && grep -qF "('title=\"^Calculator$\"', None)" "$root/bin/rice-niri" \
+  && grep -qF 'rice-calc-size' "$root/quickshell/rice-apps/CalcApp.qml" \
+  && [ -x "$root/bin/rice-calc-size" ] \
+  && echo "calc float: ok (a floating window in the middle, its size asked of the compositor like Settings)" \
+  || { echo "not ok - the Calculator is not floated or sized like Settings"; n=$((n + 1)); }
 
-# the keypad fits the window: a key sized by its width alone pushed the last row ("=") under the fixed height
-if grep -qF '(calc.height - 310 - (rows - 1) * spacing) / rows' "$root/quickshell/rice-apps/CalcApp.qml"; then
-  echo "calc keys: ok (the keypad fits the window's height)"
+# the keys follow the window: sized by width alone they stayed small in a big window, or ran under its edge
+if grep -qF 'inside.height - inside.topH - (rows - 1) * spacing' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -qF 'Math.min(availW / calc.cols, availH / rows)' "$root/quickshell/rice-apps/CalcApp.qml"; then
+  echo "calc keys: ok (square keys, the biggest that fit the window)"
 else
-  echo "not ok - the keypad can run under the window's edge"; n=$((n + 1))
+  echo "not ok - the keys do not follow the window's size"; n=$((n + 1))
 fi
 
 # one key per key: the pad is a list of rows, and a Grid takes one item per row as one cell (every row came out as
@@ -46,13 +51,14 @@ else
   echo "not ok - the history is not kept"; n=$((n + 1))
 fi
 
-# the history is a frosted menu (Ui.menu: the app overlay's card, the same as Files'), not a list pushed into the
-# column that shoves the pad away
-if grep -q 'Ui.menu(items, histBtn' "$root/quickshell/rice-apps/CalcApp.qml" \
-   && grep -q 'property bool menuBlur: true' "$root/quickshell/rice-apps/CalcApp.qml"; then
-  echo "calc history: ok (a frosted menu, as in Files)"
+# the history is a list inside the window (GNOME's History mode), drawn over the pad, not pushed into the column and
+# not a menu: a menu needs a click outside itself to close, and in a small window it sat on the keys
+if grep -q 'id: histList' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && grep -q 'model: calc.history' "$root/quickshell/rice-apps/CalcApp.qml" \
+   && ! grep -q 'Ui.menu(items, histBtn' "$root/quickshell/rice-apps/CalcApp.qml"; then
+  echo "calc history: ok (a list in the window)"
 else
-  echo "not ok - the history is not a menu"; n=$((n + 1))
+  echo "not ok - the history is not a list in the window"; n=$((n + 1))
 fi
 
 # every key of the pad does something: "!" used to be typed as the word "fact" (never evaluated) and √ π e were

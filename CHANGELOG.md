@@ -1,5 +1,21 @@
 # Changelog
 
+## V7.26: A folder opens in our Files, the Calculator is a corner you can drag
+**Files**
+- **A program that asked for a folder still got the old Files.** `rice-app portal` also wrote `~/.config/rice/portal/portals.conf` with `FileChooser=darkshadow`, but the `.portal` file names `org.freedesktop.impl.portal.desktop.rice`: `xdg-desktop-portal` looked for a backend named `darkshadow` and found none, and a FileChooser request fell back to the distro's portal (Nautilus, the theme that is not ours). It names `rice` now, and `rice-app repair` rewrites that line in a `portals.conf` that has it (`rice` is how the portal shortens `…desktop.rice`).
+- **An update put the folder handlers right.** They were set up by the installer only, so an installed shell kept whatever `inode/directory` pointed at. `rice-update` runs `rice-app repair` after a good update (no password, no terminal): the app menu entry, the name a program gets for a folder, the portal and its restart.
+- **A second entry for a folder, `darkshadow-filemanager.desktop`.** Some programs take the first entry they find for `inode/directory` instead of the one `xdg-mime` names; ours is the first in the user's folder and matches `FileManager` (ours is not in it, so it was never offered there), and Firefox, which hides Files' entry, no longer takes the type.
+- **The file dialog's portal was not restarted.** It reads its backends once at start and ours once took the wrong bus name; `rice-app repair` restarts `xdg-desktop-portal-rice` before `xdg-desktop-portal`.
+
+**Calculator**
+- **The keys follow the window.** They were sized by width only and capped at 64, so a bigger window had a small keypad in its corner. They are square, the biggest that fit both ways, under a screen and a header that keep their height, and the pad is in the middle of what is left.
+- **It opens like Settings.** The window rule floats it and keeps no size (a rule with a size holds the window while its corner is dragged); `rice-calc-size` asks the compositor for 360×560 in the middle, the way `rice-settings-size` does for Settings — Hyprland and niri. The minimum is 280×400; the keys never leave the window.
+- **The history is a list in the window,** as GNOME's History mode, drawn over the pad instead of pushing it away. A menu needs a click outside itself to close, and in this window it sat on the keys: "History" looked like nothing. "Clear history" is the bin icon in its corner.
+- **The title bar says "Kalkulator" in Polish** and "Calculator" everywhere else; the rules find the window by "Calculator" only (the title is not translated again).
+
+**Known**
+- **The file dialog with Steam.** Steam often asks for a folder through `ContentManagement`, which no backend here answers (ours is `FileChooser`), so that dialog stays the shell's; it is not our Files and not a crash. The line's error is in `rice-app log`.
+
 ## V7.25: The file dialog opens, the Calculator has keys
 **Files**
 - **The file dialog was never found by the portal.** `rice-fileportal` took the bus name `org.freedesktop.impl.portal.FileChooser` (the interface's name), while its `.portal` file names `org.freedesktop.impl.portal.desktop.rice`: `xdg-desktop-portal` looked for a backend at a name nobody held, so every request — Steam's and a Flatpak's — ended as `ContentManagement_Error_` and our Files never opened. The backend takes the name the `.portal` file gives; `tests/fileportal.sh` checks the two agree.

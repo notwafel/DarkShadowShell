@@ -8,7 +8,21 @@ import QtQuick
 Item {
     id: calc
     objectName: "app"
-    readonly property string title: Tr.t("Calculator")
+    // never translated: the window rules and rice-calc-size find the window by this title (the glass, the floating,
+    // the size). Settings does the same with "Rice Settings"
+    readonly property string title: "Calculator"
+    readonly property string shownTitle: Tr.t("Calculator")
+
+    // the smallest size (the window rule floats it; rice-calc-size asks the compositor for the rest, as for Settings)
+    readonly property int baseW: 360
+    readonly property int baseH: 560
+    // a timer at the start, not a call in start(): the window is not on the compositor yet when the app loads
+    Timer { interval: 220; running: true; onTriggered: { sizer.running = false; sizer.running = true } }
+    Process {
+        id: sizer
+        command: ["bash", "-c", "\"$HOME/.local/bin/rice-calc-size\" \"$1\" \"$2\" >/dev/null 2>&1 || true", "_",
+                  String(calc.baseW), String(calc.baseH)]
+    }
 
     // V7.28's Settings > Applications > Calculator, in ~/.config/rice/apps/calc.json (rice-apps-helper prefs calc)
     property real alpha: 0.72
@@ -256,10 +270,12 @@ Item {
         border.width: 1
         border.color: Theme.alpha("#ffffff", 0.06)
 
-        Column {
+        Item {
+            id: inside
             anchors.fill: parent
             anchors.margins: 18
-            spacing: 12
+            // the top block keeps its height; the keypad takes what is left, so the keys grow with the window
+            readonly property int topH: header.height + 12 + screen.height + 12
 
             // the mode switch, like GNOME's header
             Row {
@@ -274,16 +290,18 @@ Item {
                     value: calc.mode
                     onPicked: function(k) { calc.mode = k; if (k !== "programming") calc.base = 10 }
                 }
-                // the history: a frosted menu over the window (Ui.menu, the same card as Files' right click), not a list
-                // pushed into the column — that is what made the pad jump away when it opened
-                Btn { id: histBtn; anchors.verticalCenter: parent.verticalCenter; kind: "text"; icon: "history"
-                    text: Tr.t("History")
-                    enabledBtn: calc.history.length > 0
-                    onClicked: calc.historyMenu() }
+                // the history: a list in the window, under the pad (GNOME Calculator's History mode). It was a menu,
+                // and a menu needs a click outside itself to close: in a small window that covered the keys, so it
+                // read as "the history cannot be seen"
+                IconBtn { id: histBtn; anchors.verticalCenter: parent.verticalCenter; icon: "history"
+                    tip: Tr.t("History"); toggled: calc.showHistory
+                    onClicked: { calc.showHistory = !calc.showHistory; if (!calc.showHistory) calc.forceActiveFocus() } }
             }
 
             // the expression and the answer
             Rectangle {
+                id: screen
+                y: header.height + 12
                 width: parent.width
                 height: 116
                 radius: Theme.sq ? 0 : Theme.rM
@@ -301,19 +319,22 @@ Item {
                 }
             }
 
-            // the pad: square keys (GNOME's shape). The keys are made once (padKeys), not by a Repeater over a
-            // computed property: a model that is a function call is re-made whenever the window resizes, and the keys
-            // went with it. The window is fixed, so the size is counted once, from the height the rows have
+            // the pad: square keys (GNOME's shape), the biggest that fit the window, in the middle of what is left
+            // under the screen. The keys are made once (padKeys), not by a Repeater over a computed property: a model
+            // that is a function call is re-made whenever the window resizes, and the keys went with it
             Grid {
                 id: pad
                 readonly property var keys: calc.padKeys(calc.mode)
                 readonly property int rows: keys.length / calc.cols
-                width: parent.width
+                readonly property real availW: inside.width - (calc.cols - 1) * spacing
+                readonly property real availH: inside.height - inside.topH - (rows - 1) * spacing
+                readonly property real keySize: Math.max(20, Math.min(availW / calc.cols, availH / rows))
+                width: calc.cols * keySize + (calc.cols - 1) * spacing
                 height: rows * keySize + (rows - 1) * spacing
+                x: Math.round((inside.width - width) / 2)
+                y: inside.topH + Math.round(Math.max(0, inside.height - inside.topH - height) / 2)
                 columns: calc.cols
                 spacing: 8
-                readonly property real keySize: Math.max(24, Math.min(64, (width - (columns - 1) * spacing) / columns,
-                    (calc.height - 310 - (rows - 1) * spacing) / rows))
                 Repeater {
                     model: pad.keys
                     delegate: Rectangle {
@@ -331,20 +352,64 @@ Item {
                     }
                 }
             }
+
+            // the history: what "=" worked out, newest first; a click puts the answer back. Drawn over the pad rather
+            // than pushing it away (the pad jumping was why it had become a menu), in the same glass as the app
+            Rectangle {
+                id: hist
+                anchors.fill: parent
+                visible: opacity > 0.01
+                opacity: calc.showHistory ? 1 : 0
+                radius: Theme.sq ? 0 : Theme.rM
+                color: calc.glass(Theme.surfaceLow)
+                border.width: 1
+                border.color: Theme.alpha("#ffffff", 0.06)
+                Behavior on opacity { NumberAnimation { duration: Theme.d(calc.showHistory ? 160 : 120) } }
+                Row {
+                    id: histHead
+                    x: 14; y: 10
+                    height: 32
+                    spacing: 8
+                    T { anchors.verticalCenter: parent.verticalCenter; role: "title"; text: Tr.t("History") }
+                    Item { width: 1; height: 1 }
+                }
+                IconBtn { anchors.right: parent.right; anchors.rightMargin: 10; anchors.top: parent.top; anchors.topMargin: 8
+                    icon: "delete"; tip: Tr.t("Clear history"); enabledBtn: calc.history.length > 0
+                    onClicked: calc.clearHistory() }
+                ListView {
+                    id: histList
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.top: histHead.bottom; anchors.bottom: parent.bottom
+                    anchors.margins: 10
+                    clip: true
+                    spacing: 2
+                    model: calc.history
+                    delegate: Rectangle {
+                        id: hrow
+                        required property var modelData
+                        width: histList.width
+                        height: 40
+                        radius: Theme.sq ? 0 : Theme.rS
+                        color: Theme.ink
+                        opacity: hm.pressed ? 0.14 : (hm.containsMouse ? 0.08 : 0)
+                        T { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width * 0.5; elide: Text.ElideLeft; maximumLineCount: 1; role: "small"
+                            color: Theme.inkVar; text: hrow.modelData.e }
+                        T { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width * 0.45; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft
+                            maximumLineCount: 1; role: "body"; color: Theme.ink; text: "= " + hrow.modelData.r }
+                        MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { calc.pickHistory(hrow.modelData.r); calc.showHistory = false; calc.forceActiveFocus() } }
+                    }
+                }
+                // an empty history says so, instead of a blank card
+                T { anchors.centerIn: parent; visible: calc.history.length === 0; color: Theme.inkVar
+                    text: Tr.t("Nothing worked out yet") }
+            }
         }
     }
 
     property bool showHistory: false
-    // GNOME Calculator's history is a menu: what you worked out, a click puts the answer back. Ui.menu is the app
-    // overlay's card (frosted over this window on Hyprland, the same glass as Files' menus)
-    function historyMenu() {
-        if (history.length === 0) return
-        const items = history.map(function(h) {
-            return { text: h.e + " = " + h.r, act: function() { calc.pickHistory(h.r) } } })
-        items.push({ sep: true })
-        items.push({ icon: "delete", text: Tr.t("Clear history"), act: function() { calc.clearHistory() } })
-        Ui.menu(items, histBtn, histBtn.width, histBtn.height + 4)
-    }
     function pickHistory(r) { expr = r; shown = r; result = r; evaluated = false }
     function clearHistory() { history = []; remember() }
     // the menus frost like Files' (the overlay in shell.qml takes the still of this scene): its own glass and the

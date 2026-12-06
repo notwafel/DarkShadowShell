@@ -1071,6 +1071,20 @@ grep -q 'portals/darkshadow.portal' "$root/bin/rice-app" \
 grep -q 'oldfiles on' "$root/bin/rice-app" && ok "repair hides the old file managers from Firefox's list" || bad "repair leaves Nautilus in the open-with list"
 grep -q 'oldfiles", "off"' "$root/bin/rice-look" && ok "picking another file manager in Settings brings the old ones back" || bad "picking Nautilus in Settings left it hidden"
 
+# ---- rice-app portal names the backend by the name its .portal file takes (a copy that said "darkshadow" looked
+# for a backend that never existed: every dialog failed)
+python3 - "$root" <<'PYT' && ok "portals.conf names the backend the .portal file starts" || bad "portals.conf names a backend that is not there"
+import re, sys
+root = sys.argv[1]
+dbus = re.search(r'^NAME = "(\S+)"', open(root + "/community/portal/rice-fileportal").read(), re.M).group(1)
+conf = open(root + "/community/portal/portals.conf").read()
+line = [l for l in conf.splitlines() if l.startswith("org.freedesktop.impl.portal.FileChooser=")][0]
+assert line.split("=", 1)[1] == "rice" == dbus.split(".")[-1], (line, dbus)
+PYT
+# ---- and an update puts the folder handlers right after it installs, not only an install (the old Files answered
+# a program that asked for a folder)
+grep -q 'fix_folders()' "$root/bin/rice-update" && ok "an update repairs the folder handlers too" || bad "only an install repairs the folder handlers"
+
 # ---- rice-app: the Files entry takes a folder (%f); a browser that hands one over must not find it without
 grep -q 'echo %f || echo %U' "$root/bin/rice-app" && ok "the Files entry takes the folder Firefox opens (%f)" || bad "the Files entry still takes %U only"
 grep -q 'repair)' "$root/bin/rice-app" && ok "rice-app repair puts the folder handler back" || bad "no rice-app repair"

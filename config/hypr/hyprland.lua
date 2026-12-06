@@ -462,15 +462,14 @@ hl.window_rule({
     -- no size here: the window picks one that fits your screen
 })
 
--- the Calculator: a small floating window in the middle, the size its own glass is drawn for (Settings gets the
--- same). A QML window cannot ask for either, so the rule does; a rule rather than a launch-time command, because the
--- command ran before Hyprland knew the window and did nothing
+-- the Calculator: a small floating window in the middle, as small as Settings (rice-calc-size then asks the compositor
+-- for 360x560 and the middle: a QML window cannot resize itself). No size here: a rule that keeps a size holds the
+-- window at it while you drag its corner, so the pad never followed
 hl.window_rule({
     name  = "rice-calc",
-    match = { title = "^Calculator( — |$)" },
+    match = { title = "^Calculator$" },
     float = true,
     center = true,
-    size = { 360, 560 },
 })
 
 hl.window_rule({

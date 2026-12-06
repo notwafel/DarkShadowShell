@@ -179,17 +179,33 @@ def float_window(title, w, h):
     except ValueError:
         return False
     if wm == "hyprland":
-        # the rule by the title, then the size: Hyprland applies a rule to a window that is already open when it
-        # arrives, and a new one by the rule; a resize right after says the size either way
-        quiet(["hyprctl", "dispatch", 'hl.dsp.window.float({ action = "toggle", window = "title:%s" })' % title])
-        quiet(["hyprctl", "dispatch", 'hl.dsp.window.resize({ x = %d, y = %d, window = "title:%s" })' % (w, h, title)])
-        return quiet(["hyprctl", "dispatch", 'hl.dsp.window.move({ x = "center", y = "center", window = "title:%s" })' % title]) or True
+        # a rule matches a new window by its title, the dispatchers an open one (title:%s is a regex)
+        sel = "title:^%s$" % title
+        quiet(["hyprctl", "dispatch", 'hl.dsp.window.float({ action = "toggle", window = "%s" })' % sel])
+        quiet(["hyprctl", "dispatch", 'hl.dsp.window.resize({ x = %d, y = %d, window = "%s" })' % (w, h, sel)])
+        return quiet(["hyprctl", "dispatch", 'hl.dsp.window.move({ x = "center", y = "center", window = "%s" })' % sel]) or True
     if wm == "niri":
         # niri floats the focused window, then takes the size it is given
-        return quiet(["niri", "msg", "action", "move-window-to-floating"]) and \
-            quiet(["niri", "msg", "action", "set-window-width", str(w)]) and \
-            quiet(["niri", "msg", "action", "set-window-height", str(h)])
+        wid = focused_window_id("niri", title)
+        return wid is not None and \
+            quiet(["niri", "msg", "action", "move-window-to-floating", "--id", str(wid)]) and \
+            quiet(["niri", "msg", "action", "set-window-width", "--id", str(wid), str(w)]) and \
+            quiet(["niri", "msg", "action", "set-window-height", "--id", str(wid), str(h)]) and \
+            quiet(["niri", "msg", "action", "center-window", "--id", str(wid)])
     return False
+
+
+def focused_window_id(wm, title):
+    """niri: the id of the open window with this title (None when there is none). Its actions take --id, so they do
+    not depend on what has the focus at that moment"""
+    try:
+        r = subprocess.run(["niri", "msg", "-j", "windows"], capture_output=True, text=True, timeout=3)
+        for win in json.loads(r.stdout or "[]"):
+            if win.get("title") == title:
+                return win.get("id")
+    except Exception:
+        pass
+    return None
 
 
 def workspace(n):

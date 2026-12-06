@@ -90,6 +90,21 @@ install_entries() {
   entry music "Music" "Music player" music "$AUDIO" "AudioVideo;Audio;Player;" "songs;albums;player;" "Muzyka"
   entry videos "Videos" "Video player" videos "$VIDEO" "AudioVideo;Video;Player;" "movies;player;" "Filmy"
   entry calc "Calculator" "Calculator" calc "" "Utility;Calculator;" "calc;math;liczby;" "Kalkulator"
+  # what a program asks for a folder opens in (Firefox's "Open the folder", %f): a name if it exists, else ours. The
+  # old managers were hidden by oldfiles, so this points at the Files entry: the portal never renamed a zip here
+  cat >"$HOME/.local/share/applications/darkshadow-filemanager.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Open a folder in DarkShadow's Files
+Icon=darkshadow-files
+Exec=@RICEAPP@ files %f
+Terminal=false
+NoDisplay=true
+MimeType=inode/directory;
+Categories=System;FileManager;
+EOF
+  sed -i "s|@RICEAPP@|$BIN/rice-app|" "$HOME/.local/share/applications/darkshadow-filemanager.desktop"
   # V4.95: Settings in the launcher (and so it can be pinned to the dock)
   {
     echo "[Desktop Entry]"
@@ -234,7 +249,8 @@ case "${1:-}" in
     # a second launch opened nothing: a copy that had a window and was closed keeps the app id, so this is a restart.
     # The first-run copy of Quickshell is slow; this is too
     pkill -f "QS_APP_ID=darkshadow-calc" 2>/dev/null && sleep 0.4
-    run_app calc "" "$@" ;;
+    # the title the window rules know; the one shown is "Kalkulator" in Polish (shell.qml takes it from the app)
+    RICE_CALC_TITLE="Calculator" run_app calc "" "$@" ;;
   music|player) shift; need_entries music; run_app player home "$@" ;;
   videos) shift; need_entries videos; run_app player videos "$@" ;;
   picker) shift; run_app files "" "picker:${1:-}" ;;
@@ -248,6 +264,8 @@ case "${1:-}" in
     [ -f "$src/rice-fileportal" ] || { echo "rice-app: no rice-fileportal in ~/.config/rice/portal or next to this script (run rice-update)"; exit 1; }
     [ -f "$src/portals.conf" ] || src="$HOME/.config/rice/portal"
     cp -f "$src/rice-fileportal" "$BIN/rice-fileportal" && chmod +x "$BIN/rice-fileportal" || exit 1
+    # a shipped portals.conf says "darkshadow", but the .portal file names the bus name below: copied as it was, the
+    # portal looked for a backend named darkshadow and found none, so every dialog failed (the line below is written)
     # the portal finds a backend only through this file: without it our name in portals.conf is skipped and the GTK
     # portal (Nautilus for a folder) answers
     mkdir -p "$HOME/.local/share/xdg-desktop-portal/portals"
@@ -263,8 +281,9 @@ PORTAL
     # a portals.conf of your own is never replaced: the one line is put into it (a portal that is not listed falls
     # back to the distro's GTK one, which is where "Open the folder" ended up)
     if [ ! -f "$pc" ] && [ -f "$src/portals.conf" ]; then cp -f "$src/portals.conf" "$pc"
-    elif ! grep -q '^org.freedesktop.impl.portal.FileChooser=' "$pc"; then
-      { echo '[preferred]'; grep -v '^\[preferred\]' "$pc"; echo 'org.freedesktop.impl.portal.FileChooser=darkshadow'; } >"$pc.tmp" && mv -f "$pc.tmp" "$pc"
+    # a line that names a backend that is not there (an older copy said "darkshadow") is the line below instead
+    elif ! grep -q '^org.freedesktop.impl.portal.FileChooser=' "$pc" || ! grep -q '^org.freedesktop.impl.portal.FileChooser=rice$' "$pc"; then
+      { echo '[preferred]'; grep -v '^\[preferred\]' "$pc" | grep -v '^org.freedesktop.impl.portal.FileChooser='; echo 'org.freedesktop.impl.portal.FileChooser=rice'; } >"$pc.tmp" && mv -f "$pc.tmp" "$pc"
     fi
     command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
     echo "the file dialog is our Files" ;;
@@ -291,16 +310,22 @@ PORTAL
       printf '%s  hidden=%s  %s\n' "$(basename "$f")" "${h:-0}" "$(grep -m1 '^Name=' "$f" 2>/dev/null | cut -d= -f2-)"
     done ;;
   # "Open the folder" stopped opening our Files: the entry, the portal and the handler are put back. The causes were an
-  # old entry (no %f, so Firefox found no file manager that takes a folder) and the old managers still in its list
+  # old entry (no %f, so Firefox found no file manager that takes a folder), the old managers still in its list, and
+  # a program that takes the first entry it finds for a folder (it picked Firefox, which hides Files' opus)
   repair)
     [ -f "$HOME/.config/xdg-desktop-portal/portals.conf" ] || "$0" portal >/dev/null 2>&1
     install_entries   # the name follows the language: rewritten on every repair, cheap
+    # the type a program asks for a folder, then the app menu's entry: the first is what such a program finds
+    xdg-mime default darkshadow-filemanager.desktop inode/directory
     xdg-mime default darkshadow-files.desktop inode/directory
     # the old managers leave the lists too: with them there the browser still offered Nautilus first
     python3 "$BIN/rice-apps-helper" oldfiles on >/dev/null 2>&1
-    # the portal keeps the handlers it was started with: it reads them again only when it restarts
-    command -v systemctl >/dev/null 2>&1 && systemctl --user restart xdg-desktop-portal >/dev/null 2>&1
-    echo "folders open in Files: $(xdg-mime query default inode/directory 2>/dev/null)" ;;
+    # the portal keeps the handlers it was started with: it reads them again only when it restarts (our backend too:
+    # it held the old bus name, and a rename of its .portal file left the portal with the name it was started with)
+    command -v systemctl >/dev/null 2>&1 && { systemctl --user restart xdg-desktop-portal-rice >/dev/null 2>&1
+      systemctl --user restart xdg-desktop-portal >/dev/null 2>&1; }
+    echo "folders open in Files: $(xdg-mime query default inode/directory 2>/dev/null)"
+    echo "a program's \"open this folder\" opens: $(command -v gio >/dev/null 2>&1 && gio mime inode/directory 2>/dev/null | sed -n 's/^Default application for “inode\/directory”: //p')" ;;
   # the installer's line: what "defaults on" does, once, then a marker (an update never puts it back over your pick)
   set-once)
     mkdir -p "$HOME/.config/rice/apps"

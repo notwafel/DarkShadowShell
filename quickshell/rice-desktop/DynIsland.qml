@@ -356,7 +356,14 @@ Item {
     // V6.10 Vibe: while music plays the island's edge breathes with the beat (a soft light around the pill, in
     // the music's colors), only at rest
     readonly property bool breathe: Vibe.island && Player.playing && !isl.ghost && !Look.lite && !isl.big && isl.pillMode === "idle"
-    VibeUser { active: isl.breathe }
+    // V7.28: the beat is listened for while the island shows it, and that is not what breathes: the desktop's widgets
+    // hide over a fullscreen window (a game), and with the beat tied to the breathing pill cava stopped with them, the
+    // island's waves stood still until the game was left. The island is in the bar, which a game never covers
+    function beatOn() {
+        if (Vibe.island && Player.playing && !Look.lite) return true
+        return isl.breathe
+    }
+    VibeUser { active: isl.beatOn() }
 
     Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
     Rectangle {

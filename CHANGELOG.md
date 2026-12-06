@@ -10,6 +10,9 @@
 - **A sum reads as it is written on the pad:** `×`, `÷`, `√(`, `π` on the screen and in the history, not `*`, `/`, `sqrt(`.
 - **The history is a lighter card in the app's own glass** (it did not load at all with a blur: `Frosted` is a component inside `Overlay.qml`, and an app cannot name it — the Calculator showed "This app could not start").
 
+**Island**
+- **The island's waves stopped with a window fullscreen.** cava ran only while something showed the beat, and on the island that was the breathing pill, which steps away with the desktop's widgets over a fullscreen window: cava stopped, the beat stayed at its last value, and the edge stood still until the game was left. The island is in the bar, which a game never covers, so it listens for the beat whenever the island shows it (Vibe > Island, not in Light mode).
+
 **Launcher**
 - **A flatpak installed with `--user` showed up only after a reboot.** Quickshell reads the app list once, when the shell starts, and Flatpak writes a new app's file into its own exports folder, which nothing watched. The shell watches the two Flatpak folders now (the `--user` one and the system one) and reads the list again when a file appears, and the launcher asks for the list each time, so a new app is there a second after the install.
 - **The first `flatpak install --user`** also needs Flatpak's folder to be known before Flatpak made it: `rice-desktop` keeps both in `XDG_DATA_DIRS` whether they exist or not.

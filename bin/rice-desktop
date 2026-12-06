@@ -4,7 +4,7 @@ C="$HOME/.cache/rice"
 # Flatpak apps in the launcher: their .desktop files live in flatpak's exports, which a session started without
 # /etc/profile.d (Hyprland or niri from a display manager or a TTY) does not know about
 # flatpak's default when it was built without a prefix (its files land in these): read even before it made them, so
-# the first `flatpak install --user` needs no restart of the shell (the launcher watches the folder: shell.qml).
+# the first `flatpak install --user` needs no restart of the shell (the Flatpak app list below).
 # The name here is looked for in this comment: tests/flatpak.sh
 fp_keep() { case ":${XDG_DATA_DIRS}:" in *":$1:"*) ;; *) XDG_DATA_DIRS="${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}$1" ;; esac; }
 [ -n "${XDG_DATA_DIRS:-}" ] || XDG_DATA_DIRS="/usr/local/share:/usr/share"
@@ -47,7 +47,8 @@ case "$1" in
       case "$l" in ja*|ko*|zh*) [ -x "$HOME/.local/bin/rice-fonts" ] && "$HOME/.local/bin/rice-fonts" cjk "$l" >/dev/null 2>&1 & ;; esac
     fi
     # a Flatpak app installed or taken away: the shell reads its apps when it starts, so it starts again (Settings
-    # too: its lists are the same, closed while it is only waiting and on its next open). One restart per install
+    # too: its lists are the same, closed while it is only waiting and on its next open). One restart per install.
+    # (A folder watch in the shell was tried and does not load on Quickshell 0.3: no bar, no dock)
     if [ "$1" = start ] && command -v flatpak >/dev/null 2>&1; then
       fp_seen="$C/flatpak.seen"
       fp_now="$(flatpak list --app --columns=application 2>/dev/null | LC_ALL=C sort | md5sum 2>/dev/null | cut -d' ' -f1)"

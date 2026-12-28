@@ -104,7 +104,7 @@ Item {
                     x: 14; y: 14; width: parent.width - 28; height: 58; radius: Look.sq ? 0 : 29
                     color: m3.pal.card
                     Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : (m3.home ? 22 : 14); color: m3.pal.container
-                        Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+                        Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         Loader { z: 2; active: Fest.launcher && Fest.hats; sourceComponent: Hat { size: 44 } }
                         MIcon { anchors.centerIn: parent; size: 21; name: ln.query.indexOf(":") === 0 ? "mood" : ln.query.indexOf("/") === 0 ? "folder" : "search"; glyph: ""; color: m3.pal.inkContainer } }
                     TextInput {
@@ -145,7 +145,7 @@ Item {
                         Rectangle {
                             width: 52; height: 46; radius: Look.sq ? 0 : 23; color: m3.pal.primary
                             y: Math.max(0, ln.cats.findIndex(function(c) { return c.id === ln.cat })) * 50
-                            Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                            Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                         }
                         Column {
                             id: railC
@@ -159,7 +159,7 @@ Item {
                                     width: 52; height: 46
                                     Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 23; color: chm.containsMouse && !ch.on ? m3.pal.card : "transparent" }
                                     MIcon { anchors.centerIn: parent; size: 21; name: ch.modelData.sym || "apps"; glyph: ""; color: ch.on ? m3.pal.inkPrimary : m3.pal.dim
-                                        Behavior on color { ColorAnimation { duration: 180 } } }
+                                        Behavior on color { enabled: m3.t > 0.99; ColorAnimation { duration: 180 } } }
                                     MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                         onClicked: { ln.cat = ch.modelData.id; input.forceActiveFocus() } }
                                 }
@@ -187,7 +187,7 @@ Item {
                                         id: fq
                                         required property var modelData
                                         width: (apps.width - 16) / m3.cols; height: 98
-                                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : 22; color: m3.pal.cardHi; opacity: fqm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
+                                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : 22; color: m3.pal.cardHi; opacity: fqm.containsMouse ? 1 : 0; Behavior on opacity { enabled: m3.t > 0.99; NumberAnimation { duration: 120 } } }
                                         AppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 10; size: 54
                                             name: fq.modelData.icon || ""; keys: [fq.modelData.id, fq.modelData.name]; look: ln.iLook; shape: ln.iShape; colors: m3.pal
                                             hover: fqm.containsMouse; pressed: fqm.pressed }
@@ -262,7 +262,7 @@ Item {
                         readonly property Item it: listV.currentItem
                         z: 0; width: listV.width; radius: Look.sq ? 0 : 24; color: m3.pal.container
                         y: it ? it.y + it.head + 2 : 0; height: it ? it.height - it.head - 4 : 0
-                        Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     }
                     delegate: Item {
                         id: row
@@ -318,7 +318,7 @@ Item {
                                     readonly property bool on: ln.act === index
                                     width: dc.width; height: 40; radius: Look.sq ? 0 : (on ? 14 : 20)
                                     color: on ? m3.pal.primary : (acm.containsMouse ? m3.pal.cardHi : "transparent")
-                                    Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                                    Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                     MIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; size: 17; name: ac.modelData.sym; glyph: ""; color: ac.on ? m3.pal.inkPrimary : m3.pal.primary }
                                     Text { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - (ac.on ? 30 : 10); elide: Text.ElideRight; text: ac.modelData.name; color: ac.on ? m3.pal.inkPrimary : m3.pal.fg
                                         font.family: Fonts.main; font.pixelSize: 13; font.weight: ac.on ? Font.DemiBold : Font.Medium }
@@ -403,7 +403,7 @@ Item {
         signal picked()
         width: 44; height: 44; radius: Look.sq ? 0 : (on ? 14 : 22)
         color: on ? m3.pal.primary : (rbm.containsMouse ? m3.pal.cardHi : "transparent")
-        Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
         MIcon { anchors.centerIn: parent; size: 20; name: rb.sym; glyph: ""; color: rb.on ? m3.pal.inkPrimary : m3.pal.dim }
         MouseArea { id: rbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rb.picked() }
     }

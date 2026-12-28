@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""perf: the launcher does not animate what it lists while it pours out of the bar (no Behavior runs during the
+opening and closing animation), and the desktop menu is a glass card, not an opaque one."""
+import os
+import re
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+qml = os.path.join(root, "quickshell", "rice-desktop") + "/"
+
+
+def read(f):
+    return open(qml + f).read()
+
+
+n = 0
+
+
+def ok(good, what):
+    global n
+    n += 1
+    print("%s %d - %s" % ("ok" if good else "not ok", n, what))
+    if not good:
+        raise SystemExit(1)
+
+
+m3 = read("LauncherM3.qml")
+# every Behavior in the launcher is off until the card is all there (t > 0.99); while it pours, a Behavior on
+# a color or opacity ran at the screen's refresh rate for the whole card
+beh = re.findall(r"Behavior on \w+ \{([^\n]*)", m3)
+ok(len(beh) > 0 and all("enabled: m3." in b for b in beh), "every launcher Behavior waits for the card to open")
+
+dm = read("DeskMenu.qml")
+card = re.search(r"Rectangle \{\s*\n\s*id: card\b.*?\n\s*\}", dm, re.S)
+ok(card is not None, "the desktop menu has its card")
+# pal.surface IS Look.panel (NPal: baseSurface ... a, a = Look.flat ? 1 : alpha), the one the control center and the
+# clipboard use; the card used to be a surface color of its own, solid when the theme said so
+ok(re.search(r'NPal \{ id: pal; theme: "shell"; alpha: Look\.panel; cardAlpha: Look\.tiles \}', dm) is not None and
+   "color: pal.surface" in card.group(0), "the desktop menu card is the see-through panel surface")
+ok("NiriBlur { win: win; items: [card] }" in dm, "niri blurs behind the desktop menu card")

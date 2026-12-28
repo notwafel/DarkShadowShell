@@ -308,6 +308,31 @@ copy_tree() { # copy_tree SRC_DIR DST_DIR
     staged+=("$d")
   done
   for d in "${staged[@]}"; do mv -f "$d.rice-new" "$d"; rm -f "$d.rice-update"; rec_sum "$d"; done
+  # V9.8.0: files of an older version (or of another branch) that this version no longer ships are taken away:
+  # an old Bar.qml or a helper nothing calls any more stays loaded, or is dead weight. Yours (a .rice-mine next to
+  # it, or a file you changed) stay; .rice-new / .rice-update leftovers from a broken update are dropped too
+  if [ "$DRY_RUN" != 1 ] && [ -d "$dst" ]; then
+    local rel3 r3
+    while IFS= read -r -d '' rel3; do
+      rel3="${rel3#./}"
+      r3="${dst#"$HOME"/}/$rel3"
+      case "$rel3" in
+        *.rice-mine) continue ;;
+        *.rice-new|*.rice-update) rm -f "$dst/$rel3"; continue ;;
+      esac
+      [ -e "$src/$rel3" ] && continue
+      [ -f "$dst/$rel3.rice-mine" ] && continue
+      case "$rel3" in
+        *.qml|*.js) user_edited "$src/$rel3" "$dst/$rel3" && continue ;;
+      esac
+      rm -f "$dst/$rel3"
+      printf 'removed %s\n' "$rel3" >>"$KEPTF.removed" 2>/dev/null || true
+    done < <(cd "$dst" && find . -mindepth 1 -type f -print0 2>/dev/null)
+    # an empty folder left behind (a folder this version does not ship)
+    while IFS= read -r r3; do
+      [ -n "$r3" ] && rmdir "$dst/$r3" 2>/dev/null || true
+    done < <(cd "$dst" && find . -mindepth 1 -type d 2>/dev/null | sort -r)
+  fi
   # shell.qml last, swapped in whole as well (Quickshell must never read it half written)
   if [ -f "$src/shell.qml" ] && [ "$DRY_RUN" != 1 ]; then
     d="$dst/shell.qml"
@@ -1528,7 +1553,7 @@ if [ "$MODE" = update ] && [ -d "$ROOT/.git" ] && command -v git >/dev/null 2>&1
   PREV_REV="$(git -C "$ROOT" rev-parse -q --verify "v${HAVE_VERSION:-0}^{commit}" 2>/dev/null || git -C "$ROOT" rev-parse -q --verify "v${HAVE_LABEL:-0}^{commit}" 2>/dev/null || true)"
   [ -n "$PREV_REV" ] || PREV_REV="${RICE_PREV_REV:-}"
 fi
-rm -f "$KEPTF"
+rm -f "$KEPTF" "$KEPTF.removed"
 
 if [ "$MODE" = update ]; then
   if ver_newer "$RICE_VERSION" "${HAVE_VERSION:-2.01}"; then
@@ -1678,6 +1703,11 @@ fi
 if [ "$HAD_INFINITE" = 1 ] && [ ! -e "$HOME/.config/hypr/rice-canvas.lua" ] && id -nG "$USER" 2>/dev/null | tr ' ' '\n' | grep -qx input; then
   info "Infinite Desktop is gone, and it was the only part that needed the input group"
   note "To leave the group:  sudo gpasswd -d $USER input"
+fi
+if [ -s "$KEPTF.removed" ] && [ "$DRY_RUN" != 1 ]; then
+  note "Files of an older version that this one no longer ships were removed ($(wc -l <"$KEPTF.removed" | tr -d ' ')):"
+  sed 's/^removed //' "$KEPTF.removed" | head -10 | sed 's/^/        /'
+  [ "$(wc -l <"$KEPTF.removed")" -gt 10 ] && note "and more in the log"
 fi
 if [ -s "$KEPTF" ] && [ "$DRY_RUN" != 1 ]; then
   warn "You had changed these files, and this version changes them too. The new ones are in; yours are next to them (.rice-mine):"

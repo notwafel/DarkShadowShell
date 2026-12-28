@@ -40,7 +40,8 @@ a, b = src.index("sum_of() {"), src.index("# V6.83: the files you had before")
 c, d = src.index("was_there() {"), src.index("# V6.80: a file the installer changes in place")
 e, f = src.index("copy_tree() {"), src.index("missing_cmds() {")
 H = T + "/home"
-put(T + "/copy.sh", '''set -Euo pipefail
+# bash 3.2 (macOS) trips over an empty array under set -u: the test's own shell leaves it off
+put(T + "/copy.sh", '''set -Eo pipefail
 HOME=%s; ROOT=%s; USER=me; DRY_RUN=0; BK=%s/bk; PREV_REV=""; PRE_LIST=/dev/null
 SUMS="$HOME/.config/rice/installed.sums"; KEPTF="$HOME/.cache/rice/kept-edits"
 warn() { echo "$*"; }
@@ -74,6 +75,29 @@ install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\
 ok(read(Q + "/Bar.qml") == "bar 3\n" and not os.path.exists(Q + "/Bar.qml.rice-update"), "a shell that was broken that way is whole again")
 ok(read(Q + "/shell.qml") == "three" and read(Q + "/shell.qml.rice-mine") == "two, changed", "shell.qml too")
 
+# V9.8.0: files the new version no longer ships are taken away; yours (.rice-mine, or a file you changed) stay
+put(Q + "/Old.qml", "old thing")
+put(Q + "/Gone.qml.rice-mine", "my edit")
+put(Q + "/Gone.qml.rice-mine", "my edit")
+put(Q + "/Bar.qml.rice-new", "half")
+put(Q + "/Bar.qml.rice-update", "older")
+put(Q + "/OldDir/Thing.qml", "from another branch")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
+ok(not os.path.exists(Q + "/Old.qml") and not os.path.exists(Q + "/Gone.qml"), "a file of an older version is removed", str(os.listdir(Q)) + " " + read(H + "/.cache/rice/kept-edits.removed"))
+ok(not os.path.exists(Q + "/OldDir/Thing.qml") and not os.path.exists(Q + "/OldDir"), "and its empty folder too")
+ok(read(Q + "/Gone.qml.rice-mine") == "my edit", "your edit next to a gone file stays")
+ok(not os.path.exists(Q + "/Bar.qml.rice-new") and not os.path.exists(Q + "/Bar.qml.rice-update"), "leftover .rice-new/.rice-update are dropped")
+ok(read(Q + "/New.qml") == "new\n", "files this version ships are in")
+# a file you changed that this version drops stays (you may still want it)
+put(Q + "/Mine.qml", "mine\nmore")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n", "Mine.qml": "mine\n"})
+put(Q + "/Mine.qml", "mine\nmore")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
+ok(read(Q + "/Mine.qml") == "mine\nmore", "a file you changed is not removed")
+put(Q + "/Old.qml", "old thing")
+put(Q + "/Old.qml.rice-mine", "mine next to a gone file")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
+ok(read(Q + "/Old.qml") == "old thing" and read(Q + "/Old.qml.rice-mine") == "mine next to a gone file", "a gone file you have an edit for keeps both")
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"
 R = T + "/repo"

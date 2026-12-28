@@ -15,7 +15,8 @@ everything, small programs in `bin/` that do the work and keep the settings, and
 | `bin/` | about 100 scripts (bash and Python), all named `rice-*` and a few others | `~/.local/bin` |
 | `lua/` | the shell's Hyprland modules: keys, rules, the guard | `~/.config/hypr` |
 | `config/` | configs of other programs: `hypr/hyprland.lua`, kitty, fish, btop, swaync, matugen … | `~/.config/<name>` |
-| `settings/` | default settings (`~/.config/rice/*.json`) for a fresh install | `~/.config/rice` |
+| `settings/` | settings saved with `sync.sh` (`~/.config/rice/*.json`), applied on another computer | `~/.config/rice` |
+| `config/rice/` | default settings (`wallpapers-defaults.json` ...), put in only where the file is missing; an update never touches them | `~/.config/rice` |
 | `sddm/` | the login screen theme | `/usr/share/sddm/themes/darkshadow-shell` (via `rice-sddm`) |
 | `install/` | the installer's parts: `lib/ui.sh` (the TUI), `lib/distro.sh` (packages per distro), `gentoo.sh`, `lib/fixup.py`, `checksums.txt` | stays in the repo |
 | `community/` | the Explore themes (`index.json`, `themes/`, `previews/`, `add-theme.py`) | read from GitHub |

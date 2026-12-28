@@ -3,6 +3,7 @@
 import http.server
 import json
 import os
+import tarfile
 import re
 import subprocess
 import sys
@@ -157,8 +158,15 @@ with tempfile.TemporaryDirectory() as h:
     ok(json.loads(run("rice-rules", "list").stdout)["spaces"] == {"3": "master"} and 'workspace = "3", layout = "master"' in read(h + "/.config/hypr/rice-rules.lua"), "workspace 3 has a layout of its own")
 
     # a copy before an update
+    put(h + "/.config/rice/desktop.json", '{"widgets": {"clock": {"enabled": true}}}')
+    put(h + "/.config/rice/wallpapers-defaults.json", '{"aurora.jpg": {"w": 2560}}')
     for k in range(7):
         run("rice-backup", "auto")
-    l = os.listdir(h + "/DarkShadow-backups/before-updates")
+    l = sorted(os.listdir(h + "/DarkShadow-backups/before-updates"))
     ok(len(l) == 5 and all(x.endswith(".dsbackup") for x in l), "the last five copies are kept")
+    # the newest copy has your settings, the config ones too (restore brings them back)
+    t = tarfile.open(h + "/DarkShadow-backups/before-updates/" + l[-1])
+    names = t.getnames()
+    ok("home/.config/rice/desktop.json" in names and "home/.config/rice/wallpapers-defaults.json" in names, "the copy holds your settings and the default config ones")
+    ok(t.extractfile("home/.config/rice/desktop.json").read().decode() == '{"widgets": {"clock": {"enabled": true}}}', "and their content")
 print("1..%d" % n)

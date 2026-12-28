@@ -382,6 +382,12 @@ ShellRoot {
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
     Binding { target: Look; property: "covered"; value: (!Desk.awake || root.editing) && !root.locked }
+    // the video wallpaper stops while a window covers the desktop and while the lock screen is up: mpvpaper's
+    // pause only listens to fullscreen windows, so a maximized one kept it playing behind the glass
+    // (Wm.told: the compositor's own fullscreen pause is enough there)
+    onCoveredChanged: { const on = Look.covered; if (Wm.told || Wm.mango || on === vidPaused) return; vidPaused = on; vidT.restart() }
+    property bool vidPaused: false
+    Timer { id: vidT; interval: 250; onTriggered: Quickshell.execDetached(["bash", "-c", "p=\"$HOME/.local/bin/rice-walls\"; [ -x \"$p\" ] && \"$p\" pause " + (root.vidPaused ? "on" : "off") + " >/dev/null 2>&1"]) }
     Process {
         id: busyProc
         command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-watch\" \"$1\"", "_", root.scr ? root.scr.name : ""]

@@ -103,7 +103,7 @@ Item {
             color: "transparent"; border.width: 1; border.color: g.cc.fg; opacity: 0.09 }
     }
     Repeater {
-        model: ScriptModel { values: g.shown.map(function(t) { return t[0] }).sort() }
+        model: ScriptModel { values: g.shown.map(function(t) { return t[0] }) }
         delegate: Item {
             id: tl
             required property string modelData

@@ -204,6 +204,16 @@ Item {
     }
     Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = Player.has && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
     Timer { id: closeT; interval: 450; onTriggered: isl.hoverOpen = false }
+    // a card of the bar comes out while the pointer still rests on the island: the player goes in first, or it would
+    // show again under the card (issue #101)
+    Connections {
+        target: isl.bar
+        function onCardOpenChanged() {
+            if (!isl.bar.cardOpen) return
+            isl.hoverOpen = false; closeT.stop(); openT.stop()
+            if (Player.has && !isl.pinned && isl.hovering) openT.restart()
+        }
+    }
     Timer { id: pinT; interval: Math.max(2, isl.cfg.island_close || 4) * 1000; onTriggered: isl.pinned = false }
     // the player closes by itself when nothing plays any more
     onPlayingChanged: if (!playing && !hovering) { pinT.restart(); closeT.restart() }

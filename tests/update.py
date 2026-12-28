@@ -98,6 +98,22 @@ put(Q + "/Old.qml", "old thing")
 put(Q + "/Old.qml.rice-mine", "mine next to a gone file")
 install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
 ok(read(Q + "/Old.qml") == "old thing" and read(Q + "/Old.qml.rice-mine") == "mine next to a gone file", "a gone file you have an edit for keeps both")
+# V9.8.0: default settings (config/rice/*.json) go in only where there is none yet; an update never touches yours
+src = open(ROOT + "/install.sh").read()
+a = src.index("default_settings() {")
+b = src.index("apply_settings() {")
+put(T + "/defaults.sh", "set -Eo pipefail\nHOME=%s; ROOT=%s; USER=me\n" % (H, T + "/src") + src[a:b] + "default_settings\n")
+D = T + "/src/config/rice"
+put(D + "/wallpapers-defaults.json", '{"aurora.jpg": {"w": 2560}}')
+put(D + "/desktop.json", '{"widgets": {"clock": {"enabled": true}}}')
+put(H + "/.config/rice/desktop.json", '{"widgets": {"clock": {"enabled": false}}}')
+p = subprocess.run(["bash", T + "/defaults.sh"], capture_output=True, text=True)
+ok(p.returncode == 0 and read(H + "/.config/rice/wallpapers-defaults.json") == '{"aurora.jpg": {"w": 2560}}', "a default setting is put in where it was missing", p.stderr)
+ok(read(H + "/.config/rice/desktop.json") == '{"widgets": {"clock": {"enabled": false}}}', "yours is never overwritten")
+put(D + "/desktop.json", '{"widgets": {}}')
+subprocess.run(["bash", T + "/defaults.sh"], capture_output=True, text=True)
+ok(read(H + "/.config/rice/desktop.json") == '{"widgets": {"clock": {"enabled": false}}}', "an update does not touch it either")
+
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"
 R = T + "/repo"

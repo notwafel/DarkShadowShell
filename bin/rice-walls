@@ -48,6 +48,7 @@ CONF = DIR + "/wallpapers.json"
 CACHE = HOME + "/.cache/rice"
 THUMBS = HOME + "/.cache/quickshell/thumbs"
 MY_THUMBS = CACHE + "/thumbs"
+DEFAULTS_WALLS = HOME + "/.config/rice/wallpapers-defaults.json"
 LIVE_DIR = CACHE + "/live"
 META = CACHE + "/walls-meta.json"                        # size and colors of every wallpaper (V9.1.9, the picker)
 CURRENT = HOME + "/.cache/hyprquickpaper-current"      # always a picture (for a live wallpaper: one frame of it)
@@ -590,6 +591,16 @@ def cmd_show(p, on=None):
     return r
 
 
+def defaults():
+    """config/rice/wallpapers.json: what the wallpapers the shell ships look like (size, colors), so the picker shows
+    their tiles and colors on a fresh install, before a thumbnail or a wallpaper has been read"""
+    try:
+        d = json.load(open(DEFAULTS_WALLS))
+        return {os.path.basename(k): v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
 def cmd_list():
     c = load()
     ds = dirs(c)
@@ -618,7 +629,14 @@ def cmd_list():
         if m and m.get("at") == stamp(f):
             w.update(w=m.get("w", 0), h=m.get("h", 0), cols=m.get("cols", []), hues=m.get("hues", []))
         else:
-            plain.append((f, t or MY_THUMBS + "/" + key(f) + ".jpg"))
+            # a file from config/wallpapers.json already carries its size and colors (a fresh install has no previews)
+            m = defaults().get(os.path.basename(f))
+            if m:
+                m = dict(m, at=stamp(f))
+                meta[key(f)] = m
+                w.update(w=m.get("w", 0), h=m.get("h", 0), cols=m.get("cols", []), hues=m.get("hues", []))
+            else:
+                plain.append((f, t or MY_THUMBS + "/" + key(f) + ".jpg"))
         out.append(w)
     # small previews for the grid, made in the background (ImageMagick, ffmpeg for videos)
     # (and after them the size and the colors of the new ones)

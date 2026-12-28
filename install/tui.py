@@ -680,6 +680,10 @@ class Work(threading.Thread):
             return c + ["--update" if GIT else "--pulled"]
         sk = self.ch.skip()
         c += ["--yes", "--wm=" + self.ch.wm_arg(), "--skip=" + ",".join(sk) if sk else "--all-extras"]
+        # the language picked on the first page: the installer writes it to the shell's settings (settings-app.json),
+        # which the shell and the update keep; an update page has none, so it leaves the language alone
+        if lang and lang != "en":
+            c.append("--lang=" + lang)
         if self.ch.mode == "reinstall":
             c.append("--reinstall")
         if not self.pkgs():
@@ -693,7 +697,10 @@ class Work(threading.Thread):
     def run(self):
         threading.Thread(target=self.tail, daemon=True).start()
         try:
-            self.save_lang()
+            # V9.8.0: an update does not rewrite the language: the TUI's language comes from the old settings (or the
+            # system), and after the update put the system's Polish back while the shell stayed English
+            if self.ch.mode != "update":
+                self.save_lang()
             self.rc = self.run_one(self.engine())
             if self.rc == 0 and not self.stop and not DRY:
                 self.at("Your choices")

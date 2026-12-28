@@ -52,10 +52,12 @@ def save(c):
 
 
 def lang():
-    """the language the shell speaks: Settings > System > Languages, else this page (English: the system's)"""
+    """the language the shell speaks: Settings > System > Languages, else this page (English: the system's).
+    V9.8.0: an English picked in Settings used to fall through to the system's language (Polish), so the update put
+    the system's language back while the shell stayed English: English is a choice too, only a missing one is not"""
     try:
         v = json.load(open(APPCFG)).get("lang", "")
-        if isinstance(v, str) and v and v != "en":
+        if isinstance(v, str) and v:
             return v
     except Exception:
         pass

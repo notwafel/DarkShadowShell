@@ -14,6 +14,8 @@ Item {
     property real ky: 1
     property Item soft: null                    // the small soft copy of the wallpaper (LockFace.qml), its glass
     property real softK: 0.25
+    // V9.7.2: the Frost glass of this widget is on screen: the lock screen reads the small soft picture only then
+    readonly property bool glassOn: soft !== null && !free && bgv * Look.widgetAlpha > 0.05
     property bool running: true
     property real p: 1                          // on its way in: 0 .. 1
     readonly property bool free: body.free

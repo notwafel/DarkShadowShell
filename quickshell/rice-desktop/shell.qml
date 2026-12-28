@@ -729,8 +729,9 @@ ShellRoot {
         }
     }
 
-    // niri: the blurred wallpaper behind the workspaces in the overview (SUPER + Tab)
-    NiriBackdrop { path: root.wallpaper }
+    // niri/MangoWM: the blurred wallpaper behind the workspaces in the overview (SUPER + Tab)
+    // V9.7.2: made only on niri/MangoWM (Wm.told); on Hyprland the compositor never shows it, so it is not created
+    LazyLoader { active: Wm.told; NiriBackdrop { path: root.wallpaper } }
 
     // V4.96: the widget editor (and its big side panel) is made when Edit mode starts and let go when it ends; it sat
     // in memory all the time before

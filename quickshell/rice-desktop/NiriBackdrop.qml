@@ -10,7 +10,7 @@ PanelWindow {
     screen: Mon.screen
     id: bd
     property string path: ""
-    visible: Wm.told && path !== "" && (Wm.overview || soft.opacity > 0.01)
+    visible: path !== "" && (Wm.overview || soft.opacity > 0.01)
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore

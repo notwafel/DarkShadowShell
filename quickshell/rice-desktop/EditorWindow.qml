@@ -44,6 +44,9 @@ PanelWindow {
     readonly property real ox: pv * (28 + (width - sideW - 84 - (root ? root.sw : 1920) * k1) / 2)
     readonly property real oy: pv * (84 + (height - 184 - (root ? root.sh : 1080) * k1) / 2)
     readonly property bool solid: pv > 0.001
+    // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
+    // there and something can show it (not while the dock is edited, nor while the wallpaper is a video)
+    readonly property bool glassOn: solid && Look.blur && !Look.flat && mode !== "dock"
     function leave() { if (leaving) return; ld.flush(); if (pv < 0.002) { root.finishEditing(); return } sel = ""; leaving = true; leaveT.start() }
     Timer { id: leaveT; interval: 900; onTriggered: ed.root.finishEditing() }
     // Cancel: the first look again, and the lock screen as it was
@@ -169,7 +172,7 @@ PanelWindow {
             source: ed.root && ed.root.wallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.root.wallpaper) ? "file://" + ed.root.wallpaper : ""
             sourceSize.width: ed.root ? ed.root.sw : 1920; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
-        Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: wallImg.source; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+        Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
         Binding { target: Look; property: "editSoft"; value: softImg.status === Image.Ready && Look.blur && !Look.flat ? softWall : null }
         Binding { target: Look; property: "editSoftK"; value: 480 / Math.max(1, stage.width) }
@@ -188,6 +191,7 @@ PanelWindow {
             anchors.fill: parent; active: ed.mode === "lock" || opacity > 0
             opacity: ed.mode === "lock" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 320 } }
+            readonly property bool glassOn: status === Loader.Ready && item.frostWanted && opacity > 0.01
             sourceComponent: LockFace {
                 edit: true; pal: lpal; cfg: ed.lockCfg; wall: ed.root ? ed.root.wallpaper : ""
                 cut: ed.lockCfg.depth !== false && Depth.on ? Depth.cut : ""
@@ -203,7 +207,7 @@ PanelWindow {
         NPal { id: lpal; theme: "shell"; alpha: 0.62 }
         // the lock screen's own widgets
         Loader { anchors.fill: parent; active: lockL.active && ld.ready; opacity: lockL.opacity
-            sourceComponent: LockWidgets { conf: ld.cfg.widgets; base: [ld.sw, ld.sh]; book: ld; soft: lockL.item ? lockL.item.frost : null; t: ed.lockT; enabled: false } }
+            sourceComponent: LockWidgets { conf: ld.cfg.widgets; base: [ld.sw, ld.sh]; book: ld; soft: lockL.item ? lockL.item.frost : null; t: ed.lockT; enabled: false; live: opacity > 0.01 } }
         Item { id: lockMarks; anchors.fill: parent; visible: ed.mode === "lock" && ed.lockT > 0.9 }
         Item {
             id: frames

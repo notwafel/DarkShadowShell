@@ -80,7 +80,7 @@ def workspace_ids(monitor):
     return ids
 
 
-def coverage(mon_name, mons, clients=None):
+def coverage(mon_name, mons, clients=None, with_ids=False):
     if clients is None:
         clients = hypr("clients")
     if not mons or clients is None:
@@ -108,7 +108,10 @@ def coverage(mon_name, mons, clients=None):
         try:
             x, y = c["at"]
             w, h = c["size"]
-            boxes.append([round(x - rect[0]), round(y - rect[1]), round(w), round(h)])
+            box = [round(x - rect[0]), round(y - rect[1]), round(w), round(h)]
+            if with_ids:
+                box.append(c.get("address"))
+            boxes.append(box)
         except (KeyError, TypeError, ValueError):
             continue
     return tiled, floating, boxes
@@ -247,35 +250,39 @@ def main():
     track_rects = "--rects" in sys.argv
     dock_mon = sys.argv[sys.argv.index("--dock") + 1] if "--dock" in sys.argv[:-1] else ""
     moving = False
-    last_move = 0
+    last_move = float("-inf")
+    last_boxes = None
     monitors, monitors_at = None, 0
     # With a fixed output, focus alone cannot change which windows cover it.
     events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
     def say(rects_only=False):
-        nonlocal last, moving, last_move, monitors, monitors_at
+        nonlocal last, moving, last_move, last_boxes, monitors, monitors_at
         now = time.monotonic()
         if not rects_only or not monitors or now - monitors_at >= 0.8:
             monitors, monitors_at = hypr("monitors"), now
         clients = hypr("clients")
         if clients is None:
             return
-        state = coverage(mon, monitors, clients)
+        state = coverage(mon, monitors, clients, with_ids=track_rects)
         if state is None:
             return
         tiled, floating, boxes = state
+        was_moving = moving
         moving = track_rects and floating
         if track_rects:
             report = {"busy": tiled, "rects": boxes}
             if dock_mon and dock_mon != mon:
                 _, dock_floating, report["dockRects"] = coverage(dock_mon, monitors, clients)
                 moving = moving or dock_floating
+            geometry = (boxes, report.get("dockRects"))
+            if (moving and not was_moving) or (last_boxes is not None and geometry != last_boxes):
+                last_move = now
+            last_boxes = geometry
             value = json.dumps(report, separators=(",", ":"))
         else:
             value = "1" if tiled else "0"
         if value != last:
-            if rects_only and last is not None:
-                last_move = now
             last = value
             print(value, flush=True)
 
@@ -288,33 +295,37 @@ def main():
             # V8.60: the answer comes at once, and again a little later, when Hyprland has finished the change. Before, it
             # waited for a moment without any event: a browser that keeps changing its title held the widgets up
             checks = []
-            rects_only = False
+            next_poll = None
             while True:
                 now = time.monotonic()
                 # Dragging a floating window within its workspace sends no move events.
-                if moving and not checks:
-                    hz = 60 if clients_direct else 30
-                    checks.append(now + (1 / hz if now - last_move < 0.25 else 0.09))
-                    rects_only = True
-                s.settimeout(max(0.005, min(checks) - now) if checks else 30)
+                recent = now - last_move < 0.25
+                if track_rects and (moving or recent) and next_poll is None:
+                    idle_interval = 1 / 30 if clients_direct else 0.09
+                    move_interval = 1 / 60 if clients_direct else 1 / 30
+                    next_poll = now + (move_interval if recent else idle_interval)
+                deadline = min(checks + ([next_poll] if next_poll is not None else []), default=now + 30)
+                s.settimeout(max(0.001, deadline - now))
+                event = False
                 try:
                     data = s.recv(65536)
                 except socket.timeout:
-                    checks = [c for c in checks if c > time.monotonic()]
-                    say(rects_only)          # one of the checks, or one now and then, in case an event was missed
-                    continue
-                if not data:
-                    break
-                lines = (buf + data).split(b"\n")
-                buf = lines.pop()
+                    pass
+                else:
+                    if not data:
+                        break
+                    lines = (buf + data).split(b"\n")
+                    buf = lines.pop()
+                    event = any(line.startswith(events) for line in lines)
+
                 now = time.monotonic()
-                if any(l.startswith(events) for l in lines):
-                    say()
-                    rects_only = False
-                    checks = [c for c in checks if c > now][:1] + [now + 0.06, now + 0.25]
-                elif checks and min(checks) <= now:
-                    checks = [c for c in checks if c > now]
-                    say(rects_only)
+                if event:
+                    checks = [now + 0.06, now + 0.25]
+                if event or now >= deadline:
+                    refresh_monitors = event or any(check <= now for check in checks) or next_poll is None
+                    checks = [check for check in checks if check > now]
+                    say(rects_only=not refresh_monitors)
+                    next_poll = None
         except (OSError, ValueError):
             pass
         time.sleep(2)

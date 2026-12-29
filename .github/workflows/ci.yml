@@ -71,6 +71,7 @@ jobs:
       - name: Widgets and workspaces
         run: |
           python3 tests/busy.py
+          node tests/widget-coverage.js
           python3 tests/tray.py
           dbus-run-session -- python3 tests/tray-native.py
       - name: QML syntax

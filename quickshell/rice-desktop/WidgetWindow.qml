@@ -129,13 +129,10 @@ PanelWindow {
     readonly property var exposed: editing || Look.locked || ts <= 0 ? null
         : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts)
     readonly property bool occluded: exposed !== null && exposed.length === 0
-    readonly property bool partial: exposed !== null && !occluded
     // A passing window can cover the last pixel briefly. Keep the Wayland surface mapped
     // through that gap while immediately hiding its contents and input region.
-    property bool hiddenByWindow: false
-    Timer { interval: 180; running: w.occluded && !w.hiddenByWindow; onTriggered: w.hiddenByWindow = true }
-    onOccludedChanged: if (!occluded) hiddenByWindow = false
-    visible: active && !full && !hiddenByWindow && (Desk.warm || fk > 0)
+    // On Hyprland the window can start moving again at any time, so keep the empty surface mapped.
+    visible: active && !full && (Desk.warm || fk > 0)
     // Edit mode: its content moves into the editor's window (Look.editHost), and back when you are done
     color: "transparent"
     readonly property bool full: editing && Look.editHost !== null
@@ -164,8 +161,9 @@ PanelWindow {
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing }
     Item { id: nothing; width: 0; height: 0 }
     property bool maskWarm: false
-    onPartialChanged: {
-        if (partial) {
+    readonly property bool needsMask: exposed !== null
+    onNeedsMaskChanged: {
+        if (needsMask) {
             discardMask.stop()
             maskWarm = true
         } else if (maskWarm) {
@@ -175,17 +173,23 @@ PanelWindow {
     Timer { id: discardMask; interval: 180; onTriggered: w.maskWarm = false }
     Loader {
         id: exposureMask
-        active: w.maskWarm && !w.editing
+        active: w.visible && w.maskWarm && !w.editing
         width: holder.width; height: holder.height
         sourceComponent: Item {
+            id: maskLayer
             visible: false
             layer.enabled: true
+            // A single window splits the widget into at most four pieces.
+            property int capacity: 4
+            readonly property int count: w.exposed ? w.exposed.length : 1
+            onCountChanged: capacity = Math.max(capacity, count)
+            Component.onCompleted: capacity = Math.max(capacity, count)
             Repeater {
-                model: w.exposed ? w.exposed.length : 1
+                model: maskLayer.capacity
                 Rectangle {
                     required property int index
                     readonly property rect piece: w.exposed ? (w.exposed[index] || Qt.rect(0, 0, 0, 0))
-                        : Qt.rect(0, 0, w.dispW, w.dispH)
+                        : Qt.rect(0, 0, index === 0 ? w.dispW : 0, w.dispH)
                     x: piece.x; y: piece.y
                     width: piece.width; height: piece.height
                     color: "white"

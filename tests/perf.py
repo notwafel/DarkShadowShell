@@ -36,16 +36,27 @@ mask = bar[bar.index("item: !bar.on ? hitNone"):bar.index("    Item {\n        i
 ok("bar.unifiedCards ? hitNone : hitMenu; intersection: Intersection.Subtract" in mask and
    "bar.unifiedCards ? hitMenu : hitNone" in mask and "bar.unifiedCards ? hitIsl : hitNone" in mask,
    "cards have an input region both in the shared island surface and in the separate card surface")
-ok("implicitHeight: unifiedCards ? fullH" in bar and "parent: bar.mergeCards" not in bar,
-   "an island can use the full surface without moving it into a new window on open")
-for file in ("BarPop.qml", "DynIsland.qml"):
+ok("unifiedCards && cardOpen ? fullH" in bar and "parent: bar.mergeCards" not in bar,
+   "island cards share the bar and reserve extra surface only while open")
+for file in ("BarPop.qml", "dynisland/IslandPanel.qml"):
     s = read(file)
     ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
-ok("PlaybackMark { visible: Player.playing" in island and "running: Player.playing" not in island and "eqPulse" not in island
-   and "value: Player.frac; moving: false" in island,
-   "playback does not keep the island rendering between state and progress updates")
+pill = read("dynisland/IslandPill.qml")
+player = read("dynisland/IslandPlayer.qml")
+level = read("dynisland/IslandLevel.qml")
+ok("PlaybackMark {" in pill and "IslandLevel {" in player
+   and "SlowSpin {" not in player and "Timer" not in level and "Canvas" not in level,
+   "island playback and volume use geometry updates without a paint loop")
+ok("active: island.cardShown" in island and "onRetired:" in island,
+   "the island drops its panel and content after it folds away")
+widget = read("WidgetWindow.qml")
+ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
+   and "layer.enabled: !w.rectClip" in widget,
+   "a widget's first exposed strip draws with a rectangular clip")
+ok("0.985 + 0.015 * soft" in m3 and "compactMotion ? 1 : m3.soft" in m3,
+   "the launcher settles gently with its configured surface opacity")
 viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")

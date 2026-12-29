@@ -776,7 +776,7 @@ ShellRoot {
             VizWidget { anchors.centerIn: parent
                 width: vizWin.side ? parent.height : parent.width; height: vizWin.side ? parent.width : parent.height
                 rotation: !vizWin.side ? 0 : (vizWin.edge === "left" ? 90 : -90)
-                running: root.on("visualizer") && Desk.awake; style: vizWin.style0; flip: vizWin.edge === "top"; pal: vizWin.pal; colorMode: vizWin.vcolor !== "" ? vizWin.vcolor : "accent"
+                running: root.on("visualizer") && Desk.awake && !vizWin.occluded && !root.wholeScreen; style: vizWin.style0; flip: vizWin.edge === "top"; pal: vizWin.pal; colorMode: vizWin.vcolor !== "" ? vizWin.vcolor : "accent"
                 nBars: Number(root.optOf("visualizer", "bars", 64)); shape: root.optOf("visualizer", "shape", "square"); spacing: root.optOf("visualizer", "gap", "normal")
                 gain: Number(root.optOf("visualizer", "gain", "1.4")) }
         }

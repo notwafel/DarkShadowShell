@@ -108,7 +108,7 @@ def coverage(mon_name, mons, clients=None):
         try:
             x, y = c["at"]
             w, h = c["size"]
-            boxes.append([round(x - rect[0]), round(y - rect[1]), round(w), round(h)])
+            boxes.append([x - rect[0], y - rect[1], w, h])
         except (KeyError, TypeError, ValueError):
             continue
     return tiled, floating, boxes
@@ -247,6 +247,7 @@ def main():
     track_rects = "--rects" in sys.argv
     dock_mon = sys.argv[sys.argv.index("--dock") + 1] if "--dock" in sys.argv[:-1] else ""
     moving = False
+    has_coverage = False
     last_move = float("-inf")
     last_boxes = None
     monitors, monitors_at = None, 0
@@ -254,7 +255,7 @@ def main():
     events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
     def say(rects_only=False):
-        nonlocal last, moving, last_move, last_boxes, monitors, monitors_at
+        nonlocal last, moving, has_coverage, last_move, last_boxes, monitors, monitors_at
         now = time.monotonic()
         if not rects_only or not monitors or now - monitors_at >= 0.8:
             monitors, monitors_at = hypr("monitors"), now
@@ -273,6 +274,7 @@ def main():
                 _, dock_floating, report["dockRects"] = coverage(dock_mon, monitors, clients)
                 moving = moving or dock_floating
             geometry = (boxes, report.get("dockRects"))
+            has_coverage = any(geometry)
             if (moving and not was_moving) or (last_boxes is not None and geometry != last_boxes):
                 last_move = now
             last_boxes = geometry
@@ -295,9 +297,10 @@ def main():
             next_poll = None
             while True:
                 now = time.monotonic()
-                # Dragging a floating window within its workspace sends no move events.
+                # Drag and resize can both change coverage without a workspace event,
+                # including tiled windows that still report floating=false.
                 recent = now - last_move < 0.25
-                if track_rects and (moving or recent) and next_poll is None:
+                if track_rects and (has_coverage or recent) and next_poll is None:
                     idle_interval = 1 / 30 if clients_direct else 0.09
                     move_interval = 1 / 60 if clients_direct else 1 / 30
                     next_poll = now + (move_interval if recent else idle_interval)

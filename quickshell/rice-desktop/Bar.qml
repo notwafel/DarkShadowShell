@@ -211,7 +211,11 @@ PanelWindow {
     // blur against each other at the joint, leaving a line even with the shadows off.
     readonly property bool unifiedCards: on && joinSpan > 0
     readonly property real fullH: barH + gap * 2 + 460
-    implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
+    // Resize once at the start/end of a card, not for each reveal frame. Playback
+    // and volume otherwise submit a screen-wide buffer with 460 unused rows.
+    readonly property real barSurfaceH: barH + gap * 2
+    implicitHeight: unifiedCards && cardOpen ? fullH
+        : barSurfaceH + (unifiedCards && isl.cardShown ? 216 : 64)
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
     readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
     Item {
@@ -243,7 +247,7 @@ PanelWindow {
         }
         Item { id: cwPop; x: holder.x + barPop.x; y: holder.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
         Item { id: cwMenu; x: holder.x + trayMenu.x + trayMenu.surface.x; y: holder.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height }
-        Item { id: cwIsl; x: holder.x + isl.x + isl.cardItem.x; y: holder.y + isl.y + isl.cardItem.y; width: isl.cardShown && bar.shownBar ? isl.cardItem.width : 0; height: isl.cardItem.height }
+        Item { id: cwIsl; x: holder.x + isl.x + (isl.cardItem ? isl.cardItem.x : 0); y: holder.y + isl.y + (isl.cardItem ? isl.cardItem.y : 0); width: isl.cardItem && bar.shownBar ? isl.cardItem.width : 0; height: isl.cardItem ? isl.cardItem.height : 0 }
         Item { id: keyCatch; focus: true; Keys.onEscapePressed: bar.dismissCards() }
         // (a bar that hides stays while you are on its card)
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
@@ -767,7 +771,7 @@ PanelWindow {
         if (!bar.shadowOn) return cuts
         if (barPop.visible && barPop.hug) addShadowCuts(cuts, barPop.joint, barPop.rect.x, barPop.rect.y)
         if (trayMenu.visible) addShadowCuts(cuts, trayMenu.joint, trayMenu.x + trayMenu.surface.x, trayMenu.y + trayMenu.surface.y)
-        if (isl.cardShown) addShadowCuts(cuts, isl.joint, isl.x + isl.cardItem.x, isl.y + isl.cardItem.y)
+        if (isl.cardItem) addShadowCuts(cuts, isl.joint, isl.x + isl.cardItem.x, isl.y + isl.cardItem.y)
         if (pourer && pourer.height > 0.01) {
             const y = atBottom ? -pourer.height : barH
             if (pourer.joint) addShadowCuts(cuts, pourer.joint, pourer.at, y)
@@ -1136,7 +1140,7 @@ PanelWindow {
             x: Math.round(Math.max(0, Math.min(body.width - width, cx - width / 2)))
             y: bar.atBottom ? bar.barH - height : 0
             // V6.01: the part of the bar it sits in (its zone, or the zone with the island in the Edge style)
-            readonly property Item part: !bar.islSlot ? null
+            part: !bar.islSlot ? null
                 : ((bar.lay.left || []).indexOf("island") >= 0 ? zl : ((bar.lay.center || []).indexOf("island") >= 0 ? zc
                 : ((bar.lay.right || []).indexOf("island") >= 0 ? zr : null)))
             partMid: part && part.any && !ghost ? (bar.notch ? body.width / 2 : Math.round(part.x + part.width / 2)) : -1

@@ -127,6 +127,16 @@ try:
         while updates[-1]["rects"][0][0] != x and time.monotonic() < until:
             time.sleep(0.005)
         check(updates[-1]["rects"][0][0] == x, "fast drag keeps publishing intermediate positions")
+    window["floating"] = False
+    say("changefloatingmode>>1,0")
+    time.sleep(0.35)
+    window["at"] = [921, 200]
+    until = time.monotonic() + 0.15
+    while updates[-1]["rects"][0][0] != 921 and time.monotonic() < until:
+        time.sleep(0.005)
+    check(updates[-1]["rects"][0][0] == 921, "a tiled window reports a one-pixel change without movement events")
+    window["floating"] = True
+    say("changefloatingmode>>1,1")
     window["at"] = [1900, 700]
     time.sleep(0.25)
     check(updates[-1]["dockRects"] == [[-20, 700, 400, 300]], "a window straddling outputs reaches the dock in its own coordinates")

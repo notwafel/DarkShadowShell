@@ -129,6 +129,10 @@ PanelWindow {
     readonly property var exposed: editing || Look.locked || ts <= 0 ? null
         : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts)
     readonly property bool occluded: exposed !== null && exposed.length === 0
+    // Most reveals are a single strip. Use a scene-graph clip for that first pixel;
+    // a texture mask is only needed when the exposed area has several pieces.
+    readonly property bool rectClip: exposed !== null && exposed.length <= 1 && ts === 1 && tx === 0 && ty === 0
+    readonly property rect strip: rectClip && !occluded ? exposed[0] : Qt.rect(0, 0, 0, 0)
     // A passing window can cover the last pixel briefly. Keep the Wayland surface mapped
     // through that gap while immediately hiding its contents and input region.
     // On Hyprland the window can start moving again at any time, so keep the empty surface mapped.
@@ -152,7 +156,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: (keys && !editing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // only the widget itself takes clicks; the visualizer (passive) and widgets in the editor take none,
     // so whatever is under them (other widgets, the desktop) stays clickable
-    mask: Region { item: (w.passive || w.editing || w.occluded || w.fk < 0.6) ? nothing : holder }
+    mask: Region { item: (w.passive || w.editing || w.occluded || w.fk < 0.6) ? nothing : (w.rectClip ? aperture : holder) }
     // niri: the blurred wallpaper behind the card (Settings > Widgets > Blur; Hyprland blurs this layer with a rule)
     // only behind the widget's cards (Card.qml): widgets drawn as a shape (the clock, the gauges ...) get no square
     // of blur around them, and a widget made of a few cards gets it behind each card
@@ -161,7 +165,7 @@ PanelWindow {
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing }
     Item { id: nothing; width: 0; height: 0 }
     property bool maskWarm: false
-    readonly property bool needsMask: exposed !== null
+    readonly property bool needsMask: exposed !== null && !rectClip
     onNeedsMaskChanged: {
         if (needsMask) {
             discardMask.stop()
@@ -199,23 +203,34 @@ PanelWindow {
     }
 
     Item {
+        id: aperture
+        parent: w.contentItem
+        z: holder.z
+        x: w.px - w.mx + (w.rectClip ? w.strip.x : 0)
+        y: w.py - w.my + (w.rectClip ? w.strip.y : 0)
+        width: w.rectClip ? w.strip.width : w.dispW
+        height: w.rectClip ? w.strip.height : w.dispH
+        clip: w.rectClip
+    }
+
+    Item {
         id: holder
         readonly property bool widgetHolder: true
         property var cards: []                    // the Card items inside (they add themselves)
-        parent: w.full ? Look.editHost : w.contentItem
+        parent: w.full ? Look.editHost : aperture
         z: w.dragging ? 1 : 0                     // the one you hold is on top of the others
-        x: w.full ? w.px : w.px - w.mx
-        y: w.full ? w.py : w.py - w.my
+        x: w.full ? w.px : w.rectClip ? -w.strip.x : 0
+        y: w.full ? w.py : w.rectClip ? -w.strip.y : 0
         width: w.dispW
         height: w.dispH
         // op: how solid it is (the editor); its own change is soft, the way in and out is not slowed down by that
         property real opS: w.op
         Behavior on opS { NumberAnimation { duration: 120 } }
         opacity: opS * w.fk
-        visible: w.fk > 0 && !w.occluded
+        visible: w.fk > 0 && (w.rectClip || !w.occluded)
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
-        layer.enabled: exposureMask.item !== null
+        layer.enabled: !w.rectClip && exposureMask.item !== null
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             maskEnabled: true

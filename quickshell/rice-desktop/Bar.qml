@@ -654,6 +654,20 @@ PanelWindow {
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
+    // what a card pours out of its host with: the bar that is one piece (notch, flow, floating) has no neck, a pill or
+    // a module on the bar does (Joint.qml)
+    readonly property real cardNeck: roots ? 0 : 10
+    readonly property bool cardGrows: notch
+    // V9.9.0: the island's card comes out of islHost: the notch it is in (a notch style), else its own place on the bar
+    // (a zone, its pill in the Pills style, the whole bar when that is one piece or the bar has no island module). With a
+    // neck on a pill or a floating module, none when the bar is one piece (notch, flow, floating); the opening in the
+    // bar widens from the middle of that part (and of the island's place), like every card of the bar does
+    readonly property var islHost: notch ? (nc.there ? nc : whole) : (isl.zone && isl.zone.any && isl.zone.visible ? isl.zone : whole)
+    function pourHostFor(x) { return x === isl ? islHost : (x === islHost ? islHost : hostAt(x)) }
+    function pourFromOf(h) {
+        if (h === isl || h === islHost) return isl.partMid < 0 ? isl.x + isl.width / 2 : isl.partMid
+        return h ? h.hx + h.hw / 2 : NaN
+    }
     property var slots: []                       // the modules (the Pills style: each is a host of its own)
     QtObject { id: whole; readonly property real hx: 0; readonly property real hw: body.width; readonly property real hr: bar.card ? 18 : 0 }
     readonly property var pourHost: !roots ? null : (notch ? nc : whole)
@@ -668,29 +682,20 @@ PanelWindow {
         for (const h of l) { const e = x < h.hx ? h.hx - x : Math.max(0, x - h.hx - h.hw); if (e < d) { d = e; best = h } }
         return best
     }
+    // the host a card of a Joint comes out of: the island's card comes out of islHost (not out of the island's own
+    // face: the islands style and the Ghost bar have no pill behind it), the rest out of what they say (Joint.host)
+    function hostOf(c) { return c === isl.joint ? islHost : c.host }
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {
-        if (!c || c.host !== h || c.height <= 0.5) return r
+        if (!c || hostOf(c) !== h || c.height <= 0.5) return r
         const v = right ? c.outR : c.outL
         return v < 0 ? Math.min(r, right ? c.ownOutR : c.ownOutL) : Math.min(r, v)
     }
-    // the island's own corners: its card lies on it while it is still the island (DynIsland.pouring); they stay round
-    // until the card crosses the island's side, and go straight as it widens into them (Joint.inPill)
-    function slotRound(s, right) {
-        if (!isl.pouring || Look.sq) return s.hr
-        const j = isl.joint
-        const cardA = j.at, cardB = j.at + j.width, hx = isl.x, hr = isl.x + isl.width
-        const k = Math.max(0, Math.min(1, (right ? cardB - hr : hx - cardA) / Math.max(1, isl.width * 0.5)))
-        return s.hr * (1 - k)
-    }
     function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu, h, right, h.hr)))) }
-    function heldBy(h) {
-        if (h && isl.pouring && (h === isl || h.onlyIsland || h.isle)) return 1
-        let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k
-    }
+    function heldBy(h) { let k = 0; for (const c of [pourer, barPop.joint, trayMenu]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k }
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
-        if (!c || c.host !== h || c.height <= 0.5) return v
+        if (!c || hostOf(c) !== h || c.height <= 0.5) return v
         const k = c.reach < 0 ? c.ownReach : c.reach
         return right ? Math.max(v, h.hx + h.hw + (c.at + c.width - h.hx - h.hw) * k) : Math.min(v, h.hx - (h.hx - c.at) * k)
     }
@@ -884,8 +889,8 @@ PanelWindow {
                         Behavior on opacity { NumberAnimation { duration: 160 } } }
                     Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
                         radius: Look.sq ? 0 : (height / 2); color: bar.bg
-                        readonly property real oL: slot.pill ? (slot.isle ? bar.slotRound(slot, false) : bar.outOf(slot, false)) : radius
-                        readonly property real oR: slot.pill ? (slot.isle ? bar.slotRound(slot, true) : bar.outOf(slot, true)) : radius
+                        readonly property real oL: slot.pill ? bar.outOf(slot, false) : radius
+                        readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
                         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
                         bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
                         Frame { } }      // V4.98 Minimal mode
@@ -1014,7 +1019,6 @@ PanelWindow {
             readonly property real hx: x
             readonly property real hw: width
             readonly property real hr: Look.sq ? 0 : height / 2
-            cardHost: host
             onPinnedChanged: if (pinned) barPop.close()
             bar: bar
             pal: gp
@@ -1082,8 +1086,8 @@ PanelWindow {
             // the card is the same glass as the bar it pours out of (flowFill: the bar's alpha, not the other surface
             // alpha of the panels; two alphas of one color looked like two colors where they met)
             hug: bar.on && !bar.vertical; hugFill: bar.skin; edge: bar.skin
-            grows: bar.notch; wall: bar.flow || bar.notch; neckH: bar.roots ? 0 : 10
-            hostOf: function(x) { return bar.hostAt(x) }
+            grows: bar.notch; wall: bar.flow || bar.notch; neckH: bar.cardNeck
+            hostOf: function(x) { return bar.pourHostFor(x) }
             readonly property real away: hug ? joint.neck : 8
             y: down ? bar.barH + away : -height - away
             z: 41

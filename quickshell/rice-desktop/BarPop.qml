@@ -180,7 +180,7 @@ Item {
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
             // the card pours out of its own part of the bar (the middle of its host): its opening at the bar widens from
             // a small mouth in the middle, the corners of the host stay (outL/outR 0) until the card has left it
-            host: pop.hug ? pop.hostItem : null
+            host: pop.host
             from: pop.hug ? pop.hostItem.hx + pop.hostItem.hw / 2 : NaN
             throat: Math.min(1, Math.max(0, pop.t) * 2.5)
             outL: pop.hug && pop.t <= 0.01 ? pop.hostItem.hr : 0

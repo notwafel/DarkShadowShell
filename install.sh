@@ -29,7 +29,7 @@ RICE_LABEL="$(vlabel "$RICE_VERSION")"; HAVE_LABEL="$(vlabel "$HAVE_VERSION")"
 MATUGEN_VERSION="4.2.0"
 BIBATA_VERSION="v2.0.7"
 
-T_START=$SECONDS; HAD_INFINITE=0; [ -e "$HOME/.local/bin/rice-canvasd" ] && HAD_INFINITE=1
+T_START=$SECONDS
 CLASSIC=0; ASSUME_YES=0; DRY_RUN=0; MODE=install; SKIP_PKGS=0; PULLED=0; TAKE_SETTINGS_ARG=0; WM_ARG=""; AUR_ARG=""; HELPER_ARG=""; DOCTOR=0
 usage() {
   cat <<U
@@ -998,11 +998,25 @@ step_settings() {
   rm -f "$sf"
 }
 
+retire_canvas() {
+  [ "$DRY_RUN" = 1 ] && return 0
+  # Restore windows and stop the retired input readers before replacing their config and helpers.
+  if [ -x "$BIN/rice-infinite" ]; then T=6 t "$BIN/rice-infinite" off || true; fi
+  if [ -x "$BIN/rice-canvasd" ]; then
+    pkill -u "$(id -u)" -f "\.local/bin/rice-canvasd" 2>/dev/null || true
+  fi
+  if [ -f "$HOME/.config/hypr/rice-canvas.lua" ]; then
+    bk_one "$HOME/.config/hypr/rice-canvas.lua"
+    if [ -x "$BIN/rice-canvas" ]; then
+      T=15 t "$BIN/rice-canvas" off || warn "Could not stop the old canvas. Log out and back in after the update."
+    fi
+    rm -f "$HOME/.config/hypr/rice-canvas.lua"
+  fi
+}
+
 # V8.00: turned off with their own old programs while those are still here
 retire_first() {
   [ "$DRY_RUN" = 1 ] && return 0
-  # Infinite Desktop: the windows go back to their places
-  if [ -x "$BIN/rice-infinite" ]; then T=6 t "$BIN/rice-infinite" off; pkill -f "\.local/bin/rice-canvasd" 2>/dev/null; fi
   # the weekly virus scan
   if [ -x "$BIN/rice-security" ]; then
     systemctl --user disable --now rice-security-scan.timer
@@ -1257,8 +1271,8 @@ reimagined_cleanup() {
     "$HOME/.cache/rice/update.json"
   for x in rice-eq rice-screentime rice-account rice-profile rice-explore rice-vibe rice-todo rice-infinite rice-canvasd rice-security \
     waybar-set waybar-preset waybar-reload waybar-autohide ws-watch ws-state peaclock-live; do rm -f "$BIN/$x"; done
-  # Infinite Desktop, the old dashboard and Waybar: their settings go too (the virus scanner's quarantine stays, it is yours)
-  rm -f "$HOME/.config/hypr/rice-infinite.lua" "$HOME/.config/hypr/rice-dashboard.lua" "$HOME/.config/rice/infinite.conf" "$HOME/.config/rice/no-input-group" "$HOME/.config/rice/.settings-applied/waybar_ui.json" \
+  # Remove the retired dashboard and Waybar settings.
+  rm -f "$HOME/.config/hypr/rice-dashboard.lua" "$HOME/.config/rice/no-input-group" "$HOME/.config/rice/.settings-applied/waybar_ui.json" \
     "$HOME/.config/rice/dashboard.json" "$HOME/.config/rice/.dashboard.lock" "$HOME/.config/fish/conf.d/peaclock.fish" "$HOME/.cache/rice/dashboard-open" \
     "$HOME/.config/quickshell/rice-desktop/Infinite.qml" "$HOME/.config/quickshell/rice-desktop/WallLum.qml" "$HOME/.config/quickshell/rice-desktop/WallCanvas.qml"
   rm -rf "$HOME/.cache/rice/security"
@@ -1326,8 +1340,6 @@ step_finish() {
   task "Window manager: $(wm_name)" remember_wm
   task "Graphics card (NVIDIA cursor)" write_gpu
   task "Loading the shell's modules in Hyprland" wire_hypr
-  # Infinite Desktop, when you have it: the file it wrote, as this version writes it
-  [ -e "$HOME/.config/hypr/rice-canvas.lua" ] && [ -x "$BIN/rice-canvas" ] && T=10 t "$BIN/rice-canvas" refresh
   local fx; fx="$(mktemp)"
   task "Fitting the config to this computer" fixup "$fx"
   grep -v '^nothing to fix$' "$fx" 2>/dev/null | while IFS= read -r line; do note "$line"; done
@@ -1649,6 +1661,9 @@ STEP_TOTAL=$(( WANT[0] + WANT[1] + WANT[2] + WANT[3] + 1 ))
 n=0
 if [ "${WANT[0]}" = 1 ]; then n=$((n + 1)); step "$n" "Packages" "Everything the desktop needs, from your package manager"; step_packages; fi
 if [ "${WANT[1]}" = 1 ]; then n=$((n + 1)); step "$n" "Fonts" "So text and icons look right"; step_fonts || warn "fonts skipped (run rice-fonts later)"; fi
+if [ "${WANT[3]}" = 1 ] && { [ -f "$HOME/.config/hypr/rice-canvas.lua" ] || [ -x "$BIN/rice-canvasd" ]; }; then
+  task "Retiring the old Infinite Desktop input reader" retire_canvas
+fi
 if [ "${WANT[2]}" = 1 ]; then n=$((n + 1)); step "$n" "Config files" "Your old files are backed up first"; step_configs; fi
 if [ "${WANT[3]}" = 1 ]; then n=$((n + 1)); step "$n" "Apps and scripts" "Settings app, desktop widgets and the commands behind them"; step_apps
   [ "${WANT[2]}" = 1 ] || task "Hyprland add-ons (keybinds)" copy_lua
@@ -1684,10 +1699,7 @@ if [ "${#old_there[@]}" -gt 0 ] && [ "$DRY_RUN" != 1 ]; then
     gentoo) note "If you do not either:  sudo emerge --ask --depclean ${old_there[*]}" ;;
   esac
 fi
-if [ "$HAD_INFINITE" = 1 ] && [ ! -e "$HOME/.config/hypr/rice-canvas.lua" ] && id -nG "$USER" 2>/dev/null | tr ' ' '\n' | grep -qx input; then
-  info "Infinite Desktop is gone, and it was the only part that needed the input group"
-  note "To leave the group:  sudo gpasswd -d $USER input"
-fi
+
 if [ -s "$KEPTF" ] && [ "$DRY_RUN" != 1 ]; then
   warn "You had changed these files, and this version changes them too. The new ones are in; yours are next to them (.rice-mine):"
   sed 's/^/        ~\//' "$KEPTF" | head -20
@@ -1743,6 +1755,9 @@ fi
 fi
 note "Full log: $LOG"
 printf '\n'
+if [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ]; then
+  bash "$ROOT/install/lib/input-group.sh" "$FAMILY"
+fi
 # the welcome intro (once): night falls, the moon draws itself in, then Settings opens with a short tour.
 # After a new install it plays at the next login (Hyprland starts it), so offer a reboot.
 # After an update inside Hyprland it plays right away, if it has not been seen yet.

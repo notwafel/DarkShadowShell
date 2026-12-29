@@ -145,7 +145,7 @@ main() {
     # the block for MangoHud in its own config
     [ -x "$BIN/rice-hud" ] && { "$BIN/rice-hud" toggle perf off >/dev/null 2>&1; "$BIN/rice-hud" toggle keys off >/dev/null 2>&1; }
     [ -x "$BIN/rice-fps" ] && "$BIN/rice-fps" off >/dev/null 2>&1
-    [ -x "$BIN/rice-canvas" ] && [ -e "$HOME/.config/hypr/rice-canvas.lua" ] && "$BIN/rice-canvas" off >/dev/null 2>&1
+    [ -x "$BIN/rice-canvas" ] && "$BIN/rice-canvas" off >/dev/null 2>&1
   fi
   stop_shell; ok "Shell stopped"
 

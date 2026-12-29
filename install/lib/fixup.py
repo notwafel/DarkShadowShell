@@ -129,9 +129,9 @@ def migrate_main(path):
     n = s
     if '"waybar"' in n:
         n = re.sub(r'^[ \t]*hl\.exec_cmd\(\s*"waybar"\s*\)[ \t]*\n', "", n, flags=re.M)      # the bar is the shell's own
-    # V8.00: Waybar, its workspace watcher, Infinite Desktop and the old dashboard are gone
+    # Remove legacy Waybar, canvas and dashboard hooks. The current canvas loads through rice-keymap.
     n = re.sub(r'^[ \t]*hl\.exec_cmd\("\$HOME/\.local/bin/(ws-watch|rice-bar start)"\)[ \t]*\n', "", n, flags=re.M)
-    n = re.sub(r'^(-- Infinite Desktop[^\n]*\n)?[ \t]*(pcall\(require, *|require\()"(rice-infinite|rice-dashboard)"\)[ \t]*\n+', "", n, flags=re.M)
+    n = re.sub(r'^(-- Infinite Desktop[^\n]*\n)?[ \t]*(pcall\(require, *|require\()"(rice-infinite|rice-canvas|rice-dashboard)"\)[ \t]*\n+', "", n, flags=re.M)
     n = re.sub(r'^hl\.layer_rule\(\{\s*name\s*=\s*"waybar-(blur|slide)",[^{}]*\{[^{}]*\}[^{}]*\}\)\n+', "", n, flags=re.M)
     # V3.24: swaync starts through rice-notifyd, which leaves it off when the shell shows notifications itself
     if "rice-notifyd" not in n:

@@ -52,6 +52,11 @@ Hyprland's Lua names options with `_` where the old config had `-` (`input.touch
 option, dispatcher or rule against Hyprland's source (`src/config/values/ConfigValues.cpp`,
 `src/config/lua/bindings/`), the oldest supported version being 0.55.
 
+Infinite Desktop runs in `lua/rice-infinite.lua`, loaded after the shell keymap. Hyprland 0.56+ supplies the
+pointer and modifier state through Lua. The module handles pan, zoom and window placement and writes session
+state to `~/.config/rice/infinite.state`. Settings reads that state and sends changes via `rice-canvas` and
+`hyprctl eval`. `SUPER + F` toggles the canvas.
+
 ## niri
 
 `rice-niri apply` writes `~/.config/niri/config.kdl` from the same settings, for the niri version it finds (a feature
@@ -84,7 +89,10 @@ Two rules that kept the shell from crashing:
 `install/gentoo.sh`, Debian, Ubuntu and openSUSE in `install/native.sh`, what is built there in `install/build.sh`), then the files (`put`/`copy_tree`: a file you edited is kept, the new one goes next to it as
 `.rice-update`), then each part sets itself up. Every file of yours it replaces or changes goes to
 `~/.config/darkshadows-shell-backup-<time>/` first. `rice-update` and Settings > Update Center run
-`install.sh --update`. `rice-uninstall` takes it all off again.
+`install.sh --update`. After an update, `install/lib/input-group.sh` checks the account's `input` membership. It
+offers removal in the terminal or a desktop dialog. It preserves groups used by other accounts, device nodes,
+or system rules. A new login is needed for existing session processes to lose their supplementary groups.
+`rice-uninstall` takes the shell off again.
 
 ## Checking a change
 

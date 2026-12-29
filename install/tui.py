@@ -62,7 +62,7 @@ PL = {
     "not for this release": "nie na to wydanie", "%s is too old for it.": "%s jest na to za stare.", "The shell needs Hyprland 0.55, %s has %s.": "Powłoka potrzebuje Hyprlanda 0.55, a %s ma %s.", "and": "i", "or": "albo", "mark": "zaznacz", "go on": "dalej",
     "installed": "zainstalowany", "will be installed": "zostanie zainstalowany", "recommended": "polecany",
     "What else comes along. You can change all of it later.": "Co jeszcze dochodzi. Wszystko zmienisz też później.",
-    "Infinite Desktop": "Infinite Desktop", "Your windows on an endless canvas that you move and zoom. Made by Sarods2D, built on your computer, for Hyprland 0.57. It adds you to the input group: programs you run can then read the keyboard and the mouse.": "Okna na nieskończonym płótnie, które przesuwasz i zoomujesz. Autor: Sarods2D. Kompiluje się u Ciebie, dla Hyprlanda 0.57. Dodaje Cię do grupy input: Twoje programy będą wtedy mogły czytać klawiaturę i mysz.",
+    "Infinite Desktop": "Infinite Desktop", "Move and zoom your windows on an endless canvas in Hyprland 0.56 or later.": "Przesuwaj i skaluj okna na nieskończonym płótnie w Hyprlandzie 0.56 lub nowszym.",
     "Boot animation": "Animacja startu", "The boot animation": "Animacja startu", "An atom while the computer starts, or your own picture later (Plymouth). It changes only this system's own start: Windows and other systems stay as they are.": "Atom, gdy komputer się włącza, a później też Twój własny obraz (Plymouth). Zmienia tylko start tego systemu: Windows i inne systemy zostają, jakie były.",
     "Login screen": "Ekran logowania", "The login screen of the shell for SDDM, with your wallpaper and colors.": "Ekran logowania powłoki dla SDDM, z Twoją tapetą i kolorami.", "Now this computer logs in with %s, SDDM takes its place.": "Teraz logujesz się przez %s. SDDM zajmie jego miejsce.",
     "Depth on the lock screen": "Głębia na ekranie blokady", "The clock stands behind the person in your wallpaper. Downloads about 300 MB in the background.": "Zegar chowa się za postacią z tapety. Pobiera w tle około 300 MB.",
@@ -760,7 +760,7 @@ class Work(threading.Thread):
         if c.canvas and "hyprland" in c.wms:
             if c.pc.live == "hyprland":
                 self.heard("▶ Infinite Desktop")
-                if self.run_one(["python3", BIN + "/rice-canvas", "install"]) != 0:
+                if self.run_one(["python3", BIN + "/rice-canvas", "on"]) != 0:
                     self.warn.append("Infinite Desktop: Settings > Desktop > Infinite Desktop")
             else:
                 self.heard("▶ " + T("Infinite Desktop (its page opens after you log in)"))
@@ -1077,7 +1077,7 @@ class App:
     def items(self):
         c, pc, o = self.ch, self.pc, []
         if "hyprland" in c.wms and pc.family != "nixos":
-            o.append(("canvas", "Infinite Desktop", "Your windows on an endless canvas that you move and zoom. Made by Sarods2D, built on your computer, for Hyprland 0.57. It adds you to the input group: programs you run can then read the keyboard and the mouse."))
+            o.append(("canvas", "Infinite Desktop", "Move and zoom your windows on an endless canvas in Hyprland 0.56 or later."))
         if pc.can:
             o.append(("sddm", "Login screen", "The login screen of the shell for SDDM, with your wallpaper and colors."))
             if pc.family not in ("nixos", "gentoo") and not os.path.exists("/var/lib/darkshadow-boot/state.json"):

@@ -189,9 +189,6 @@ Item {
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
     // card. So one notification showed after the start, and none after it)
     readonly property bool cardShown: big || card.t > 0.01
-    // V9.9.0: the card still stands in the island's place (drawn over it, the island itself hidden): one surface, no
-    // second island showing through behind the card while it comes out or folds back
-    readonly property bool pouring: card.t > 0.01 && card.width <= width + 0.5 && card.height <= height + 0.5
     readonly property real cardT: card.t
     readonly property Item cardItem: card
     // the part of the screen it takes (the bar lets the pointer through everywhere else)
@@ -241,8 +238,8 @@ Item {
     Rectangle {
         id: bg
         anchors.fill: parent
-        // (the card lies on it and is drawn instead of it while it is still the island: no second surface to show through)
-        visible: !isl.ghost && !isl.pouring
+        // Draw the island and its card edge to edge so their translucent surfaces never overlap.
+        visible: !isl.ghost
         transform: Scale { origin.x: bg.width / 2; origin.y: bg.height / 2; xScale: 1 + 0.035 * isl.squeeze * (1 - isl.held); yScale: 1 - 0.09 * isl.squeeze * (1 - isl.held) }
         radius: Look.sq ? 0 : (height / 2)
         readonly property real oL: isl.bar && !isl.flatRest ? isl.bar.outOf(isl, false) : radius
@@ -252,7 +249,8 @@ Item {
         // inside the notch or a pill with modules it has no color of its own (no darker band)
         color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
         border.width: isl.flatRest || isl.ghost ? 0 : 1
-        border.color: isl.pal ? isl.pal.line : Look.veil(0.06)
+        readonly property color stroke: isl.pal ? isl.pal.line : Look.veil(0.06)
+        border.color: Qt.alpha(stroke, stroke.a * (1 - isl.held))
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -530,7 +528,7 @@ Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
         x: isl.x; y: isl.y; width: isl.width; height: isl.height
         visible: isl.visible
-        z: isl.pouring ? 5 : 30
+        z: 30
         Item {
             id: card
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
@@ -547,22 +545,21 @@ Item {
             property real chA: isl.ch
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
-            // V9.9.0: the card grows from the island's own size to the whole card over the whole animation: one
-            // opening (pour.js), the whole panel comes out at once instead of a jump from the island to a card
+            // The card grows from the island's edge with the same motion as the other bar cards.
             readonly property real kh: P.high(t, out, give)
             readonly property real kw: P.wide(t, out, give, Math.min(0.97, Math.max(isl.width / cwA, 0.38 + 0.62 * Look.broad)))
             readonly property real fit: P.fit(kw, kh, Look.broad)
-            width: Math.max(20, isl.width + (cwA - isl.width) * kw)
-            height: Math.max(0, isl.bh + (chA - isl.bh) * kh)
+            width: Math.min(isl.areaW, Math.max(20, cwA * kw))
+            height: Math.max(0, chA * kh)
             // the middle of the part of the bar the island sits in, and always on the screen
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
-            // under the bar, one neck away (a bar that is one piece has no neck: the opening starts at the bar's edge)
-            y: isl.down ? isl.bh + jt.neck : -height - jt.neck
+            y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
-                neckH: isl.bar ? isl.bar.cardNeck : 0; grows: isl.bar ? isl.bar.cardGrows : false
+                grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
+                progress: P.clamp(card.t / 0.6)
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
             Item {

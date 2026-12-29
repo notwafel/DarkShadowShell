@@ -269,8 +269,8 @@ Item {
             id: perf
             width: parent.width; height: perfCol.implicitHeight
             property bool lazy: false
-            Process { running: true; command: ["bash", "-c", "[ ! -e \"$HOME/.config/rice/settings-keep\" ] && echo 1"]
-                stdout: StdioCollector { onStreamFinished: perf.lazy = text.trim() === "1" } }
+            Process { running: true; command: [Quickshell.env("HOME") + "/.local/bin/rice-settings", "lazy", "state"]
+                stdout: StdioCollector { onStreamFinished: perf.lazy = text.trim() === "on" } }
             Column {
                 id: perfCol
                 width: parent.width; spacing: 8

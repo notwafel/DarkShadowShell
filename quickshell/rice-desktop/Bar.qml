@@ -82,7 +82,7 @@ PanelWindow {
     // flow: the colors and the state layers of the Dynamic style on one solid bar without pills
     readonly property bool flow: sty === "flow"
     readonly property real flowR: (flow || notch) && !Look.sq ? 20 : 0
-    readonly property color flowFill: Look.sq ? gp.minSurface : Qt.rgba(gp.surface.r, gp.surface.g, gp.surface.b, Look.flat ? 1 : Math.min(1, alpha + 0.08))
+    readonly property color flowFill: Look.sq ? gp.minSurface : Qt.rgba(gp.surface.r, gp.surface.g, gp.surface.b, Look.flat ? 1 : alpha)
     readonly property bool goo: sty !== "islands" && sty !== "pills"     // the Material 3 look of the Dynamic style
     // the launcher and the game hub pour out of these too (Pour.qml, Launcher.qml)
     readonly property bool roots: flow || card || notch
@@ -98,10 +98,10 @@ PanelWindow {
     // the Google style's colors: tonal, made from your theme color (the same as the control center)
     // (the bar's Transparency is its own now: before V4.83 it was made 0.14 more solid here, so with the default the
     // bar was nearly solid and its blur could hardly be seen)
-    NPal { id: gp; theme: "shell"; alpha: Math.min(1, bar.alpha + 0.04) }
+    NPal { id: gp; theme: "shell"; alpha: bar.alpha }
     readonly property var gpal: gp
     // the colors of the cards: what lies on them lets a little of the blur through too (V8.20)
-    NPal { id: cp; theme: "shell"; alpha: Math.min(1, bar.alpha + 0.08); cardAlpha: Look.tiles }
+    NPal { id: cp; theme: "shell"; alpha: bar.alpha; cardAlpha: Look.tiles }
     readonly property bool hideOn: bc.autohide === true
     readonly property bool shadowOn: bc.shadow !== false && Look.shadows && Look.shadowBar
     // auto-hide: shown while the pointer is on it (and a moment after it leaves)
@@ -177,7 +177,7 @@ PanelWindow {
     readonly property color fg: goo ? gp.fg : Look.light ? "#16171a" : "#F6F5F4"
     readonly property color dim: goo ? gp.dim : Look.mist(0.66)
     readonly property color line: goo ? "transparent" : Look.veil(0.09)
-    readonly property real alpha: Look.flat ? 1 : (bc.opacity !== undefined ? bc.opacity : 0.72)
+    readonly property real alpha: Look.flat ? 1 : (bc.opacity !== undefined ? bc.opacity : 0.64)
     readonly property color bg: Look.sq ? gp.minSurface : (goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
     readonly property real gap: floating ? 8 : 0
     property string cfgText: ""
@@ -228,14 +228,14 @@ PanelWindow {
             opacity: body.opacity
         }
         Item { id: cwPop; x: holder.x + barPop.x; y: holder.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
-        Item { id: cwMenu; x: holder.x + trayMenu.x; y: holder.y + trayMenu.y; width: trayMenu.visible ? trayMenu.width : 0; height: trayMenu.height }
+        Item { id: cwMenu; x: holder.x + trayMenu.x + trayMenu.surface.x; y: holder.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height }
         Item { id: cwIsl; x: holder.x + isl.x + isl.cardItem.x; y: holder.y + isl.y + isl.cardItem.y; width: isl.cardShown && bar.shownBar ? isl.cardItem.width : 0; height: isl.cardItem.height }
         Item { id: keyCatch; focus: true; Keys.onEscapePressed: bar.closeCards() }
         // (a bar that hides stays while you are on its card)
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
         // niri: the blur behind the cards, in their own shape. The whole card at rest (not its growing shape), so the
         // glass does not stretch and shrink with it
-        NiriBlur { win: cw; radius: 24; items: [barPop.rect, trayMenu, isl.cardRect] }
+        NiriBlur { win: cw; radius: 24; items: [barPop.rect, trayMenu.surface, isl.cardRect] }
     }
     function near(yes) { if (yes) { leaveT.stop(); peek = true } else leaveT.restart() }
     // V6.80: with the frame the bar takes the whole edge, ignoring the room the frame keeps at the sides (its
@@ -250,7 +250,7 @@ PanelWindow {
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
     mask: Region { item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
         Region { item: hitPop; intersection: Intersection.Subtract } Region { item: hitRec } }
-    Item { id: hitMenu; x: bar.gap + trayMenu.x; y: body.y + trayMenu.y; width: trayMenu.visible ? trayMenu.width : 0; height: trayMenu.height; z: 2 }
+    Item { id: hitMenu; x: bar.gap + trayMenu.x + trayMenu.surface.x; y: body.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height; z: 2 }
     Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height; z: 1 }
     // niri blurs this much of an open card
     // a card of the island or the tray menu is open: Esc, a click on the desktop (shell.qml) or another window closes it
@@ -654,15 +654,10 @@ PanelWindow {
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
-    // what a card pours out of its host with: the bar that is one piece (notch, flow, floating) has no neck, a pill or
-    // a module on the bar does (Joint.qml)
-    readonly property real cardNeck: roots ? 0 : 10
     readonly property bool cardGrows: notch
-    // V9.9.0: the island's card comes out of islHost: the notch it is in (a notch style), else its own place on the bar
-    // (a zone, its pill in the Pills style, the whole bar when that is one piece or the bar has no island module). With a
-    // neck on a pill or a floating module, none when the bar is one piece (notch, flow, floating); the opening in the
-    // bar widens from the middle of that part (and of the island's place), like every card of the bar does
-    readonly property var islHost: notch ? (nc.there ? nc : whole) : (isl.zone && isl.zone.any && isl.zone.visible ? isl.zone : whole)
+    // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
+    readonly property var islHost: notch ? (nc.there ? nc : whole)
+        : (roots || isl.ghost ? whole : (isl.flatRest && isl.zone && isl.zone.any ? isl.zone : isl))
     function pourHostFor(x) { return x === isl ? islHost : (x === islHost ? islHost : hostAt(x)) }
     function pourFromOf(h) {
         if (h === isl || h === islHost) return isl.partMid < 0 ? isl.x + isl.width / 2 : isl.partMid
@@ -682,24 +677,22 @@ PanelWindow {
         for (const h of l) { const e = x < h.hx ? h.hx - x : Math.max(0, x - h.hx - h.hw); if (e < d) { d = e; best = h } }
         return best
     }
-    // the host a card of a Joint comes out of: the island's card comes out of islHost (not out of the island's own
-    // face: the islands style and the Ghost bar have no pill behind it), the rest out of what they say (Joint.host)
-    function hostOf(c) { return c === isl.joint ? islHost : c.host }
+    // A card uses the same fill as the surface its Joint attaches to.
+    function fillOf(h) { return h && h === isl.zone && h.soft && !h.onlyIsland ? h.color : skin }
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {
-        if (!c || hostOf(c) !== h || c.height <= 0.5) return r
-        const v = right ? c.outR : c.outL
-        return v < 0 ? Math.min(r, right ? c.ownOutR : c.ownOutL) : Math.min(r, v)
+        if (!c || c.host !== h || c.height <= 0.5) return r
+        return Math.min(r, right ? c.outR : c.outL)
     }
-    function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu, h, right, h.hr)))) }
-    function heldBy(h) { let k = 0; for (const c of [pourer, barPop.joint, trayMenu]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k }
+    function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu.joint, h, right, h.hr)))) }
+    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
-        if (!c || hostOf(c) !== h || c.height <= 0.5) return v
-        const k = c.reach < 0 ? c.ownReach : c.reach
+        if (!c || c.host !== h || c.height <= 0.5) return v
+        const k = c.open === undefined ? c.reach : c.open
         return right ? Math.max(v, h.hx + h.hw + (c.at + c.width - h.hx - h.hw) * k) : Math.min(v, h.hx - (h.hx - c.at) * k)
     }
-    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, wide1(trayMenu, h, right, v)))) }
+    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, wide1(trayMenu.joint, h, right, v)))) }
     // the module that shows this kind of card (a key opens it there too)
     readonly property var modOf: ({ wifi: "network", sound: "volume", bluetooth: "bluetooth", battery: "battery", power: "power", weather: "weather", system: "sysmon", music: "music", calendar: "island" })
     function slotOf(k) { for (const s of slots) if (s && s.visible && s.shown && s.mod === modOf[k]) return s; return null }
@@ -845,7 +838,7 @@ PanelWindow {
         width: Math.max(0, row.width - sp) + (soft && any && !onlyIsland ? (bar.goo ? 12 : 28) : 0)
         height: bar.barH
         radius: Look.sq ? 0 : (height / 2)
-        color: soft && !onlyIsland ? (tint ? gp.container : bar.bg) : "transparent"
+        color: soft && !onlyIsland ? (tint ? Qt.alpha(gp.container, bar.alpha) : bar.bg) : "transparent"
         Behavior on color { ColorAnimation { duration: 300 } }
         Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland }      // V4.98 Minimal mode
         Row {
@@ -1024,7 +1017,7 @@ PanelWindow {
             pal: gp
             nf: bar.nf
             areaW: body.width
-            fill: bar.skin
+            fill: bar.fillOf(bar.islHost)
             // at rest it only casts a shadow when it stands alone (not inside the notch or a pill with modules)
             // V7.0 (issue #43): a bar that is one background (Island, Flat, Frame, Floating) holds the island like the
             // notch does: no darker pill of its own, which stood as tall as the bar and over its outline
@@ -1085,11 +1078,10 @@ PanelWindow {
             barH: bar.barH
             // the card is the same glass as the bar it pours out of (flowFill: the bar's alpha, not the other surface
             // alpha of the panels; two alphas of one color looked like two colors where they met)
-            hug: bar.on && !bar.vertical; hugFill: bar.skin; edge: bar.skin
-            grows: bar.notch; wall: bar.flow || bar.notch; neckH: bar.cardNeck
+            hug: bar.on && !bar.vertical; hugFill: bar.fillOf(host); edge: hugFill
+            grows: bar.notch; wall: bar.flow || bar.notch
             hostOf: function(x) { return bar.pourHostFor(x) }
-            readonly property real away: hug ? joint.neck : 8
-            y: down ? bar.barH + away : -height - away
+            y: down ? bar.barH : -height
             z: 41
             // one card at a time: the island's card folds away when one of these opens, and the other way round
             onOpenChanged: if (open) { trayMenu.close(); isl.closeCards(); isl.note = null }
@@ -1097,14 +1089,17 @@ PanelWindow {
         TrayMenu {
             id: trayMenu
             parent: bar.cardRoot
-            pal: gp
+            pal: cp
             down: !bar.atBottom
             areaW: body.width
             maxH: Math.max(200, bar.fullH - bar.barH - bar.gap * 2 - 16)
-            y: down ? bar.barH + 8 : -height - 8
+            y: down ? bar.barH : -height
             z: 40
             // grows out of the bar: its host is the part the tray icon is in (ax is the icon's centre)
-            readonly property var host: QtObject { readonly property real hx: ax - 14; readonly property real hw: 28; readonly property real hr: 14 }
+            host: bar.hostAt(ax)
+            fill: bar.fillOf(host)
+            grows: bar.cardGrows
+            onOpenChanged: if (open) { isl.closeCards(); isl.note = null }
         }
 
         // ---------- the recording island: hangs under the bar while the screen is recorded ----------

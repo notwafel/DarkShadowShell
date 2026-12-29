@@ -941,8 +941,9 @@ step_configs() {
   has_hypr && task "Keeping your keyboard layout" python3 "$ROOT/bin/hypr-set" kbd-remember
   for d in $(config_dirs); do
     if skip_conf "$d"; then note "$(pretty_dir "$d"): left out"; continue; fi
-    # these two are not installed by the shell: their look only comes when you have them
-    case "$d" in btop|swaync) command -v "$d" >/dev/null 2>&1 || continue ;; esac
+    # Runtime settings are seeded separately, never pruned by copy_tree.
+    # These two are not installed by the shell: their look only comes when you have them
+    case "$d" in rice) continue ;; btop|swaync) command -v "$d" >/dev/null 2>&1 || continue ;; esac
     task "$(pretty_dir "$d")  ->  ~/.config/$d" copy_tree "$ROOT/config/$d" "$HOME/.config/$d"
   done
   # your Settings for Hyprland (layout, gaps, keys ...) are written again over the file the update brought
@@ -1603,11 +1604,11 @@ if [ "$MODE" = update ]; then
 fi
 
 if [ "$MODE" = update ]; then
-  WANT=(1 0 0 1 1)
+  WANT=(1 0 0 1 "$TAKE_SETTINGS_ARG")
   [ "$SKIP_PKGS" = 1 ] && WANT[0]=0
   # Gentoo: an update emerges only what is missing (nothing to compile when all is installed)
   case "$FAMILY" in arch|fedora|gentoo|debian|suse) ;; *) WANT[0]=0 ;; esac
-  # an update asks nothing: your configs and settings stay as they are (--use-saved-settings takes the saved ones)
+  # Import snapshots only on install or when the user requests --use-saved-settings.
   MENU_CHOICE=99
 else
 if [ -n "$HAVE_VERSION" ]; then

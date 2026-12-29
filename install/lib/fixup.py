@@ -121,6 +121,27 @@ def clamp_json(path):
         changes.append("%s: shadow render_power clamped to 1..4" % os.path.basename(path))
 
 
+def migrate_default_blur(path):
+    """Reduce the cost of the old shipped blur settings. User overrides load separately."""
+    try:
+        text = open(path).read()
+    except OSError:
+        return
+    old = (
+        "        blur = {\n"
+        "            enabled   = true,\n"
+        "            size      = 12,\n"
+        "            passes    = 2,\n"
+        "            vibrancy  = 0.1696,\n"
+        "        },"
+    )
+    if old in text and '"rice-settings"' in text:
+        new = old.replace("size      = 12", "size      = 6").replace("passes    = 2", "passes    = 1")
+        keep(path)
+        write_atomic(path, text.replace(old, new, 1))
+        changes.append("hyprland.lua: lower-cost default blur")
+
+
 def migrate_main(path):
     try:
         s = open(path).read()
@@ -198,6 +219,7 @@ if os.path.isdir(hypr):
             clamp_lua(os.path.join(hypr, f))
     fix_requires(os.path.join(hypr, "hyprland.lua"))
     migrate_main(os.path.join(hypr, "hyprland.lua"))
+    migrate_default_blur(os.path.join(hypr, "hyprland.lua"))
     for extra in ("hyprland-gui.lua",):
         pth = os.path.join(hypr, extra)
         try:

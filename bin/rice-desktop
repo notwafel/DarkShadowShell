@@ -72,8 +72,6 @@ case "$1" in
       fi
       unset fp_seen fp_now
     fi
-    # Settings ready in the background, so it opens at once
-    if [ "$1" = start ] && [ -x "$HOME/.local/bin/rice-settings" ]; then ( sleep 8; "$HOME/.local/bin/rice-settings" preload ) >/dev/null 2>&1 & fi
     # the clipboard history (SUPER + V): every copy goes into cliphist
     [ -x "$HOME/.local/bin/rice-clip" ] && "$HOME/.local/bin/rice-clip" watch >/dev/null 2>&1 &
     # Clips: the last moments of the screen, when you had them on
@@ -114,6 +112,8 @@ case "$1" in
   # V4.94: the shell runs under this: after a crash it starts again by itself (at most 4 times in 2 minutes; a stop
   # or a restart ends it normally, so nothing comes back then). What it says goes to ~/.cache/rice/desktop.log
   keep)
+    # Settings is ready in the background after login or restart.
+    if [ -x "$HOME/.local/bin/rice-settings" ]; then ( sleep 2; "$HOME/.local/bin/rice-settings" preload ) >/dev/null 2>&1 & fi
     # V9.1.5: what a closed panel used goes back to the system after a moment (jemalloc, which Quickshell is built with, keeps
     # it for ten seconds and more)
     export MALLOC_CONF="${MALLOC_CONF:-dirty_decay_ms:1500,muzzy_decay_ms:0}"

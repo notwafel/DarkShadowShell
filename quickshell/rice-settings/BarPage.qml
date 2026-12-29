@@ -537,7 +537,7 @@ Item {
             label: I18n.t("Transparency")
             desc: I18n.t("Lower is more see-through. Blur sits behind it when blur is on")
             from: 0.3; to: 1; step: 0.02; decimals: 2
-            dflt: 0.72; value: page.v("opacity", 0.72)
+            dflt: 0.64; value: page.v("opacity", 0.64)
             onCommitted: function(x) { page.setv("opacity", x.toFixed(2)) }
         }
         ToggleRow {

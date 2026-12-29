@@ -42,25 +42,31 @@ Item {
     // ---------- opening and closing: t runs evenly, the shape eases on its own ----------
     property real t: 0
     NumberAnimation { id: tA; target: m3; property: "t"; easing.type: Easing.Linear }
-    Timer { id: goT; interval: 30; onTriggered: m3.run(1, Look.ms(m3.hug ? 480 : 420)) }
     function run(v, ms) { tA.stop(); tA.from = t; tA.to = v; tA.duration = Math.max(1, ms * Math.abs(v - t)); tA.start(); Look.hush(ms + 80) }
-    Connections { target: ln; function onOpenChanged() { if (ln.open) { Look.hush(560); goT.restart() } else { goT.stop(); if (m3.hug) m3.t = P.turn(m3.t, false, m3.give); m3.run(0, Look.ms(m3.hug ? 280 : 220)) } } }
-    function quart(x) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 4) }
+    Connections {
+        target: ln
+        function onOpenChanged() {
+            tA.stop()
+            if (m3.hug && m3.t > 0) m3.t = P.turn(m3.t, ln.open, m3.give)
+            m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 480 : 360) : (m3.hug ? 280 : 240)))
+        }
+    }
     // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
     readonly property real give: Math.min(1.1, 0.6 * Look.give)
     readonly property real kh: hug ? P.high(t, ln.open, give) : 1
     readonly property real kw: hug ? P.wide(t, ln.open, give, 0.42 + 0.55 * Look.broad) : 1
     readonly property real fit: P.fit(kw, kh, Look.broad)
-    readonly property real soft: hug || side ? 1 : ln.open ? P.back(t, 0.5) : 1 - Math.pow(1 - t, 2)
+    readonly property real soft: t * t * (3 - 2 * t)
 
     Item {
         id: shape
         width: Math.max(20, m3.cw * m3.kw)
         height: Math.max(0, m3.fullH * m3.kh)
-        x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.quart(m3.t)) : (m3.width - width) / 2
+        x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
-        scale: 0.92 + 0.08 * m3.soft; transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
-        opacity: m3.hug ? 1 : Math.min(1, m3.t * 3)
+        scale: m3.hug || m3.side ? 1 : 0.82 + 0.18 * m3.soft
+        transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
+        opacity: m3.hug ? 1 : m3.soft
         readonly property var skin: [bg, earL, earR]        // (NiriBlur.qml)
         Rectangle {
             id: bg

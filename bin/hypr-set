@@ -533,12 +533,11 @@ def cmd_gaps_once():
     now = s["opts"].get("general.gaps_out")
     if now is None and not TOLD and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         now = getopt("general.gaps_out", "int")
-    if now is None or now < 10:
+    if "general.gaps_out" not in s["opts"] and (now is None or now < 10):
         s["opts"]["general.gaps_out"] = 10
-        s["opts"]["general.gaps_in"] = 5
         save(s)
         if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-            ev("hl.config({ general = { gaps_in = 5, gaps_out = 10 } })")
+            ev("hl.config({ general = { gaps_out = 10 } })")
     write_atomic(mark, "1\n")
 
 

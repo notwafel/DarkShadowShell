@@ -31,7 +31,7 @@ PanelWindow {
     // what the bar would do for them
     StatsHold { on: ms.visible && card.kind === "system" }
     Timer { interval: 1800000; repeat: true; triggeredOnStart: true; running: ms.visible && (card.kind === "weather" || card.kind === "calendar"); onTriggered: BarSvc.refreshWx() }
-    NPal { id: np; theme: "shell"; alpha: Math.min(1, (ms.bc.opacity !== undefined ? ms.bc.opacity : 0.72) + 0.08); cardAlpha: Look.tiles }
+    NPal { id: np; theme: "shell"; alpha: Math.min(1, (ms.bc.opacity !== undefined ? ms.bc.opacity : 0.64) + 0.08); cardAlpha: Look.tiles }
     BarPop {
         id: card
         pal: np; keys: keys

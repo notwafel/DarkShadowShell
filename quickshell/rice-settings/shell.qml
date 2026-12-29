@@ -46,11 +46,11 @@ FloatingWindow {
     // is instant. It stays ready; only without blur (gaming mode) it quits after three minutes, to free the memory.
     // ~/.cache/rice/settings-parked: it is waiting.
     property bool parked: false
-    function park() {
+    function park(mark) {
         parked = true
         if (flat) parkT.restart()
         else lazyP.running = true
-        Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; : > \"$HOME/.cache/rice/settings-parked\""])
+        if (mark !== false) Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; : > \"$HOME/.cache/rice/settings-parked\""])
     }
     // closed for a while after a walk through many pages: a new, fresh one takes its place and waits (what the pages
     // had loaded is not all given back by a running program). Not while a page still works on something
@@ -67,10 +67,10 @@ FloatingWindow {
     }
     onVisibleChanged: {
         Prefs.shown = visible; Prefs.poke()
-        if (visible) freshT.stop(); else freshT.restart()
+        if (visible) { freshT.stop(); parkT.stop() } else freshT.restart()
         if (!visible) park()
-        else if (parked) {
-            parked = false; parkT.stop()
+        else if (parked || startHidden) {
+            parked = false
             Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""])
             sizeSoon.restart()
             // it may have waited a long time: what the pages show is read again
@@ -78,12 +78,12 @@ FloatingWindow {
         }
     }
     // "Keep Settings ready" turned off (rice-settings lazy): it quits after a minute
-    Process { id: lazyP; command: ["bash", "-c", "[ ! -e \"$HOME/.config/rice/settings-keep\" ]"]
-        onExited: function(code) { if (code === 0 && win.parked) parkT.restart() } }
+    Process { id: lazyP; command: [win.home + "/.local/bin/rice-settings", "lazy", "state"]
+        stdout: StdioCollector { onStreamFinished: if (text.trim() === "on" && win.parked) parkT.restart() } }
     Timer { id: parkT; interval: 60000; onTriggered: { Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""]); Qt.quit() } }
     // "TIME PAGE" opens it (on that page; "-" keeps the page), "TIME hide" closes it
-    property string lastShow: ""
-    property bool showPrimed: false
+    property string lastShow: startHidden ? (Quickshell.env("RICE_SETTINGS_BASELINE") || "").trim() : ""
+    property bool showPrimed: startHidden
     function showReq(t) {
         t = (t || "").trim()
         if (!showPrimed) { showPrimed = true; lastShow = t; return }
@@ -634,7 +634,7 @@ FloatingWindow {
         goingBack = true; page = p; goingBack = false
     }
     onPageChanged: { turning = true; turnT.restart(); been[page] = true; if (railOf(prevPage) !== railOf(page)) shut = false; if (!goingBack && prevPage !== page) { const h = hist.concat([prevPage]); hist = h.slice(-30) } navFrom(prevPage, page); prevPage = page; openFor(page); const n = Object.assign({}, lastIn); n[railOf(page)] = page; lastIn = n }
-    Component.onCompleted: { openFor(page); Prefs.shown = !startHidden; if (startHidden) park() }
+    Component.onCompleted: { openFor(page); Prefs.shown = visible; if (startHidden && !visible) park(false) }
 
     readonly property string hyprTool: home + "/.local/bin/hypr-set"
     property var hv: ({})

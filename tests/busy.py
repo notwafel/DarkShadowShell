@@ -29,6 +29,7 @@ tmp = tempfile.mkdtemp()
 d = tmp + "/hypr/sig"
 os.makedirs(d)
 ws, clients, stop = {"now": 1}, [], []
+queries = []
 
 
 def listen(name):
@@ -42,6 +43,7 @@ def answer(s):
     while True:
         c = s.accept()[0]
         q = c.recv(200).decode()
+        queries.append(q)
         r = [{"name": "DP-1", "focused": True, "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1,
               "activeWorkspace": {"id": ws["now"]}}] if "monitors" in q else \
             [{"workspace": {"id": 1}, "mapped": True, "at": [10, 50], "size": [1900, 1000], "floating": False}]
@@ -73,6 +75,11 @@ got = []
 threading.Thread(target=lambda: [got.append((time.time(), x.strip())) for x in p.stdout], daemon=True).start()
 time.sleep(1.5)
 check([v for _, v in got] == ["1"], "the first answer: windows cover the screen")
+before = len(queries)
+say("focusedmon>>HDMI-A-1,2")
+say("focusedmonv2>>HDMI-A-1,2")
+time.sleep(0.35)
+check(len(queries) == before, "pointer crossing monitors does not requery a fixed output")
 got.clear()
 threading.Thread(target=titles, daemon=True).start()
 time.sleep(0.2)

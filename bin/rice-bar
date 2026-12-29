@@ -21,7 +21,7 @@ HOME = os.path.expanduser("~")
 DIR = HOME + "/.config/rice"
 CFG = DIR + "/bar.json"
 DEFAULTS = {"style": "flow", "position": "top", "height": 38, "workspaces": 5,
-            "seconds": False, "opacity": 0.72, "ws_style": "dots", "logo": "auto", "autohide": False, "shadow": True,
+            "seconds": False, "opacity": 0.64, "ws_style": "dots", "logo": "auto", "autohide": False, "shadow": True,
             "island_dynamic": True, "island_hover": True, "island_volume": True, "island_ws": True, "island_notifs": True, "tray_size": 18,
             "island_date": True, "island_weather": True, "island_charge": True, "island_off": False, "island_tab": "today", "island_close": 4,
             "logo_color": "default", "title_icon": "right", "logo_move": False, "logo_live": True,

@@ -17,7 +17,11 @@ Item {
     property bool grows: false                 // the host opens as wide as the card (a notch)
 
     // it takes hold while the first bit comes out
-    readonly property real k: Look.sq ? 0 : Math.max(0, Math.min(1, height / 26))
+    property real progress: Math.max(0, Math.min(1, height / 26))
+    readonly property real k: progress * progress * (3 - 2 * progress)
+    // how far a host that opens as wide as the card (a notch) has opened: the bar sets it while a card pours out
+    // (BarPop.qml, DynIsland.qml); a card that does not passes it, and the host then opens with the card's height (k)
+    property real reach: -1
     readonly property real neck: neckH * Math.min(1, height / 40)
     readonly property real hl: host ? host.hx - at : 0
     readonly property real hr: host ? host.hx + host.hw - at : width
@@ -26,15 +30,15 @@ Item {
     readonly property real sl: grows ? Math.min(0, hl) : hl
     readonly property real sr: grows ? Math.min(0, width - hr) : width - hr
     function ear(s) { return s < 0 ? Math.min(22, height * 0.5, -s * 0.55) : Math.min(neck, s * 0.4) }
-    readonly property real el: Look.sq ? 0 : ear(sl) * (1 - wallL)
-    readonly property real er: Look.sq ? 0 : ear(sr) * (1 - wallR)
+    readonly property real el: Look.sq ? 0 : ear(sl) * k * (1 - wallL)
+    readonly property real er: Look.sq ? 0 : ear(sr) * k * (1 - wallR)
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
     function rest(s, e) { return hround + ((s >= 0 ? 0 : Math.max(0, Math.min(hround, -s - e))) - hround) * k }
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
-    readonly property real reach: grows ? k : 0
+    readonly property real open: grows ? (reach < 0 ? k : Math.max(0, Math.min(1, reach))) : 0
     readonly property real tl: mine(sl, el)
     readonly property real tr: mine(sr, er)
     readonly property real nl: Math.max(0, hl)

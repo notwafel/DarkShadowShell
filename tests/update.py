@@ -114,6 +114,13 @@ put(D + "/desktop.json", '{"widgets": {}}')
 subprocess.run(["bash", T + "/defaults.sh"], capture_output=True, text=True)
 ok(read(H + "/.config/rice/desktop.json") == '{"widgets": {"clock": {"enabled": false}}}', "an update does not touch it either")
 
+end = src.index("\nelse", src.index("  MENU_CHOICE=99"))
+start = src.rindex('if [ "$MODE" = update ]; then', 0, end)
+plan = 'MODE=update; FAMILY=arch; SKIP_PKGS=1; TAKE_SETTINGS_ARG="$1"\n' + src[start:end] + '\nfi\nprintf "%s" "${WANT[4]}"'
+for flag, label in (("0", "a normal update skips the saved settings"), ("1", "an explicit update can use the saved settings")):
+    p = subprocess.run(["bash", "-c", plan, "_", flag], capture_output=True, text=True)
+    ok(p.returncode == 0 and p.stdout == flag, label, p.stderr)
+
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"
 R = T + "/repo"

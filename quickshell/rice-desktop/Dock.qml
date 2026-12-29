@@ -154,15 +154,24 @@ Scope {
     property var mf: []                     // how much each app grows (0 .. 1)
     readonly property real extraSum: { let s = 0; for (let i = 0; i < mf.length; i++) s += mf[i]; return s * cell * mag * hovK }
     function magnifyAt(p) {
-        px = p
         if (mag <= 0) return
+        px = p
+        magnifyFrame.running = true
+    }
+    // Both pointer handlers can fire for the same move. Use the latest position once per frame.
+    FrameAnimation {
+        id: magnifyFrame
+        onTriggered: { running = false; dock.updateMagnification() }
+    }
+    function updateMagnification() {
+        if (mag <= 0 || !panelItem) return
         const n = items.length
         // where the apps start in the row (whatever is before them does not grow), and the line before them
         const lead = (appsBlock ? (vert ? appsBlock.y : appsBlock.x) : 0) + (layout.indexOf("apps") > 0 && style !== "pills" ? 1 + gap : 0)
         // the dock grows to both sides: the pointer is taken back to where it would be on the dock at rest
         const lr = vert ? list.height : list.width
         const l0 = lr - extraSum
-        const pl = p - (vert ? panelItem.y + list.y : panelItem.x + list.x)
+        const pl = px - (vert ? panelItem.y + list.y : panelItem.x + list.x)
         const pr = lr > 0 ? (pl - lr / 2) * (l0 / lr) + l0 / 2 : pl
         const out = []
         for (let i = 0; i < n; i++) {

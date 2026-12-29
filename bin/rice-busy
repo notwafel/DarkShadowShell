@@ -15,8 +15,9 @@ import subprocess
 import sys
 import time
 
-EVENTS = (b"openwindow>>", b"closewindow>>", b"movewindow", b"workspace", b"focusedmon>>", b"activespecial",
-          b"changefloatingmode>>", b"moveworkspace", b"destroyworkspace", b"createworkspace", b"fullscreen>>")
+EVENTS = (b"openwindow>>", b"closewindow>>", b"movewindow", b"workspace", b"activespecial",
+          b"changefloatingmode>>", b"moveworkspace", b"destroyworkspace", b"createworkspace", b"fullscreen>>",
+          b"monitoradded", b"monitorremoved")
 
 
 def hypr(what):
@@ -223,6 +224,8 @@ def main():
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         return mango_main(mon)
     last = None
+    # With a fixed output, focus alone cannot change which windows cover it.
+    events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
     def say():
         nonlocal last
@@ -254,7 +257,7 @@ def main():
                 lines = (buf + data).split(b"\n")
                 buf = lines.pop()
                 now = time.monotonic()
-                if any(l.startswith(EVENTS) for l in lines):
+                if any(l.startswith(events) for l in lines):
                     say()
                     checks = [c for c in checks if c > now][:1] + [now + 0.06, now + 0.25]
                 elif checks and min(checks) <= now:

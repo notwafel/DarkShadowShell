@@ -17,7 +17,11 @@ Item {
     property bool open: false
     property real maxH: 420                    // the most it can be tall: a longer menu scrolls
     // the part of the bar it grows out of: the tray icon (ax is its centre), as the cards of the bar grow out of their module
-    readonly property var host: QtObject { readonly property real hx: tmu.ax - 14; readonly property real hw: 28; readonly property real hr: 14 }
+    property var host: null
+    property color fill: pal ? pal.surface : "#141414"
+    property bool grows: false
+    readonly property alias joint: jt
+    readonly property alias surface: shape
     function show(it, x) { item = it; ax = x; stack = []; open = true }
     function close() { open = false }
 
@@ -29,11 +33,11 @@ Item {
 
     // it pours out of the bar the way every card of the bar does (pour.js): from the icon, down and out to both sides,
     // one piece with the bar (Joint.qml), and folds back into it when it closes
-    property real t: open ? 1 : 0
+    property real t: 0
     onOpenChanged: {
-        Look.hush(open ? 420 : 260); tA.stop()
+        Look.hush(open ? 560 : 360); tA.stop()
         if (t > 0.01) t = P.turn(t, open, give)
-        tA.to = open ? 1 : 0; tA.duration = Math.max(1, open ? Look.ms(420) * (1 - t) : Look.ms(200) * t); tA.start()
+        tA.to = open ? 1 : 0; tA.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tA.start()
     }
     NumberAnimation { id: tA; target: tmu; property: "t"; easing.type: Easing.Linear }
     visible: t > 0.01
@@ -56,7 +60,8 @@ Item {
         x: { const x = (tmu.ax - tmu.x) + (tmu.width / 2 - (tmu.ax - tmu.x)) * go - width / 2; return width > tmu.width ? (tmu.width - width) / 2 : Math.max(0, Math.min(tmu.width - width, x)) }
         y: tmu.down ? 0 : tmu.height - height
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
-        Joint { id: jt; anchors.fill: parent; fill: tmu.pal ? tmu.pal.surface : "#141414"; down: tmu.down; host: tmu.host; at: tmu.x + shape.x }
+        Joint { id: jt; anchors.fill: parent; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
+            grows: tmu.grows; progress: P.clamp(tmu.t / 0.6) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         // the content is as big as the shape has room for, so nothing of it is ever cut off
         Item {

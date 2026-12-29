@@ -146,8 +146,8 @@ hl.config({
 
         blur = {
             enabled   = true,
-            size      = 12,
-            passes    = 2,
+            size      = 6,
+            passes    = 1,
             vibrancy  = 0.1696,
         },
     },
@@ -168,9 +168,8 @@ hl.config({
   hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "ds-leave", style = "popin 92%" })
   hl.animation({ leaf = "windowsMove", enabled = true, speed = 4, spring = "ds-place" })
   -- V9.9.0: dragging a window with SUPER + LMB repaints every frame what lies behind it, and the blur of every
-  -- translucent window is redone for all of them. One blur pass / size 4 (rice-effects / Settings / hypr-set:
-  -- decoration.blur.passes 1, decoration.blur.size 4) makes a drag a fraction of that cost. (The lua has no drag
-  -- event; the values live in hyprctl and in the config, not here.)
+  -- translucent window may need to be drawn again. A smaller blur radius and one pass reduce the cost.
+  -- The blur defaults are set above. Settings and user.lua can override them.
   hl.animation({ leaf = "workspaces", enabled = true, speed = 4.5, bezier = "ds-stream", style = "slidefade 35%" })
   hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "ds-stream", style = "slidefadevert 20%" })
   hl.animation({ leaf = "layers", enabled = true, speed = 2.4, bezier = "ds-stream", style = "fade" })

@@ -204,15 +204,25 @@ PanelWindow {
     visible: on || ghostOnly || barK > 0.01
     color: "transparent"
     anchors { top: !atBottom; bottom: atBottom; left: true; right: true }
-    // Keep the bar in its short surface. Only the card maps another surface, so opening it
-    // never moves the other islands to a different scene graph or redraws them in a taller window.
+    // Floating islands and their cards share one stable surface. Separate layer surfaces
+    // blur against each other at the joint, leaving a line even with the shadows off.
+    readonly property bool unifiedCards: on && joinSpan > 0
     readonly property real fullH: barH + gap * 2 + 460
-    implicitHeight: barH + gap * 2 + 64
-    readonly property Item cardRoot: holder
+    implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
+    readonly property Item cardRoot: unifiedCards ? joinedCards : holder
+    readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
+    Item {
+        id: joinedCards
+        x: body.x; y: body.y
+        width: body.width; height: body.height
+        opacity: body.opacity
+        z: 2
+        Item { id: joinedKeys; Keys.onEscapePressed: bar.closeCards() }
+    }
     PanelWindow {
         id: cw
         screen: bar.screen
-        visible: bar.visible && (bar.sticky || barPop.t > 0 || trayMenu.t > 0 || isl.cardShown)
+        visible: bar.visible && (!bar.unifiedCards && (bar.sticky || barPop.t > 0 || trayMenu.t > 0 || isl.cardShown))
         color: "transparent"
         anchors { top: !bar.atBottom; bottom: bar.atBottom; left: true; right: true }
         implicitHeight: bar.fullH
@@ -250,11 +260,23 @@ PanelWindow {
     exclusionMode: ignoreZone ? ExclusionMode.Ignore : ExclusionMode.Normal
     exclusiveZone: ignoreZone ? -1 : barH + gap * 2 + (Fest.lights !== "" ? 6 : 0)          // (Christmas: a little room for the lights)
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
-    mask: Region { item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
-        Region { item: hitPop; intersection: Intersection.Subtract } Region { item: hitRec } }
-    Item { id: hitMenu; x: bar.gap + trayMenu.x + trayMenu.surface.x; y: body.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height; z: 2 }
-    Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height; z: 1 }
-    // niri blurs this much of an open card
+    mask: Region {
+        item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip)
+        Region { item: bar.unifiedCards ? hitNone : hitMenu; intersection: Intersection.Subtract }
+        Region { item: bar.unifiedCards ? hitNone : hitPop; intersection: Intersection.Subtract }
+        Region { item: bar.unifiedCards ? hitMenu : hitNone }
+        Region { item: bar.unifiedCards ? hitPop : hitNone }
+        Region { item: bar.unifiedCards ? hitIsl : hitNone }
+        Region { item: hitRec }
+    }
+    Item {
+        id: hitMenu
+        x: body.x + trayMenu.x + (bar.unifiedCards ? 0 : trayMenu.surface.x)
+        y: body.y + trayMenu.y + (bar.unifiedCards ? 0 : trayMenu.surface.y)
+        width: trayMenu.visible ? (bar.unifiedCards ? trayMenu.width : trayMenu.surface.width) : 0
+        height: bar.unifiedCards ? trayMenu.height : trayMenu.surface.height
+    }
+    Item { id: hitPop; x: body.x + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
     // a card of the island or the tray menu is open: Esc, a click on the desktop (shell.qml) or another window closes it
     readonly property bool sticky: isl.sticky || trayMenu.open || barPop.open
     function closeCards() { popNext = null; isl.closeCards(); trayMenu.close(); barPop.close() }
@@ -262,13 +284,21 @@ PanelWindow {
     onVerticalChanged: closeCards()
     onAtBottomChanged: closeCards()
     onStyChanged: closeCards()
-    onStickyChanged: if (sticky) keyCatch.forceActiveFocus()
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    // the region cuts its first item off the ones after it: a card of the bar takes the pointer only where it lies
-    // (hitMenu and hitPop go before the bar's bar, so a card hanging over the bar cannot be clicked under it)
-    Item { id: hitIsl; x: bar.gap + isl.x + isl.ux; y: body.y + isl.y + isl.uy; width: isl.visible && bar.shownBar ? isl.uw : 0; height: isl.uh; z: 1 }
+    onStickyChanged: if (sticky) cardKeys.forceActiveFocus()
+    WlrLayershell.keyboardFocus: unifiedCards && sticky ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    Item {
+        id: hitIsl
+        x: body.x + isl.x + isl.cardRect.x; y: body.y + isl.y + isl.cardRect.y
+        width: isl.cardShown && bar.shownBar ? isl.cardRect.width : 0
+        height: isl.cardRect.height
+    }
     Item { id: hitBar; width: parent.width; height: bar.barH + bar.gap * 2; y: bar.atBottom ? parent.height - height : 0 }
-    Item { id: hitRec; x: recIsland.x + bar.gap; width: recIsland.width; height: bar.recOn && bar.shownBar ? 54 : 0; y: bar.atBottom ? 0 : bar.barH + bar.gap * 2 }
+    Item {
+        id: hitRec
+        x: body.x + recIsland.x; width: recIsland.width
+        height: bar.recOn && bar.shownBar ? 54 : 0
+        y: bar.atBottom ? body.y - height : bar.barH + bar.gap * 2
+    }
     Item { id: hitAll; anchors.fill: parent }
     Item { id: hitNone; width: 0; height: 0 }
     Item { id: hitStrip; width: parent.width; height: 3; y: bar.atBottom ? parent.height - 3 : 0 }
@@ -282,7 +312,10 @@ PanelWindow {
         if (!roots) l.push(isl.shell)
         return l
     }
-    NiriBlur { win: bar; radius: 23; items: bar.glassParts }
+    NiriBlur {
+        win: bar; radius: 23
+        items: bar.unifiedCards ? bar.glassParts.concat([barPop.look, trayMenu.surface, isl.joint]) : bar.glassParts
+    }
     HoverHandler {
         enabled: bar.hideOn
         onHoveredChanged: bar.near(hovered)
@@ -1084,7 +1117,7 @@ PanelWindow {
         BarPop {
             id: barPop
             parent: bar.cardRoot
-            pal: cp; keys: keyCatch
+            pal: cp; keys: bar.cardKeys
             down: !bar.atBottom
             areaW: body.width
             wx: bar.wx

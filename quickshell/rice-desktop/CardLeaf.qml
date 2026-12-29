@@ -20,7 +20,9 @@ Item {
     readonly property color inkCont: pop.inkCont
     readonly property color hugFill: pop.hugFill
     readonly property bool hug: pop.hug
-    readonly property real t: pop.t
+    readonly property bool clippedReveal: pop.joinSpan > 0
+    readonly property bool settled: pop.t >= 0.99
+    readonly property real t: clippedReveal ? 1 : pop.t
     readonly property var wx: pop.wx
     readonly property var st: pop.st
     readonly property var sink: pop.sink
@@ -52,6 +54,7 @@ Item {
         x: lf.pop.pad; y: lf.pop.pad + lf.headH; width: parent.width - 2 * lf.pop.pad
         // kept while the card folds away; nothing runs once it is closed
         active: lf.pop.visible && lf.kind !== ""
+        asynchronous: lf.clippedReveal
         sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower })[lf.kind] || null
     }
     Component { id: cMusic; CardMusic { bp: lf } }

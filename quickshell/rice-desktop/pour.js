@@ -9,6 +9,9 @@ function joinProgress(t, span) { return clamp(t / span) }
 function joinHeight(t, span) { return span > 0 ? t * (0.25 + 0.75 * smooth(joinProgress(t, span))) : t }
 function joinWidth(t, span) { return clamp((t - span) / (1 - span)) }
 function joinInset(host, t, span) { return host && span > 0 ? host.hr * (1 - smooth(joinProgress(t, span))) : 0 }
+// Island width settles before height, with no overshoot or change of curve on close.
+function islandWidth(t, part) { return part + (1 - part) * smooth(t / 0.66) }
+function islandHeight(t) { return smooth(t) }
 function back(x, s) { const p = clamp(x) - 1; return 1 + (s + 1) * p * p * p + s * p * p }
 // the height: quickly out, with a little give; on the way back slowly off and then into the bar
 function high(t, out, give) { return out ? back(t / 0.88, give) : 1 - Math.pow(1 - clamp(t), 2.2) }

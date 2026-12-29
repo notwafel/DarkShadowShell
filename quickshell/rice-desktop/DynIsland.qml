@@ -30,7 +30,7 @@ Item {
     readonly property bool dynamic: cfg.island_dynamic !== false
     function on(k) { return dynamic && cfg[k] !== false }
 
-    Instantiator { model: isl.visible && isl.big ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
+    Instantiator { model: isl.visible && isl.cardShown && isl.cardMode === "media" && !Look.locked ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     readonly property var source: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [isl.source] }
     readonly property bool micMuted: source && source.audio ? source.audio.muted : false
@@ -548,6 +548,7 @@ Item {
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
             property real t: 0
             readonly property bool out: isl.big
+            readonly property bool decorate: joinSpan === 0 || t >= 0.99
             readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
             onOutChanged: {
                 if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
@@ -561,15 +562,17 @@ Item {
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
-            readonly property real kh: P.high(P.joinHeight(t, joinSpan), joinSpan > 0 || out, give)
+            readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, out, give)
             readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
-            readonly property real kw: P.wide(P.joinWidth(t, joinSpan), joinSpan > 0 || out, give, Math.min(0.97, startW / Math.max(1, cwA)))
+            readonly property real part: Math.min(0.97, startW / Math.max(1, cwA))
+            readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
             width: Math.min(isl.areaW, Math.max(20, cwA * kw - 2 * P.joinInset(jt.host, t, joinSpan)))
             height: Math.max(0, chA * kh)
             // the middle of the part of the bar the island sits in, and always on the screen
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
-            x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
+            function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
+            x: leftFor(width)
             y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
@@ -583,95 +586,109 @@ Item {
               anchors.fill: parent; clip: true
               Item {
                 id: hold
-                x: (card.width - width) / 2; y: isl.down ? 0 : card.height - height
+                x: card.joinSpan > 0 ? card.leftFor(width) - card.x : (card.width - width) / 2
+                y: isl.down ? 0 : card.height - height
                 width: card.cwA; height: card.chA
-                opacity: P.seen(card.kw, card.kh, card.out, Look.broad); scale: card.fit
+                opacity: card.joinSpan > 0 ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
+                scale: card.joinSpan > 0 ? 1 : card.fit
                 transformOrigin: isl.down ? Item.Top : Item.Bottom
 
             // ---------- a notification ----------
-            Face {
-                name: "notif"; inCard: true; width: 440; height: 96
-                Item {
-                    id: nIc
-                    x: 16; y: 16; width: 46; height: 46
-                    Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333"
-                        SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" && !Look.locked } }
-                    Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
-                        source: isl.said.icon !== "" ? (isl.said.icon.indexOf("/") === 0 ? "file://" + isl.said.icon : Icons.get(isl.said.icon, true)) : Icons.get((isl.said.app || "dialog-information").toLowerCase(), true)
-                        visible: status === Image.Ready }
-                    MIcon { anchors.centerIn: parent; size: 20; filled: true; name: "notifications"; glyph: ""; visible: nImg.status !== Image.Ready
-                        color: isl.pal ? isl.pal.inkContainer : "white" }
-                }
-                Column {
-                    x: 74; y: 14; width: parent.width - 74 - 46; spacing: 2
-                    Text { text: isl.said.app || Tr.t("Notification"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11 }
-                    Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: isl.said.sum
-                        color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
-                        text: isl.said.body; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
-                }
-                // how long it stays, as a wave that runs out
-                WavyLine { x: 74; y: parent.height - 22; width: parent.width - 74 - 20; height: 14
-                    value: isl.noteLeft; handle: false; moving: true; thick: 3
-                    color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444" }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : (14)
-                    color: xm.containsMouse ? (isl.pal ? isl.pal.cardHi : "#444") : "transparent"
-                    MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa" }
-                    MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { if (isl.note && isl.nf) isl.nf.dismiss(isl.note); isl.note = null } }
+            Loader {
+                active: isl.cardShown && isl.cardMode === "notif"
+                asynchronous: card.joinSpan > 0
+                x: Math.round((hold.width - width) / 2)
+                y: isl.down ? 0 : hold.height - height
+                sourceComponent: Face {
+                    name: "notif"; inCard: true; width: 440; height: 96
+                    Item {
+                        id: nIc
+                        x: 16; y: 16; width: 46; height: 46
+                        Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333"
+                            SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" && !Look.locked } }
+                        Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
+                            source: isl.said.icon !== "" ? (isl.said.icon.indexOf("/") === 0 ? "file://" + isl.said.icon : Icons.get(isl.said.icon, true)) : Icons.get((isl.said.app || "dialog-information").toLowerCase(), true)
+                            visible: status === Image.Ready }
+                        MIcon { anchors.centerIn: parent; size: 20; filled: true; name: "notifications"; glyph: ""; visible: nImg.status !== Image.Ready
+                            color: isl.pal ? isl.pal.inkContainer : "white" }
+                    }
+                    Column {
+                        x: 74; y: 14; width: parent.width - 74 - 46; spacing: 2
+                        Text { text: isl.said.app || Tr.t("Notification"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11 }
+                        Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: isl.said.sum
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
+                        Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
+                            text: isl.said.body; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
+                    }
+                    // how long it stays, as a wave that runs out
+                    WavyLine { x: 74; y: parent.height - 22; width: parent.width - 74 - 20; height: 14
+                        value: isl.noteLeft; handle: false; moving: true; thick: 3
+                        color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444" }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
+                    Rectangle {
+                        anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : (14)
+                        color: xm.containsMouse ? (isl.pal ? isl.pal.cardHi : "#444") : "transparent"
+                        MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa" }
+                        MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { if (isl.note && isl.nf) isl.nf.dismiss(isl.note); isl.note = null } }
+                    }
                 }
             }
 
             // ---------- the player ----------
-            Face {
-                name: "media"; inCard: true; width: 470; height: 184
-                ShapeImage {
-                    x: 16; y: 16; width: 78; height: 78
-                    kind: Look.shape; source: Player.art
-                    empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
-                }
-                Column {
-                    x: 110; y: 18; width: parent.width - 110 - 70; spacing: 3
-                    Text { text: (Player.p && Player.p.identity ? Player.p.identity : Tr.t("Music")).toUpperCase(); color: isl.pal ? isl.pal.primary : "#aaa"
-                        font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2 }
-                    Text { width: parent.width; elide: Text.ElideRight; text: Player.title; color: isl.pal ? isl.pal.fg : "white"
-                        font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Text { width: parent.width; elide: Text.ElideRight; text: Player.artist; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
-                }
-                // a wave that moves while it plays
-                Eq { x: parent.width - 58; y: 22; h: 22; bars: 5; go: isl.big && Player.playing && isl.cardMode === "media" }
-                Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
-                WavyLine {
-                    x: 56; y: 105; width: parent.width - 112; height: 22
-                    value: Player.frac; moving: Player.playing; seekable: true
-                    color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
-                    onMoved: function(v) { Player.seekTo(v) }
-                }
-                Text { x: parent.width - 52; y: 110; width: 38; horizontalAlignment: Text.AlignRight
-                    text: Player.length > 0 ? "-" + Player.clock(Player.length - Player.pos) : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter; y: 134
-                    spacing: 22
-                    Btn { icon: "skip_previous"; onHit: Player.prev() }
-                    // play / pause: your shape while it plays, a circle while it waits; pressing squeezes it
-                    Item {
-                        width: 40; height: 40; anchors.verticalCenter: parent.verticalCenter
-                        Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: isl.pal ? isl.pal.primary : "white"
-                            scale: pm.pressed ? 0.86 : (pm.containsMouse ? 1.06 : 1)
-                            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-                            SlowSpin { turn: 360; period: 12000; running: Player.playing && isl.big && isl.cardMode === "media" && !Look.locked } }
-                        MIcon { anchors.centerIn: parent; size: 20; filled: true; name: Player.playing ? "pause" : "play_arrow"; glyph: ""
-                            color: isl.pal ? isl.pal.inkPrimary : "black" }
-                        MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
+            Loader {
+                active: isl.cardShown && isl.cardMode === "media"
+                asynchronous: card.joinSpan > 0
+                x: Math.round((hold.width - width) / 2)
+                y: isl.down ? 0 : hold.height - height
+                sourceComponent: Face {
+                    name: "media"; inCard: true; width: 470; height: 184
+                    ShapeImage {
+                        x: 16; y: 16; width: 78; height: 78
+                        kind: Look.shape; source: Player.art
+                        empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
                     }
-                    Btn { icon: "skip_next"; onHit: Player.next() }
+                    Column {
+                        x: 110; y: 18; width: parent.width - 110 - 70; spacing: 3
+                        Text { text: (Player.p && Player.p.identity ? Player.p.identity : Tr.t("Music")).toUpperCase(); color: isl.pal ? isl.pal.primary : "#aaa"
+                            font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2 }
+                        Text { width: parent.width; elide: Text.ElideRight; text: Player.title; color: isl.pal ? isl.pal.fg : "white"
+                            font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.DemiBold }
+                        Text { width: parent.width; elide: Text.ElideRight; text: Player.artist; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
+                    }
+                    // a wave that moves while it plays
+                    Eq { x: parent.width - 58; y: 22; h: 22; bars: 5; go: isl.big && Player.playing && isl.cardMode === "media" && card.decorate }
+                    Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
+                    WavyLine {
+                        x: 56; y: 105; width: parent.width - 112; height: 22
+                        value: Player.frac; moving: Player.playing && card.decorate; seekable: true
+                        color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
+                        onMoved: function(v) { Player.seekTo(v) }
+                    }
+                    Text { x: parent.width - 52; y: 110; width: 38; horizontalAlignment: Text.AlignRight
+                        text: Player.length > 0 ? "-" + Player.clock(Player.length - Player.pos) : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 134
+                        spacing: 22
+                        Btn { icon: "skip_previous"; onHit: Player.prev() }
+                        // play / pause: your shape while it plays, a circle while it waits; pressing squeezes it
+                        Item {
+                            width: 40; height: 40; anchors.verticalCenter: parent.verticalCenter
+                            Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: isl.pal ? isl.pal.primary : "white"
+                                scale: pm.pressed ? 0.86 : (pm.containsMouse ? 1.06 : 1)
+                                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                                SlowSpin { turn: 360; period: 12000; running: Player.playing && isl.big && isl.cardMode === "media" && !Look.locked && card.decorate } }
+                            MIcon { anchors.centerIn: parent; size: 20; filled: true; name: Player.playing ? "pause" : "play_arrow"; glyph: ""
+                                color: isl.pal ? isl.pal.inkPrimary : "black" }
+                            MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
+                        }
+                        Btn { icon: "skip_next"; onHit: Player.next() }
+                    }
+                    MouseArea { x: parent.width - 40; y: parent.height - 40; width: 30; height: 30; cursorShape: Qt.PointingHandCursor
+                        visible: isl.pinned; onClicked: isl.pinned = false
+                        MIcon { anchors.centerIn: parent; size: 16; name: "keyboard_arrow_up"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa"; rotation: isl.down ? 0 : 180 } }
                 }
-                MouseArea { x: parent.width - 40; y: parent.height - 40; width: 30; height: 30; cursorShape: Qt.PointingHandCursor
-                    visible: isl.pinned; onClicked: isl.pinned = false
-                    MIcon { anchors.centerIn: parent; size: 16; name: "keyboard_arrow_up"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa"; rotation: isl.down ? 0 : 180 } }
             }
               }
             }
@@ -683,22 +700,27 @@ Item {
         id: fc
         property string name: ""
         property bool inCard: false
-        readonly property bool act: inCard ? (isl.big && isl.cardMode === name) : isl.faceNow === name
+        readonly property bool act: inCard ? (isl.cardMode === name && (card.joinSpan > 0 ? isl.cardShown : isl.big)) : isl.faceNow === name
         x: Math.round((parent.width - width) / 2)
         y: isl.down ? 0 : Math.round(parent.height - height)
-        // it comes in once the shape has (nearly) grown to it, so it is never seen cut
+        // The small pill faces wait until their text fits. The card viewport reveals its face.
         readonly property bool seen: act && (inCard || (parent.width >= width * 0.82 && parent.height >= height * 0.82))
         opacity: 0
-        scale: act ? 1 : 0.94
+        scale: act || (inCard && card.joinSpan > 0) ? 1 : 0.94
         visible: opacity > 0.01
         enabled: act
         // the old face leaves first, then the new one comes in. (Two animations: with one that read its length from `act`, the
         // old face could take the long one, and both were on top of each other)
-        onSeenChanged: { inA.stop(); outA.stop(); if (seen) inA.start(); else outA.start() }
+        onSeenChanged: {
+            inA.stop(); outA.stop()
+            if (inCard && card.joinSpan > 0) opacity = seen ? 1 : 0
+            else if (seen) inA.start()
+            else outA.start()
+        }
         Component.onCompleted: opacity = seen ? 1 : 0
         SequentialAnimation { id: inA; PauseAnimation { duration: 20 } NumberAnimation { target: fc; property: "opacity"; to: 1; duration: 190; easing.type: Easing.OutCubic } }
         NumberAnimation { id: outA; target: fc; property: "opacity"; to: 0; duration: 80 }
-        Behavior on scale { enabled: fc.inCard; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
+        Behavior on scale { enabled: fc.inCard && card.joinSpan === 0; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
     }
     // a small equalizer: round bars in your key color that bounce while music plays
     component Eq: Row {
@@ -707,6 +729,7 @@ Item {
         property real h: 14
         property bool go: true
         spacing: 2.5
+        Pulse { id: eqPulse; running: eq.go && eq.visible && !Look.locked; covered: false }
         Repeater {
             model: eq.bars
             delegate: Rectangle {
@@ -715,7 +738,6 @@ Item {
                 color: isl.pal ? isl.pal.primary : "white"
                 property real lv: 0.3 + 0.7 * eqPulse.lv(index)
                 height: Math.max(4, eq.h * lv)
-                Pulse { id: eqPulse; running: eq.go && eq.visible && !Look.locked && !Look.covered }
             }
         }
     }

@@ -116,8 +116,8 @@ Item {
     readonly property bool pours: open && !folding
     readonly property real part: joinSpan > 0 && host ? Math.min(0.97, host.hw / Math.max(1, width))
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(P.joinHeight(t, joinSpan), joinSpan > 0 || pours, give)
-    readonly property real kw: P.wide(P.joinWidth(t, joinSpan), joinSpan > 0 || pours, give, part)          // of its full width
+    readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
+    readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 
@@ -126,7 +126,7 @@ Item {
     width: cardW(kind)
     Behavior on width { enabled: pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     height: leaf.want
-    Behavior on height { enabled: pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on height { enabled: pop.t > (pop.joinSpan > 0 ? 0.01 : 0.5); NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     // near a side of the screen a card of the Flow bar goes right to it (a narrow arch was left between its corner and
     // the bar's): that side has no corner of its own, and the screen's rounding goes on under the card
     property bool moving: true
@@ -187,12 +187,15 @@ Item {
         Item {
             anchors.fill: parent
             clip: true
-            // the content is as big as the shape has room for, so nothing of it is ever cut off
+            // For an island, reveal the page in its final position at natural size.
+            // Only the growing viewport changes. Other bar styles keep their existing motion.
             Item {
                 id: content
-                x: (shape.width - width) / 2; y: pop.down ? 0 : shape.height - height
+                x: pop.joinSpan > 0 ? -shape.x : (shape.width - width) / 2
+                y: pop.down ? 0 : shape.height - height
                 width: pop.width; height: pop.height
-                opacity: P.seen(pop.kw, pop.kh, pop.pours, Look.broad); scale: pop.fit
+                opacity: pop.joinSpan > 0 ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
+                scale: pop.joinSpan > 0 ? 1 : pop.fit
                 transformOrigin: pop.down ? Item.Top : Item.Bottom
                 CardLeaf { id: la; pop: pop }
                 CardLeaf { id: lb; pop: pop; off: 1 }

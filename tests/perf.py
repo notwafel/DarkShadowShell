@@ -32,9 +32,18 @@ ok(len(beh) > 0 and all("enabled: m3." in b for b in beh), "every launcher Behav
 # V9.8.2: the tray menu is a region of its own in the bar's mask (not cut off by the bar's own strip), so its entries
 # take clicks from the moment it is seen
 bar = read("Bar.qml")
-mask = re.search(r"mask: Region \{ item: !bar\.on[^\n]*\n[^\n]*\n", bar).group(0)
-ok("hitMenu; intersection: Intersection.Subtract" in mask and "hitPop; intersection: Intersection.Subtract" in mask and
-   mask.index("hitMenu") < mask.index("hitPop") < mask.index("hitRec"), "the bar leaves the open cards out of its own strip")
+mask = bar[bar.index("item: !bar.on ? hitNone"):bar.index("    Item {\n        id: hitMenu")]
+ok("bar.unifiedCards ? hitNone : hitMenu; intersection: Intersection.Subtract" in mask and
+   "bar.unifiedCards ? hitMenu : hitNone" in mask and "bar.unifiedCards ? hitIsl : hitNone" in mask,
+   "cards have an input region both in the shared island surface and in the separate card surface")
+ok("implicitHeight: unifiedCards ? fullH" in bar and "parent: bar.mergeCards" not in bar,
+   "an island can use the full surface without moving it into a new window on open")
+for file in ("BarPop.qml", "DynIsland.qml"):
+    s = read(file)
+    ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
+       file + " reveals its full-size content inside the growing island")
+ok("running: eq.go && eq.visible && !Look.locked; covered: false" in read("DynIsland.qml"),
+   "the visible island equalizer runs over a regular window")
 tm = read("TrayMenu.qml")
 ok("opacity: P.seen(" in tm and "Joint { id: jt" in tm and "PropertyAnimation" not in tm,
    "the tray menu pours out of the bar like the other cards")

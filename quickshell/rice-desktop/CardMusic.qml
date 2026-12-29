@@ -14,11 +14,13 @@ Item {
     Instantiator { model: mp.on ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     LyricsUser { active: mp.on && (player.on || lyr.on) }
     // one after another as the card opens
+    readonly property bool clippedReveal: bp && bp.clippedReveal === true
+    readonly property bool decorate: !clippedReveal || bp.settled
     property real e: 0
-    onOnChanged: { eA.stop(); if (on) { e = 0; eA.start() } }
-    Component.onCompleted: if (on) eA.start()
+    onOnChanged: { eA.stop(); if (on && !clippedReveal) { e = 0; eA.start() } }
+    Component.onCompleted: if (on && !clippedReveal) eA.start()
     NumberAnimation { id: eA; target: mp; property: "e"; from: 0; to: 1; duration: 900 }
-    function st(i) { const p = Math.max(0, Math.min(1, (e - 0.18 - i * 0.07) / 0.5)); return 1 - Math.pow(1 - p, 3) }
+    function st(i) { if (clippedReveal) return 1; const p = Math.max(0, Math.min(1, (e - 0.18 - i * 0.07) / 0.5)); return 1 - Math.pow(1 - p, 3) }
 
     CardPage {
         id: player
@@ -28,9 +30,9 @@ Item {
             id: cov
             width: 148; height: 148
             opacity: mp.st(0); scale: 0.6 + 0.4 * mp.st(0); rotation: -30 * (1 - mp.st(0))
-            WavyArc { anchors.fill: parent; value: Player.frac; moving: Player.playing && mp.on && player.on; thick: 4; color: mp.bp.acc; track: Qt.rgba(mp.bp.acc.r, mp.bp.acc.g, mp.bp.acc.b, 0.2) }
+            WavyArc { anchors.fill: parent; value: Player.frac; moving: Player.playing && mp.on && player.on && mp.decorate; thick: 4; color: mp.bp.acc; track: Qt.rgba(mp.bp.acc.r, mp.bp.acc.g, mp.bp.acc.b, 0.2) }
             ShapeImage { anchors.centerIn: parent; width: 116; height: 116; kind: Look.shape; source: Player.art; empty: mp.bp.cont; fallbackColor: mp.bp.inkCont
-                SlowSpin { turn: 360; period: 30000; running: Player.playing && mp.on && player.on } }
+                SlowSpin { turn: 360; period: 30000; running: Player.playing && mp.on && player.on && mp.decorate } }
         }
         Column {
             x: cov.width + 18; width: parent.width - x; anchors.verticalCenter: cov.verticalCenter; spacing: 5
@@ -39,7 +41,8 @@ Item {
                 Repeater { model: Player.has ? [Player.p.identity || Tr.t("Music")] : []
                     Rectangle { required property string modelData; height: 24; width: idt.implicitWidth + 34; radius: Look.sq ? 0 : 12; color: mp.bp.cont
                         Row { x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                            Repeater { model: 3; Rectangle { required property int index; width: 2.5; radius: 1.2; anchors.bottom: parent.bottom; color: mp.bp.acc; height: 3 + 8 * pu.lv(index); Pulse { id: pu; running: mp.on && Player.playing } } } }
+                            Pulse { id: pu; running: mp.on && player.on && Player.playing && mp.decorate && !Look.locked; covered: false }
+                            Repeater { model: 3; Rectangle { required property int index; width: 2.5; radius: 1.2; anchors.bottom: parent.bottom; color: mp.bp.acc; height: 3 + 8 * pu.lv(index) } } }
                         Text { id: idt; x: 26; anchors.verticalCenter: parent.verticalCenter; text: modelData; color: mp.bp.inkCont; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.DemiBold } } } }
             Text { width: parent.width; text: Player.title; color: mp.bp.fg; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.family: Fonts.main; font.pixelSize: 20; font.weight: Font.Bold; lineHeight: 0.95 }
             Text { width: parent.width; text: Player.artist; color: mp.bp.dim; elide: Text.ElideRight; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
@@ -56,7 +59,7 @@ Item {
             y: 200; width: parent.width; height: 22
             opacity: mp.st(3)
             Text { id: tA; x: 2; anchors.verticalCenter: parent.verticalCenter; text: Player.clock(Player.pos); color: mp.bp.dim; font.family: Fonts.numbers; font.pixelSize: 11 }
-            WavyLine { anchors { left: tA.right; leftMargin: 10; right: tB.left; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 20; value: Player.frac; moving: Player.playing && mp.on && player.on; seekable: true
+            WavyLine { anchors { left: tA.right; leftMargin: 10; right: tB.left; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 20; value: Player.frac; moving: Player.playing && mp.on && player.on && mp.decorate; seekable: true
                 color: mp.bp.acc; track: Qt.rgba(mp.bp.acc.r, mp.bp.acc.g, mp.bp.acc.b, 0.2); onMoved: function(v) { Player.seekTo(v) } }
             Text { id: tB; anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; text: Player.clock(Player.length); color: mp.bp.dim; font.family: Fonts.numbers; font.pixelSize: 11 }
         }

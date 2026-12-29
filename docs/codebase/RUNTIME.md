@@ -19,7 +19,7 @@
 - [rice-region](../../bin/rice-region) stores the language and publishes it to the user session. [LanguageChoice.qml](../../quickshell/rice-settings/LanguageChoice.qml) previews optional XDG folder renames. Confirmed moves update `user-dirs.dirs` and leave compatibility links at the old paths.
 - [DeskMenu.qml](../../quickshell/rice-desktop/DeskMenu.qml) uses one desktop input layer per output, also used to draw wallpaper effects. A single menu window follows the output where the request originated.
 - [rice-walls](../../bin/rice-walls) identifies its mpvpaper processes by playback tags or the older shell playback options. Shell startup and the static-image path check those players against the active video selections.
-- [Bar.qml](../../quickshell/rice-desktop/Bar.qml) keeps islands on the short bar surface and aligns a separate card surface to the bar edge. The joined host alone drops its shadow while [Joint.qml](../../quickshell/rice-desktop/Joint.qml) coordinates the corners with the card's growth.
+- [Bar.qml](../../quickshell/rice-desktop/Bar.qml) keeps the bar and its cards on a shared surface in Dynamic, Islands and Pills. The host drops its shadow while [Joint.qml](../../quickshell/rice-desktop/Joint.qml) coordinates the corners with the card's growth. The growing viewport reveals content laid out at its final size.
 
 ## System integrations
 

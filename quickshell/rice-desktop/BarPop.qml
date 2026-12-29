@@ -23,9 +23,10 @@ Item {
     property bool open: false
     property bool hug: false
     // the surface of the panels (the control center, the clipboard, the desktop menu): the same see-through glass, with
-    // the same tiles on it, everywhere the cards of the bar are made; `cp` is the palette of the bar's cards
-    readonly property color hugFill: pal ? pal.surface : "#141414"
-    readonly property color edge: pal ? pal.line : Look.veil(0.06)
+    // the same tiles on it, everywhere the cards of the bar are made; `cp` is the palette of the bar's cards.
+    // (plain properties: Bar.qml sets them per bar style; a readonly alias cannot be assigned from outside)
+    property color hugFill: pal ? pal.surface : "#141414"
+    property color edge: pal ? pal.line : Look.veil(0.06)
     // V9.1.7: the part of the bar it grows out of (Bar.qml: hostAt), the room between the two, a notch that opens for it, and
     // whether the ends of the bar are the edges of the screen
     property var hostOf: null

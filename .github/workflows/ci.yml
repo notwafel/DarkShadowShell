@@ -71,6 +71,7 @@ jobs:
       - name: Widgets and workspaces
         run: |
           python3 tests/busy.py
+          python3 tests/tray.py
       - name: QML syntax
         run: |
           sudo apt-get install -y qt6-declarative-dev-tools

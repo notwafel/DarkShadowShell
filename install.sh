@@ -1099,10 +1099,13 @@ step_apps() {
   [ -f "$ROOT/assets/icon.png" ] && task "App icon  ->  ~/.local/share/rice/icon.png" put "$ROOT/assets/icon.png" "$HOME/.local/share/rice/icon.png"
   # the pinned hashes for downloads, for the scripts that fetch things after the install (rice-cursor)
   [ -f "$ROOT/install/checksums.txt" ] && task "Pinned download hashes  ->  ~/.local/share/rice/checksums.txt" put "$ROOT/install/checksums.txt" "$HOME/.local/share/rice/checksums.txt"
+  # Install the session tray before stopping the running desktop for its QML update.
+  [ -d "$ROOT/quickshell/rice-tray" ] && task "Session tray watcher" copy_tree "$ROOT/quickshell/rice-tray" "$HOME/.config/quickshell/rice-tray"
   for d in "$ROOT"/quickshell/*/; do
     [ -d "$d" ] || continue
     d="$(basename "$d")"
     case "$d" in
+      rice-tray) continue ;;
       rice-settings) n="Settings app" ;; rice-desktop) n="Desktop widgets and dock" ;;
       rice-welcome) n="Welcome screen" ;; rice-rescue) n="The window that helps when the shell does not start" ;; hyprquickpaper) n="Wallpaper picker" ;; rice-lockscreen) n="Lock screen" ;;
       rice-apps) n="Files, Photos, Music and Videos (our apps)" ;; *) n="$d" ;;
@@ -1111,7 +1114,9 @@ step_apps() {
     # reload failed: Pill is not a type"): it stops for the moment its files are copied, then starts again
     local was_on=0
     if [ "$d" = rice-desktop ] && [ "$DRY_RUN" != 1 ] && [ -x "$BIN/rice-desktop" ] && "$BIN/rice-desktop" status >/dev/null 2>&1; then
-      was_on=1; T=10 t "$BIN/rice-desktop" stop
+      was_on=1
+      T=10 t "$BIN/rice-desktop" tray
+      T=10 t "$BIN/rice-desktop" stop
     fi
     # A CLI update can retire the old Settings process before swapping its QML.
     # The GUI updater keeps its progress window alive and reloads Settings after installation.

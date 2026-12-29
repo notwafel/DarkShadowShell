@@ -63,8 +63,7 @@ def on_screen(c, r):
     return x < r[0] + r[2] and x + w > r[0] and y < r[1] + r[3] and y + h > r[1]
 
 
-def coverage(mon_name):
-    mons = hypr("monitors")
+def coverage(mon_name, mons):
     clients = hypr("clients")
     if not mons or clients is None:
         return None
@@ -227,12 +226,16 @@ def main():
     last = None
     track_rects = "--rects" in sys.argv
     moving = False
+    monitors, monitors_at = None, 0
     # With a fixed output, focus alone cannot change which windows cover it.
     events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
-    def say():
-        nonlocal last, moving
-        state = coverage(mon)
+    def say(rects_only=False):
+        nonlocal last, moving, monitors, monitors_at
+        now = time.monotonic()
+        if not rects_only or not monitors or now - monitors_at >= 0.8:
+            monitors, monitors_at = hypr("monitors"), now
+        state = coverage(mon, monitors)
         if state is None:
             return
         tiled, floating, boxes = state
@@ -251,17 +254,19 @@ def main():
             # V8.60: the answer comes at once, and again a little later, when Hyprland has finished the change. Before, it
             # waited for a moment without any event: a browser that keeps changing its title held the widgets up
             checks = []
+            rects_only = False
             while True:
                 now = time.monotonic()
                 # Dragging a floating window within its workspace sends no move events.
                 if moving and not checks:
                     checks.append(now + 0.16)
+                    rects_only = True
                 s.settimeout(max(0.005, min(checks) - now) if checks else 30)
                 try:
                     data = s.recv(65536)
                 except socket.timeout:
                     checks = [c for c in checks if c > time.monotonic()]
-                    say()          # one of the checks, or one now and then, in case an event was missed
+                    say(rects_only)          # one of the checks, or one now and then, in case an event was missed
                     continue
                 if not data:
                     break
@@ -270,10 +275,11 @@ def main():
                 now = time.monotonic()
                 if any(l.startswith(events) for l in lines):
                     say()
+                    rects_only = False
                     checks = [c for c in checks if c > now][:1] + [now + 0.06, now + 0.25]
                 elif checks and min(checks) <= now:
                     checks = [c for c in checks if c > now]
-                    say()
+                    say(rects_only)
         except (OSError, ValueError):
             pass
         time.sleep(2)

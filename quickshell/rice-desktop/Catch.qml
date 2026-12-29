@@ -13,7 +13,8 @@ PanelWindow {
     property rect hole: Qt.rect(0, 0, 0, 0)
     signal hit(var m)
     readonly property bool full: !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
-    screen: Mon.screen
+    property var output: Mon.screen
+    screen: output
     visible: on || shade.opacity > 0.01
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }

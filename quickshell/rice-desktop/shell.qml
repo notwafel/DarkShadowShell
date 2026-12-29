@@ -415,7 +415,6 @@ ShellRoot {
     // ---- the desktop menu (right-click the desktop). Made before the widgets, so they stay on top of its catcher
     DeskMenu { editing: root.editing; wallpaper: (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; holes: Object.keys(root.wins).map(function(k) { return root.wins[k] }).filter(function(w) { return w && w.passive !== true }) }
 
-    LazyLoader { active: Walls.sky !== "" && Mon.others.length > 0; SkyOther { } }
     // a screen that is plugged in gets its wallpaper back
     Connections { target: Quickshell; function onScreensChanged() { if (Quickshell.screens.length > 1) plugT.restart() } }
     Timer { id: plugT; interval: 2500; onTriggered: Quickshell.execDetached([root.home + "/.local/bin/rice-walls", "screens", "fix"]) }
@@ -759,10 +758,8 @@ ShellRoot {
     readonly property var deskRoot: root
     LazyLoader { active: root.editing; EditorWindow { root: deskRoot } }
 
-    // ---- dashboard (middle of the bar edge, SUPER + W for wallpapers)
-    // made when it is first opened, let go after 10 minutes closed (V4.84: it held every app's icon from the start)
-    // V9.1.2: it is made a few seconds after the start and stays: opening it only shows it
-    LazyPanel { id: launchP; name: "launcher-open"; ready: true; Launcher { bar: root.barRef } }
+    // The launcher builds its index on demand and releases it after a short idle period.
+    LazyPanel { id: launchP; name: "launcher-open"; keep: 30000; Launcher { bar: root.barRef } }
     Catch { on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
@@ -843,7 +840,7 @@ ShellRoot {
     Catch { on: gameP.item !== null && gameP.item.pre; dim: 0.28; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
     Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode }
     // made only when opened, let go two minutes after it closed (less memory from the start)
-    LazyPanel { id: ccP; name: "cc-open"; ready: true; ControlCenter { nf: notifs } }
+    LazyPanel { id: ccP; name: "cc-open"; keep: 30000; ControlCenter { nf: notifs } }
     Catch { on: ccP.item !== null && ccP.item.pre; dim: ccP.item && ccP.item.edit ? 0.45 : 0; hole: ccP.item ? Qt.rect(ccP.item.sw - ccP.item.implicitWidth, 0, ccP.item.implicitWidth, 9999) : Qt.rect(0, 0, 0, 0); onHit: ccP.item.away() }
 
     // V9.3.1 Christmas: snow that gathers on windows and widgets (off until you turn it on)

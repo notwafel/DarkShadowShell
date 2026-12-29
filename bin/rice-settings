@@ -20,16 +20,16 @@ wake() {
   return 1
 }
 # rice-settings lazy on|off|state: do not keep Settings ready in the background (it takes about 100 MB of memory);
-# it then starts when you open it. Keep it ready by default, unless settings-lazy is present.
+# an explicit opt-out skips preload entirely. By default the hidden process expires after a minute.
 LAZY="$HOME/.config/rice/settings-lazy"
 KEEP="$HOME/.config/rice/settings-keep"
-lazy() { [ -e "$LAZY" ] && [ ! -e "$KEEP" ]; }
+lazy() { [ ! -e "$KEEP" ]; }
 if [ "${1:-}" = lazy ]; then
   case "${2:-state}" in
     on)  mkdir -p "${LAZY%/*}"; : >"$LAZY"; rm -f "$KEEP"
          # the hidden one that waits is closed now (an open window is left alone: it is the one you are using)
          [ -e "$P" ] && { pkill -f "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/rice-settings"; rm -f "$P"; } ;;
-    off) rm -f "$LAZY" ;;
+    off) mkdir -p "${KEEP%/*}"; : >"$KEEP"; rm -f "$LAZY" ;;
   esac
   lazy && echo on || echo off
   exit 0
@@ -103,7 +103,7 @@ export XDG_DATA_DIRS
 if [ "${1:-}" = preload ]; then
   alive && exit 0
   [ -e "$C/flat" ] && exit 0
-  lazy && exit 0
+  [ -e "$LAZY" ] && lazy && exit 0
   baseline="$(cat "$C/settings-show" 2>/dev/null)"
   : >"$P"
   RICE_SETTINGS_HIDDEN=1 RICE_SETTINGS_BASELINE="$baseline" \

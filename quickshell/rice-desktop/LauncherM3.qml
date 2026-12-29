@@ -48,7 +48,7 @@ Item {
         function onOpenChanged() {
             tA.stop()
             if (m3.hug && m3.t > 0) m3.t = P.turn(m3.t, ln.open, m3.give)
-            m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 240 : 180) : (m3.hug ? 140 : 120)))
+            m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)))
         }
     }
     // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
@@ -57,6 +57,13 @@ Item {
     readonly property real kw: hug ? P.wide(t, ln.open, give, 0.42 + 0.55 * Look.broad) : 1
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real soft: t * t * (3 - 2 * t)
+    // A small damped settle after the card reaches full size. Keep attached cards on their seam.
+    readonly property real shake: {
+        const p = P.clamp((t - 0.55) / 0.45)
+        return !hug && !side ? 6 * Math.min(1, Look.give) * Math.sin(3 * Math.PI * p) * Math.pow(1 - p, 2) : 0
+    }
+
+    readonly property real growScale: 0.72 + 0.28 * P.back(t, Math.min(1.05, 0.72 * Look.give))
 
     Item {
         id: shape
@@ -64,7 +71,8 @@ Item {
         height: Math.max(0, m3.fullH * m3.kh)
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
-        scale: m3.hug || m3.side ? 1 : 0.72 + 0.28 * m3.soft
+        scale: m3.hug || m3.side ? 1 : m3.growScale
+        transform: Translate { x: m3.shake }
         transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
         readonly property var skin: [bg, earL, earR]        // (NiriBlur.qml)
         Rectangle {

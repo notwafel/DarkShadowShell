@@ -183,7 +183,7 @@ Item {
         }
         Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
-            host: pop.hug ? pop.host : null; progress: P.clamp(pop.t / (pop.seamLead || 0.6)) }
+            host: pop.hug ? pop.host : null; squareHost: pop.seamLead > 0; progress: P.clamp(pop.t / (pop.seamLead || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         Item {
             anchors.fill: parent

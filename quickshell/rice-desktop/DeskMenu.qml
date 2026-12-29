@@ -12,6 +12,7 @@ Scope {
     property var holes: []                  // the windows of the widgets
     property string wallpaper: ""           // V9.2.1: how bright it is, is measured in the catcher's window (below)
     property bool open: false
+    property var output: Mon.screen
     property real px: 0                       // where it was opened (in the screen)
     property real py: 0
     // Material 3 motion, like the control center: t runs evenly in time and every part eases on its own.
@@ -43,15 +44,22 @@ Scope {
 
     NPal { id: pal; theme: "shell"; alpha: Look.panel; cardAlpha: Look.tiles }
 
-    function show(x, y) {
-        if (editing) return
-        px = x; py = y
-        if (shown && open) return
+    function show(which, x, y) {
+        if (editing || !which) return
+        if (shown && open && output === which) return
+        if (output !== which) { close(); tAnim.stop(); t = 0 }
+        output = which; px = x; py = y
         hot = -1; caught = true
         Qt.callLater(function() { if (dm.caught) { dm.shown = true; goT.restart() } })
         Sfx.play("click")
     }
     function close() { caught = false; goT.stop(); if (open) { open = false; Look.hush(220); animTo(0, Look.ms(170)) } else shown = false }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (dm.shown && !Quickshell.screens.includes(dm.output)) dm.close()
+        }
+    }
     // Hyprland: the menu's blur and "no layer animation" rules (desktop-set writes them; once, if they are missing)
     Component.onCompleted: if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
         Quickshell.execDetached(["bash", "-c", "grep -q rice-deskmenu \"$HOME/.config/hypr/rice-dock.lua\" 2>/dev/null || \"$HOME/.local/bin/desktop-set\" dock-blur"])
@@ -78,71 +86,86 @@ Scope {
         onFired: function(l) {
             if (dm.shown) { dm.close(); return }
             const s = Mon.screen
-            dm.show(s ? s.width / 2 - 120 : 600, s ? s.height / 2 - 180 : 300)
+            if (s) dm.show(s, s.width / 2 - 120, s.height / 2 - 180)
         }
     }
 
     // ---------- the right-click catcher: the whole desktop, under every window, over the wallpaper ----------
-    PanelWindow {
-        screen: Mon.screen
-        color: "transparent"
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        // Bottom: under the windows and under the desktop widgets (made after it), over the wallpaper
-        WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.namespace: "rice-desktop-click"
-        // V8.20: with a hole for every widget. Which window of one layer is on top is up to the compositor: where this one
-        // came out over the widgets, their buttons did nothing
-        Item { id: deskAll; anchors.fill: parent }
-        // Christmas: it snows on the empty desktop, under the widgets, and stops while windows cover it (Fest.qml)
-        Loader {
-            anchors.fill: parent
-            active: Fest.snow !== "" && !Look.flat && Walls.sky !== "snow"      // (never two snowfalls)
-            sourceComponent: Snowfall { opacity: Desk.shown && !Fest.calm ? 1 : 0; visible: opacity > 0.01; running: Desk.shown; Behavior on opacity { NumberAnimation { duration: 500 } } }
-        }
-        // V9.5.0: rain, snow, shooting stars ... over the wallpaper (Settings > Wallpaper). Off: nothing of it is loaded
-        Loader {
-            anchors.fill: parent
-            active: Walls.sky !== ""
-            sourceComponent: Sky { kind: Walls.sky || "stars"; amount: Walls.much; glow: Look.accent; light: Look.eco; dpr: Mon.screen ? Math.max(1, Mon.screen.devicePixelRatio || 1) : 1
-                opacity: Desk.shown ? 1 : 0; visible: opacity > 0.01; running: Desk.shown; Behavior on opacity { NumberAnimation { duration: 500 } } }
-        }
-        // niri's overview: this layer is part of every workspace, so each one is a pane of light glass on the blurred wallpaper
-        Rectangle {
-            anchors.fill: parent; anchors.margins: 1
-            visible: opacity > 0.01; opacity: Wm.niri && Wm.overview ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-            radius: Look.sq ? 0 : 30; color: Qt.rgba(1, 1, 1, 0.13); border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.24)
-        }
-        // how bright the wallpaper is in each part of the screen, so every widget can pick dark or light text. V9.2.1: it had a
-        // window of 2 x 2 pixels for itself, and every window costs a drawing thread and a graphics context of its own
-        LumGrid { path: Look.adapt ? dm.wallpaper : ""; sw: Mon.widgetScreen ? Mon.widgetScreen.width : 1920; sh: Mon.widgetScreen ? Mon.widgetScreen.height : 1080 }
-        mask: Region { item: deskAll; regions: holes.list }
-        Instantiator {
-            id: holes
-            property var list: []
-            model: dm.holes
-            delegate: Region { required property var modelData; intersection: Intersection.Subtract; x: Math.round(modelData.px); y: Math.round(modelData.py); width: modelData.editing ? 0 : Math.ceil(modelData.dispW); height: modelData.editing ? 0 : Math.ceil(modelData.dispH) }
-            onObjectAdded: function(i, o) { list = list.concat([o]) }
-            onObjectRemoved: function(i, o) { list = list.filter(function(x) { return x !== o }) }
-        }
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton | Qt.LeftButton
-            onPressed: function(m) {
-                if (m.button === Qt.RightButton) dm.show(m.x, m.y)
-                else if (dm.shown) dm.close()
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: desktop
+            required property var modelData
+            screen: modelData
+            readonly property bool widgetOutput: modelData === Mon.widgetScreen
+            readonly property bool clearOutput: modelData === Mon.widgetScreen ? Desk.shown : !Wm.taken(modelData.name)
+            color: "transparent"
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            // Bottom: under the windows and under the desktop widgets (made after it), over the wallpaper
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "rice-desktop-click"
+            // V8.20: with a hole for every widget. Which window of one layer is on top is up to the compositor: where this one
+            // came out over the widgets, their buttons did nothing
+            Item { id: deskAll; anchors.fill: parent }
+            // Christmas: it snows on the empty desktop, under the widgets, and stops while windows cover it (Fest.qml)
+            Loader {
+                anchors.fill: parent
+                active: desktop.modelData === Mon.screen && Fest.snow !== "" && !Look.flat && Walls.sky !== "snow"      // (never two snowfalls)
+                sourceComponent: Snowfall { opacity: Desk.shown && !Fest.calm ? 1 : 0; visible: opacity > 0.01; running: Desk.shown; Behavior on opacity { NumberAnimation { duration: 500 } } }
+            }
+            // V9.5.0: rain, snow, shooting stars ... over the wallpaper (Settings > Wallpaper). Off: nothing of it is loaded
+            Loader {
+                anchors.fill: parent
+                active: Walls.sky !== ""
+                sourceComponent: Sky { kind: Walls.sky || "stars"; amount: Walls.much; glow: Look.accent; light: Look.eco; dpr: Math.max(1, desktop.modelData.devicePixelRatio || 1)
+                    opacity: desktop.clearOutput ? 1 : 0; visible: opacity > 0.01; running: desktop.clearOutput; Behavior on opacity { NumberAnimation { duration: 500 } } }
+            }
+            // niri's overview: this layer is part of every workspace, so each one is a pane of light glass on the blurred wallpaper
+            Rectangle {
+                anchors.fill: parent; anchors.margins: 1
+                visible: opacity > 0.01; opacity: Wm.niri && Wm.overview ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                radius: Look.sq ? 0 : 30; color: Qt.rgba(1, 1, 1, 0.13); border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.24)
+            }
+            // how bright the wallpaper is in each part of the screen, so every widget can pick dark or light text. V9.2.1: it had a
+            // window of 2 x 2 pixels for itself, and every window costs a drawing thread and a graphics context of its own
+            Loader { active: desktop.widgetOutput && Look.adapt
+                sourceComponent: LumGrid { path: dm.wallpaper; sw: desktop.modelData.width; sh: desktop.modelData.height } }
+            mask: Region { item: deskAll; regions: holes.list }
+            Instantiator {
+                id: holes
+                property var list: []
+                model: desktop.widgetOutput ? dm.holes : []
+                delegate: Region {
+                    required property var modelData
+                    readonly property bool widgetVisible: modelData.visible && modelData.fk > 0.05 && !modelData.editing
+                    intersection: Intersection.Subtract
+                    x: Math.round(modelData.px); y: Math.round(modelData.py)
+                    width: widgetVisible ? Math.ceil(modelData.dispW) : 0
+                    height: widgetVisible ? Math.ceil(modelData.dispH) : 0
+                }
+                onObjectAdded: function(i, o) { list = list.concat([o]) }
+                onObjectRemoved: function(i, o) { list = list.filter(function(x) { return x !== o }) }
+            }
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton | Qt.LeftButton
+                onPressed: function(m) {
+                    if (m.button === Qt.RightButton) dm.show(desktop.modelData, m.x, m.y)
+                    else if (dm.shown) dm.close()
+                }
             }
         }
     }
 
     // ---------- the menu ----------
     property bool caught: false
-    Catch { on: dm.caught; onHit: dm.close() }
+    Catch { output: dm.output; on: dm.caught; onHit: dm.close() }
     PanelWindow {
         id: win
-        screen: Mon.screen
+        screen: dm.output
         visible: dm.shown
         color: "transparent"
         // V9.1.2: as big as the menu and its shadow, at its place on the screen

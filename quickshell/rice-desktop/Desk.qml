@@ -59,7 +59,7 @@ Singleton {
     }
     Timer { id: lead; interval: 90; onTriggered: fa.running = true }
     Timer { id: rest; interval: 1200; onTriggered: dk.awake = false }
-    Timer { id: cool; interval: 15000; onTriggered: dk.warm = false }
+    Timer { id: cool; interval: 2500; onTriggered: dk.warm = false }
     FrameAnimation {
         id: fa
         running: false

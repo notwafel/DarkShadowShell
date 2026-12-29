@@ -14,6 +14,7 @@ Item {
     property real wallL: 0                     // 1: this side lies on the edge of the screen
     property real wallR: 0
     property real r: 28
+    property bool squareHost: false
     property bool grows: false                 // the host opens as wide as the card (a notch)
 
     // it takes hold while the first bit comes out
@@ -35,7 +36,7 @@ Item {
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
-    function rest(s, e) { return hround + ((s >= 0 ? 0 : Math.max(0, Math.min(hround, -s - e))) - hround) * k }
+    function rest(s, e) { return hround + ((squareHost || s >= 0 ? 0 : Math.max(0, Math.min(hround, -s - e))) - hround) * k }
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
     readonly property real open: grows ? (reach < 0 ? k : Math.max(0, Math.min(1, reach))) : 0

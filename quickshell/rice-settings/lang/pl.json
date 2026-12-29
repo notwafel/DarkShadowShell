@@ -2794,5 +2794,7 @@
   "Skipped because the destination exists: %1": "Pominięto, bo lokalizacja docelowa już istnieje: %1",
   "Keep folder names": "Zachowaj nazwy katalogów",
   "Rename folders": "Zmień nazwy katalogów",
-  "Language saved. Reopen running applications to update their language.": "Zapisano język. Uruchom ponownie otwarte aplikacje, aby zmienić ich język."
+  "Language saved. Reopen running applications to update their language.": "Zapisano język. Uruchom ponownie otwarte aplikacje, aby zmienić ich język.",
+  "Apply language": "Zastosuj język",
+  "Checking folder names…": "Sprawdzanie nazw katalogów…"
 }

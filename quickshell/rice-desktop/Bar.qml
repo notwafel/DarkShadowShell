@@ -659,7 +659,7 @@ PanelWindow {
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
     readonly property bool cardGrows: notch
-    readonly property real seamLead: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.13 : 0
+    readonly property real seamLead: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
     // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
     readonly property var islHost: notch ? (nc.there ? nc : whole)
         : (roots || isl.ghost ? whole : (isl.flatRest && isl.zone && isl.zone.any ? isl.zone : isl))
@@ -691,17 +691,10 @@ PanelWindow {
     }
     function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu.joint, h, right, h.hr)))) }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
-    function joining(h) {
-        return (pourer !== null && pourer.host === h)
-            || (isl.cardShown && isl.joint.host === h)
-            || ((barPop.open || barPop.t > 0) && barPop.host === h)
-            || ((trayMenu.open || trayMenu.t > 0) && trayMenu.host === h)
-    }
-    function shadowCovered(h) {
-        return joining(h) || [pourer, isl.joint, barPop.joint, trayMenu.joint].some(function(c) {
-            return c && c.host && c.height > 0.5 && c.at < h.hx + h.hw + 8 && c.at + c.width > h.hx - 8
-        })
-    }
+    // Separate layer surfaces sample one another through compositor blur. Remove the bar's
+    // shadow and outline before mapping its extension, and keep them off until it is gone.
+    readonly property bool joinedVisible: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0
+        || isl.cardShown || pourer !== null
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
         if (!c || c.host !== h || c.height <= 0.5) return v
@@ -856,7 +849,7 @@ PanelWindow {
         radius: Look.sq ? 0 : (height / 2)
         color: soft && !onlyIsland ? (tint ? Qt.alpha(gp.container, bar.alpha) : bar.bg) : "transparent"
         Behavior on color { ColorAnimation { duration: 300 } }
-        Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland }      // V4.98 Minimal mode
+        Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.joinedVisible }      // V4.98 Minimal mode
         Row {
             id: row
             x: Math.round((parent.width - width) / 2); y: Math.round((parent.height - height) / 2)
@@ -902,7 +895,7 @@ PanelWindow {
                         readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
                         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
                         bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
-                        Frame { } }      // V4.98 Minimal mode
+                        Frame { visible: Look.sq && Look.frameIn > 0 && !bar.joinedVisible } }      // V4.98 Minimal mode
                     Loader { id: ld; anchors.centerIn: parent; sourceComponent: bar.compFor(modelData) }
                 }
             }
@@ -930,7 +923,7 @@ PanelWindow {
             x: nt.lx; width: Math.max(0, nt.rx - nt.lx); height: parent.height; color: bar.flowFill
             topLeftRadius: bar.atBottom ? nt.oL : 0; topRightRadius: bar.atBottom ? nt.oR : 0
             bottomLeftRadius: bar.atBottom ? 0 : nt.oL; bottomRightRadius: bar.atBottom ? 0 : nt.oR
-            Frame { visible: Look.sq && Look.frameIn > 0 }
+            Frame { visible: Look.sq && Look.frameIn > 0 && !bar.joinedVisible }
         }
         Ear { id: ne1; visible: nt.side >= 0 && !Look.sq && nb.width > 0; r: 14; fill: bar.flowFill; turn: bar.atBottom ? 2 : 1; x: nb.x - r; y: bar.atBottom ? nt.height - r : 0 }
         Ear { id: ne2; visible: nt.side <= 0 && !Look.sq && nb.width > 0; r: 14; fill: bar.flowFill; turn: bar.atBottom ? 3 : 0; x: nb.x + nb.width; y: bar.atBottom ? nt.height - r : 0 }
@@ -953,12 +946,11 @@ PanelWindow {
 
         // a soft shadow round the parts that float. Only round them: it was filled, so every pill had a darker one inside (V9.1.7)
         Repeater {
-            model: bar.shadowOn ? (bar.card ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
+            model: bar.shadowOn && !bar.joinedVisible ? (bar.card ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
             delegate: Item {
                 id: sd
                 required property var modelData
-                visible: modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true
-                    && bar.barK > 0.01 && !bar.shadowCovered(modelData === body ? whole : modelData)
+                visible: modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true && bar.barK > 0.01
                 // (not while a card is one piece with it: a line showed between the two)
                 opacity: bar.barK
                 x: modelData === body ? 0 : modelData.x; y: 1; width: modelData.width; height: bar.barH

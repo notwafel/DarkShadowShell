@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """rice-walls: the list comes at once while previews are still being made, then with previews, sizes and colors"""
 import json
+import importlib.machinery
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -18,6 +20,21 @@ def ok(c, what):
     print(("ok" if c else "not ok"), n, "-", what)
     if not c:
         raise SystemExit(1)
+
+loader = importlib.machinery.SourceFileLoader("rice_walls", TOOL)
+walls = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+loader.exec_module(walls)
+ok(walls.player_scope("mpvpaper -o title=rice-main-wallpaper ALL video.mp4") is False
+   and walls.player_scope("mpvpaper -o title=rice-own-DP-2 DP-2 video.mp4") == "DP-2"
+   and walls.player_scope("mpvpaper -o no-audio ALL user-video.mp4") is None,
+   "only recognized shell players are managed")
+stopped = set()
+walls.mpv_jobs = lambda: [(1, False), (2, "DP-1"), (3, "DP-2")]
+walls.live_now = lambda: ""
+walls.stop_live = lambda: stopped.add(False)
+walls.stop_own = lambda name: stopped.add(name)
+walls.reap_players({"screens": {"DP-1": "/missing.mp4"}}, {"DP-1": "", "DP-2": ""})
+ok(stopped == {False, "DP-1", "DP-2"}, "static or missing wallpapers release stale video players")
 
 
 H = tempfile.mkdtemp()

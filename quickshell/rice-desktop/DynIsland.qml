@@ -234,7 +234,7 @@ Item {
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
-    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost && (!isl.bar || !isl.bar.shadowCovered(isl)); size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
+    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost && (!isl.bar || !isl.bar.joinedVisible); size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
     Rectangle {
         id: bg
         anchors.fill: parent
@@ -248,7 +248,7 @@ Item {
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
         color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
-        border.width: isl.flatRest || isl.ghost ? 0 : 1
+        border.width: isl.flatRest || isl.ghost || (isl.bar && isl.bar.joinedVisible) ? 0 : 1
         readonly property color stroke: isl.pal ? isl.pal.line : Look.veil(0.06)
         border.color: Qt.alpha(stroke, stroke.a * (1 - isl.held))
         clip: true
@@ -561,6 +561,7 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
+                squareHost: card.seamLead > 0
                 progress: P.clamp(card.t / (card.seamLead || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }

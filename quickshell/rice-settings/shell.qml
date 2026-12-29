@@ -1314,15 +1314,6 @@ FloatingWindow {
         }
 
 
-        LanguageChoice {
-            id: languageChoice
-            onApplied: function(code) {
-                win.status = I18n.t("Language saved. Reopen running applications to update their language.")
-                win.languageApplied(code)
-            }
-            onFailed: function(message) { win.status = message }
-        }
-
         // ---------- your profile picture (click it in the sidebar) ----------
         FacePicker { id: faceBox; onChanged: { faceReload.restart(); win.faceRev++ } }
 
@@ -1388,6 +1379,15 @@ FloatingWindow {
 
         // what just happened: "Up to date", "Applied" ...
         Toast { anchors.right: parent.right; anchors.rightMargin: 30; anchors.bottom: parent.bottom; anchors.bottomMargin: 30; z: 60; onActed: win.page = 35 }
+    }
+
+    LanguageChoice {
+        id: languageChoice
+        onApplied: function(code) {
+            win.status = I18n.t("Language saved. Reopen running applications to update their language.")
+            win.languageApplied(code)
+        }
+        onFailed: function(message) { win.status = message }
     }
 }
 

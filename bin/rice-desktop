@@ -112,7 +112,9 @@ case "$1" in
       # the programs systemd starts (d-Bus, swaync) read the same at their next start
       "$HOME/.local/bin/rice-region" write-env 2>/dev/null || true
     fi
-    # Settings is ready in the background after login or restart.
+    # Drop stale video players even on an in-place update or restart.
+    if [ -x "$HOME/.local/bin/rice-walls" ]; then "$HOME/.local/bin/rice-walls" reconcile >/dev/null 2>&1 & fi
+    # Warm Settings after login or restart. The hidden process has its own idle timeout.
     if [ -x "$HOME/.local/bin/rice-settings" ]; then ( sleep 2; "$HOME/.local/bin/rice-settings" preload ) >/dev/null 2>&1 & fi
     # V9.1.5: what a closed panel used goes back to the system after a moment (jemalloc, which Quickshell is built with, keeps
     # it for ten seconds and more)

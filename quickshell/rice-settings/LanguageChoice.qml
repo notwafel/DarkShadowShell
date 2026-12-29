@@ -17,6 +17,9 @@ FocusScope {
     }
     function close() {
         opened = false
+        previewTimeout.stop()
+        checking = false
+        preview.running = false
         if (previousFocus) previousFocus.forceActiveFocus()
         previousFocus = null
     }
@@ -27,6 +30,7 @@ FocusScope {
     property string code: ""
     property var plan: ({ moves: [], blocked: [] })
     property string error: ""
+    property bool checking: false
     signal applied(string language)
     signal failed(string message)
 
@@ -35,12 +39,19 @@ FocusScope {
         code = language
         plan = { moves: [], blocked: [] }
         error = ""
-        if (code === "") apply(false)
-        else preview.running = true
+        open()
+        if (code !== "") {
+            checking = true
+            preview.running = true
+            previewTimeout.restart()
+        }
     }
 
     function apply(rename) {
         if (save.running) return
+        previewTimeout.stop()
+        checking = false
+        preview.running = false
         error = ""
         save.rename = rename
         save.running = true
@@ -51,10 +62,21 @@ FocusScope {
         command: [choice.tool, "dirs-plan", choice.code]
         stdout: StdioCollector { id: previewResult }
         onExited: function(status) {
+            if (!choice.checking) return
+            previewTimeout.stop()
+            choice.checking = false
             try { choice.plan = JSON.parse(previewResult.text) } catch (e) { status = 1 }
             if (status !== 0) choice.error = I18n.t("The folder names could not be checked.")
-            if (choice.error !== "" || choice.plan.moves.length || choice.plan.blocked.length) choice.open()
-            else choice.apply(false)
+        }
+    }
+
+    Timer {
+        id: previewTimeout
+        interval: 12000
+        onTriggered: {
+            choice.checking = false
+            preview.running = false
+            choice.error = I18n.t("The folder names could not be checked.")
         }
     }
 
@@ -86,8 +108,9 @@ FocusScope {
             id: content
             x: 22; y: 22; width: parent.width - 44
             spacing: 12
-            T { width: parent.width; kind: "title"; text: I18n.t("Rename standard folders?") }
+            T { width: parent.width; kind: "title"; text: I18n.t("Language") + " · " + (choice.code ? I18n.nameOf(choice.code) : I18n.t("System")) }
             T {
+                visible: choice.plan.moves.length > 0
                 width: parent.width; wrapMode: Text.WordWrap
                 text: I18n.t("The session language changes either way. Renaming also updates the standard folder locations and keeps old paths working.")
             }
@@ -101,12 +124,13 @@ FocusScope {
                 width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText
                 text: I18n.t("Skipped because the destination exists: %1", choice.plan.blocked.map(folder => folder.to).join(", "))
             }
+            T { visible: choice.checking; text: I18n.t("Checking folder names…") }
             T { visible: choice.error !== ""; width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: choice.error }
             Flow {
                 width: parent.width; spacing: 8
                 Btn { text: I18n.t("Cancel"); variant: "text"; enabled: !save.running; onClicked: choice.close() }
-                Btn { text: I18n.t("Keep folder names"); variant: "tonal"; enabled: !save.running; onClicked: choice.apply(false) }
-                Btn { text: I18n.t("Rename folders"); primary: true; enabled: !save.running && choice.plan.moves.length > 0; onClicked: choice.apply(true) }
+                Btn { text: I18n.t(choice.plan.moves.length > 0 ? "Keep folder names" : "Apply language"); variant: "tonal"; enabled: !save.running; onClicked: choice.apply(false) }
+                Btn { text: I18n.t("Rename folders"); primary: true; enabled: !save.running && !choice.checking && choice.plan.moves.length > 0; onClicked: choice.apply(true) }
             }
         }
     }

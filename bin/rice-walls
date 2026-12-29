@@ -25,6 +25,7 @@
                                   wallpaper), for your own wallpaper tool
   rice-walls picker on|off        the wallpaper picker (SUPER + W) on or off
   rice-walls awww                 starts awww-daemon at login (only when the shell sets the wallpaper)
+  rice-walls reconcile            stop stale shell-owned video players
 Settings > Home > Wallpaper uses it, and so do the wallpaper pickers. Settings: ~/.config/rice/wallpapers.json.
 """
 import configparser
@@ -357,7 +358,7 @@ def save_meta(m):
 
 def live_now():
     v = read(LIVE)
-    return v if v and os.path.isfile(v) else ""
+    return v if v and os.path.isfile(v) and is_video(v) else ""
 
 
 OVER = ("off", "stars", "rain", "storm", "snow", "petals", "fireflies", "fireworks")
@@ -498,7 +499,8 @@ def fix_screens():
     if not managed(c):
         return
     outs = shows()
-    if len(outs) < 2:
+    reap_players(c, outs)
+    if not outs:
         return
     o = own(c, outs)
     cur = read(CURRENT).strip()
@@ -651,10 +653,17 @@ def cmd_list():
         try:
             fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if os.fork() == 0:
-                os.setsid()
-                os.nice(12)
-                nul = os.open(os.devnull, os.O_RDWR)       # whoever reads this list does not wait for the previews
-                os.dup2(nul, 1)
+                try:
+                    # The preview worker must leave the list command's output pipe immediately.
+                    with open(os.devnull, "wb") as null:
+                        os.dup2(null.fileno(), 1)
+                    os.setsid()
+                    try:
+                        os.nice(12)
+                    except OSError:
+                        pass
+                except OSError:
+                    os._exit(1)
                 # V9.6.1: a few at a time, and a JPEG is read small right away (a tenth of the work)
                 def one(ft):
                     f, t = ft
@@ -700,17 +709,49 @@ MPV_PAT = r"^([^ ]*/)?\.?mpvpaper(-wrapped)?( |$)"     # mpvpaper, /usr/bin/mpvp
 
 
 OWN_TAG = "title=rice-own-"             # the videos on screens with a wallpaper of their own carry this name
+MAIN_TAG = "title=rice-main-wallpaper"
+
+
+def player_scope(command):
+    """Identify our tagged players, plus the exact options of the previous main-wallpaper player."""
+    own_match = re.search(re.escape(OWN_TAG) + r"(\S+)", command)
+    if own_match:
+        return own_match.group(1)
+    if MAIN_TAG in command or '-p --fps 30 -o loop panscan=1.0 hwdec=auto-safe vo=dmabuf-wayland profile=fast framedrop=vo load-scripts=no config=no' in command:
+        return False
+    return None
+
+
+def mpv_jobs():
+    for line in subprocess.run(["pgrep", "-af", MPV_PAT], capture_output=True, text=True).stdout.splitlines():
+        pid, _, command = line.partition(" ")
+        scope = player_scope(command)
+        if pid.isdigit() and scope is not None:
+            yield int(pid), scope
 
 
 def mpv_pids(which=None):
-    """the mpvpaper that run: all, only the wallpaper's (False), only those of single screens (True), or one screen's"""
-    out = []
-    for l in subprocess.run(["pgrep", "-af", MPV_PAT], capture_output=True, text=True).stdout.splitlines():
-        pid, _, line = l.partition(" ")
-        m = re.search(re.escape(OWN_TAG) + r"(\S+)", line)
-        if which is None or (which is False and not m) or (which is True and m) or (m and which == m.group(1)):
-            out.append(int(pid))
-    return out
+    """Our wallpaper players: all, main (False), per-output (True), or one named output."""
+    return [pid for pid, scope in mpv_jobs()
+            if which is None or (which is True and scope is not False) or which == scope]
+
+
+def reap_players(c, outputs=None):
+    """Clean up shell-owned video players when their wallpaper is no longer a video."""
+    if not managed(c):
+        return
+    scopes = {scope for _, scope in mpv_jobs()}
+    if not live_now() and False in scopes:
+        stop_live()
+    own_scopes = scopes - {False}
+    if not own_scopes:
+        return
+    if outputs is None:
+        outputs = shows()
+    for scope in own_scopes:
+        path = (c.get("screens") or {}).get(scope)
+        if not isinstance(path, str) or not is_video(path) or not os.path.isfile(path) or (outputs and scope not in outputs):
+            stop_own(scope)
 
 
 def stop_mpv(which):
@@ -767,7 +808,7 @@ def play(n, v, c=None, own_=False):
     # (V9.8.0: vo=dmabuf-wayland hands the decoded frame straight to the compositor: no copy through the GPU's
     # renderer and a small buffer pool; --fps 30 keeps the decoder and the GPU to a third of the work)
     opts = "loop panscan=1.0 hwdec=auto-safe vo=dmabuf-wayland profile=fast framedrop=vo load-scripts=no config=no" + \
-        ("" if c["live"].get("sound") and not own_ else " no-audio") + (" " + OWN_TAG + n if own_ else "")
+        ("" if c["live"].get("sound") and not own_ else " no-audio") + (" " + OWN_TAG + n if own_ else " " + MAIN_TAG)
     # -p: pauses while a full-screen window hides it (no work for nothing, e.g. in games)
     subprocess.Popen([mpv, "-p", "--fps", "30", "-o", opts, n, v], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      stdin=subprocess.DEVNULL, start_new_session=True)
@@ -1006,10 +1047,7 @@ def cmd_start(login=False):
         ensure_wallpaper()
     fix_screens()
     v = live_now()
-    running = subprocess.run(["pgrep", "-af", MPV_PAT], capture_output=True, text=True).stdout
-    running = "\n".join(l for l in running.splitlines() if OWN_TAG not in l)
-    # V6.80: a live wallpaper started by an older version (with mpv's scripts, so it showed as a player) starts again
-    if v and (not running.strip() or "load-scripts=no" not in running):
+    if v and not mpv_pids(False):
         start_live(v, c)
 
 
@@ -1086,6 +1124,7 @@ def main(a):
         if os.path.isfile(p) and not is_video(p):
             if os.path.exists(LIVE):
                 os.remove(LIVE)
+            reap_players(load())
             env = dict(os.environ, RICE_COLORS_ONLY="1")
             subprocess.run(["bash", APPLY, p], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif cmd == "next":
@@ -1102,6 +1141,8 @@ def main(a):
         c = load()
         c["picker"] = arg == "on"
         save(c)
+    elif cmd == "reconcile":
+        reap_players(load())
     elif cmd == "awww":
         # at login (hyprland.lua, niri): awww-daemon, unless the shell sets no wallpaper
         if managed() and not awww_running():

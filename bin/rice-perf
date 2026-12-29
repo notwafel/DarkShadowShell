@@ -89,7 +89,7 @@ def main(a):
     tips = []
     home = os.path.expanduser("~")
     config = home + "/.config/rice/"
-    lazy_settings = os.path.exists(config + "settings-lazy") and not os.path.exists(config + "settings-keep")
+    lazy_settings = not os.path.exists(config + "settings-keep")
     if any(r["name"].startswith("Settings") for r in out) and lazy_settings:
         tips.append("Settings is open or closing; it quits by itself a minute after you close it.")
     if not lazy_settings:

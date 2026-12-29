@@ -173,11 +173,11 @@ Singleton {
     property bool gotWs: false
     property bool gotWin: false
     property real turnAt: 0
-    function busyOn(out) {
+    function busyOn(out, includeFloating) {
         const o = out || focusedOutput
         const a = nWs.find(w => w.is_active && (w.output === o || o === ""))
         if (!a) return false
-        for (const k in nWin) if ((nWin[k].workspace_id === a.id || (nWin[k].also || []).indexOf(a.id) >= 0) && !nWin[k].is_floating) return true
+        for (const k in nWin) if ((nWin[k].workspace_id === a.id || (nWin[k].also || []).indexOf(a.id) >= 0) && (includeFloating || !nWin[k].is_floating)) return true
         return false
     }
     // V9.5.0: are there windows on the workspace that this screen shows? (for a screen that is not the widgets')

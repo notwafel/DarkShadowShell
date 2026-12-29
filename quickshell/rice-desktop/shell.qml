@@ -377,6 +377,14 @@ ShellRoot {
     // (asked: not known yet, right after the start: they wait for the answer instead of showing up over your windows)
     // (niri and MangoWM tell it to Wm.qml directly, so the widgets are there in the moment the workspace starts to slide in)
     property bool busyH: false
+    property var dockRects: []
+    property bool dockGeometryReady: false
+    readonly property string dockOutput: Mon.screen ? Mon.screen.name : ""
+    readonly property string widgetOutput: scr ? scr.name : ""
+    function restartCoverage() { if (busyProc && busyProc.running) busyProc.running = false }
+    onDockOutputChanged: restartCoverage()
+    onWidgetOutputChanged: restartCoverage()
+
     property bool askedH: false
     readonly property bool busy: Wm.told ? Wm.busyOn(root.scr ? root.scr.name : "") : busyH
     readonly property bool asked: askedH || (Wm.told && Wm.known)
@@ -398,7 +406,7 @@ ShellRoot {
     Timer { id: vidT; interval: 250; onTriggered: Quickshell.execDetached(["bash", "-c", "p=\"$HOME/.local/bin/rice-walls\"; [ -x \"$p\" ] && \"$p\" pause " + (root.vidPaused ? "on" : "off") + " >/dev/null 2>&1"]) }
     Process {
         id: busyProc
-        command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-watch\" \"$1\" --rects", "_", root.scr ? root.scr.name : ""]
+        command: [root.home + "/.local/bin/rice-watch", root.widgetOutput, "--rects", "--dock", root.dockOutput]
         // always on: everything the shell listens for in the background, in one process (rice-watch)
         // (it only listens to the window manager's events): hiding and the widgets' motion use it
         running: true
@@ -408,11 +416,13 @@ ShellRoot {
                     const state = JSON.parse(line)
                     root.busyH = state === 1 || state.busy === true
                     Desk.windowRects = state.rects || []
+                    root.dockRects = state.dockRects || Desk.windowRects
+                    root.dockGeometryReady = true
                     if (!Wm.told) root.askedH = true
                 } catch (e) { }
             }
         }
-        onRunningChanged: if (!running) { root.busyH = false; Desk.windowRects = []; watchT.restart() }
+        onRunningChanged: if (!running) { root.busyH = false; root.dockRects = []; root.dockGeometryReady = false; Desk.windowRects = []; watchT.restart() }
     }
     Timer { id: watchT; interval: 3000; onTriggered: busyProc.running = true }
 
@@ -870,7 +880,7 @@ ShellRoot {
 
     // V9.3.1 Christmas: snow that gathers on windows and widgets (off until you turn it on)
     LazyLoader { active: Fest.onWins || Fest.onWids; SnowPile { bar: mainBar; dock: dockObj; wins: root.wins; editing: root.editing || root.locked } }
-    Dock { id: dockObj; dc: root.cfg.dock ? root.cfg.dock : ({}); ic: root.iconCfg; desk: root; editing: root.editing }
+    Dock { id: dockObj; windowRects: root.dockRects; windowGeometryReady: root.dockGeometryReady; dc: root.cfg.dock ? root.cfg.dock : ({}); ic: root.iconCfg; desk: root; editing: root.editing }
 
 
 }

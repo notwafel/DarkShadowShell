@@ -151,14 +151,33 @@ Item {
             onToggled: function(v) { page.ctl.dset("dock", "blur", v ? "on" : "off") }
         }
         ToggleRow {
+            visible: page.dv("smartHide", false) !== true
             label: I18n.t("Hover to reveal")
             desc: I18n.t("Hide the dock and slide it in when the pointer touches its screen edge")
             dflt: true; checked: page.dv("hover", true) === true
             onToggled: function(v) { page.ctl.dset("dock", "hover", v ? "on" : "off") }
         }
         ToggleRow {
+            label: I18n.t("Hide near windows")
+            desc: I18n.t("Show on the desktop and reveal at the screen edge. In Infinite Desktop, hide when a window comes within 10 px.")
+            checked: page.dv("smartHide", false) === true
+            onToggled: function(v) { page.ctl.dset("dock", "smartHide", v ? "on" : "off") }
+        }
+        SliderRow {
+            label: I18n.t("Show duration")
+            unit: " ms"; from: 60; to: 1000; step: 10
+            value: Number(page.dv("showMs", 440))
+            onCommitted: function(v) { page.ctl.dset("dock", "showMs", Math.round(v)) }
+        }
+        SliderRow {
+            label: I18n.t("Hide duration")
+            unit: " ms"; from: 60; to: 1000; step: 10
+            value: Number(page.dv("hideMs", 260))
+            onCommitted: function(v) { page.ctl.dset("dock", "hideMs", Math.round(v)) }
+        }
+        ToggleRow {
             // only a dock that stays out can keep room: one that hides on hover is over the windows when it shows
-            visible: page.dv("hover", true) !== true || page.dv("pinnedStartup", false) === true
+            visible: (page.dv("smartHide", false) !== true && page.dv("hover", true) !== true) || page.dv("pinnedStartup", false) === true
             label: I18n.t("Keep room for it")
             desc: I18n.t("While the dock stays out, windows end next to it instead of under it (like the bar)")
             dflt: true; checked: page.dv("reserve", true) === true

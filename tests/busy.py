@@ -46,8 +46,9 @@ def answer(s):
         q = c.recv(200).decode()
         queries.append(q)
         r = [{"name": "DP-1", "focused": True, "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1,
-              "activeWorkspace": {"id": ws["now"]}}] if "monitors" in q else \
-            [window]
+              "activeWorkspace": {"id": ws["now"]}},
+             {"name": "HDMI-A-1", "width": 1920, "height": 1080, "x": 1920, "y": 0, "scale": 1,
+              "activeWorkspace": {"id": 4}}] if "monitors" in q else [window]
         c.sendall(json.dumps(r).encode())
         c.close()
 
@@ -97,16 +98,19 @@ check(max(g[0] - w[0] for g, w in zip(got, want)) < 0.1, "and right away")
 
 ws["now"] = 1
 window.update(floating=True, size=[400, 300])
-rects = subprocess.Popen([sys.executable, ROOT + "/bin/rice-busy", "DP-1", "--rects"],
+rects = subprocess.Popen([sys.executable, ROOT + "/bin/rice-busy", "DP-1", "--rects", "--dock", "HDMI-A-1"],
                          stdout=subprocess.PIPE, text=True, env=env)
 try:
     updates = []
     threading.Thread(target=lambda: [updates.append(json.loads(line)) for line in rects.stdout], daemon=True).start()
     time.sleep(0.35)
-    check(updates == [{"busy": False, "rects": [[10, 50, 400, 300]]}], "floating windows report individual widget coverage")
+    check(updates == [{"busy": False, "rects": [[10, 50, 400, 300]], "dockRects": []}], "floating windows report individual widget coverage")
     window["at"] = [450, 200]
     time.sleep(0.45)
-    check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300]]}, "a drag updates coverage without Hyprland events")
+    check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300]], "dockRects": []}, "a drag updates coverage without Hyprland events")
+    window["at"] = [1900, 700]
+    time.sleep(0.25)
+    check(updates[-1]["dockRects"] == [[-20, 700, 400, 300]], "a window straddling outputs reaches the dock in its own coordinates")
 finally:
     rects.kill()
     rects.wait()

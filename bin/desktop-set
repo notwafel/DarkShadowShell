@@ -64,6 +64,7 @@ DEFAULTS = {
     "widgets": {w: {"enabled": False} for w in WIDGETS},
     "clock": {"enabled": True, "onlyLocked": False, "placement": "draggable", "style": "pen", "font": "outfit"},   # the only widget at first: in the middle
     "dock": {"enabled": False, "position": "bottom", "background": True, "hover": True, "pinnedStartup": False,
+             "smartHide": False, "showMs": 440, "hideMs": 260,
              "media": True, "nowText": True, "pinButton": False, "appsButton": True, "tint": False, "shade": True, "appMenu": True,
              "opacity": 0.78, "blur": True, "reserve": True,
              # V4.87: the dock's look (its editor: right click on the dock > Edit dock)
@@ -417,8 +418,8 @@ def main(a):
             if a[3] not in DOCK_STYLES:
                 die("dock style: " + "|".join(DOCK_STYLES))
             c["dock"]["style"] = a[3]
-        elif cmd == "dock" and a[2] in ("iconSize", "gap"):
-            lo, hi = (24, 64) if a[2] == "iconSize" else (0, 24)
+        elif cmd == "dock" and a[2] in ("iconSize", "gap", "showMs", "hideMs"):
+            lo, hi = {"iconSize": (24, 64), "gap": (0, 24), "showMs": (60, 1000), "hideMs": (60, 1000)}[a[2]]
             try:
                 c["dock"][a[2]] = int(max(lo, min(hi, float(a[3]))))
             except ValueError:

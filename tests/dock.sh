@@ -15,7 +15,7 @@ bad() { printf 'not ok %d - %s\n' "$n" "$1"; exit 1; }
 # stay: Settings > Dock, since V4.95)
 grep -q 'readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)' "$dock" \
   && ok "a dock that hides on hover reserves no room" || bad "the dock still reserves room while it hides"
-grep -q 'reveal: on && (!autoHide || pinned ||' "$dock" \
+grep -q '(smartHide && !windowNear) || pinned' "$dock" \
   && ok "the pin holds the dock out" || bad "the pin no longer holds the dock out"
 grep -q 'hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel)' "$dock" \
   && ok "the dock stays while the pointer is on its app menu" || bad "the app menu does not keep the dock out"
@@ -39,3 +39,11 @@ out="$(printf '%s' "$out" | python3 -c 'import json, sys; print(" ".join(json.lo
 grep -q 'dc.pinButton === true' "$dock" && ok "the pin button is off until it is turned on" || bad "the pin button still shows by default"
 grep -q '"pinButton": false' "$root/settings/rice/desktop.json" && ok "the shipped settings keep the pin button off" || bad "the shipped settings show the pin button"
 grep -q '"pinButton": False' "$root/bin/desktop-set" && ok "a config made by desktop-set keeps the pin button off" || bad "desktop-set turns the pin button on"
+
+
+# The new mode and the two independent timings round-trip through the same helper as the Settings controls.
+HOME="$t/home" "$root/bin/desktop-set" dock smartHide on >/dev/null
+HOME="$t/home" "$root/bin/desktop-set" dock showMs 40 >/dev/null
+HOME="$t/home" "$root/bin/desktop-set" dock hideMs 320 >/dev/null
+HOME="$t/home" "$root/bin/desktop-set" state | python3 -c   'import json, sys; d = json.load(sys.stdin)["dock"]; assert d["smartHide"] and d["hover"] and d["showMs"] == 60 and d["hideMs"] == 320'
+ok "the window-aware mode and independent timings persist"

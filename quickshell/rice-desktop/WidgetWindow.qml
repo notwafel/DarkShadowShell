@@ -130,7 +130,12 @@ PanelWindow {
         : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts)
     readonly property bool occluded: exposed !== null && exposed.length === 0
     readonly property bool partial: exposed !== null && !occluded
-    visible: active && !full && !occluded && (Desk.warm || fk > 0)
+    // A passing window can cover the last pixel briefly. Keep the Wayland surface mapped
+    // through that gap while immediately hiding its contents and input region.
+    property bool hiddenByWindow: false
+    Timer { interval: 180; running: w.occluded && !w.hiddenByWindow; onTriggered: w.hiddenByWindow = true }
+    onOccludedChanged: if (!occluded) hiddenByWindow = false
+    visible: active && !full && !hiddenByWindow && (Desk.warm || fk > 0)
     // Edit mode: its content moves into the editor's window (Look.editHost), and back when you are done
     color: "transparent"
     readonly property bool full: editing && Look.editHost !== null
@@ -150,7 +155,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: (keys && !editing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // only the widget itself takes clicks; the visualizer (passive) and widgets in the editor take none,
     // so whatever is under them (other widgets, the desktop) stays clickable
-    mask: Region { item: (w.passive || w.editing || w.fk < 0.6) ? nothing : holder }
+    mask: Region { item: (w.passive || w.editing || w.occluded || w.fk < 0.6) ? nothing : holder }
     // niri: the blurred wallpaper behind the card (Settings > Widgets > Blur; Hyprland blurs this layer with a rule)
     // only behind the widget's cards (Card.qml): widgets drawn as a shape (the clock, the gauges ...) get no square
     // of blur around them, and a widget made of a few cards gets it behind each card
@@ -158,19 +163,31 @@ PanelWindow {
     NiriBlur { win: w; items: w.blurCards; radius: w.pal.radius
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing }
     Item { id: nothing; width: 0; height: 0 }
+    property bool maskWarm: false
+    onPartialChanged: {
+        if (partial) {
+            discardMask.stop()
+            maskWarm = true
+        } else if (maskWarm) {
+            discardMask.restart()
+        }
+    }
+    Timer { id: discardMask; interval: 180; onTriggered: w.maskWarm = false }
     Loader {
         id: exposureMask
-        active: w.visible && w.partial
+        active: w.maskWarm && !w.editing
         width: holder.width; height: holder.height
         sourceComponent: Item {
             visible: false
             layer.enabled: true
             Repeater {
-                model: w.exposed || []
+                model: w.exposed ? w.exposed.length : 1
                 Rectangle {
-                    required property rect modelData
-                    x: modelData.x; y: modelData.y
-                    width: modelData.width; height: modelData.height
+                    required property int index
+                    readonly property rect piece: w.exposed ? (w.exposed[index] || Qt.rect(0, 0, 0, 0))
+                        : Qt.rect(0, 0, w.dispW, w.dispH)
+                    x: piece.x; y: piece.y
+                    width: piece.width; height: piece.height
                     color: "white"
                 }
             }

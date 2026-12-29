@@ -720,7 +720,43 @@ PanelWindow {
     }
     function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu.joint, h, right, h.hr)))) }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
-    // Remove the shadow and outline before drawing the extension, and keep them off until it is gone.
+    // Geometry is in the body's coordinates. Sample the painted skin rather than the
+    // input region, which deliberately stays at the menu's full size during its animation.
+    function addShadowCuts(cuts, joint, x, y) {
+        if (!joint || joint.height <= 0.01) return
+        for (const piece of joint.skin) {
+            if (!piece.visible || piece.width <= 0.01 || piece.height <= 0.01) continue
+            const r = { x: x + piece.x, y: y + piece.y, w: piece.width, h: piece.height }
+            if (piece.ball !== undefined) r.turn = piece.turn
+            else {
+                r.tl = piece.topLeftRadius; r.tr = piece.topRightRadius
+                r.bl = piece.bottomLeftRadius; r.br = piece.bottomRightRadius
+            }
+            cuts.push(r)
+        }
+    }
+    readonly property var shadowCuts: {
+        const cuts = []
+        if (!bar.shadowOn) return cuts
+        if (barPop.visible && barPop.hug) addShadowCuts(cuts, barPop.joint, barPop.rect.x, barPop.rect.y)
+        if (trayMenu.visible) addShadowCuts(cuts, trayMenu.joint, trayMenu.x + trayMenu.surface.x, trayMenu.y + trayMenu.surface.y)
+        if (isl.cardShown) addShadowCuts(cuts, isl.joint, isl.x + isl.cardItem.x, isl.y + isl.cardItem.y)
+        if (pourer && pourer.height > 0.01) {
+            const y = atBottom ? -pourer.height : barH
+            if (pourer.joint) addShadowCuts(cuts, pourer.joint, pourer.at, y)
+            else cuts.push({ x: pourer.at, y: y, w: pourer.width, h: pourer.height })
+        }
+        return cuts
+    }
+    function shadowCutsAt(x, y, w, h, spread) {
+        const cuts = []
+        for (const r of shadowCuts) {
+            if (x + w + spread <= r.x || r.x + r.w <= x - spread || y + h + spread <= r.y || r.y + r.h <= y - spread) continue
+            cuts.push({ x: r.x - x, y: r.y - y, w: r.w, h: r.h, turn: r.turn, tl: r.tl, tr: r.tr, bl: r.bl, br: r.br })
+        }
+        return cuts
+    }
+    // A host drops its outline while it shares an edge with a card.
     readonly property bool joinedVisible: cardOpen || isl.cardShown
     function hostJoined(h) {
         return h && ((barPop.host === h && (barPop.open || barPop.t > 0))
@@ -923,8 +959,9 @@ PanelWindow {
                         Behavior on opacity { NumberAnimation { duration: 160 } } }
                     Shadow {
                         anchors.fill: pbg; radius: pbg.radius
-                        on: slot.pill && bar.shadowOn && !bar.hostJoined(slot)
+                        on: slot.pill && bar.shadowOn
                         size: Look.shadowSize * 0.5
+                        cutouts: bar.shadowCutsAt(slot.hx, 0, width, height, extent)
                     }
                     Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
                         radius: Look.sq ? 0 : (height / 2); color: bar.bg
@@ -984,18 +1021,15 @@ PanelWindow {
         // a soft shadow round the parts that float. Only round them: it was filled, so every pill had a darker one inside (V9.1.7)
         Repeater {
             model: bar.shadowOn ? (bar.card || bar.flow ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
-            delegate: Item {
-                id: sd
+            delegate: Shadow {
                 required property var modelData
-                visible: !bar.hostJoined(modelData === body ? whole : modelData) && modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true && bar.barK > 0.01
-                // (not while a card is one piece with it: a line showed between the two)
+                on: modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true && bar.barK > 0.01
+                outline: true
                 opacity: bar.barK
-                x: modelData === body ? 0 : modelData.x; y: 1; width: modelData.width; height: bar.barH
-                Repeater { model: 4
-                    Rectangle { required property int index; readonly property int w: Math.max(1, Math.round((index + 1) * Look.shadowSize / 12))
-                        anchors.fill: parent; anchors.margins: -w; color: "transparent"; border.width: w
-                        border.color: Qt.rgba(0, 0, 0, Look.shadowStrength * 0.07)
-                        radius: Look.sq ? 0 : (bar.card ? 18 : bar.flow ? bar.flowR : bar.barH / 2) + w } }
+                x: modelData === body ? 0 : modelData.x; width: modelData.width; height: bar.barH
+                radius: bar.card ? 18 : bar.flow ? bar.flowR : bar.barH / 2
+                offsetY: 1
+                cutouts: bar.shadowCutsAt(x, y, width, height, extent)
             }
         }
 

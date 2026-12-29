@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import QtQuick
@@ -17,8 +18,39 @@ Scope {
     property bool pinned: false
     property bool hovering: false
     readonly property bool on: dc.enabled === true
-    readonly property bool autoHide: dc.hover !== false
-    readonly property bool reveal: on && (!autoHide || pinned || hovering || apps.open || edit.open || editing)
+    property var windowRects: []
+    property bool windowGeometryReady: false
+    readonly property bool smartHide: dc.smartHide === true
+    readonly property bool autoHide: smartHide || dc.hover !== false
+    readonly property bool canvas: Wm.hypr && canvasFile.present
+    FileView {
+        id: canvasFile
+        property bool present: false
+        onLoaded: present = true
+        onLoadFailed: present = false
+        path: dock.smartHide && Wm.hypr ? Quickshell.env("HOME") + "/.config/hypr/rice-canvas.lua" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property bool windowNear: {
+        if (!smartHide) return false
+        if (Wm.told) return !Wm.known || Wm.busyOn(Mon.screen ? Mon.screen.name : "", true)
+        if (!windowGeometryReady) return true
+        if (!canvas) return windowRects.length > 0
+        if (!Mon.screen) return false
+        const w = Mon.screen.width, h = Mon.screen.height
+        const full = style === "full"
+        const length = full ? (vert ? h : w) : (vert ? panel.height : panel.width) - extraSum
+        const margin = full ? 0 : 10
+        const x = edge === "left" ? margin : edge === "right" ? w - thick - margin : (w - length) / 2
+        const y = vert ? (h - length) / 2 : h - thick - margin
+        const r = x + (vert ? thick : length), b = y + (vert ? length : thick)
+        return windowRects.some(win => win[0] <= r + 10 && win[0] + win[2] >= x - 10
+            && win[1] <= b + 10 && win[1] + win[3] >= y - 10)
+    }
+    readonly property bool reveal: on && (!autoHide || (smartHide && !windowNear) || pinned
+        || hovering || apps.open || edit.open || editing)
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),
     // windows keep away from it, like they do from the bar (an open browser ends above it, not under it)
     readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)
@@ -51,7 +83,7 @@ Scope {
 
     // 0 = hidden, 1 = shown; the window stays until the slide is over
     property real t: reveal ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Look.ms(dock.reveal ? 440 : 260); easing.type: Easing.BezierSpline; easing.bezierCurve: dock.reveal ? Look.decel : Look.accel } }     // (V9.1.5: at the pace of your motion style)
+    Behavior on t { NumberAnimation { duration: Look.ms(dock.reveal ? (dock.dc.showMs ?? 440) : (dock.dc.hideMs ?? 260)); easing.type: Easing.BezierSpline; easing.bezierCurve: dock.reveal ? Look.decel : Look.accel } }     // (V9.1.5: at the pace of your motion style)
 
     property bool initDone: false
     // Settings > Dock > Pinned at startup: at the start, and at once when you switch it (V4.95; before, it waited for the
@@ -65,6 +97,8 @@ Scope {
     // it only hides when the pointer is really off the dock (a stray "exited" while the dock grows or while an icon
     // is clicked made it hide and come back over and over)
     Timer { id: hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    onWindowNearChanged: if (smartHide && windowNear && dockMouse && !dockMouse.containsMouse && !overPanelItems)
+        hovering = false
     // V5.01: the pointer on the dock's own card, its apps and modules included. A module or an icon with its own
     // hover took the hover from dockMouse (it lies under the card): the dock hid under the pointer and came back,
     // over and over, when you went from an empty spot of the dock onto an icon

@@ -3,10 +3,10 @@
 Floating windows (Settings, pop-ups, a floating-only layout) do not count: the widgets stay, and neither does
 a window that is not on that screen (a floating one can be far away).
 
-  rice-busy [MONITOR]     MONITOR: name like DP-1 (default: the focused one)
+  rice-busy [MONITOR] [--rects] [--dock MONITOR]
 
-Listens to Hyprland's events (or niri's event stream, or mango's) and prints a line only when the answer changes. The desktop
-widgets use it for "Auto-hide widgets" (Settings > Desktop): they hide while windows are open.
+With --rects, report Hyprland window geometry for widgets as well as tiled occupancy.
+The optional dock output gets its own rectangles from the same client snapshot.
 """
 import json
 import os
@@ -20,8 +20,14 @@ EVENTS = (b"openwindow>>", b"closewindow>>", b"movewindow", b"workspace", b"acti
           b"monitoradded", b"monitorremoved")
 
 
+clients_direct = False
+
+
 def hypr(what):
-    """V4.96: asked over Hyprland's own socket (it started hyprctl twice for every change and every 4 seconds)"""
+    """Query the compositor directly when its command socket is available."""
+    global clients_direct
+    if what == "clients":
+        clients_direct = False
     try:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(3)
@@ -34,7 +40,10 @@ def hypr(what):
                 break
             out += d
         s.close()
-        return json.loads(out.decode(errors="replace"))
+        result = json.loads(out.decode(errors="replace"))
+        if what == "clients":
+            clients_direct = True
+        return result
     except Exception:
         pass
     try:
@@ -63,28 +72,39 @@ def on_screen(c, r):
     return x < r[0] + r[2] and x + w > r[0] and y < r[1] + r[3] and y + h > r[1]
 
 
-def coverage(mon_name, mons):
-    clients = hypr("clients")
+def workspace_ids(monitor):
+    ids = {monitor.get("activeWorkspace", {}).get("id")}
+    special = (monitor.get("specialWorkspace") or {}).get("id")
+    if special:
+        ids.add(special)
+    return ids
+
+
+def coverage(mon_name, mons, clients=None):
+    if clients is None:
+        clients = hypr("clients")
     if not mons or clients is None:
         return None
-    mon = next((m for m in mons if m.get("name") == mon_name or (not mon_name and m.get("focused"))), mons[0])
-    ids = {mon.get("activeWorkspace", {}).get("id")}
-    sp = mon.get("specialWorkspace", {}) or {}
-    if sp.get("id"):
-        ids.add(sp.get("id"))
+    mon = next((m for m in mons if m.get("name") == mon_name or (not mon_name and m.get("focused"))), None)
+    if mon is None:
+        if mon_name:
+            return False, False, []
+        mon = mons[0]
+    ids = workspace_ids(mon)
+    visible_ids = set().union(*(workspace_ids(m) for m in mons))
     rect = mon_rect(mon)
     tiled = False
     floating = False
     boxes = []
     for c in clients:
-        if c.get("workspace", {}).get("id") not in ids or not c.get("mapped", True) or c.get("hidden", False):
+        ws = c.get("workspace", {}).get("id")
+        floats = c.get("floating", False) and not c.get("fullscreen", 0)
+        if ws not in ids and not (floats and ws in visible_ids):
             continue
-        if not on_screen(c, rect):
+        if not c.get("mapped", True) or c.get("hidden", False) or not on_screen(c, rect):
             continue
-        if c.get("floating", False) and not c.get("fullscreen", 0):
-            floating = True
-        else:
-            tiled = True
+        floating |= floats
+        tiled |= not floats
         try:
             x, y = c["at"]
             w, h = c["size"]
@@ -225,6 +245,7 @@ def main():
         return mango_main(mon)
     last = None
     track_rects = "--rects" in sys.argv
+    dock_mon = sys.argv[sys.argv.index("--dock") + 1] if "--dock" in sys.argv[:-1] else ""
     moving = False
     last_move = 0
     monitors, monitors_at = None, 0
@@ -236,12 +257,22 @@ def main():
         now = time.monotonic()
         if not rects_only or not monitors or now - monitors_at >= 0.8:
             monitors, monitors_at = hypr("monitors"), now
-        state = coverage(mon, monitors)
+        clients = hypr("clients")
+        if clients is None:
+            return
+        state = coverage(mon, monitors, clients)
         if state is None:
             return
         tiled, floating, boxes = state
         moving = track_rects and floating
-        value = json.dumps({"busy": tiled, "rects": boxes}, separators=(",", ":")) if track_rects else ("1" if tiled else "0")
+        if track_rects:
+            report = {"busy": tiled, "rects": boxes}
+            if dock_mon and dock_mon != mon:
+                _, dock_floating, report["dockRects"] = coverage(dock_mon, monitors, clients)
+                moving = moving or dock_floating
+            value = json.dumps(report, separators=(",", ":"))
+        else:
+            value = "1" if tiled else "0"
         if value != last:
             if rects_only and last is not None:
                 last_move = now
@@ -262,7 +293,8 @@ def main():
                 now = time.monotonic()
                 # Dragging a floating window within its workspace sends no move events.
                 if moving and not checks:
-                    checks.append(now + (0.05 if now - last_move < 0.3 else 0.16))
+                    hz = 60 if clients_direct else 30
+                    checks.append(now + (1 / hz if now - last_move < 0.25 else 0.09))
                     rects_only = True
                 s.settimeout(max(0.005, min(checks) - now) if checks else 30)
                 try:

@@ -252,7 +252,13 @@ Item {
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
-    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: (!isl.bar ? Look.shadows && Look.shadowBar : isl.bar.shadowOn && !isl.bar.hostJoined(isl)) && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
+    Shadow {
+        anchors.fill: bg
+        radius: bg.radius
+        on: (isl.bar ? isl.bar.shadowOn : Look.shadows && Look.shadowBar) && !isl.flatRest && !isl.ghost
+        size: Look.shadowSize * 0.5
+        cutouts: isl.bar ? isl.bar.shadowCutsAt(isl.x, isl.y, width, height, extent) : []
+    }
     Rectangle {
         id: bg
         anchors.fill: parent

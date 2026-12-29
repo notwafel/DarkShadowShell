@@ -55,11 +55,8 @@ Item {
         readonly property real go: Math.max(0, Math.min(1, (tmu.kw - tmu.part) / (1 - tmu.part)))
         x: { const x = (tmu.ax - tmu.x) + (tmu.width / 2 - (tmu.ax - tmu.x)) * go - width / 2; return width > tmu.width ? (tmu.width - width) / 2 : Math.max(0, Math.min(tmu.width - width, x)) }
         y: tmu.down ? 0 : tmu.height - height
-        Joint { id: jt; anchors.fill: parent; fill: tmu.pal ? tmu.pal.surface : "#141414"; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
-            from: tmu.host.hx + tmu.host.hw / 2
-            throat: Math.min(1, Math.max(0, tmu.t) * 2.5)
-            outL: tmu.t > 0.01 ? 0 : tmu.host.hr
-            outR: outL }
+        // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
+        Joint { id: jt; anchors.fill: parent; fill: tmu.pal ? tmu.pal.surface : "#141414"; down: tmu.down; host: tmu.host; at: tmu.x + shape.x }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         // the content is as big as the shape has room for, so nothing of it is ever cut off
         Item {

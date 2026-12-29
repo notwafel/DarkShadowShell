@@ -166,8 +166,9 @@
 [12, "Countdown", "", "", "section"],
 [12, "Photo", "", "", "section"],
 [12, "Next picture", "Photo", "A click on the photo shows the next one too", "row"],
+[12, "Text size", "", "", "row"],
 [12, "Visualizer", "", "", "section"],
-[12, "Style", "Visualizer", "Bars with round tops, pills, blocks, or caps that fall", "row"],
+[12, "Style", "Visualizer", "Bars with round tops, pills, blocks, caps that fall, or one liquid shape", "row"],
 [12, "Color", "Visualizer", "Your Theme color, a gradient from it, rainbow, or white (black on a light wallpaper)", "row"],
 [12, "Screen edge", "Visualizer", "The edge the bars grow out of: at the left and right they grow sideways", "row"],
 [12, "Clock", "", "", "section"],
@@ -388,7 +389,7 @@
 [43, "When it shows", "Place and look", "The keys on screen follow this too", "row"],
 [43, "Frame rate", "", "The game itself has to tell it: start it with MangoHud. MangoHud's own overlay stays hidden while this one is on.", "section"],
 [44, "Keys on screen", "", "Over any game, clicks go through. SUPER + SHIFT + G shows and hides it", "row"],
-[44, "It may not see your keys yet", "", "It needs the input group. Then every program you run can read the keyboard and the mouse", "row"],
+[44, "It may not see your keys yet", "", "", "row"],
 [44, "The keys", "", "", "section"],
 [44, "Start from", "The keys", "", "row"],
 [44, "Add a key", "The keys", "", "row"],
@@ -502,5 +503,10 @@
 [64, "Sleep after", "Idle", "Currently: ", "row"],
 [64, "Lock before sleep", "Idle", "Always lock the screen before the computer sleeps", "row"],
 [65, "Login screen", "", "The screen before your desktop (SDDM): the shell's own, in your wallpaper and its colors.", "section"],
-[65, "Look of the login screen", "", "", "section"]
+[65, "Look of the login screen", "", "", "section"],
+[66, "Style", "", "", "section"],
+[66, "Your own", "", "A GIF, a video of a few seconds, a picture, or a folder with a Plymouth theme. Click one, drop it here, or write where it is", "section"],
+[66, "How big", "Your own", "Of the height of your screen", "row"],
+[66, "Others on this computer", "", "Plymouth themes from your distribution, or ones you added", "section"],
+[66, "What it changes", "", "It is tried out in a temporary place first. When that fails, nothing on your boot partition was touched", "section"]
 ]

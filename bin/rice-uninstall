@@ -186,6 +186,13 @@ main() {
               "$HOME/.config/matugen" "$HOME/.config/niri" "$HOME/.config/mango" "$HOME/.config/rofi" "$HOME/.config/fastfetch" "$HOME/.config/btop" "$HOME/.config/fish"
   ok "Settings, caches and app data taken away"
 
+  # the boot animation: everything it changed for the start of this system goes back
+  if [ -e /var/lib/darkshadow-boot/state.json ]; then
+    if [ "$DRY" = 1 ]; then dim "would take the boot animation out (sudo): rice-boot off"
+    elif python3 "$ROOT/bin/rice-boot" off; then ok "Boot animation taken out, the start is as it was before"
+    else warn "The boot animation is still there. Run: python3 $ROOT/bin/rice-boot off"; fi
+  fi
+
   # outside your home: the login screen theme and the no-systemd login sessions (one password prompt)
   local sys=()
   [ -d /usr/share/sddm/themes/darkshadow-shell ] && sys+=(sddm)

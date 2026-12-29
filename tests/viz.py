@@ -14,7 +14,7 @@ env = dict(os.environ, HOME=home)
 read = lambda p: open(root + "/" + p).read()
 run = lambda *a: subprocess.run([sys.executable] + list(a), env=env, capture_output=True, text=True)
 
-want = ["rounded", "bars", "pills", "blocks", "peaks", "echo"]
+want = ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid"]
 assert json.loads(re.search(r'STYLES = \{"visualizer": (\[.*?\])', read("bin/desktop-set")).group(1)) == want
 for f in ("quickshell/rice-desktop/shell.qml", "quickshell/rice-desktop/EditPanel.qml"):
     got = re.search(r'\[\["rounded", "Rounded"\].*?\]\]', read(f)).group(0)
@@ -22,7 +22,7 @@ for f in ("quickshell/rice-desktop/shell.qml", "quickshell/rice-desktop/EditPane
 assert re.findall(r'"(\w+)"\]', re.search(r'\[\["Rounded", "rounded"\].*?\]\]', read("quickshell/rice-settings/DesktopPage.qml")).group(0)) == want
 viz = read("quickshell/rice-desktop/VizWidget.qml")
 for s in want[1:]:
-    assert 'sty === "%s"' % s in viz, s
+    assert '%s === "%s"' % ("vz.style" if s == "liquid" else "sty", s) in viz, s
 for f in ("BarViz", "VizWidget"):
     assert "Look.eco" not in read("quickshell/rice-desktop/%s.qml" % f)          # it moves on battery
 

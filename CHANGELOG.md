@@ -12,6 +12,16 @@
 
 # Changelog
 
+## V9.8.1: a terminal on the desktop, an animation while it starts
+- **New widget: Terminal.** fastfetch, btop, cava, htop, any command of your own, or your shell: it runs right on the desktop. Click it and type, scroll back, use the mouse in btop. Add it in Edit mode (SUPER + ALT + W) or Settings > Widgets, pull it to any size, pick the size of its letters, and keep your own commands in the list. Up to three at once, each with its own program. It stands still while windows cover it, and it never shows on the lock screen.
+- **New: the boot animation** (Plymouth; Settings > Lock & login > Boot animation): the atom of the shell, planets round a sun, or **your own** picture, GIF, short video or Plymouth theme. With an encrypted disk the password is asked for in the same look, and with Atom every letter is one more electron. It is off until you put it in, and the installer asks (Enter means no).
+  - It shows beforehand what it will change, builds the new boot picture in a temporary place first, checks that there is room, and puts everything back when something fails. "Take it out" makes it as it was before.
+  - **Made for two systems on one computer:** no Windows entry, no EFI entry, no boot order and no other Linux is ever touched, only this system's own kernels.
+  - It knows mkinitcpio, dracut and initramfs-tools; GRUB, systemd-boot, Limine, rEFInd and one-file kernels (UKI). Where it is not sure (booster, a Limine with check sums, Secure Boot without a signer), it changes nothing and says why. NixOS: it shows the two lines for configuration.nix.
+- **The Liquid visualizer is back**, now flat, in Material 3: Settings > Widgets > Visualizer, or Edit mode.
+- **Fixed: Keys on your screen, "Allow" did nothing.** It works at once now, without a new login. The part that reads the keys never noticed that you had been let in, on Ubuntu a program it needed does not exist, and without a password window it failed without a word: now it starts one, or asks in a terminal, and says what went wrong.
+- **Fixed:** with a gamepad plugged in, Keys on your screen thought it could read the keyboard and stayed grey.
+
 ## V9.8.0: lock screens you want to look at
 - **Settings has a new group, Lock & login**, with three pages: Lock screen, When you're away and Login screen. Each is a gallery: every look is alive, drawn with your wallpaper, your colors and the time it is now, and the big one on top shows what it does while you type.
 - **Six new looks for the lock screen**, all drawn by the shell:

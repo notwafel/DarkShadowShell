@@ -624,7 +624,7 @@ SHARED_WIDGETS = ["LockWidgets", "LockWidget", "WidgetBody", "WPal", "LumGrid", 
                   "LyricLine", "Lyrics", "LyricsUser", "Player", "Sfx", "SfxBank", "SlowSpin", "SmoothWheel", "Sparkline", "Stats", "StatsHold",
                   "WxIcon", "MediaWidget", "ResourcesWidget", "BatteryWidget", "FocusWidget", "SkyWidget", "PlayerWidget", "StorageWidget",
                   "TrioWidget", "ForecastWidget", "MusicCardWidget", "DatePillWidget", "WeekWidget", "MonthWidget", "PhotoPic", "CountWidget", "PhotoWidget", "WorldWidget",
-                  "NetWidget", "WordsWidget", "DateWidget", "VizWidget", "SolarWidget", "CradleWidget"]
+                  "NetWidget", "WordsWidget", "DateWidget", "VizWidget", "LiquidWave", "SolarWidget", "CradleWidget"]
 SHARED_JS = ["solar.js"]                 # what those import
 
 

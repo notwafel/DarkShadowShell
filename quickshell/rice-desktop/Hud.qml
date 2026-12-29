@@ -39,14 +39,18 @@ Scope {
     Process {
         id: rd
         command: [Quickshell.env("HOME") + "/.local/bin/rice-hud", "keys"].concat(hud.codes)
-        running: hud.keysOn && hud.codes.length > 0
+        // (it should never end by itself; when it does, once more after a moment)
+        property bool rest: false
+        running: hud.keysOn && hud.codes.length > 0 && !rest
         onRunningChanged: if (!running) hud.ready = false
+        onExited: if (hud.keysOn) { rest = true; againT.start() }
         stdout: SplitParser { onRead: function(l) {
             const w = l.split(" ")
             if (w.length === 2) hud.key(Number(w[0]), w[1] === "1")
             else hud.ready = l === "ready"
         } }
     }
+    Timer { id: againT; interval: 4000; onTriggered: rd.rest = false }
     readonly property color inkOn: Look.accent.hslLightness > 0.55 ? Qt.hsla(Math.max(0, Look.accent.hslHue), 0.4, 0.1, 1) : "#ffffff"
 
     component PerfBox: HudPerf {

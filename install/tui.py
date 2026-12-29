@@ -63,6 +63,7 @@ PL = {
     "installed": "zainstalowany", "will be installed": "zostanie zainstalowany", "recommended": "polecany",
     "What else comes along. You can change all of it later.": "Co jeszcze dochodzi. Wszystko zmienisz też później.",
     "Infinite Desktop": "Infinite Desktop", "Your windows on an endless canvas that you move and zoom. Made by Sarods2D, built on your computer, for Hyprland 0.57. It adds you to the input group: programs you run can then read the keyboard and the mouse.": "Okna na nieskończonym płótnie, które przesuwasz i zoomujesz. Autor: Sarods2D. Kompiluje się u Ciebie, dla Hyprlanda 0.57. Dodaje Cię do grupy input: Twoje programy będą wtedy mogły czytać klawiaturę i mysz.",
+    "Boot animation": "Animacja startu", "The boot animation": "Animacja startu", "An atom while the computer starts, or your own picture later (Plymouth). It changes only this system's own start: Windows and other systems stay as they are.": "Atom, gdy komputer się włącza, a później też Twój własny obraz (Plymouth). Zmienia tylko start tego systemu: Windows i inne systemy zostają, jakie były.",
     "Login screen": "Ekran logowania", "The login screen of the shell for SDDM, with your wallpaper and colors.": "Ekran logowania powłoki dla SDDM, z Twoją tapetą i kolorami.", "Now this computer logs in with %s, SDDM takes its place.": "Teraz logujesz się przez %s. SDDM zajmie jego miejsce.",
     "Depth on the lock screen": "Głębia na ekranie blokady", "The clock stands behind the person in your wallpaper. Downloads about 300 MB in the background.": "Zegar chowa się za postacią z tapety. Pobiera w tle około 300 MB.",
     "Live wallpapers": "Żywe tapety", "Videos as your wallpaper (mpvpaper).": "Filmy jako tapeta (mpvpaper).", "Sound visualizer": "Wizualizer dźwięku", "The bars that dance with your music, in the bar and the widgets (cava).": "Słupki tańczące do muzyki, na pasku i w widżetach (cava).",
@@ -450,6 +451,7 @@ class Choice:
         self.canvas = False
         self.sddm = pc.can and (pc.dm in ("", "sddm")) and pc.family != "nixos"
         self.depth = False
+        self.boot = False
         self.upgrade = True
         t = read(RICE + "/terminal")
         have = [x for x, _ in TERMS if shutil.which(x)]
@@ -482,6 +484,9 @@ class Choice:
             o += ["sddm", "qt6-svg", "qt6-declarative"]
         elif self.sddm and self.pc.family in ("fedora", "debian", "suse"):
             o += ["sddm"]
+        if self.boot:            # (rice-boot PKGS: the same names)
+            o += {"arch": ["plymouth"], "void": ["plymouth"], "debian": ["plymouth", "plymouth-label"], "fedora": ["plymouth", "plymouth-plugin-script", "plymouth-plugin-label"],
+                  "suse": ["plymouth", "plymouth-dracut", "plymouth-plugin-script", "plymouth-plugin-label"]}.get(self.pc.family, [])
         return o
 
     def packages(self):
@@ -749,6 +754,10 @@ class Work(threading.Thread):
             self.heard("▶ " + T("The login screen"))
             if self.run_one([BIN + "/rice-sddm", "install"]) != 0:
                 self.warn.append(T("The login screen") + ": Settings > Lock & login")
+        if c.boot and c.pc.can and os.path.exists(BIN + "/rice-boot"):
+            self.heard("▶ " + T("The boot animation"))
+            if self.run_one(["python3", BIN + "/rice-boot", "on", "atom"]) != 0:
+                self.warn.append(T("The boot animation") + ": Settings > Lock & login")
         if c.depth and os.path.exists(BIN + "/rice-depth"):
             self.heard("▶ " + T("Depth, in the background"))
             os.makedirs(HOME + "/.cache/rice", exist_ok=True)
@@ -1078,6 +1087,8 @@ class App:
             o.append(("canvas", "Infinite Desktop", "Your windows on an endless canvas that you move and zoom. Made by Sarods2D, built on your computer, for Hyprland 0.57. It adds you to the input group: programs you run can then read the keyboard and the mouse."))
         if pc.can:
             o.append(("sddm", "Login screen", "The login screen of the shell for SDDM, with your wallpaper and colors."))
+            if pc.family not in ("nixos", "gentoo") and not os.path.exists("/var/lib/darkshadow-boot/state.json"):
+                o.append(("boot", "Boot animation", "An atom while the computer starts, or your own picture later (Plymouth). It changes only this system's own start: Windows and other systems stay as they are."))
         o.append(("depth", "Depth on the lock screen", "The clock stands behind the person in your wallpaper. Downloads about 300 MB in the background."))
         for k, n, d in (("mpvpaper", "Live wallpapers", "Videos as your wallpaper (mpvpaper)."), ("cava", "Sound visualizer", "The bars that dance with your music, in the bar and the widgets (cava)."),
                         ("fish", "Fish shell", "A friendly command line with suggestions and colors."), ("fastfetch", "Fastfetch", "A card about your system in the terminal."),
@@ -1089,10 +1100,10 @@ class App:
         return o
 
     def is_on(self, k):
-        return getattr(self.ch, k) if k in ("canvas", "sddm", "depth", "upgrade") else self.ch.on[k]
+        return getattr(self.ch, k) if k in ("canvas", "sddm", "boot", "depth", "upgrade") else self.ch.on[k]
 
     def flip(self, k):
-        if k in ("canvas", "sddm", "depth", "upgrade"):
+        if k in ("canvas", "sddm", "boot", "depth", "upgrade"):
             setattr(self.ch, k, not getattr(self.ch, k))
         else:
             self.ch.on[k] = not self.ch.on[k]
@@ -1116,6 +1127,17 @@ class App:
             d.disc(W / 2, H * 0.36, H * 0.14, a, 2)
             for i in range(int((t * 2.5) % 7)):
                 d.disc(W / 2 - 12 + i * 4, H * 0.74, 1, a, 2)
+        elif k == "boot":
+            for n in range(3):
+                q = n * math.pi / 3
+                for i in range(90):
+                    e = i * math.pi / 45
+                    x, y = H * 0.85 * math.cos(e), H * 0.3 * math.sin(e)
+                    d.dot(int(W / 2 + x * math.cos(q) - y * math.sin(q) * 0.6), int(H / 2 + (x * math.sin(q) + y * math.cos(q)) * 0.55), b, 1)
+                e = t * (1.4 + n * 0.3) + n * 2
+                x, y = H * 0.85 * math.cos(e), H * 0.3 * math.sin(e)
+                d.disc(W / 2 + x * math.cos(q) - y * math.sin(q) * 0.6, H / 2 + (x * math.sin(q) + y * math.cos(q)) * 0.55, 1.4, a, 3)
+            d.disc(W / 2, H / 2, H * 0.13, a, 2)
         elif k == "depth":
             m = lambda i: H * 0.95 - H * 0.6 * max(0, 1 - abs(i - W * 0.5) / (W * 0.33)) - 1.5 * math.sin(i * 0.8)
             sx = W * 0.5 + W * 0.2 * math.sin(t * 0.6)
@@ -1321,6 +1343,8 @@ class App:
                 l.append(("Browser", dict(BROWSERS)[c.browser]))
             if pc.can:
                 l.append(("Login screen", T("on") if c.sddm else T("off")))
+                if c.boot:
+                    l.append(("Boot animation", T("on")))
             if "hyprland" in c.wms:
                 l.append(("Infinite Desktop", T("on") if c.canvas else T("off")))
             off = [T(n) for k, n, _ in self.items() if k in c.on and not c.on[k]]

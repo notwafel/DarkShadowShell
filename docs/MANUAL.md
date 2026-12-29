@@ -61,6 +61,7 @@ all of them); it then does not copy their configs either.
 | `fish` | fish shell and its config |
 | `nautilus` | Nautilus: the shell has its own Files app |
 | `fastfetch` | fastfetch |
+| `plymouth` | only for the boot animation (Settings > Lock & login), which is off until you put it in |
 | `cava` | the audio visualizer in the bar and widgets |
 | `calendar` | GNOME Calendar (the clock opens it) |
 | `pavucontrol` | the volume mixer window |

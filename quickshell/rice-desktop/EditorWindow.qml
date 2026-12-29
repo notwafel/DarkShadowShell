@@ -20,6 +20,7 @@ PanelWindow {
     readonly property var cat: book ? book.allWidgets : []
     // V4.93: a widget of a family (Music, Weather, System, Date) shows the family's styles
     readonly property var selInfo: book && sel !== "" ? book.infoOf(sel) : null
+    readonly property bool selFlat: !!selInfo && selInfo.free === true && !selInfo.term         // the visualizer: along an edge
     readonly property var selWin: sel !== "" && book && book.wins[sel] ? book.wins[sel] : null
     // ---------- desktop | lock | dock ----------
     property string mode: "desktop"
@@ -531,22 +532,23 @@ PanelWindow {
             EdChip { visible: ed.selInfo && !ed.selInfo.free; text: Math.round((ed.selWin ? ed.selWin.sc : 1) * 100) + "%" }
             EdIcon {
                 icon: ""
-                tip: ed.selInfo && ed.selInfo.free ? Tr.t("Full width") : Tr.t("Actual size")
+                tip: ed.selFlat ? Tr.t("Full width") : Tr.t("Actual size")
                 onClicked: {
                     const w = ed.selWin
-                    if (ed.selInfo.free) { w.px = 0; w.fw = ed.root.sw }
+                    if (ed.selFlat) { w.px = 0; w.fw = ed.root.sw }
+                    else if (ed.selInfo.term) { w.fw = w.defW; w.fh = w.defH; w.px = Math.max(0, Math.min(ed.root.sw - w.fw, w.px)); w.py = Math.max(0, Math.min(ed.root.sh - w.fh, w.py)) }
                     else { const cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2; w.sc = 1
                            w.px = Math.max(0, Math.min(ed.root.sw - w.cw, cx - w.cw / 2)); w.py = Math.max(0, Math.min(ed.root.sh - w.ch, cy - w.ch / 2)) }
                     ed.book.saveGeom(ed.sel)
                 }
             }
             EdIcon {
-                icon: ed.selInfo && ed.selInfo.free ? "" : ""
-                tip: ed.selInfo && ed.selInfo.free ? Tr.t("Flip") : Tr.t("Center on screen")
-                active: ed.selInfo && ed.selInfo.free ? (ed.selWin ? ed.selWin.flp : false) : false
+                icon: ed.selFlat ? "" : ""
+                tip: ed.selFlat ? Tr.t("Flip") : Tr.t("Center on screen")
+                active: ed.selFlat ? (ed.selWin ? ed.selWin.flp : false) : false
                 onClicked: {
                     const w = ed.selWin
-                    if (ed.selInfo.free) { w.flp = !w.flp; ed.book.wset(ed.sel, "flip", w.flp ? "on" : "off") }
+                    if (ed.selFlat) { w.flp = !w.flp; ed.book.wset(ed.sel, "flip", w.flp ? "on" : "off") }
                     else { w.px = Math.round((ed.root.sw - w.dispW) / 2); w.py = Math.round((ed.root.sh - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
                 }
             }

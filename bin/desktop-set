@@ -16,17 +16,17 @@ SOURCE_LINE = "source = ~/.config/hypr/rice-lock.conf"
 
 WIDGETS = ["media", "resources", "visualizer", "battery", "focus", "date", "sky", "player", "storage", "trio",
            "forecast", "music", "datepill", "week", "month", "count", "photo", "world", "net", "words",
-           "solar", "cradle"]
+           "solar", "cradle", "term", "term2", "term3"]
 # widgets that are gone since REIMAGINED, and the one that does their job now ("migrate" swaps one that was on)
 MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "player", "lyrics": "player"}
 FAMILY = {"sky": ("sky", "forecast"), "player": ("media", "music", "player")}
 # what the widget editor stores per widget (Settings > Desktop > Edit widgets, or SUPER+ALT+W)
 GEOM = ("x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
-        "stack", "tall", "lift", "tint", "depth", "cities", "day", "title", "photo", "every")
+        "stack", "tall", "lift", "tint", "depth", "cities", "day", "title", "photo", "every", "cmd", "px")
 # the visualizer's bars (Edit mode > Visualizer)
 VIZ = {"bars": ["16", "32", "48", "64"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
        "edge": ["bottom", "top", "left", "right"]}
-STYLES = {"visualizer": ["rounded", "bars", "pills", "blocks", "peaks", "echo"], "clock": ["expressive", "stacked", "shape", "analog", "pen", "bubble", "glass", "fine", "rail", "beads", "digital", "line", "cookie", "pixel"],
+STYLES = {"visualizer": ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid"], "clock": ["expressive", "stacked", "shape", "analog", "pen", "bubble", "glass", "fine", "rail", "beads", "digital", "line", "cookie", "pixel"],
           "date": ["flower", "cookie", "clover", "sun", "square", "circle"], "words": ["left", "middle"],
           "count": ["auto", "flower", "cookie", "clover", "sun", "square", "circle"], "photo": ["auto", "whole", "flower", "cookie", "clover", "sun", "square", "circle"]}
 CITIES = ["warsaw", "london", "berlin", "paris", "kyiv", "istanbul", "dubai", "delhi", "singapore", "beijing", "seoul", "tokyo", "sydney",
@@ -82,6 +82,7 @@ DEFAULTS = {
     "widgetTheme": "google",  # how the widget cards look: Google (Material You); the other styles are gone
     "widgetAdapt": True,      # text and cards turn light or dark with the wallpaper behind each widget
     "fps": 30,                # how smooth the widgets move (0: as fast as the screen)
+    "termFavs": [],           # commands of your own for the Terminal widget
     "editing": False,
     "editTab": "",
 }
@@ -207,6 +208,11 @@ def clean_geom(wid, k, v):
             return "".join(ch for ch in str(v) if ch.isprintable())[:500] if wid == "photo" else None
         if k == "every":
             return int(max(0, min(240, float(v)))) if wid == "photo" else None
+        # V9.8.1: what a Terminal runs ("" = your shell) and how big its letters are
+        if k == "cmd":
+            return "".join(ch for ch in str(v) if ch.isprintable()).strip()[:300] if wid.startswith("term") else None
+        if k == "px":
+            return int(max(8, min(28, float(v)))) if wid.startswith("term") else None
         if k == "focus":
             return int(max(5, min(120, float(v)))) if wid == "focus" else None
         if k in VIZ:
@@ -356,6 +362,13 @@ def main(a):
         if len(a) < 4 or a[2] not in WIDGETS:
             die("widget: " + "|".join(WIDGETS) + " on|off")
         c["widgets"][a[2]]["enabled"] = tobool(a[3])
+    elif cmd == "term-fav":
+        # term-fav add|del COMMAND: your own commands in the list of the Terminal widget
+        v = "".join(ch for ch in (a[3] if len(a) > 3 else "") if ch.isprintable()).strip()[:300]
+        if len(a) < 4 or a[2] not in ("add", "del") or not v:
+            die("term-fav add|del COMMAND")
+        l = [x for x in c["termFavs"] if x != v] if isinstance(c.get("termFavs"), list) else []
+        c["termFavs"] = (l + [v])[-20:] if a[2] == "add" else l
     elif cmd == "pos":
         if len(a) < 5:
             die("pos ID X Y")
@@ -503,7 +516,7 @@ def main(a):
     elif cmd == "reset-widget":
         t = target(c, a[2] if len(a) > 2 else "")
         for k in GEOM:
-            if k not in ("style", "color", "font", "focus", "bars", "shape", "gap", "gain", "stack", "tint", "depth", "cities", "day", "title", "photo", "every"):
+            if k not in ("style", "color", "font", "focus", "bars", "shape", "gap", "gain", "stack", "tint", "depth", "cities", "day", "title", "photo", "every", "cmd", "px"):
                 t.pop(k, None)
     elif cmd == "edit":
         # edit on|off|toggle [TAB]: TAB (dock, dock-add, icons, widgets, visualizer, lock) opens Edit mode on that tab

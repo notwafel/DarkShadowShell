@@ -16,8 +16,9 @@ QtObject {
     readonly property var dockRef: null
     readonly property var iconCfg: ({})
     property string editSec: ""
-    readonly property var allWidgets: desk ? desk.allWidgets.filter(function(w) { return w.id !== "clock" }) : []
-    readonly property var catalog: desk ? desk.catalog.filter(function(w) { return w.id !== "clock" }) : []
+    // (no terminal: nothing that runs commands stands on a locked screen)
+    readonly property var allWidgets: desk ? desk.allWidgets.filter(function(w) { return w.id !== "clock" && !w.term }) : []
+    readonly property var catalog: desk ? desk.catalog.filter(function(w) { return w.id !== "clock" && !w.term }) : []
     readonly property var families: desk ? desk.families : ({})
     function famOf(id) { return desk.famOf(id) }
     function infoOf(id) { return desk.infoOf(id) }

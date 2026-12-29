@@ -40,7 +40,7 @@ Item {
     // ---------- open one tab (the dock's menu: Edit dock, Add apps, Icons) ----------
     function openSec(k) {
         const want = k === "dock-add" ? "dock" : k
-        const all = [secWidgets, viz, secDock, secIcons]
+        const all = [secWidgets, viz, secTerm, secDock, secIcons]
         for (let i = 0; i < all.length; i++) all[i].open = all[i].key === want
         if (k === "dock-add") { addOpen = true; addField.forceActiveFocus() }
         scrollT.want = want; scrollT.restart()
@@ -52,7 +52,7 @@ Item {
         property string want: ""
         interval: 480
         onTriggered: {
-            const all = [secWidgets, viz, secDock, secIcons]
+            const all = [secWidgets, viz, secTerm, secDock, secIcons]
             for (let i = 0; i < all.length; i++) if (all[i].key === want) {
                 // Add apps: the search field and what it finds, else the tab's top
                 const y = ep.addOpen && want === "dock" ? addBox.mapToItem(col, 0, 0).y - 120 : all[i].y - 4
@@ -478,7 +478,7 @@ Item {
                         viz.place(v, t); ep.root.saveGeom("visualizer")
                     } }
                 Label { text: Tr.t("Style") }
-                Pills { options: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"]]; current: ep.root ? ep.root.styleOf("visualizer") : "rounded"
+                Pills { options: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"]]; current: ep.root ? ep.root.styleOf("visualizer") : "rounded"
                     onChosen: function(v) { ep.root.setStyle("visualizer", v) } }
                 Label { text: Tr.t("Colors") }
                 Pills { options: [["accent", "Theme"], ["gradient", "Gradient"], ["rainbow", "Rainbow"], ["mono", "Mono"]]
@@ -519,6 +519,53 @@ Item {
                         onReleased: ep.root.saveGeom("visualizer")
                     }
                 }
+            }
+
+            // ---- the terminals (V9.8.1): what runs in the one you picked
+            Section {
+                id: secTerm
+                key: "terminal"; visible: ep.mode === "desktop" && wid !== ""
+                order: 2
+                icon: "terminal"; glyph: "\uf120"; title: ep.root && ep.root.rawInfo && wid !== "" ? Tr.t(ep.root.rawInfo(wid).name) : ""
+                readonly property var ids: ep.mode === "desktop" && ep.root ? ["term", "term2", "term3"].filter(function(x) { return ep.root.on(x) }) : []
+                readonly property string wid: ids.length === 0 ? "" : ids.indexOf(ep.ed.sel) >= 0 ? ep.ed.sel : ids.indexOf(last) >= 0 ? last : ids[0]
+                property string last: ""
+                readonly property string cmd: wid === "" ? "" : ep.root.wc(wid).cmd !== undefined ? ep.root.wc(wid).cmd : "fastfetch"
+                readonly property var favs: ep.root && ep.root.cfg && ep.root.cfg.termFavs ? ep.root.cfg.termFavs : []
+                sub: cmd === "" ? Tr.t("Your shell") : cmd
+                property var known: []
+                Process { id: knownP; command: [Quickshell.env("HOME") + "/.local/bin/rice-termw", "list"]; running: secTerm.wid !== ""
+                    stdout: StdioCollector { onStreamFinished: { try { secTerm.known = JSON.parse(text) } catch (e) { } } } }
+                Connections { target: ep.ed; function onSelChanged() { if (secTerm.ids.indexOf(ep.ed.sel) < 0) return; secTerm.last = ep.ed.sel; if (!secTerm.open) ep.openSec("terminal") } }
+                function use(c) { ep.root.setOpt(wid, "cmd", c) }
+                function fav(add, c) {
+                    const n = JSON.parse(JSON.stringify(ep.root.cfg)); n.termFavs = favs.filter(function(x) { return x !== c }).concat(add ? [c] : []); ep.root.cfg = n
+                    ep.ds(["term-fav", add ? "add" : "del", c])
+                }
+                Label { text: Tr.t("What runs in it") }
+                Pills { options: [["", Tr.t("Your shell")]].concat(secTerm.known.filter(function(k) { return k.have }).map(function(k) { return [k.cmd, k.n] })); current: secTerm.cmd; onChosen: function(v) { Sfx.play("select"); secTerm.use(v) } }
+                Label { visible: secTerm.favs.length > 0; text: Tr.t("Yours") }
+                Column { width: parent.width; spacing: 4
+                    Repeater { model: secTerm.favs
+                        Rectangle { id: fr; required property string modelData; readonly property bool on: secTerm.cmd === modelData
+                            width: parent.width; height: 34; radius: Look.sq ? 0 : (on ? 17 : 11); color: on ? pal.primary : (frm.containsMouse ? pal.cardHi : Look.veil(0.05))
+                            Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
+                            Text { x: 13; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: fr.modelData; textFormat: Text.PlainText; color: fr.on ? pal.inkPrimary : pal.fg; font.family: Fonts.mono; font.pixelSize: 12 }
+                            MouseArea { id: frm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); secTerm.use(fr.modelData) } }
+                            TinyBtn { anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; sym: "close"; glyph: "\uf00d"; onPicked: secTerm.fav(false, fr.modelData) } } } }
+                Rectangle {
+                    width: parent.width; height: 42; radius: Look.sq ? 0 : (ownF.activeFocus ? 21 : 14); color: ownF.activeFocus ? pal.cardHi : Look.veil(0.05); border.width: ownF.activeFocus ? 2 : 0; border.color: pal.primary
+                    Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: ownF.forceActiveFocus() }
+                    TextInput { id: ownF; x: 14; width: parent.width - 58; anchors.verticalCenter: parent.verticalCenter; clip: true; maximumLength: 300; color: pal.fg; font.family: Fonts.mono; font.pixelSize: 12; selectionColor: pal.primary; selectedTextColor: pal.inkPrimary
+                        function go() { const c = text.trim(); if (c === "") return; secTerm.fav(true, c); secTerm.use(c); text = ""; focus = false }
+                        Keys.onReturnPressed: go()
+                        Keys.onEscapePressed: { text = ""; focus = false }
+                        Text { visible: ownF.text === ""; text: Tr.t("A command of your own"); color: pal.dim; font.family: Fonts.main; font.pixelSize: 12 } }
+                    TinyBtn { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; sym: "add"; glyph: "\uf067"; dimmed: ownF.text.trim() === ""; onPicked: ownF.go() }
+                }
+                Slide { label: Tr.t("Text size"); unit: " px"; lo: 8; hi: 24; value: secTerm.wid !== "" ? Number(ep.root.optOf(secTerm.wid, "px", 13)) : 13; onDone: function(v) { ep.root.setOpt(secTerm.wid, "px", Math.round(v)) } }
+                Label { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("Click it on the desktop to type in it. It stands still while windows cover it") }
             }
 
             // ---- the dock (V4.89; it was a window of its own before)

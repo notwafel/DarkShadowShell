@@ -36,6 +36,7 @@ Item {
         }
         Loader { anchors.fill: parent; active: tile.look.old === "lock"; sourceComponent: Component { LockMini { page: tile.page; style: tile.look.k } } }
         Loader { anchors.fill: parent; active: tile.look.old === "login"; sourceComponent: Component { LoginMini { page: tile.page; style: tile.look.k } } }
+        Loader { anchors.fill: parent; active: tile.look.old === "boot"; sourceComponent: Component { BootMini { style: tile.look.k; st: tile.page.st; stamp: tile.page.stamp; live: tile.lively && Prefs.shown && Prefs.moves } } }
         // nothing: the screen just stays
         Rectangle { visible: tile.look.k === "off"; anchors.fill: parent; color: M3.surfaceHigh
             Icon { anchors.centerIn: parent; name: "block"; glyph: "\uf05e"; size: 40; color: M3.inkDim } }

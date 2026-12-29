@@ -931,5 +931,16 @@
  "Nothing new. All quiet.": "Nic nowego. Cisza.",
  "Since you left": "Gdy Cię nie było",
  "When you're away": "Gdy Cię nie ma",
- "Login screen": "Ekran logowania"
+ "Login screen": "Ekran logowania",
+ "Liquid": "Płynny",
+ "Your shell": "Twoja powłoka",
+ "What runs in it": "Co w nim działa",
+ "A command of your own": "Własna komenda",
+ "Text size": "Rozmiar tekstu",
+ "Click it on the desktop to type in it. It stands still while windows cover it": "Kliknij go na pulpicie, żeby pisać. Zatrzymuje się, gdy zakrywają go okna",
+ "%1 is not on this computer": "%1 nie ma na tym komputerze",
+ "Install it, then click here": "Zainstaluj i kliknij tutaj",
+ "Terminal 2": "Terminal 2",
+ "Terminal 3": "Terminal 3",
+ "Boot animation": "Animacja startu"
 }

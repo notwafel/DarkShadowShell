@@ -8,6 +8,7 @@ QtObject {
     property real k: 1              // card opacity from the editor (0 = no card)
     property bool bare: false       // nothing lies under it (the clock, the words, the visualizer)
     property bool light: false      // light wallpaper: dark text on a light card
+    property bool dark: false       // always the dark one (the terminal)
 
     readonly property string theme: Look.theme
     readonly property bool glass: Look.blur && !Look.flat && (!Look.editHost || Look.editSoft !== null)      // (nothing blurs behind the cards in Edit mode)
@@ -20,6 +21,7 @@ QtObject {
     onDayChanged: decide()
     onKChanged: decide()
     function decide() {
+        if (dark) { light = false; return }
         if (Look.light && !bare && theme !== "outline" && k > 0.35) { light = true; return }
         if (!Look.adapt) { light = false; return }
         // two thresholds, so a widget on the edge of dark and light does not flicker

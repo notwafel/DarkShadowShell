@@ -8,6 +8,7 @@ import QtQuick
 //   blocks   small round blocks on top of each other
 //   peaks    rounded bars, and a cap that stays up for a moment and then falls
 //   echo     rounded bars with their slower shadow behind them
+//   liquid   one soft shape without bars, and its slower shadow behind it (LiquidWave.qml; V9.8.1)
 // colors: accent (your theme color), gradient (it shifts along the bars), rainbow, mono (white, or black on a light wallpaper).
 // flip: grow downwards instead of upwards.
 Item {
@@ -88,6 +89,7 @@ Item {
         function onFrame() {
             const p = CavaFeed.bands
             if (p.length === 0) return
+            if (vz.style === "liquid") { const g = p.map(function(v) { return Math.min(100, v * vz.gain) }); liq.take(g); liqB.take(g); return }
             // rises at once, falls softly
             const o = vz.bars, q = []
             let loud = 0
@@ -113,10 +115,15 @@ Item {
 
     property var tops: []
     property var fall: []
-    // everything is drawn here
+    // liquid: two shapes the graphics card draws. The one behind falls more slowly
+    readonly property var five: colorMode === "accent" || colorMode === "mono" ? [colorAt(0)] : [0, 0.25, 0.5, 0.75, 1].map(function(t) { return vz.colorAt(t * (vz.count - 1)) })
+    LiquidWave { id: liqB; visible: vz.style === "liquid"; anchors.fill: parent; mode: vz.flip ? "top" : "bottom"; points: liq.points; floor: 0.03; fall: 0.93; cs: vz.five; fillA: 0.3 }
+    LiquidWave { id: liq; visible: vz.style === "liquid"; anchors.fill: parent; mode: vz.flip ? "top" : "bottom"; points: Math.max(12, Math.min(32, vz.count / 2)); gain: 0.86; floor: 0.03; cs: vz.five; fillA: 0.92 }
+    // the others are drawn here
     property bool quiet: false
     Canvas {
         id: cv
+        visible: vz.style !== "liquid"
         anchors.fill: parent
         onVisibleChanged: requestPaint()
         onPaint: {

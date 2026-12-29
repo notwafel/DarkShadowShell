@@ -5,6 +5,7 @@ import QtQuick
 Item {
     id: page
     property var ctl: Prefs.win
+    readonly property var root_: page
 
     readonly property var widgets: [
         { key: "media", label: I18n.t("Music"), icon: "", desc: I18n.t("Now playing + controls") },
@@ -28,8 +29,10 @@ Item {
         { key: "net", label: I18n.t("Internet"), icon: "\uf1eb", desc: I18n.t("How fast data comes and goes, drawn") },
         { key: "words", label: I18n.t("Big words"), icon: "\uf001", desc: I18n.t("The line being sung, big on the wallpaper") },
         { key: "solar", label: I18n.t("Solar system"), icon: "\uf185", desc: I18n.t("The planets where they are today") },
-        { key: "cradle", label: I18n.t("Newton's cradle"), icon: "\uf0ec", desc: I18n.t("Five balls that click with the seconds") }
-    ]
+        { key: "cradle", label: I18n.t("Newton's cradle"), icon: "\uf0ec", desc: I18n.t("Five balls that click with the seconds") },
+        { key: "term", label: I18n.t("Terminal"), icon: "\uf120", desc: I18n.t("btop, fastfetch, cava, any command or your shell") }
+    ].concat(page.wOn("term") || page.wOn("term2") ? [{ key: "term2", label: I18n.t("Terminal 2"), icon: "\uf120", desc: I18n.t("One more, with a program of its own") }] : [])
+     .concat(page.wOn("term2") || page.wOn("term3") ? [{ key: "term3", label: I18n.t("Terminal 3"), icon: "\uf120", desc: I18n.t("One more, with a program of its own") }] : [])
 
     // widget styles (Settings > Widgets > Theme)
     readonly property var themes: [
@@ -324,12 +327,18 @@ Item {
             options: [{ label: I18n.t("Only a click"), value: "0" }, { label: "1 min", value: "1" }, { label: "10 min", value: "10" }, { label: "60 min", value: "60" }]
             current: String(page.wv("photo", "every", 10)); onChosen: function(v) { page.ctl.dwset("photo", "every", Number(v)) } }
 
+        // ---------- V9.8.1: the terminals ----------
+        Repeater {
+            model: ["term", "term2", "term3"]
+            TermPick { required property string modelData; required property int index; visible: page.wOn(modelData); page: root_; wid: modelData; name: index === 0 ? I18n.t("Terminal") : I18n.t("Terminal " + (index + 1)); width: parent.width }
+        }
+
         // ---------- visualizer ----------
         SectionTitle { text: I18n.t("Visualizer") }
         SegRow {
             label: I18n.t("Style")
-            desc: I18n.t("Bars with round tops, pills, blocks, or caps that fall")
-            options: [["Rounded", "rounded"], ["Bars", "bars"], ["Pills", "pills"], ["Blocks", "blocks"], ["Peaks", "peaks"], ["Echo", "echo"]].map(function(o) { return { label: I18n.t(o[0]), value: o[1] } })
+            desc: I18n.t("Bars with round tops, pills, blocks, caps that fall, or one liquid shape")
+            options: [["Rounded", "rounded"], ["Bars", "bars"], ["Pills", "pills"], ["Blocks", "blocks"], ["Peaks", "peaks"], ["Echo", "echo"], ["Liquid", "liquid"]].map(function(o) { return { label: I18n.t(o[0]), value: o[1] } })
             current: page.wv("visualizer", "style", "rounded")
             onChosen: function(v) { page.ctl.dwset("visualizer", "style", v) }
         }

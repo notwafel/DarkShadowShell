@@ -1,0 +1,841 @@
+#!/usr/bin/env python3
+"""rice-termw: the terminal of the Terminal widget (Edit mode > Terminal; TermWidget.qml draws what this says).
+
+  rice-termw run COLS ROWS [CMD]    runs CMD (nothing: your shell) in a terminal of its own and prints what is on it, one line of JSON
+                                    for every change. What you type comes in as JSON on stdin
+  rice-termw list                   JSON: programs that look good on a desktop, and which of them you have
+
+It is a small xterm: colors, line drawing, the second screen, the mouse, a thousand lines to scroll back. It ends with the shell."""
+import codecs
+import errno
+import fcntl
+import json
+import os
+import pty
+import pwd
+import re
+import select
+import shutil
+import signal
+import struct
+import sys
+import termios
+import time
+import unicodedata
+
+# name, how to start it, its package (where it has another name than the program)
+KNOWN = [
+    ["fastfetch", "fastfetch", ""], ["btop", "btop", ""], ["cava", "cava", ""], ["htop", "htop", ""], ["nvtop", "nvtop", ""],
+    ["cmatrix", "cmatrix -b", ""], ["tty-clock", "tty-clock -c -C 4", ""], ["pipes", "pipes.sh", "pipes.sh"], ["cbonsai", "cbonsai -l -i", ""],
+    ["asciiquarium", "asciiquarium", ""], ["gping", "gping 1.1.1.1", ""], ["s-tui", "s-tui", ""], ["calcurse", "calcurse", ""], ["yazi", "yazi", ""],
+]
+HIST = 1000
+PALETTE = ["#2b2d31", "#ffb4ab", "#a8d8a0", "#f0cf7a", "#a8c7fa", "#d9b8ff", "#8fdcdc", "#e3e3e6",
+           "#74777d", "#ffd0ca", "#c4eebc", "#ffe6a6", "#cfe0ff", "#ecd9ff", "#b6f2f2", "#ffffff"]
+BOLD, DIM, ITAL, UNDER, INV, HIDE, STRIKE = 1, 2, 4, 8, 16, 32, 64
+GRAPH = dict(zip("`afgjklmnopqrstuvwxyz{|}~", "◆▒°±┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·"))
+TOK = re.compile("[^\x00-\x1f\x7f-\x9f]+"
+                 "|\x1b\\[[0-?]*[ -/]*[@-~]"
+                 "|\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)"
+                 "|\x1b[PX^_][^\x1b]*\x1b\\\\"
+                 "|\x1b[ -/]+[0-~]"
+                 "|\x1b[0-OQ-WYZ\\\\`-~]"
+                 "|[\x00-\x1a\x1c-\x1f\x7f-\x9f]")
+
+
+def arms():
+    """what a line drawing character is made of: how thick it is to the left, right, up and down (1 thin, 2 thick, 3 double); 256: a
+    round corner. From the names Unicode gives them"""
+    out = {}
+    for c in range(0x2500, 0x2580):
+        n = unicodedata.name(chr(c))[13:]
+        if "DIAGONAL" in n:
+            continue
+        a, last = {}, 1
+        for part in n.split(" AND "):
+            w = part.split()
+            for k, v in (("LIGHT", 1), ("SINGLE", 1), ("HEAVY", 2), ("DOUBLE", 3)):
+                if k in w and not (k == "DOUBLE" and "DASH" in w):
+                    last = v
+            for d in w:
+                for x in {"HORIZONTAL": "LR", "VERTICAL": "UD", "LEFT": "L", "RIGHT": "R", "UP": "U", "DOWN": "D"}.get(d, ""):
+                    a[x] = last
+        out[chr(c)] = a.get("L", 0) | a.get("R", 0) << 2 | a.get("U", 0) << 4 | a.get("D", 0) << 6 | (256 if "ARC" in n else 0)
+    return out
+
+
+ARMS = arms()
+LONE = re.compile("(?<=[^\u00a0])\u00a0(?=[^\u00a0])")
+WIDE = {}
+
+
+def width(c):
+    w = WIDE.get(c)
+    if w is None:
+        if unicodedata.combining(c) or c in "\u200d\ufe0e\ufe0f" or unicodedata.category(c) in ("Mn", "Me", "Cf"):
+            w = 0
+        else:
+            w = 2 if unicodedata.east_asian_width(c) in ("W", "F") else 1
+        WIDE[c] = w
+    return w
+
+
+def own_place(c):
+    """drawn by itself: the font of the terminal may not have it, and another font's is not as wide"""
+    o = ord(c[0])
+    return not (o < 0x530 or 0x2010 <= o <= 0x203a or o == 0x20ac) or len(c) > 1
+
+
+class Term:
+    def __init__(self, cols, rows):
+        self.cols, self.rows = cols, rows
+        self.styles, self.ids = [(None, None, 0)], {(None, None, 0): 0}
+        self.pal, self.fg, self.bg = list(PALETTE), "#e6e7ea", "#16181b"
+        self.hist, self.view = [], 0
+        self.reply = b""
+        self.rest = ""
+        self.said = {}
+        self.reset()
+
+    def reset(self):
+        self.main = self.blank()
+        self.other = None
+        self.buf = self.main
+        self.x = self.y = 0
+        self.st, self.pen = 0, (None, None, 0)
+        self.top, self.bot = 0, self.rows - 1
+        self.keep = {}
+        self.wrap, self.origin, self.cursor, self.appkeys, self.paste, self.ins = True, False, True, False, False, False
+        self.mouse, self.sgr, self.hold = 0, False, 0.0
+        self.charset, self.shift = ["B", "B"], 0
+        self.tabs = set(range(8, 1000, 8))
+        self.last = " "
+        self.dirty = set(range(self.rows))
+
+    def line(self, st=0):
+        return [[" "] * self.cols, [st] * self.cols]
+
+    def blank(self):
+        return [self.line() for _ in range(self.rows)]
+
+    def resize(self, cols, rows):
+        if (cols, rows) == (self.cols, self.rows):
+            return
+        for b in [self.main] + ([self.other] if self.other else []):
+            for ln in b:
+                d = cols - self.cols
+                if d > 0:
+                    ln[0] += [" "] * d
+                    ln[1] += [0] * d
+                elif d < 0:
+                    del ln[0][cols:], ln[1][cols:]
+        self.cols = cols
+        for b in [self.main] + ([self.other] if self.other else []):
+            while len(b) > rows:
+                # what is above the cursor goes back into the history, empty lines below it just go
+                if b is self.buf and self.y >= rows:
+                    if b is self.main:
+                        self.hist.append(b[0])
+                    del b[0]
+                    self.y -= 1
+                else:
+                    del b[-1]
+            while len(b) < rows:
+                b.append(self.line())
+        self.rows = rows
+        self.top, self.bot = 0, rows - 1
+        self.x, self.y = min(self.x, cols - 1), min(self.y, rows - 1)
+        self.view = 0
+        self.said = {}
+        self.all()
+
+    def all(self):
+        self.dirty = set(range(self.rows))
+
+    # ---------- what comes out of the program ----------
+    def feed(self, s):
+        s, self.rest = self.rest + s, ""
+        i, n = 0, len(s)
+        while i < n:
+            m = TOK.match(s, i)
+            if not m:
+                # the start of something: the rest of it is on its way
+                if n - i < 2000000 and "\x18" not in s[i:]:
+                    self.rest = s[i:]
+                return
+            t = m.group()
+            i = m.end()
+            c = t[0]
+            if c == "\x1b":
+                self.escape(t)
+            elif c < " " or "\x7f" <= c <= "\x9f":
+                self.control(c)
+            else:
+                self.draw(t)
+
+    def control(self, c):
+        if c == "\n" or c in "\x0b\x0c":
+            self.lf()
+        elif c == "\r":
+            self.x = 0
+        elif c == "\b":
+            self.x = max(0, min(self.x, self.cols - 1) - 1)
+        elif c == "\t":
+            self.x = next((t for t in range(self.x + 1, self.cols) if t in self.tabs), self.cols - 1)
+        elif c == "\x0e":
+            self.shift = 1
+        elif c == "\x0f":
+            self.shift = 0
+
+    def lf(self):
+        if self.y == self.bot:
+            self.up(1)
+        elif self.y < self.rows - 1:
+            self.y += 1
+
+    def up(self, n, top=None):
+        t = self.top if top is None else top
+        n = min(n, self.bot - t + 1)
+        if n <= 0:
+            return
+        gone = self.buf[t:t + n]
+        if t == 0 and top is None and self.buf is self.main:
+            self.hist += gone
+            if len(self.hist) > HIST + 200:
+                del self.hist[:-HIST]
+            if self.view:
+                self.view = min(len(self.hist), self.view + n)
+        self.buf[t:self.bot + 1] = self.buf[t + n:self.bot + 1] + [self.line(self.back()) for _ in range(n)]
+        self.dirty.update(range(t, self.bot + 1))
+
+    def down(self, n, top=None):
+        t = self.top if top is None else top
+        n = min(n, self.bot - t + 1)
+        if n <= 0:
+            return
+        self.buf[t:self.bot + 1] = [self.line(self.back()) for _ in range(n)] + self.buf[t:self.bot + 1 - n]
+        self.dirty.update(range(t, self.bot + 1))
+
+    def style(self, s):
+        i = self.ids.get(s)
+        if i is None:
+            if len(self.styles) > 30000:                 # a program that never uses a color twice: start over
+                self.styles, self.ids = [(None, None, 0)], {(None, None, 0): 0}
+                for b in [self.main] + ([self.other] if self.other else []) + [self.hist]:
+                    for ln in b:
+                        ln[1] = [0] * len(ln[1])
+            i = self.ids[s] = len(self.styles)
+            self.styles.append(s)
+        return i
+
+    def back(self):
+        """erased cells keep the background color of the pen"""
+        return 0 if self.pen[1] is None else self.style((None, self.pen[1], 0))
+
+    def draw(self, t):
+        if self.charset[self.shift] == "0":
+            t = "".join(GRAPH.get(c, c) for c in t)
+        if t.isascii() or all(width(c) == 1 for c in t):
+            self.last = t[-1]
+            while t:
+                if self.x >= self.cols:
+                    if self.wrap:
+                        self.x = 0
+                        self.lf()
+                    else:
+                        self.x = self.cols - 1
+                        t = t[-1]
+                n = min(self.cols - self.x, len(t))
+                ln = self.buf[self.y]
+                if self.ins:
+                    ln[0][self.x:] = ([" "] * n + ln[0][self.x:])[:self.cols - self.x]
+                    ln[1][self.x:] = ([0] * n + ln[1][self.x:])[:self.cols - self.x]
+                ln[0][self.x:self.x + n] = t[:n]
+                ln[1][self.x:self.x + n] = [self.st] * n
+                self.dirty.add(self.y)
+                self.x += n
+                t = t[n:]
+            return
+        for c in t:
+            w = width(c)
+            if w == 0:
+                x = min(self.x, self.cols) - 1
+                ln = self.buf[self.y][0]
+                if x > 0 and ln[x] == "":
+                    x -= 1
+                if x >= 0 and len(ln[x]) < 8:
+                    ln[x] += c
+                continue
+            self.last = c
+            if self.x + w > self.cols:
+                if self.wrap:
+                    self.x = 0
+                    self.lf()
+                else:
+                    self.x = self.cols - w
+            ln = self.buf[self.y]
+            ln[0][self.x], ln[1][self.x] = c, self.st
+            if w == 2 and self.x + 1 < self.cols:
+                ln[0][self.x + 1], ln[1][self.x + 1] = "", self.st
+            self.dirty.add(self.y)
+            self.x += w
+
+    def escape(self, t):
+        k = t[1]
+        if k == "[":
+            self.csi(t[2:-1], t[-1])
+        elif k == "]":
+            self.osc(t[2:-1] if t[-1] == "\x07" else t[2:-2])
+        elif k == "7":
+            self.save()
+        elif k == "8":
+            self.back_to()
+        elif k == "D":
+            self.lf()
+        elif k == "E":
+            self.x = 0
+            self.lf()
+        elif k == "M":
+            if self.y == self.top:
+                self.down(1)
+            elif self.y > 0:
+                self.y -= 1
+        elif k == "H":
+            self.tabs.add(self.x)
+        elif k == "c":
+            self.reset()
+        elif k in "()" and len(t) == 3:
+            self.charset["()".index(k)] = t[2]
+        elif t == "\x1b#8":
+            for ln in self.buf:
+                ln[0][:] = ["E"] * self.cols
+            self.all()
+
+    def osc(self, s):
+        n, _, v = s.partition(";")
+        if n in ("10", "11") and v == "?":               # "what are your colors?"
+            h = (self.fg if n == "10" else self.bg).lstrip("#")
+            self.reply += ("\x1b]%s;rgb:%s/%s/%s\x1b\\" % (n, h[0:2] * 2, h[2:4] * 2, h[4:6] * 2)).encode()
+
+    def save(self):
+        self.keep[self.buf is self.main] = (self.x, self.y, self.pen, self.st, self.charset[:], self.shift, self.origin)
+
+    def back_to(self):
+        k = self.keep.get(self.buf is self.main)
+        if k:
+            self.x, self.y, self.pen, self.st, self.charset, self.shift, self.origin = k[0], k[1], k[2], self.style(k[2]), k[4][:], k[5], k[6]
+            self.x, self.y = min(self.x, self.cols - 1), min(self.y, self.rows - 1)
+        else:
+            self.x = self.y = 0
+
+    def erase(self, y, a, b):
+        ln = self.buf[y]
+        a, b = max(0, a), min(self.cols, b)
+        if b > a:
+            ln[0][a:b] = [" "] * (b - a)
+            ln[1][a:b] = [self.back()] * (b - a)
+            self.dirty.add(y)
+
+    def csi(self, body, f):
+        pre = ""
+        if body and body[0] in "?><=":
+            pre, body = body[0], body[1:]
+        mid = body[-1] if body and " " <= body[-1] <= "/" else ""
+        if mid:
+            body = body[:-1]
+        if f == "m" and not pre and not mid:
+            return self.sgr_(body)
+        p = [int(x) if x.isdigit() else 0 for x in body.replace(":", ";").split(";")] if body else []
+        a = p[0] if p else 0
+        n = max(1, min(a, 9999))
+        x = min(self.x, self.cols - 1)
+        if mid:
+            if mid == "$" and f == "p" and pre == "?":   # "do you know this mode?"
+                self.reply += ("\x1b[?%d;%d$y" % (a, 2 if a == 2026 else 0)).encode()
+            elif mid == "!" and f == "p":
+                self.reset()
+            return
+        if pre:
+            if pre == "?" and f in "hl":
+                for m in p:
+                    self.mode(m, f == "h")
+            elif pre == ">" and f == "c":
+                self.reply += b"\x1b[>0;10;1c"
+            elif pre == "?" and f == "n" and a == 6:
+                self.reply += ("\x1b[?%d;%dR" % (self.y + 1, x + 1)).encode()
+            return
+        if f == "A":
+            self.x, self.y = x, max(self.top if self.y >= self.top else 0, self.y - n)
+        elif f in "Be":
+            self.x, self.y = x, min(self.bot if self.y <= self.bot else self.rows - 1, self.y + n)
+        elif f in "Ca":
+            self.x = min(self.cols - 1, x + n)
+        elif f == "D":
+            self.x = max(0, x - n)
+        elif f == "E":
+            self.x, self.y = 0, min(self.rows - 1, self.y + n)
+        elif f == "F":
+            self.x, self.y = 0, max(0, self.y - n)
+        elif f in "G`":
+            self.x = min(self.cols, n) - 1
+        elif f == "d":
+            self.y = min(self.rows - 1, n - 1 + (self.top if self.origin else 0))
+        elif f in "Hf":
+            self.y = min(self.rows - 1, n - 1 + (self.top if self.origin else 0))
+            self.x = min(self.cols, max(1, p[1] if len(p) > 1 else 1)) - 1
+        elif f == "J":
+            if a in (0, 2, 3):
+                if a == 0:
+                    self.erase(self.y, x, self.cols)
+                for y in range(self.y + 1 if a == 0 else 0, self.rows if a != 3 else 0):
+                    self.erase(y, 0, self.cols)
+                if a == 3:
+                    self.hist, self.view = [], 0
+                    self.all()
+            elif a == 1:
+                for y in range(self.y):
+                    self.erase(y, 0, self.cols)
+                self.erase(self.y, 0, x + 1)
+        elif f == "K":
+            self.erase(self.y, 0 if a else x, x + 1 if a == 1 else self.cols)
+        elif f == "X":
+            self.erase(self.y, x, x + n)
+        elif f in "P@":
+            ln = self.buf[self.y]
+            n = min(n, self.cols - x)
+            for i, fill in ((0, " "), (1, self.back())):
+                if f == "P":
+                    ln[i][x:] = ln[i][x + n:] + [fill] * n
+                else:
+                    ln[i][x:] = [fill] * n + ln[i][x:self.cols - n]
+            self.dirty.add(self.y)
+        elif f in "LM":
+            if self.top <= self.y <= self.bot:
+                (self.down if f == "L" else self.up)(n, self.y)
+                self.x = 0
+        elif f == "S":
+            self.up(n)
+        elif f == "T":
+            self.down(n)
+        elif f == "r":
+            t, b = n - 1, (p[1] if len(p) > 1 and p[1] else self.rows) - 1
+            if t < min(b, self.rows - 1):
+                self.top, self.bot = t, min(b, self.rows - 1)
+                self.x, self.y = 0, self.top if self.origin else 0
+        elif f == "s":
+            self.save()
+        elif f == "u":
+            self.back_to()
+        elif f == "b":
+            self.draw(self.last * min(n, self.cols * self.rows))
+        elif f == "h" and a == 4:
+            self.ins = True
+        elif f == "l" and a == 4:
+            self.ins = False
+        elif f == "g":
+            self.tabs = set() if a == 3 else self.tabs - {x}
+        elif f == "I":
+            for _ in range(n):
+                self.control("\t")
+        elif f == "Z":
+            self.x = max([t for t in self.tabs if t < x] + [0])
+        elif f == "n":
+            self.reply += b"\x1b[0n" if a == 5 else ("\x1b[%d;%dR" % (self.y + 1, x + 1)).encode() if a == 6 else b""
+        elif f == "c":
+            self.reply += b"\x1b[?62;22c"
+        elif f == "t" and a == 18:
+            self.reply += ("\x1b[8;%d;%dt" % (self.rows, self.cols)).encode()
+
+    def mode(self, m, on):
+        if m == 25:
+            self.cursor = on
+        elif m == 7:
+            self.wrap = on
+        elif m == 6:
+            self.origin = on
+            self.x, self.y = 0, self.top if on else 0
+        elif m == 1:
+            self.appkeys = on
+        elif m == 2004:
+            self.paste = on
+        elif m in (9, 1000, 1002, 1003):
+            self.mouse = m if on else 0
+        elif m == 1006:
+            self.sgr = on
+        elif m == 2026:
+            self.hold = time.monotonic() + 0.15 if on else 0.0
+        elif m == 1048:
+            (self.save if on else self.back_to)()
+        elif m in (47, 1047, 1049):
+            if on and self.buf is self.main:
+                if m == 1049:
+                    self.save()
+                self.other = self.blank()
+                self.buf = self.other
+            elif not on and self.buf is not self.main:
+                self.buf, self.other = self.main, None
+                if m == 1049:
+                    self.back_to()
+            self.top, self.bot, self.view = 0, self.rows - 1, 0
+            self.all()
+
+    def sgr_(self, body):
+        fg, bg, fl = self.pen
+        p = body.split(";") if body else ["0"]
+        i = 0
+        while i < len(p):
+            q = p[i].split(":")
+            n = int(q[0]) if q[0].isdigit() else 0
+            i += 1
+            if n == 0:
+                fg, bg, fl = None, None, 0
+            elif n in (1, 2, 3, 4, 7, 8, 9):
+                bit = {1: BOLD, 2: DIM, 3: ITAL, 4: UNDER, 7: INV, 8: HIDE, 9: STRIKE}[n]
+                fl = fl & ~bit if n == 4 and q[1:2] == ["0"] else fl | bit
+            elif n == 21:
+                fl |= UNDER
+            elif n in (22, 23, 24, 27, 28, 29):
+                fl &= ~{22: BOLD | DIM, 23: ITAL, 24: UNDER, 27: INV, 28: HIDE, 29: STRIKE}[n]
+            elif 30 <= n <= 37:
+                fg = n - 30
+            elif 90 <= n <= 97:
+                fg = n - 82
+            elif 40 <= n <= 47:
+                bg = n - 40
+            elif 100 <= n <= 107:
+                bg = n - 92
+            elif n == 39:
+                fg = None
+            elif n == 49:
+                bg = None
+            elif n in (38, 48, 58):
+                r = [int(v) if v.isdigit() else 0 for v in (q[1:] if len(q) > 1 else p[i:i + 4])]
+                c = None
+                if r[:1] == [5] and len(r) > 1:
+                    c = min(255, r[1])
+                    i += 0 if len(q) > 1 else 2
+                elif r[:1] == [2] and len(r) > 3:
+                    c = "#%02x%02x%02x" % tuple(min(255, v) for v in r[-3:])
+                    i += 0 if len(q) > 1 else 4
+                if n == 38:
+                    fg = c
+                elif n == 48:
+                    bg = c
+        self.pen = (fg, bg, fl)
+        self.st = self.style(self.pen)
+
+    # ---------- what the widget draws ----------
+    def rgb(self, c, dflt):
+        if c is None:
+            return dflt
+        if isinstance(c, str):
+            return c
+        if c < 16:
+            return self.pal[c]
+        if c < 232:
+            c -= 16
+            return "#%02x%02x%02x" % tuple(0 if v == 0 else 55 + 40 * v for v in (c // 36, c // 6 % 6, c % 6))
+        return "#%02x%02x%02x" % ((8 + 10 * (c - 232),) * 3)
+
+    def look(self, i):
+        fg, bg, fl = self.styles[i]
+        if fl & BOLD and isinstance(fg, int) and fg < 8:
+            fg += 8
+        if bg in ("#000000", 16):                # a black background is meant as "none" (btop): the card shows through
+            bg = None
+        f, b = self.rgb(fg, self.fg), self.rgb(bg, "")
+        if fl & INV:
+            f, b = b or self.bg, f
+        if fl & DIM:
+            z = b or self.bg
+            f = "#%02x%02x%02x" % tuple(int(int(f[j:j + 2], 16) * 0.6 + int(z[j:j + 2], 16) * 0.4) for j in (1, 3, 5))
+        return f, b, fl
+
+    def row(self, y):
+        """t: the text (StyledText), b: what is behind it, l: lines, blocks and dots that the widget draws itself, o: other characters,
+        each in its place"""
+        if self.view:
+            z = len(self.hist) - self.view + y
+            ln = self.hist[z] if z < len(self.hist) else self.buf[z - len(self.hist)]
+        else:
+            ln = self.buf[y]
+        ch, st = ln
+        n = min(len(ch), self.cols)
+        t, b, l, o, i = [], [], [], [], 0
+        while i < n:
+            j = i + 1
+            while j < n and st[j] == st[i]:
+                j += 1
+            f, k, fl = self.look(st[i])
+            if k:
+                b.append([i, j - i, k])
+            run, seen = [], False
+            for x in range(i, j):
+                c = ch[x]
+                if c == " " or c == "" or fl & HIDE:
+                    run.append("\u00a0")
+                    continue
+                if c < "\u0530":
+                    seen = True
+                    run.append("&lt;" if c == "<" else "&gt;" if c == ">" else "&amp;" if c == "&" else c)
+                    continue
+                g = ARMS.get(c)
+                if g is None and len(c) == 1 and ("\u2580" <= c <= "\u259f" or "\u2800" <= c <= "\u28ff" or "\ue0b0" <= c <= "\ue0b3"):
+                    g = ord(c)
+                if g is not None:
+                    if l and l[-1][2] == g and l[-1][3] == f and l[-1][0] + l[-1][1] == x:
+                        l[-1][1] += 1
+                    else:
+                        l.append([x, 1, g, f])
+                elif own_place(c):
+                    o.append([x, c, f, 2 if x + 1 < n and ch[x + 1] == "" else 1])
+                else:
+                    seen = True
+                    run.append(c)
+                    continue
+                run.append("\u00a0")
+            s = "".join(run)
+            if j == n and not fl & (UNDER | STRIKE):
+                s = s.rstrip("\u00a0")
+            if seen:                             # (StyledText folds spaces, also the hard ones, unless they are written out)
+                s = LONE.sub(" ", s).replace("\u00a0", "&nbsp;")
+            if fl & (UNDER | STRIKE):
+                seen = True
+            if seen:
+                for bit, tag in ((BOLD, "b"), (ITAL, "i"), (UNDER, "u"), (STRIKE, "s")):
+                    if fl & bit:
+                        s = "<%s>%s</%s>" % (tag, s, tag)
+                if f != self.fg:
+                    s = '<font color="%s">%s</font>' % (f, s)
+            t.append((s if seen else "&nbsp;" * len(s), seen))
+            i = j
+        while t and not t[-1][1]:
+            t.pop()
+        out = {}
+        if t:
+            out["t"] = "".join(s for s, _ in t)
+        for k, v in (("b", b), ("l", l), ("o", o)):
+            if v:
+                out[k] = v
+        return out
+
+    def frame(self):
+        r = {}
+        if self.view:
+            self.dirty.update(range(self.rows))
+        for y in sorted(self.dirty):
+            if y >= self.rows:
+                continue
+            d = self.row(y)
+            j = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+            if self.said.get(y) != j:
+                self.said[y] = j
+                r[y] = j
+        self.dirty = set()
+        c = [min(self.x, self.cols - 1), self.y, 1 if self.cursor and not self.view else 0, 1 if self.mouse else 0]
+        if not r and self.said.get("c") == c:
+            return ""
+        self.said["c"] = c
+        return '{"c":%s,"r":{%s}}' % (json.dumps(c), ",".join('"%d":%s' % (y, j) for y, j in r.items()))
+
+
+KEYS = {"up": "A", "down": "B", "right": "C", "left": "D", "home": "H", "end": "F"}
+TILDE = {"ins": 2, "del": 3, "pgup": 5, "pgdn": 6, "f5": 15, "f6": 17, "f7": 18, "f8": 19, "f9": 20, "f10": 21, "f11": 23, "f12": 24}
+
+
+def press(t, name, mod):
+    """a key without a letter; mod: 1 + shift 1 + alt 2 + ctrl 4"""
+    m = ";%d" % mod if mod > 1 else ""
+    if name in KEYS:
+        return "\x1b[1" + m + KEYS[name] if m else ("\x1bO" if t.appkeys else "\x1b[") + KEYS[name]
+    if name in TILDE:
+        return "\x1b[%d%s~" % (TILDE[name], m)
+    if name in ("f1", "f2", "f3", "f4"):
+        c = "PQRS"[int(name[1]) - 1]
+        return "\x1b[1" + m + c if m else "\x1bO" + c
+    return {"enter": "\r", "tab": "\t", "backtab": "\x1b[Z", "esc": "\x1b", "back": "\x7f"}.get(name, "")
+
+
+def cava_conf():
+    """cava in a widget: the frame rate the widget draws, and what your speakers play. Your own ~/.config/cava/config wins"""
+    if os.path.exists(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "cava/config")):
+        return "cava"
+    p = os.path.expanduser("~/.cache/rice/termw-cava.conf")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w") as f:
+        f.write("[general]\nframerate = 25\nsleep_timer = 3\n[color]\nforeground = blue\n")
+    return "cava -p '%s'" % p
+
+
+def run(cols, rows, cmd):
+    t = Term(max(4, min(400, cols)), max(2, min(200, rows)))
+    shell = pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
+    if not os.access(shell, os.X_OK) or os.path.basename(shell) in ("nologin", "false"):
+        shell = "/bin/sh"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("KITTY_", "ALACRITTY_", "WEZTERM_", "GHOSTTY_", "QML", "QT_", "QS_")) and k not in ("COLUMNS", "LINES")}
+    home = os.path.expanduser("~")
+    path = env.get("PATH", "/usr/local/bin:/usr/bin:/bin").split(":")
+    env.update(TERM="xterm-256color", COLORTERM="truecolor", TERM_PROGRAM="rice-termw", SHELL=shell,
+               PATH=":".join([p for p in (home + "/.local/bin", home + "/.cargo/bin") if p not in path] + path))
+    if cmd == "cava":
+        cmd = cava_conf()
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(home)
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", t.rows, t.cols, 0, 0))
+            for s in (signal.SIGINT, signal.SIGPIPE, signal.SIGQUIT):
+                signal.signal(s, signal.SIG_DFL)
+            if cmd:
+                os.execve("/bin/sh", ["sh", "-c", cmd], env)
+            os.execve(shell, [os.path.basename(shell)], env)
+        finally:
+            os._exit(127)
+    os.set_blocking(fd, False)
+    os.set_blocking(0, False)
+    size = lambda: fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", t.rows, t.cols, 0, 0))
+    dec = codecs.getincrementaldecoder("utf-8")("replace")
+    pend, out, due, stopped, ended = b"", b"", 0.0, False, False
+    say = lambda s: (sys.stdout.write(s + "\n"), sys.stdout.flush())
+    last = 0.0
+
+    def bye(*_):
+        for s in (signal.SIGCONT, signal.SIGHUP, signal.SIGTERM):
+            for f in (os.killpg, os.kill):
+                try:
+                    f(pid, s)
+                except OSError:
+                    pass
+        os._exit(0)
+    signal.signal(signal.SIGTERM, bye)
+    signal.signal(signal.SIGHUP, bye)
+
+    def order(j):
+        nonlocal out, stopped
+        if "k" in j:
+            t.view = 0 if not t.view else (t.all() or 0)
+            s = str(j["k"])
+            out += s.encode()
+        elif "key" in j:
+            if t.view:
+                t.view = 0
+                t.all()
+            out += press(t, str(j["key"]), int(j.get("mod", 1))).encode()
+        elif "paste" in j:
+            s = str(j["paste"]).replace("\r\n", "\r").replace("\n", "\r").replace("\x1b", "")
+            out += (("\x1b[200~%s\x1b[201~" % s) if t.paste else s).encode()
+        elif "sz" in j:
+            t.resize(max(4, min(400, int(j["sz"][0]))), max(2, min(200, int(j["sz"][1]))))
+            if not ended:
+                size()
+        elif "pal" in j:
+            p = j["pal"]
+            if len(p) == 18 and all(re.fullmatch("#[0-9a-fA-F]{6}", str(c)) for c in p):
+                t.pal, t.fg, t.bg = p[:16], p[16], p[17]
+                t.said = {}
+                t.all()
+        elif "wheel" in j:
+            n, x, y = int(j["wheel"]), int(j.get("x", 0)), int(j.get("y", 0))
+            if t.mouse:
+                for _ in range(min(5, abs(n))):
+                    b = 64 if n > 0 else 65
+                    out += (("\x1b[<%d;%d;%dM" % (b, x + 1, y + 1)).encode() if t.sgr else b"\x1b[M" + bytes([32 + b, 33 + min(222, x), 33 + min(222, y)]))
+            elif t.buf is not t.main:
+                out += (press(t, "up" if n > 0 else "down", 1) * min(9, abs(n) * 3)).encode()
+            else:
+                t.view = max(0, min(len(t.hist), t.view + 3 * n))
+                t.all()
+        elif "click" in j and t.mouse:
+            b, x, y = j["click"]
+            if t.sgr:
+                out += ("\x1b[<%d;%d;%dM\x1b[<%d;%d;%dm" % (b, x + 1, y + 1, b, x + 1, y + 1)).encode()
+            else:
+                at = bytes([33 + min(222, x), 33 + min(222, y)])
+                out += b"\x1b[M" + bytes([32 + b]) + at + b"\x1b[M#" + at
+        elif "sleep" in j and cmd and not ended:         # nobody sees it: the program stands still
+            stopped = bool(j["sleep"])
+            try:
+                os.killpg(pid, signal.SIGSTOP if stopped else signal.SIGCONT)
+            except OSError:
+                pass
+
+    while True:
+        now = time.monotonic()
+        wait = None if not due else max(0.0, due - now)
+        r, w, _ = select.select([0] + ([] if ended else [fd]), [fd] if out and not ended else [], [], wait)
+        if fd in w:
+            try:
+                out = out[os.write(fd, out):]
+            except BlockingIOError:
+                pass
+            except OSError:
+                out = b""
+        if 0 in r:
+            try:
+                d = os.read(0, 65536)
+            except BlockingIOError:
+                d = b"\n"
+            if not d:
+                bye()
+            pend += d
+            *ls, pend = pend.split(b"\n")
+            for l in ls:
+                if l.strip():
+                    try:
+                        order(json.loads(l))
+                    except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+                        pass
+            due = due or now + 0.001
+        if fd in r:
+            try:
+                d = os.read(fd, 131072)
+            except BlockingIOError:
+                d = None
+            except OSError as e:
+                d = b"" if e.errno == errno.EIO else None
+            if d == b"":
+                ended = True
+                st = 0
+                for _ in range(40):                      # its end, a moment later
+                    p, st = os.waitpid(pid, os.WNOHANG)
+                    if p:
+                        break
+                    time.sleep(0.05)
+                s = t.frame()
+                if s:
+                    say(s)
+                say('{"x":%d}' % (os.waitstatus_to_exitcode(st) if hasattr(os, "waitstatus_to_exitcode") else st >> 8))
+            elif d:
+                t.feed(dec.decode(d))
+                out += t.reply
+                t.reply = b""
+                # a moment for the rest of the picture, never more than 25 of them a second
+                due = due or max(now + 0.006, last + 0.04)
+        now = time.monotonic()
+        if due and now >= due:
+            if t.hold and now < t.hold:                  # the program is in the middle of one (synchronized output)
+                due = t.hold
+                continue
+            t.hold = 0.0
+            due, last = 0.0, now
+            s = t.frame()
+            if s:
+                say(s)
+
+
+def main(a):
+    if a[1:2] == ["list"]:
+        extra = [os.path.expanduser(p) for p in ("~/.local/bin", "~/.cargo/bin")]
+        path = os.environ.get("PATH", "") + ":" + ":".join(extra)
+        print(json.dumps([{"n": n, "cmd": c, "have": shutil.which(c.split()[0], path=path) is not None, "pkg": p or n} for n, c, p in KNOWN]))
+    elif a[1:2] == ["run"] and len(a) >= 4 and a[2].isdigit() and a[3].isdigit():
+        run(int(a[2]), int(a[3]), " ".join(a[4:]).strip())
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv)
+    except (KeyboardInterrupt, BrokenPipeError):
+        os._exit(0)

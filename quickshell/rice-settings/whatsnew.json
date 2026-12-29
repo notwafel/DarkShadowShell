@@ -1,37 +1,38 @@
 {
- "version": "9.8.0",
+ "version": "9.8.1",
  "slides": [
   {
    "kind": "New features",
    "art": "scroll",
-   "title": "Six new lock screens",
-   "body": "Atom, Orbit, Horizon, Poster, Stage and Recap. They move, they roll the time, and each does something of its own with your password.",
+   "title": "A terminal on your desktop",
+   "body": "fastfetch, btop, cava, any command of your own, or your shell: click it and type.",
    "points": [
-    "Settings, Lock & login: every look is alive there",
-    "Press Password to see what it does while you type"
+    "Super + Alt + W, then Terminal",
+    "Up to three, each with its own program"
    ],
-   "page": 11
+   "page": 12
   },
   {
    "kind": "New features",
    "art": "scroll",
-   "title": "When you're away",
-   "body": "A moment before the lock, a moving picture covers your screens. A key or a movement takes it away.",
+   "title": "An animation while it starts",
+   "body": "The atom, planets, or your own picture, GIF or video, before you even sign in.",
    "points": [
-    "Off until you pick one",
-    "Seven pictures, your own wallpapers among them"
+    "Off until you put it in",
+    "Windows and other systems stay as they are"
    ],
-   "page": 64
+   "page": 66
   },
   {
-   "kind": "New features",
+   "kind": "Fixes",
    "art": "scroll",
-   "title": "The login screen too",
-   "body": "Atom, Orbit, Horizon and Poster also greet you when the computer starts.",
+   "title": "Keys on your screen, fixed",
+   "body": "\"Allow\" works at once now, without a new login. And the Liquid visualizer is back.",
    "points": [
-    "Press \"Update it\" on its page once"
+    "It worked on no Ubuntu before, and a gamepad fooled it",
+    "Liquid: Settings, Widgets, Visualizer"
    ],
-   "page": 65
+   "page": 44
   }
  ]
 }

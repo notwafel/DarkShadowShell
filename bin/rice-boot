@@ -1,0 +1,1199 @@
+#!/usr/bin/env python3
+"""rice-boot: the animation while your computer starts (Plymouth; Settings > Lock & login > Boot animation).
+
+  rice-boot state                 JSON: what this computer starts with, what is on now
+  rice-boot plan                  what "on" would change here, in words. It changes nothing
+  rice-boot on [STYLE]            put it in (asks for your password). STYLE: atom, orbit, own, or theme:NAME (a Plymouth theme you have)
+  rice-boot own FILE [SIZE]       your own: a picture, a GIF, a video, or a folder with a Plymouth theme. SIZE: 10-100 % of the screen height
+  rice-boot size N                how big your own is, in % of the screen height
+  rice-boot find                  JSON: pictures, GIFs, videos and Plymouth themes in your folders, the newest first
+  rice-boot draw STYLE            only draw it (~/.cache/rice/boot/STYLE)
+  rice-boot off                   everything back as it was before (asks for your password)
+
+What it is careful about: it never touches the boot menu of another system. No Windows entry, no EFI entry, no boot order, no other Linux:
+the only things it changes are this system's early boot picture (its initramfs) and the words "quiet splash" for its own kernels. It first
+builds that picture in a temporary place; when that fails, or does not fit, nothing on the boot partition was touched. Every change is
+written down in /var/lib/darkshadow-boot, and "off" takes exactly those back."""
+import glob
+import hashlib
+import json
+import math
+import os
+import pwd
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+
+HOME = os.path.expanduser("~")
+ME = os.path.abspath(__file__)
+CONF = HOME + "/.config/rice/boot.json"
+OUT = HOME + "/.cache/rice/boot"
+NAME = "darkshadow"
+# ROOT: "" or a folder (the tests' computer)
+ROOT = os.environ.get("RICE_BOOT_ROOT", "")
+THEMES = "/usr/share/plymouth/themes"
+KEEP = "/var/lib/darkshadow-boot"
+STYLES = ("atom", "orbit", "own")
+MAXIMUM = 24 * 1024 * 1024                  # what a theme of your own may weigh: it is loaded on every start
+
+
+def P(p):
+    return ROOT + p
+
+
+def read(p):
+    try:
+        with open(P(p), encoding="utf-8", errors="surrogateescape") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def have(c):
+    if ROOT:
+        return any(os.access(P(d + "/" + c), os.X_OK) for d in ("/usr/bin", "/usr/sbin", "/bin", "/sbin"))
+    return shutil.which(c, path=os.environ.get("PATH", "") + ":/usr/sbin:/sbin:/usr/bin:/bin") is not None
+
+
+def conf():
+    c = {"style": "atom", "file": "", "size": 45}
+    try:
+        with open(CONF) as f:
+            j = json.load(f)
+        c.update({k: v for k, v in j.items() if k in c and isinstance(v, type(c[k]))})
+    except (OSError, ValueError, AttributeError):
+        pass
+    return c
+
+
+def keep_conf(**k):
+    c = dict(conf(), **k)
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    with open(CONF + ".new", "w") as f:
+        json.dump(c, f)
+    os.replace(CONF + ".new", CONF)
+    return c
+
+
+# ==================== drawing: PNG files, with nothing but Python ====================
+def accent():
+    t = ""
+    try:
+        with open(HOME + "/.config/rice/colors.css") as f:
+            t = f.read()
+    except OSError:
+        pass
+    for k in ("accent-bright", "accent", "primary"):
+        m = re.search(r"\b%s\s*[: ]\s*#([0-9a-fA-F]{6})" % k, t)
+        if m:
+            h = m.group(1)
+            return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return (158, 201, 189)
+
+
+def shades(c):
+    """the light one for what moves, a pale one, and the dark ground: as the shell's own dark look"""
+    import colorsys
+    h, l, s = colorsys.rgb_to_hls(*[v / 255 for v in c])
+    s = 0 if s < 0.1 else max(0.35, min(0.85, s))
+    f = lambda li, sa: tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, li, sa))
+    return {"main": f(0.78, s), "pale": f(0.92, s * 0.6), "deep": f(0.3, s * 0.6), "ground": f(0.055, s * 0.35)}
+
+
+class Pic:
+    """a picture in one color with soft edges: how solid every point is (0-255), or a color of its own"""
+
+    def __init__(self, w, h):
+        self.w, self.h, self.a = w, h, bytearray(w * h)
+
+    def disc(self, cx, cy, r, z=255, soft=1.0):
+        for y in range(max(0, int(cy - r - soft)), min(self.h, int(cy + r + soft) + 2)):
+            for x in range(max(0, int(cx - r - soft)), min(self.w, int(cx + r + soft) + 2)):
+                v = min(1.0, max(0.0, (r - math.hypot(x + 0.5 - cx, y + 0.5 - cy)) / soft + 0.5))
+                if v > 0:
+                    i = y * self.w + x
+                    self.a[i] = max(self.a[i], int(z * v))
+        return self
+
+    def glow(self, cx, cy, r, z):
+        for y in range(max(0, int(cy - r)), min(self.h, int(cy + r) + 1)):
+            for x in range(max(0, int(cx - r)), min(self.w, int(cx + r) + 1)):
+                d = math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r
+                if d < 1:
+                    i = y * self.w + x
+                    self.a[i] = max(self.a[i], int(z * (1 - d) ** 2.2))
+        return self
+
+    def line(self, pts, r, z=255):
+        for x, y in pts:
+            self.disc(x, y, r, z)
+        return self
+
+    def pill(self, x0, y0, w, h, z=255):
+        r = h / 2
+        for y in range(int(y0), min(self.h, int(y0 + h) + 1)):
+            for x in range(int(x0), min(self.w, int(x0 + w) + 1)):
+                cx = min(max(x + 0.5, x0 + r), x0 + w - r)
+                v = min(1.0, max(0.0, r - math.hypot(x + 0.5 - cx, y + 0.5 - (y0 + r)) + 0.5))
+                if v > 0:
+                    self.a[y * self.w + x] = max(self.a[y * self.w + x], int(z * v))
+        return self
+
+    def save(self, path, rgb, light=None):
+        """light: (x, y) where the light comes from, 0-1: a ball instead of a flat disc"""
+        raw = bytearray()
+        for y in range(self.h):
+            raw.append(0)
+            for x in range(self.w):
+                a = self.a[y * self.w + x]
+                k = 1.0
+                if light and a:
+                    k = max(0.45, 1.15 - 0.62 * math.hypot(x / self.w - light[0], y / self.h - light[1]))
+                raw += bytes((min(255, int(rgb[0] * k)), min(255, int(rgb[1] * k)), min(255, int(rgb[2] * k)), a))
+        png(path, self.w, self.h, bytes(raw))
+
+
+def png(path, w, h, raw):
+    def part(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + part(b"IDAT", zlib.compress(raw, 9)) + part(b"IEND", b""))
+
+
+# What every style has: the ground, the way in, the row of dots that fills up while the system starts, your password (disk encryption),
+# questions and messages. The coordinates are those of the middle of the screen; u: a 1000th of its height.
+SCRIPT = r"""
+W = Window.GetWidth(); H = Window.GetHeight();
+u = H / 1000; if (W < H) u = W / 1000;
+cx = Window.GetX() + W / 2; cy = Window.GetY() + H / 2;
+Window.SetBackgroundTopColor(@GROUND@); Window.SetBackgroundBottomColor(@GROUND@);
+t = 0; asked = 0; fade = 0;
+
+fun put(name, size) {
+    local.i = Image(name); local.k = size * u / i.GetWidth();
+    return i.Scale(Math.Int(i.GetWidth() * k), Math.Int(i.GetHeight() * k));
+}
+fun mid(s, image, x, y, z) {
+    s.SetX(Math.Int(cx + x - image.GetWidth() / 2)); s.SetY(Math.Int(cy + y - image.GetHeight() / 2)); s.SetZ(z);
+}
+
+# ---------- the dots under it: how far the start is ----------
+N = 24; far = 0;
+dot = put("dot.png", 9);
+for (i = 0; i < N; i++) { d[i] = Sprite(dot); mid(d[i], dot, (i - (N - 1) / 2) * 18 * u, 400 * u, 5); d[i].SetOpacity(0); }
+fun dots() {
+    for (local.i = 0; local.i < N; local.i++) {
+        local.v = far * N - i; if (v < 0) v = 0; if (v > 1) v = 1;
+        if (Plymouth.GetMode() != "boot") { v = Math.Sin(t * 3 - i * 0.35); if (v < 0) v = 0; }
+        d[i].SetOpacity((0.16 + 0.84 * v) * fade * (1 - asked));
+    }
+}
+fun on_progress(time, progress) { if (progress > far) far = progress; }
+Plymouth.SetBootProgressFunction(on_progress);
+
+# ---------- your password (an encrypted disk), other questions ----------
+field = put("field.png", 460); key = put("key.png", 46); pin = put("dot.png", 20);
+fs = Sprite(field); ks = Sprite(key); mid(fs, field, 0, 400 * u, 8); mid(ks, key, -196 * u, 400 * u, 9); fs.SetOpacity(0); ks.SetOpacity(0);
+ask = Sprite(); ask.SetZ(9); said = Sprite(); said.SetZ(9); answer = Sprite(); answer.SetZ(9);
+# (all of them are made here: what a function makes is gone when it ends)
+for (i = 0; i < 14; i++) { bul_s[i] = Sprite(pin); mid(bul_s[i], pin, (-150 + i * 26) * u, 400 * u, 10); bul_s[i].SetOpacity(0); }
+fun words(s, text, y, k) {
+    if (text == "") { s.SetOpacity(0); return; }
+    local.i = Image.Text(text, @PALE@, 1, "Sans " + Math.Int(k * u));
+    if (!i) return;
+    s.SetImage(i); s.SetX(Math.Int(cx - i.GetWidth() / 2)); s.SetY(Math.Int(cy + y)); s.SetOpacity(0.9);
+}
+fun on_password(prompt, bullets) {
+    asked = 1; fs.SetOpacity(1); ks.SetOpacity(1); answer.SetOpacity(0);
+    words(ask, prompt, 326 * u, 15);
+    global.bul = bullets;
+    for (local.i = 0; i < 14; i++) bul_s[i].SetOpacity(i < bullets);
+}
+fun on_question(prompt, entry) {
+    asked = 1; fs.SetOpacity(1); ks.SetOpacity(0);
+    for (local.i = 0; i < 14; i++) bul_s[i].SetOpacity(0);
+    words(ask, prompt, 326 * u, 15); words(answer, entry, 386 * u, 16);
+}
+fun on_normal() {
+    asked = 0; fs.SetOpacity(0); ks.SetOpacity(0); ask.SetOpacity(0); answer.SetOpacity(0);
+    for (local.i = 0; i < 14; i++) bul_s[i].SetOpacity(0);
+    global.bul = 0;
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+Plymouth.SetDisplayQuestionFunction(on_question);
+Plymouth.SetDisplayNormalFunction(on_normal);
+fun on_message(text) { words(said, text, 452 * u, 13); }
+fun off_message(text) { said.SetOpacity(0); }
+Plymouth.SetMessageFunction(on_message);
+Plymouth.SetHideMessageFunction(off_message);
+bul = 0;
+
+@STYLE@
+
+fun on_frame() {
+    t += 0.02;
+    if (fade < 1) { fade += 0.025; if (fade > 1) fade = 1; }
+    draw();
+    dots();
+}
+Plymouth.SetRefreshFunction(on_frame);
+"""
+
+# the atom of the shell: three electrons round a nucleus, and one more for every letter of your password
+ATOM = r"""
+glow = put("glow.png", 560); core = put("core.png", 120); ball = put("ball.png", 34);
+gs = Sprite(glow); mid(gs, glow, 0, 0 - 60 * u, 1);
+cs = Sprite(core); mid(cs, core, 0, 0 - 60 * u, 4);
+A = 250 * u; B = 92 * u;
+for (i = 0; i < 3; i++) {
+    way[i] = put("way" + i + ".png", 560); ws[i] = Sprite(way[i]); mid(ws[i], way[i], 0, 0 - 60 * u, 2);
+    es[i] = Sprite(ball); co[i] = Math.Cos(i * 1.0471976); si[i] = Math.Sin(i * 1.0471976);
+}
+for (i = 0; i < 12; i++) { mo[i] = Sprite(ball); mo[i].SetOpacity(0); }
+fun electron(s, n, a, o) {
+    local.x = A * Math.Cos(a); local.y = B * Math.Sin(a);
+    local.z = 3; if (Math.Sin(a) > 0) z = 5;
+    mid(s, ball, x * co[n] - y * si[n], x * si[n] + y * co[n] - 60 * u, z);
+    s.SetOpacity(o * (0.72 + 0.28 * Math.Sin(a)));
+}
+fun draw() {
+    gs.SetOpacity(fade * (0.62 + 0.2 * Math.Sin(t * 2)));
+    cs.SetOpacity(fade);
+    for (local.i = 0; i < 3; i++) { ws[i].SetOpacity(fade * 0.5); electron(es[i], i, t * (1.7 + i * 0.35) + i * 2.1, fade); }
+    for (i = 0; i < 12; i++) {
+        if (i < bul) electron(mo[i], i % 3, t * (1.7 + (i % 3) * 0.35) + (i % 3) * 2.1 + 6.2831853 * (Math.Int(i / 3) + 1) / 5, 1);
+        else mo[i].SetOpacity(0);
+    }
+}
+"""
+
+# planets round a sun
+ORBIT = r"""
+glow = put("glow.png", 520); sun = put("core.png", 130);
+gs = Sprite(glow); mid(gs, glow, 0, 0 - 60 * u, 1);
+cs = Sprite(sun); mid(cs, sun, 0, 0 - 60 * u, 4);
+R[0] = 125; R[1] = 195; R[2] = 275; S[0] = 1.5; S[1] = 0.95; S[2] = 0.6; Z[0] = 26; Z[1] = 38; Z[2] = 58;
+for (i = 0; i < 3; i++) {
+    ri[i] = put("ring" + i + ".png", R[i] * 2 + 8); rs[i] = Sprite(ri[i]); mid(rs[i], ri[i], 0, 0 - 60 * u, 2);
+    pi[i] = put("planet" + i + ".png", Z[i]); ps[i] = Sprite(pi[i]);
+}
+fun draw() {
+    gs.SetOpacity(fade * (0.6 + 0.15 * Math.Sin(t * 1.4)));
+    cs.SetOpacity(fade);
+    for (local.i = 0; i < 3; i++) {
+        rs[i].SetOpacity(fade * 0.42);
+        mid(ps[i], pi[i], R[i] * u * Math.Cos(t * S[i] + i * 2), R[i] * u * Math.Sin(t * S[i] + i * 2) - 60 * u, 3);
+        ps[i].SetOpacity(fade);
+    }
+}
+"""
+
+# your own picture, GIF or video: @COUNT@ pictures, @EVERY@ of the 50 steps a second for each
+OWN = r"""
+room = H * @SIZE@ / 100;
+fun fit(i) {
+    local.k = room / i.GetHeight(); if (i.GetWidth() * k > W * 0.96) k = W * 0.96 / i.GetWidth();
+    if (k > 0.99 && k < 1.01) return i;
+    return i.Scale(Math.Int(i.GetWidth() * k), Math.Int(i.GetHeight() * k));
+}
+for (i = 0; i < @COUNT@; i++) f[i] = fit(Image("f" + i + ".png"));
+own = Sprite(f[0]); up = 0; if (room < H * 0.8) up = 40 * u;
+mid(own, f[0], 0, 0 - up, 2);
+step = 0; at = 0;
+fun draw() {
+    own.SetOpacity(fade);
+    if (@COUNT@ > 1) {
+        step++;
+        if (step >= @EVERY@) { step = 0; at++; if (at >= @COUNT@) at = 0; own.SetImage(f[at]); }
+    }
+}
+"""
+
+
+def script(style, c, **k):
+    s = shades(accent())
+    col = lambda v: ", ".join("%.3f" % (x / 255) for x in v)
+    t = SCRIPT.replace("@STYLE@", {"atom": ATOM, "orbit": ORBIT, "own": OWN}[style].strip())
+    t = t.replace("@GROUND@", col((0, 0, 0) if style == "own" else s["ground"])).replace("@PALE@", col(s["pale"]))
+    for a, b in k.items():
+        t = t.replace("@%s@" % a, str(b))
+    return t.strip() + "\n"
+
+
+def draw(style, c=None):
+    """the theme, as a folder of its own, ready to be put in"""
+    c = c or conf()
+    d = OUT + "/" + style
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    s = shades(accent())
+    Pic(24, 24).disc(12, 12, 10.5).save(d + "/dot.png", s["main"])
+    Pic(460, 72).pill(1, 1, 458, 70).save(d + "/field.png", s["deep"])
+    k = Pic(48, 48).disc(17, 24, 11)
+    for y in range(48):
+        for x in range(48):
+            if math.hypot(x - 17, y - 24) < 5:
+                k.a[y * 48 + x] = 0
+    k.pill(26, 21, 19, 6)
+    k.pill(36, 21, 6, 13)
+    k.save(d + "/key.png", s["pale"])
+    more = {}
+    if style in ("atom", "orbit"):
+        Pic(360, 360).glow(180, 180, 178, 120).save(d + "/glow.png", s["main"])
+        # the nucleus: a cookie with soft petals, as everywhere in the shell
+        n, core = 160, Pic(160, 160)
+        for y in range(n):
+            for x in range(n):
+                dx, dy = x + 0.5 - n / 2, y + 0.5 - n / 2
+                r = n * (0.43 + 0.04 * math.cos(9 * math.atan2(dy, dx)))
+                core.a[y * n + x] = int(255 * min(1.0, max(0.0, r - math.hypot(dx, dy) + 0.5)))
+        core.save(d + "/core.png", s["main"])
+    if style == "atom":
+        Pic(48, 48).disc(24, 24, 22).save(d + "/ball.png", s["pale"], (0.35, 0.3))
+        q = 720
+        for i in range(3):
+            a = i * math.pi / 3
+            pts = []
+            for j in range(1500):
+                th = 2 * math.pi * j / 1500
+                x, y = 250 / 560 * q * math.cos(th), 92 / 560 * q * math.sin(th)
+                pts.append((q / 2 + x * math.cos(a) - y * math.sin(a), q / 2 + x * math.sin(a) + y * math.cos(a)))
+            Pic(q, q).line(pts, 1.7).save(d + "/way%d.png" % i, s["main"])
+    elif style == "orbit":
+        for i, r in enumerate((125, 195, 275)):
+            q = round((r * 2 + 8) * 1.2)
+            pts = [(q / 2 + r * 1.2 * math.cos(2 * math.pi * j / 1600), q / 2 + r * 1.2 * math.sin(2 * math.pi * j / 1600)) for j in range(1600)]
+            Pic(q, q).line(pts, 1.2).save(d + "/ring%d.png" % i, s["main"])
+            z = (36, 52, 76)[i]
+            Pic(z, z).disc(z / 2, z / 2, z / 2 - 1.5).save(d + "/planet%d.png" % i, (s["pale"], s["main"], s["pale"])[i], (0.32, 0.28))
+    elif style == "own":
+        n, every = frames(c["file"], d, c["size"])
+        more = {"COUNT": n, "EVERY": every, "SIZE": c["size"]}
+    with open(d + "/%s.script" % NAME, "w") as f:
+        f.write(script(style, c, **more))
+    with open(d + "/%s.plymouth" % NAME, "w") as f:
+        f.write("[Plymouth Theme]\nName=DarkShadowShell\nDescription=The boot animation of DarkShadowShell (rice-boot)\nModuleName=script\n\n"
+                "[script]\nImageDir=%s/%s\nScriptFile=%s/%s/%s.script\nConsoleLogBackgroundColor=0x00000000\n" % (THEMES, NAME, THEMES, NAME, NAME))
+    return d
+
+
+def weigh(d):
+    return sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d))
+
+
+def frames(src, d, size):
+    """your file as a row of pictures: f0.png, f1.png ... Small enough to load on every start"""
+    if not os.path.isfile(src):
+        sys.exit("Your own picture is not there any more: %s" % src)
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        sys.exit("ffmpeg is needed to read it (install ffmpeg)")
+    moving, fps = False, 12.5
+    try:
+        r = subprocess.run([shutil.which("ffprobe") or "ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+12", "-count_packets",
+                            "-show_entries", "stream=nb_read_packets,avg_frame_rate", "-of", "json", src], capture_output=True, text=True, timeout=60)
+        st = json.loads(r.stdout)["streams"][0]
+        moving = int(st.get("nb_read_packets", 1)) > 1
+        a, b = (st.get("avg_frame_rate") or "0/0").split("/")
+        fps = float(a) / float(b) if float(b) else 12.5
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        pass
+    # 50 steps a second: every picture stays for 2, 3, 4 ... of them
+    every = max(2, min(10, round(50 / max(5, min(25, fps)))))
+    high = max(120, min(1080, round(1440 * size / 100)))
+    for h, most in ((high, 150), (round(high * 0.7), 120), (round(high * 0.5), 100), (round(high * 0.35), 80)):
+        for f in glob.glob(d + "/f*.png"):
+            if re.fullmatch(r"f\d+\.png", os.path.basename(f)):
+                os.remove(f)
+        big = "scale=w='min(iw,%d*2)':h='min(ih,%d)':force_original_aspect_ratio=decrease:flags=lanczos" % (h, h)
+        vf = "fps=%g,%s" % (50 / every, big) if moving else big
+        r = subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-i", src, "-vf", vf, "-frames:v", str(most if moving else 1), "-start_number", "0",
+                            "-pix_fmt", "rgba", d + "/f%d.png"], capture_output=True, text=True, timeout=300)
+        n = len([f for f in os.listdir(d) if re.fullmatch(r"f\d+\.png", f)])
+        if r.returncode != 0 or n == 0:
+            sys.exit("This file could not be read: " + (r.stderr.strip().splitlines() or ["ffmpeg failed"])[-1][:200])
+        # a thousandth of the room in memory counts too: they are all kept open while the system starts
+        if weigh(d) <= MAXIMUM // 2:
+            return n, every
+    sys.exit("It is too big for a boot animation, also when it is made small. Take a shorter one")
+
+
+# ==================== what this computer starts with ====================
+def os_ids():
+    t = read("/etc/os-release")
+    g = lambda k: (re.search(r'^%s="?([^"\n]*)' % k, t, re.M) or [None, ""])[1].lower()
+    return [g("ID")] + g("ID_LIKE").split()
+
+
+def family():
+    ids = os_ids()
+    if "nixos" in ids or os.path.exists(P("/etc/NIXOS")):
+        return "nixos"
+    for f, n in (("arch", ("arch", "cachyos", "endeavouros", "manjaro", "artix")), ("fedora", ("fedora", "rhel")), ("debian", ("debian", "ubuntu")),
+                 ("suse", ("suse", "opensuse", "opensuse-tumbleweed")), ("void", ("void",)), ("gentoo", ("gentoo",))):
+        if any(i in n for i in ids):
+            return f
+    return "other"
+
+
+PKGS = {"arch": ["plymouth"], "fedora": ["plymouth", "plymouth-plugin-script", "plymouth-plugin-label"], "debian": ["plymouth", "plymouth-label"],
+        "suse": ["plymouth", "plymouth-dracut", "plymouth-plugin-script", "plymouth-plugin-label"], "void": ["plymouth"], "gentoo": ["sys-boot/plymouth"]}
+GET = {"arch": ["pacman", "-S", "--needed", "--noconfirm"], "fedora": ["dnf", "install", "-y"], "debian": ["apt-get", "install", "-y", "--no-install-recommends"],
+       "suse": ["zypper", "--non-interactive", "install"], "void": ["xbps-install", "-y"]}
+
+
+def plugin():
+    """Plymouth is here, with the plugin that draws the theme"""
+    return have("plymouthd") and bool([f for d in ("/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu")
+                                       for f in glob.glob(P(d + "/plymouth/script.so"))])
+
+
+def hooks_file():
+    """the file whose HOOKS mkinitcpio takes: the last of mkinitcpio.conf and its conf.d that sets them"""
+    best = ""
+    for f in ["/etc/mkinitcpio.conf"] + sorted(p[len(ROOT):] for p in glob.glob(P("/etc/mkinitcpio.conf.d/*.conf"))):
+        if HOOKS.search(read(f)):
+            best = f
+    return best
+
+
+HOOKS = re.compile(r"^([ \t]*HOOKS=\()([^)#]*)(\))", re.M)
+
+
+def add_hook(text):
+    """HOOKS with plymouth in its place: after udev or systemd (it needs the graphics card), before anything that asks for a password"""
+    ms = list(HOOKS.finditer(text))
+    if not ms:
+        return None
+    m = ms[-1]
+    w = m.group(2).split()
+    if "plymouth" in w:
+        return text
+    at = next((w.index(k) for k in ("systemd", "udev") if k in w), None)
+    if at is None:
+        return None
+    new = re.sub(r"(?<![\w-])(%s)(?![\w-])" % w[at], r"\1 plymouth", m.group(2), count=1)
+    return text[:m.start(2)] + new + text[m.end(2):]
+
+
+def drop_hook(text):
+    return HOOKS.sub(lambda m: m.group(1) + re.sub(r"(^|\s)plymouth(?=\s|$)", "", m.group(2)) + m.group(3), text)
+
+
+def initramfs():
+    """(tool, why it cannot be done)"""
+    if have("mkinitcpio") and read("/etc/mkinitcpio.conf"):
+        if have("dracut") and not glob.glob(P("/etc/mkinitcpio.d/*.preset")):
+            return "dracut", ""
+        f = hooks_file()
+        if not f or add_hook(read(f)) is None:
+            return "mkinitcpio", "The HOOKS line of mkinitcpio is written in a way this does not know"
+        return "mkinitcpio", ""
+    if family() == "debian" and have("update-initramfs"):
+        return "update-initramfs", ""
+    if have("dracut"):
+        if family() == "arch" and not (have("reinstall-kernels") or have("dracut-rebuild")):
+            return "dracut", "It does not know how dracut names its files here"
+        return "dracut", ""
+    if have("booster"):
+        return "booster", "booster has no Plymouth"
+    return "", "It does not know how this system builds its early boot picture"
+
+
+def splashes(line):
+    return any(w in ("splash", "rhgb") or w.startswith("splash=") and w != "splash=verbose" for w in line.split())
+
+
+def root_word():
+    """what only this system's kernel lines have: root=... as it was started"""
+    m = re.search(r"(?:^|\s)(root=\S+)", read("/proc/cmdline"))
+    return m.group(1) if m else ""
+
+
+def first(ps):
+    return next((p for p in ps if os.path.isfile(P(p))), "")
+
+
+def loader():
+    """(kind, [files that hold this system's kernel words])"""
+    fam = family()
+    if have("limine-mkinitcpio") or have("limine-dracut") or have("limine-entry-tool"):
+        return "limine-tool", ["/etc/default/limine"]
+    lim = first(["/boot/limine.conf", "/boot/limine/limine.conf", "/boot/EFI/limine/limine.conf", "/efi/limine.conf", "/boot/efi/limine.conf", "/boot/efi/EFI/limine/limine.conf"])
+    if lim:
+        return "limine", [lim]
+    presets = "".join(read(p[len(ROOT):]) for p in glob.glob(P("/etc/mkinitcpio.d/*.preset")))
+    if re.search(r"^\s*\w+_uki=", presets, re.M):
+        return "uki", [first(["/etc/kernel/cmdline"]) or first(sorted(p[len(ROOT):] for p in glob.glob(P("/etc/cmdline.d/*.conf")))) or "/etc/kernel/cmdline"]
+    if have("grubby") and glob.glob(P("/boot/loader/entries/*.conf")):
+        return "grubby", ["/etc/default/grub"]
+    es = []
+    for d in ("/boot/loader/entries", "/efi/loader/entries", "/boot/efi/loader/entries"):
+        es += sorted(p[len(ROOT):] for p in glob.glob(P(d + "/*.conf")))
+    if es:
+        r = root_word()
+        mine = [e for e in es if r and r in read(e) and re.search(r"^linux\s", read(e), re.M)]
+        return "systemd-boot", mine + [p for p in ["/etc/kernel/cmdline"] if read(p)]
+    ref = first(["/boot/refind_linux.conf"])
+    if ref:
+        return "refind", [ref]
+    g = first(["/boot/grub/grub.cfg", "/boot/grub2/grub.cfg"])
+    if g and read("/etc/default/grub"):
+        return "grub", ["/etc/default/grub", g]
+    return "", []
+
+
+LINUX = re.compile(r"^(\s*linux(?:efi|16)?\s+\S*vmlinuz\S*\s.*|\s*linux(?:efi|16)?\s+\S*(?:/Image|kernel)\S*\s.*)$", re.M)
+
+
+RESCUE = re.compile(r"(^|\s)(single|[13S]|emergency|recovery|rescue|nomodeset|systemd\.unit=(rescue|emergency)\S*)(\s|$)")       # there you want to read what happens
+
+
+def more(line, words):
+    have_ = line.split()
+    return line.rstrip() + "".join(" " + w for w in words if w not in have_)
+
+
+def less(line, words):
+    for w in words:
+        line = re.sub(r"(?<=[\s\"'=])%s(?=$|[\s\"'])\s?|\s%s$" % (w, w), "", line)
+    return line
+
+
+def edit(kind, path, text, f):
+    """the kernel words of this system in one file; f changes a line of them. None: it is not there"""
+    if path == "/etc/default/grub":
+        def one(m):
+            v = f(m.group(3))
+            return m.group(1) + m.group(2) + v.strip() + m.group(2)
+        new, n = re.subn(r"^(GRUB_CMDLINE_LINUX_DEFAULT=)([\"'])(.*?)\2", one, text, flags=re.M)
+        return new if n else None
+    if path.endswith("grub.cfg"):
+        # only the part that this system's own script wrote: Windows, other systems (os-prober) and your own entries stay letter for letter
+        a, b = text.find("### BEGIN /etc/grub.d/10_linux"), text.find("### END /etc/grub.d/10_linux")
+        if a < 0 or b < a:
+            return None
+        part, n = LINUX.subn(lambda m: m.group(1) if RESCUE.search(m.group(1)) else f(m.group(1)), text[a:b])
+        return text[:a] + part + text[b:] if n else None
+    if path == "/etc/default/limine":
+        new, n = re.subn(r"^(KERNEL_CMDLINE\[[^\]]*\]\+?=)([\"'])(.*?)\2", lambda m: m.group(1) + m.group(2) + f(m.group(3)).strip() + m.group(2), text, count=1, flags=re.M)
+        return new if n else None
+    if kind == "limine":
+        r = root_word()
+        new, n = re.subn(r"^(\s*(?:kernel_)?cmdline:\s*)(.*)$", lambda m: m.group(1) + (f(m.group(2)) if r and r in m.group(2) and not RESCUE.search(m.group(2)) else m.group(2)), text, flags=re.M)
+        return new if n else None
+    if kind == "refind":
+        new, n = re.subn(r'^(\s*"[^"\n]*"\s+")([^"\n]*)(")', lambda m: m.group(1) + (m.group(2) if RESCUE.search(m.group(2)) else f(m.group(2)).strip()) + m.group(3), text, count=1, flags=re.M)
+        return new if n else None
+    if "/loader/entries/" in path:
+        new, n = re.subn(r"^(options\s+)(.*)$", lambda m: m.group(1) + f(m.group(2)), text, count=1, flags=re.M)
+        return new if n else None
+    ls = text.split("\n")                            # /etc/kernel/cmdline: one line, comments may stand around it
+    for i, l in enumerate(ls):
+        if l.strip() and not l.lstrip().startswith("#"):
+            ls[i] = f(l)
+            return "\n".join(ls)
+    return None
+
+
+def secure_boot():
+    for p in glob.glob(P("/sys/firmware/efi/efivars/SecureBoot-*")):
+        try:
+            with open(p, "rb") as f:
+                return f.read()[-1:] == b"\x01"
+        except OSError:
+            pass
+    return False
+
+
+def look():
+    """all of it, and why it cannot be done (why: "" = it can)"""
+    fam = family()
+    tool, why = initramfs()
+    kind, files = loader()
+    if fam == "nixos":
+        why = "nixos"
+    elif os.path.exists(P("/run/ostree-booted")):
+        why = "This system comes as one finished image, so its start cannot be changed from here"
+    elif fam == "other" and not plugin():
+        why = why or "Install Plymouth first (with its script plugin)"
+    elif fam == "gentoo" and not plugin():
+        why = why or "Install Plymouth first: emerge sys-boot/plymouth"
+    elif not ROOT and not glob.glob("/usr/lib/modules/%s/*" % os.uname().release) and not glob.glob("/lib/modules/%s/*" % os.uname().release):
+        why = why or "The kernel was updated. Restart first, then try again"
+    elif kind == "uki" and secure_boot() and not (glob.glob(P("/usr/lib/initcpio/post/*sbctl*")) or glob.glob(P("/etc/initcpio/post/*")) or glob.glob(P("/usr/lib/kernel/install.d/*sbctl*"))):
+        why = why or "Secure Boot is on and nothing signs a new kernel image by itself here"
+    elif kind == "limine" and re.search(r"^\s*(?:module_path|kernel_path|path):.*#[0-9a-f]{64,}", read(files[0]), re.M):
+        why = why or "Your Limine checks the files it starts, and nothing here writes the new check sums"
+    now = splashes(read("/proc/cmdline"))
+    return {"family": fam, "tool": tool, "loader": kind, "files": files, "why": why, "plymouth": plugin(), "splash": now,
+            "pkgs": [] if plugin() else PKGS.get(fam, [])}
+
+
+def theme_now():
+    if family() == "debian":
+        try:
+            n = os.path.basename(os.readlink(P("/etc/alternatives/default.plymouth")))
+            return n[:-9] if n.endswith(".plymouth") else n
+        except OSError:
+            pass
+    m = re.search(r"^\s*Theme\s*=\s*(\S+)", read("/etc/plymouth/plymouthd.conf"), re.M) or re.search(r"^\s*Theme\s*=\s*(\S+)", read("/usr/share/plymouth/plymouthd.defaults"), re.M)
+    return m.group(1) if m else ""
+
+
+def themes():
+    o = []
+    for p in sorted(glob.glob(P(THEMES + "/*/*.plymouth"))):
+        n = os.path.basename(os.path.dirname(p))
+        if n != NAME and os.path.basename(p) == n + ".plymouth" and n not in ("text", "details", "tribar"):
+            o.append(n)
+    return o
+
+
+def state():
+    l, c = look(), conf()
+    on = os.path.exists(P(KEEP + "/state.json"))
+    return dict(l, on=on, style=c["style"], file=c["file"], size=c["size"], theme=theme_now(), themes=themes(), sb=secure_boot(),
+                drawn=len([f for f in glob.glob(OUT + "/own/f*.png") if re.search(r"/f\d+\.png$", f)]), out=OUT + "/own", plan=plan(),
+                accent="#%02x%02x%02x" % accent(), ffmpeg=shutil.which("ffmpeg") is not None)
+
+
+def plan():
+    l = look()
+    if l["why"] == "nixos":
+        return ['NixOS sets this up itself: boot.plymouth.enable = true; boot.kernelParams = [ "quiet" "splash" ]; in configuration.nix']
+    if l["why"]:
+        return [l["why"] + ". So nothing is changed"]
+    o = []
+    if l["pkgs"]:
+        o.append("Install: " + " ".join(l["pkgs"]))
+    o.append("Put the theme into " + THEMES + "/" + NAME)
+    if l["tool"] == "mkinitcpio":
+        o.append("Add plymouth to HOOKS in " + hooks_file())
+    o.append("Build this system's early boot picture again (%s), first in a temporary place" % l["tool"])
+    if l["splash"]:
+        o.append("The kernel gets \"splash\" already")
+    elif l["loader"]:
+        o.append("Add \"quiet splash\" for this system's own kernels (%s): %s" % (l["loader"], ", ".join(l["files"])))
+    else:
+        o.append("You add \"quiet splash\" to your kernel's options yourself: the boot loader is not one it knows")
+    o.append("Windows, other systems, EFI entries and the boot order: not touched")
+    return o
+
+
+# ==================== as root ====================
+class Stop(Exception):
+    pass
+
+
+def sh(cmd, say=True, **k):
+    if ROOT:                                             # the tests' computer has programs of its own
+        cmd = [P("/usr/bin/" + cmd[0])] + cmd[1:]
+    if say:
+        print("$ " + " ".join(cmd), flush=True)
+    env = dict(os.environ, PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8", DEBIAN_FRONTEND="noninteractive")
+    return subprocess.run(cmd, stdin=subprocess.DEVNULL, env=env, **k).returncode
+
+
+def write(path, text):
+    """a file that is there keeps its owner and mode; it is replaced in one step"""
+    p = os.path.realpath(P(path))
+    tmp = p + ".darkshadow-new"
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        st = os.stat(p)
+        os.chmod(tmp, st.st_mode & 0o7777)
+        os.chown(tmp, st.st_uid, st.st_gid)
+    except OSError:
+        pass                                             # (the EFI partition has no owners)
+    os.replace(tmp, p)
+
+
+class Book:
+    """what was changed, so that it can be taken back"""
+
+    def __init__(self):
+        self.old = {}
+        try:
+            with open(P(KEEP + "/state.json")) as f:
+                self.d = json.load(f)
+        except (OSError, ValueError):
+            self.d = {"theme": None, "hook": "", "words": {}, "files": []}
+        self.new = json.loads(json.dumps(self.d))
+
+    def change(self, path, text):
+        if path not in self.old:
+            self.old[path] = read(path) if os.path.exists(P(path)) else None
+            # the very first one of each file stays beside the notes
+            b = P(KEEP + "/before/" + path.strip("/").replace("/", "_"))
+            if path not in self.d.get("sums", {}) and self.old[path] is not None and not os.path.exists(b):
+                os.makedirs(os.path.dirname(b), exist_ok=True)
+                shutil.copy2(P(path), b)
+        os.makedirs(os.path.dirname(P(path)), exist_ok=True)
+        write(path, text)
+        self.new.setdefault("sums", {})[path] = digest(read(path))
+
+    def undo(self):
+        for p, t in reversed(list(self.old.items())):
+            try:
+                if t is None:
+                    os.remove(P(p))
+                else:
+                    write(p, t)
+            except OSError as e:
+                print("could not put %s back: %s" % (p, e), flush=True)
+        self.old = {}
+
+    def save(self):
+        os.makedirs(P(KEEP), exist_ok=True)
+        with open(P(KEEP + "/state.json"), "w") as f:
+            json.dump(self.new, f, indent=1)
+
+
+def digest(t):
+    return hashlib.sha256(t.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def as_before(d, path):
+    """nobody changed it since: letter for letter what it was"""
+    k = P(KEEP + "/before/" + path.strip("/").replace("/", "_"))
+    if os.path.exists(k) and d.get("sums", {}).get(path) == digest(read(path)):
+        with open(k, encoding="utf-8", errors="surrogateescape") as f:
+            write(path, f.read())
+        return True
+    return False
+
+
+def ours_alone(d, path):
+    """it was not there before, and it is still as it was written"""
+    k = P(KEEP + "/before/" + path.strip("/").replace("/", "_"))
+    return not os.path.exists(k) and d.get("sums", {}).get(path) == digest(read(path))
+
+
+def set_theme(b, name):
+    if b.new.get("theme") is None:
+        b.new["theme"] = theme_now()
+    p = "/etc/plymouth/plymouthd.conf"
+    t = read(p)
+    if re.search(r"^\s*Theme\s*=", t, re.M):
+        t = re.sub(r"^\s*Theme\s*=.*$", "Theme=" + name, t, flags=re.M)
+    elif re.search(r"^\[Daemon\]", t, re.M):
+        t = re.sub(r"^\[Daemon\].*$", lambda m: m.group(0) + "\nTheme=" + name, t, count=1, flags=re.M)
+    else:
+        t = t.rstrip("\n") + ("\n" if t.strip() else "") + "[Daemon]\nTheme=" + name + "\n"
+    b.change(p, t)
+    if family() == "debian":
+        f = "%s/%s/%s.plymouth" % (THEMES, name, name)
+        if sh(["update-alternatives", "--install", THEMES + "/default.plymouth", "default.plymouth", f, "50"]) or sh(["update-alternatives", "--set", "default.plymouth", f]):
+            raise Stop("The theme could not be chosen (update-alternatives)")
+
+
+def build_try(tool):
+    """the early boot picture in a temporary place: does it work, and how big is it?"""
+    d = tempfile.mkdtemp(prefix="darkshadow-boot-", dir=P("/var/tmp"))
+    img, kv = d + "/test.img", os.uname().release
+    try:
+        if tool == "mkinitcpio":
+            r = sh(["mkinitcpio", "-k", kv, "-g", img])
+        elif tool == "update-initramfs" and have("mkinitramfs"):
+            r = sh(["mkinitramfs", "-o", img, kv])
+        else:
+            r = sh(["dracut", "--force", img, kv])
+        if r != 0 or not os.path.exists(img) or os.path.getsize(img) < 100000:
+            raise Stop("The new boot picture could not be built. Nothing on your boot partition was changed")
+        return os.path.getsize(img)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def images():
+    """the ones there are now (their size is given back when they are replaced)"""
+    l = []
+    for g in ("/boot/initramfs-*.img", "/boot/initrd*", "/boot/*/*/initrd*", "/efi/*/*/initrd*", "/boot/EFI/Linux/*.efi", "/efi/EFI/Linux/*.efi", "/boot/efi/EFI/Linux/*.efi"):
+        l += [p for p in glob.glob(P(g)) if os.path.isfile(p) and not os.path.islink(p)]
+    return sorted(set(l))
+
+
+def room(size):
+    """every image grows by what the theme adds: is there room, with some to spare?"""
+    l = images()
+    if not l:
+        return
+    st = os.statvfs(os.path.dirname(l[0]))
+    # they are written beside the old one, one at a time
+    need = max(size, max(os.path.getsize(p) for p in l)) + sum(max(0, size - os.path.getsize(p)) for p in l if "fallback" not in p) + 8 * 2 ** 20
+    if st.f_bavail * st.f_frsize < need:
+        raise Stop("Your boot partition is too full: %d MB free, %d MB needed. Nothing was changed there" % (st.f_bavail * st.f_frsize >> 20, need >> 20))
+
+
+def build(tool, kind):
+    if kind == "limine-tool":
+        c = ["limine-mkinitcpio"] if have("limine-mkinitcpio") else ["limine-dracut"] if have("limine-dracut") else None
+        if c:
+            return sh(c)
+    if tool == "mkinitcpio":
+        r = sh(["mkinitcpio", "-P"])
+    elif tool == "update-initramfs":
+        r = sh(["update-initramfs", "-u", "-k", "all"])
+    elif have("reinstall-kernels"):
+        r = sh(["reinstall-kernels"])
+    elif have("dracut-rebuild"):
+        r = sh(["dracut-rebuild"])
+    else:
+        r = sh(["dracut", "--force", "--regenerate-all"])
+    if r == 0 and kind == "uki" and secure_boot() and have("sbctl"):
+        r = sh(["sbctl", "sign-all"])
+    return r
+
+
+def words(b, l, f, only=None):
+    """change this system's kernel words in the files of its boot loader; the files that were changed"""
+    did = []
+    for p in l["files"]:
+        if only is not None and p not in only:
+            continue
+        t = read(p)
+        n = edit(l["loader"], p, t, f)
+        if n is None or n == t:
+            continue
+        if p.endswith("grub.cfg"):
+            tmp = P("/var/tmp/darkshadow-grub-%d.cfg" % os.getpid())
+            with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as h:
+                h.write(n)
+            chk = next((c for c in ("grub-script-check", "grub2-script-check") if have(c)), "")
+            bad = chk and sh([chk, tmp])
+            os.remove(tmp)
+            if bad:
+                raise Stop("GRUB does not accept the changed menu, so it stays as it was")
+        b.change(p, n)
+        did.append(p)
+    return did
+
+
+def put_theme(src):
+    """copy it in, only what a theme is made of"""
+    dst = P(THEMES + "/" + NAME)
+    ok = re.compile(r"[\w.-]+\.(png|script|plymouth)$")
+    fs = [f for f in os.listdir(src) if ok.fullmatch(f) and os.path.isfile(src + "/" + f) and not os.path.islink(src + "/" + f)]
+    if NAME + ".plymouth" not in fs or sum(os.path.getsize(src + "/" + f) for f in fs) > MAXIMUM * 2:
+        raise Stop("The theme is not complete, or too big")
+    new = dst + ".new"
+    shutil.rmtree(new, ignore_errors=True)
+    os.makedirs(new)
+    for f in fs:
+        shutil.copyfile(src + "/" + f, new + "/" + f)
+        os.chmod(new + "/" + f, 0o644)
+    os.chmod(new, 0o755)
+    shutil.rmtree(dst, ignore_errors=True)
+    os.replace(new, dst)
+
+
+def root_on(src, theme):
+    l = look()
+    if l["why"]:
+        raise Stop(l["why"])
+    if l["pkgs"]:
+        if sh(GET[l["family"]] + l["pkgs"]) != 0 and not plugin():
+            raise Stop("Plymouth could not be installed. Update your system first, then try again")
+        l = look()
+        if not l["plymouth"]:
+            raise Stop("Plymouth is there, but not the plugin that draws the animation")
+    b = Book()
+    was = theme_now()
+    done = False
+    try:
+        name = theme or NAME
+        if not theme:
+            put_theme(src)
+        elif theme not in themes():
+            raise Stop("There is no Plymouth theme called " + theme)
+        set_theme(b, name)
+        if l["tool"] == "mkinitcpio":
+            f = hooks_file()
+            t = read(f)
+            n = add_hook(t)
+            if n != t:
+                b.change(f, n)
+                b.new["hook"] = f
+        elif l["tool"] == "dracut" or l["tool"] == "update-initramfs" and not have("mkinitramfs"):
+            b.change("/etc/dracut.conf.d/90-darkshadow-boot.conf", '# the boot animation (Settings > Lock & login > Boot animation)\nadd_dracutmodules+=" plymouth "\n')
+        elif os.path.isdir(P("/etc/initramfs-tools/conf.d")):
+            b.change("/etc/initramfs-tools/conf.d/darkshadow-boot", "# the boot animation (Settings > Lock & login > Boot animation)\nFRAMEBUFFER=y\n")
+        room(build_try(l["tool"]))
+        hand = False
+        if not l["splash"]:
+            add = ["quiet", "splash"]
+            did = {}
+
+            def f(line):
+                if splashes(line):
+                    return line
+                did["w"] = [w for w in add if w not in line.split()]
+                return more(line, add)
+            if l["loader"] == "grubby":
+                if sh(["grubby", "--update-kernel=ALL", "--args=quiet splash"]) != 0:
+                    raise Stop("The kernel options could not be changed (grubby)")
+                b.new["words"]["grubby"] = add
+            for p in words(b, l, f):
+                b.new["words"].setdefault(p, did.get("w", add))
+            hand = not b.new["words"]
+        if build(l["tool"], l["loader"]) != 0:
+            raise Stop("The boot picture could not be built. Everything is being put back")
+        done = True
+        b.save()
+        print("HAND" if hand else "DONE", flush=True)
+    finally:
+        if not done:
+            touched = bool(b.old)
+            b.undo()
+            if family() == "debian" and was and touched:
+                f = "%s/%s/%s.plymouth" % (THEMES, was, was)
+                if os.path.exists(P(f)):
+                    sh(["update-alternatives", "--set", "default.plymouth", f])
+            if touched and "Everything is being put back" in str(sys.exc_info()[1]):
+                build(l["tool"], l["loader"])
+
+
+def root_off():
+    b = Book()
+    if not os.path.exists(P(KEEP + "/state.json")):
+        print("DONE")
+        return
+    l = look()
+    d = b.d
+    was = d.get("theme") or ""
+    ok = was and was != NAME and os.path.isfile(P("%s/%s/%s.plymouth" % (THEMES, was, was)))
+    p = "/etc/plymouth/plymouthd.conf"
+    t = read(p)
+    first_ = P(KEEP + "/before/etc_plymouth_plymouthd.conf")
+    had = os.path.exists(first_) and re.search(r"^\s*Theme\s*=", open(first_, errors="replace").read(), re.M)
+    if as_before(d, p):
+        t = read(p)
+    elif ours_alone(d, p):
+        t = ""
+    elif ok and had:
+        t = re.sub(r"^\s*Theme\s*=.*$", "Theme=" + was, t, flags=re.M)
+    else:
+        t = re.sub(r"^\s*Theme\s*=.*\n?", "", t, flags=re.M)
+        t = "" if t.strip() == "[Daemon]" else t
+    if t.strip():
+        write(p, t)
+    elif os.path.exists(P(p)):
+        os.remove(P(p))
+    if family() == "debian":
+        sh(["update-alternatives", "--remove", "default.plymouth", "%s/%s/%s.plymouth" % (THEMES, NAME, NAME)])
+        if ok:
+            sh(["update-alternatives", "--set", "default.plymouth", "%s/%s/%s.plymouth" % (THEMES, was, was)])
+    if d.get("hook") and read(d["hook"]) and not as_before(d, d["hook"]):
+        write(d["hook"], drop_hook(read(d["hook"])))
+    for f in ("/etc/dracut.conf.d/90-darkshadow-boot.conf", "/etc/initramfs-tools/conf.d/darkshadow-boot"):
+        if os.path.exists(P(f)):
+            os.remove(P(f))
+    for f, w in d.get("words", {}).items():
+        if f == "grubby":
+            sh(["grubby", "--update-kernel=ALL", "--remove-args=" + " ".join(w)])
+        elif read(f) and not as_before(d, f):
+            # (it was changed since, for example by a new kernel: only our word goes, "quiet" may be yours)
+            n = edit(l["loader"], f, read(f), lambda line: less(line, ["splash"]))
+            if n and n != read(f):
+                write(f, n)
+    shutil.rmtree(P(THEMES + "/" + NAME), ignore_errors=True)
+    r = build(l["tool"], l["loader"]) if l["tool"] else 0
+    if r != 0:
+        raise Stop("The settings are back, but the boot picture could not be built again")
+    shutil.rmtree(P(KEEP), ignore_errors=True)
+    print("DONE", flush=True)
+
+
+# ==================== as you ====================
+def admin(args):
+    """run this again as the administrator, and pass on what it says. A line HAND: you add "quiet splash" yourself"""
+    # a copy that only root can write would be better still, but it is your own shell that you run here, like rice-sddm
+    cmd = [sys.executable or "/usr/bin/python3", "-I", ME] + args
+    if os.geteuid() == 0 or ROOT:
+        pass
+    elif shutil.which("sudo") and (sys.stdin and sys.stdin.isatty() or os.environ.get("SUDO_ASKPASS") or subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0):
+        cmd = ["sudo"] + cmd
+    elif shutil.which("pkexec"):
+        s = HOME + "/.local/bin/rice-sys"
+        if os.access(s, os.X_OK):
+            subprocess.run([s, "polkit"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(0.5)
+        cmd = ["pkexec"] + cmd
+    else:
+        cmd = ["sudo"] + cmd
+    os.makedirs(OUT, exist_ok=True)
+    last = ""
+    env = dict(os.environ) if ROOT else None
+    with open(OUT + "/log", "w") as log:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
+        for ln in p.stdout:
+            log.write(ln)
+            log.flush()
+            print(ln, end="", flush=True)
+            if ln.strip():
+                last = ln.strip()
+        r = p.wait()
+    if r in (126, 127) and "pkexec" in cmd[0]:
+        print("STOP The password was not given")
+    return r, last
+
+
+def own(path, size=None):
+    path = os.path.abspath(os.path.expanduser(path))
+    if os.path.isdir(path):
+        # a theme from the web: it is put beside the others, then it is one of them
+        ps = [p for p in glob.glob(path + "/*.plymouth") + glob.glob(path + "/*/*.plymouth")]
+        if len(ps) != 1:
+            sys.exit("There has to be one Plymouth theme in this folder (a file that ends in .plymouth)")
+        n = os.path.basename(ps[0])[:-9]
+        if not re.fullmatch(r"[\w.-]+", n) or n == NAME:
+            sys.exit("The name of this theme does not work")
+        keep_conf(style="folder:" + n, file=os.path.dirname(ps[0]))
+        return
+    if not os.path.isfile(path):
+        sys.exit("There is no such file: " + path)
+    c = keep_conf(style="own", file=path, **({"size": max(10, min(100, int(size)))} if size else {}))
+    draw("own", c)
+
+
+def find():
+    """what you may want to see while it starts: the newest pictures, GIFs, videos and themes in your own folders"""
+    o, end = [], time.time() + 3
+    seen = set()
+    for top in ("Pictures", "Downloads", "Videos", "Obrazy", "Pobrane", "Wideo", "Desktop"):
+        top = os.path.join(HOME, top)
+        for d, ds, fs in os.walk(top):
+            if time.time() > end or d.count("/") - top.count("/") > 3:
+                ds[:] = []
+                continue
+            ds[:] = [x for x in ds if not x.startswith(".")]
+            if any(f.endswith(".plymouth") for f in fs):
+                o.append({"path": d, "kind": "theme", "t": os.path.getmtime(d), "name": os.path.basename(d)})
+                ds[:] = []
+                continue
+            for f in fs:
+                e = f.rsplit(".", 1)[-1].lower()
+                k = {"gif": "gif", "apng": "gif", "mp4": "video", "webm": "video", "mkv": "video", "mov": "video", "png": "picture", "jpg": "picture", "jpeg": "picture", "webp": "picture"}.get(e)
+                p = os.path.join(d, f)
+                if k and p not in seen:
+                    seen.add(p)
+                    try:
+                        o.append({"path": p, "kind": k, "t": os.path.getmtime(p), "name": f})
+                    except OSError:
+                        pass
+    # what moves first: it is an animation
+    o.sort(key=lambda x: ({"theme": 0, "gif": 1, "video": 2, "picture": 3}[x["kind"]], -x["t"]))
+    keep, n = [], {}
+    for x in o:
+        n[x["kind"]] = n.get(x["kind"], 0) + 1
+        if n[x["kind"]] <= {"theme": 8, "gif": 16, "video": 8, "picture": 12}[x["kind"]]:
+            keep.append(x)
+    return keep
+
+
+def root_folder(src, name):
+    """a theme from a folder of yours: only files, no links, nothing that runs outside of Plymouth"""
+    if not re.fullmatch(r"[\w.-]+", name) or name == NAME or not os.path.isfile(src + "/" + name + ".plymouth"):
+        raise Stop("This is not a Plymouth theme")
+    dst = P(THEMES + "/" + name)
+    if os.path.exists(dst) and not os.path.exists(dst + "/.darkshadow"):
+        return                                           # the system has one with that name: that one is used
+    tot, fs = 0, []
+    for d, ds, ns in os.walk(src):
+        ds[:] = [x for x in ds if not x.startswith(".") and not os.path.islink(os.path.join(d, x))]
+        for n in ns:
+            p = os.path.join(d, n)
+            if os.path.isfile(p) and not os.path.islink(p) and re.search(r"\.(png|script|plymouth|jpg|jpeg|ttf|otf|conf)$", n):
+                tot += os.path.getsize(p)
+                fs.append(p)
+    if tot > 80 * 2 ** 20 or len(fs) > 2000:
+        raise Stop("This theme is too big for a boot animation")
+    shutil.rmtree(dst, ignore_errors=True)
+    for p in fs:
+        q = os.path.join(dst, os.path.relpath(p, src))
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        shutil.copyfile(p, q)
+        os.chmod(q, 0o644)
+    open(dst + "/.darkshadow", "w").close()
+    # themes from the web name the folder they were made for
+    f = dst + "/" + name + ".plymouth"
+    with open(f, errors="replace") as h:
+        t = h.read()
+    t = re.sub(r"^(\s*ImageDir\s*=).*$", lambda m: m.group(1) + THEMES + "/" + name, t, flags=re.M)
+    t = re.sub(r"^(\s*ScriptFile\s*=).*?([^/\n]+)$", lambda m: m.group(1) + THEMES + "/" + name + "/" + m.group(2), t, flags=re.M)
+    with open(f, "w") as h:
+        h.write(t)
+
+
+def main(a):
+    cmd = a[1] if len(a) > 1 else ""
+    if cmd == "state":
+        print(json.dumps(state()))
+    elif cmd == "plan":
+        print("\n".join(plan()))
+    elif cmd == "draw":
+        c = conf()
+        s = a[2] if len(a) > 2 else c["style"]
+        if s not in STYLES:
+            sys.exit("rice-boot draw atom|orbit|own")
+        print(draw(s, c))
+    elif cmd == "own" and len(a) > 2:
+        own(a[2], a[3] if len(a) > 3 else None)
+    elif cmd == "find":
+        print(json.dumps(find()))
+    elif cmd == "size" and len(a) > 2 and a[2].isdigit():
+        keep_conf(size=max(10, min(100, int(a[2]))))
+    elif cmd == "on":
+        s = a[2] if len(a) > 2 else conf()["style"]
+        l = look()
+        if l["why"]:
+            print("STOP " + plan()[0])
+            return 1
+        if s in STYLES:
+            c = keep_conf(style=s)
+            args = ["root-on", draw(s, c), ""]
+        elif s.startswith("theme:") and s[6:] in themes():
+            keep_conf(style=s)
+            args = ["root-on", "", s[6:]]
+        elif s.startswith("folder:") and conf()["style"] == s:
+            args = ["root-on", conf()["file"], "folder:" + s[7:]]
+        else:
+            sys.exit("rice-boot on atom|orbit|own|theme:NAME")
+        return admin(args)[0]
+    elif cmd == "off":
+        return admin(["root-off"])[0]
+    elif cmd in ("root-on", "root-off"):
+        if os.geteuid() != 0 and not ROOT:
+            sys.exit("needs root")
+        try:
+            if cmd == "root-off":
+                root_off()
+            else:
+                src, theme = a[2], a[3]
+                if theme.startswith("folder:"):
+                    theme = theme[7:]
+                    root_folder(src, theme)
+                root_on(src, theme)
+        except Stop as e:
+            print("STOP " + str(e), flush=True)
+            return 1
+        except OSError as e:
+            print(e)
+            print("STOP A file could not be written. Everything is as it was before", flush=True)
+            return 1
+    else:
+        sys.exit(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

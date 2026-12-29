@@ -1351,7 +1351,7 @@ reimagined_cleanup() {
   for x in I18nData StarField PresetPreview PresetScene LiquidWave PassField WavyRing ShapeImage AutostartPage NcMini PanelMock PopupMock ZoneCard; do rm -f "$HOME/.config/quickshell/rice-settings/$x.qml"; done
   for x in WeatherWidget CalendarWidget UserCard NotesWidget NowRingWidget PlayPillWidget LyricsWidget GaugeWidget \
     ProgressWidget WeatherPillsWidget TodoWidget Vibe VibeCover VibeEdge VibeWeather VibeLyrics VibeUser VizStrip \
-    Garland Snow HugShape Strings LiquidWave LiquidRing ScreenFrame BlackHoleMark NotchShape MusicPop VolumeMenu BatteryMenu WifiMenu BluetoothMenu PowerMenu; do
+    Garland Snow HugShape Strings LiquidRing ScreenFrame BlackHoleMark NotchShape MusicPop VolumeMenu BatteryMenu WifiMenu BluetoothMenu PowerMenu; do
     rm -f "$HOME/.config/quickshell/rice-desktop/$x.qml"
   done
   # V9.4.0: the glowing strings of the visualizer and the Focus module of the bar with its program (the Focus widget stays)
@@ -1467,6 +1467,15 @@ step_finish() {
     elif [ "$MODE" != update ] && [ "$ASSUME_YES" != 1 ] && command -v sddm >/dev/null 2>&1 && [ ! -e /etc/NIXOS ] \
          && confirm "Use the shell's login screen for SDDM? (it asks for your password)"; then
       "$BIN/rice-sddm" install || warn "The login screen was not put in (Settings > Lock & login can do it later)"
+    fi
+  fi
+  # the boot animation (Plymouth): only when you say yes, never by itself. It tells what it changes and leaves other systems alone
+  if [ -x "$BIN/rice-boot" ] && [ "$DRY_RUN" != 1 ] && [ "$MODE" != update ] && [ "$ASSUME_YES" != 1 ] && [ -t 0 ] && [ ! -e /etc/NIXOS ] \
+     && [ ! -e /var/lib/darkshadow-boot/state.json ] && ! "$BIN/rice-boot" plan 2>/dev/null | grep -q "nothing is changed"; then
+    info "The boot animation: an atom while the computer starts (Plymouth). It would:"
+    "$BIN/rice-boot" plan 2>/dev/null | sed 's/^/      /'
+    if confirm_yes "Put it in? (it asks for your password)"; then
+      "$BIN/rice-boot" on atom || warn "The boot animation was not put in, everything is as it was (Settings > Lock & login > Boot animation)"
     fi
   fi
   offer_depth

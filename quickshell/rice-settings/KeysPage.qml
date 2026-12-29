@@ -17,7 +17,9 @@ Item {
         const n = JSON.parse(JSON.stringify(st)); n.conf.keys[k] = v; if (k === "keys") n.conf.keys.set = "own"; st = n
         Quickshell.execDetached([bin, "set", "keys." + k, JSON.stringify(v)]); ctl.status = I18n.t("Saved")
     }
-    Process { id: allow; command: [page.bin, "allow"]; onExited: function(code) { page.ctl.status = code === 0 ? I18n.t("Done. The keys work now") : I18n.t("Not added: the password window was closed"); soon.restart() } }
+    property string told: ""             // why "Allow" did not end well: it stays on the row
+    Process { id: allow; command: [page.bin, "allow"]; onExited: function(code) { page.told = code === 0 ? "" : code === 3 ? "Added. Log out and back in once, then the keys work" : code === 2 ? "No password window here. In a terminal: rice-hud allow" : "Not added: the password was not given"
+        page.ctl.status = I18n.t(code === 0 ? "Done. The keys work now" : page.told); soon.restart() } }
 
     // ---------- adding ----------
     property bool asking: false
@@ -66,8 +68,8 @@ Item {
         ToggleRow { sym: "keyboard"; lit: checked; label: I18n.t("Keys on screen"); desc: I18n.t("Over any game, clicks go through. SUPER + SHIFT + G shows and hides it")
             checked: page.c.on === true
             onToggled: function(v) { const n = JSON.parse(JSON.stringify(page.st)); n.conf.keys.on = v; page.st = n; Quickshell.execDetached([page.bin, "toggle", "keys", v ? "on" : "off"]) } }
-        SettingRow { visible: !page.st.keys_ok; sym: "lock"; label: I18n.t("It may not see your keys yet"); desc: I18n.t("It needs the input group. Then every program you run can read the keyboard and the mouse"); reserved: 150
-            Btn { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Allow"); sym: "lock_open"; primary: true; onClicked: allow.running = true } }
+        SettingRow { visible: !page.st.keys_ok; sym: "lock"; label: I18n.t("It may not see your keys yet"); desc: allow.running ? I18n.t("Waiting for your password…") : I18n.t(page.told !== "" ? page.told : "It needs the input group. Then every program you run can read the keyboard and the mouse"); reserved: 150
+            Btn { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Allow"); sym: "lock_open"; primary: true; enabled: !allow.running; opacity: enabled ? 1 : 0.5; onClicked: allow.running = true } }
 
         Rectangle {
             width: parent.width; height: pv.height * pv.scale + 56; radius: M3.sq ? 0 : M3.rXL; clip: true

@@ -32,7 +32,7 @@ ShellRoot {
     // every widget there is (one frame each in Edit mode); free = free width and height instead of scaling
     readonly property var allWidgets: [
         { id: "visualizer", name: "Visualizer", icon: "\udb85\udc7d", free: true,
-          styles: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"]],
+          styles: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"]],
           optKey: "color", opts: [["accent", "Theme color"], ["gradient", "Gradient"], ["rainbow", "Rainbow"], ["mono", "White / black"]], optDefault: "accent" },
         { id: "clock", name: "Clock", icon: "\uf017", styles: [["pen", "Line"], ["bubble", "Bubble"], ["glass", "Glass"], ["fine", "Hair"], ["rail", "Rail"], ["beads", "Beads"], ["expressive", "Expressive"], ["stacked", "Stacked"], ["shape", "Shape"], ["analog", "Analog"]],
           optKey: "font", opts: [["default", "Font: Default"], ["bebas", "Bebas Neue"], ["orbitron", "Orbitron"], ["outfit", "Outfit"],
@@ -57,6 +57,9 @@ ShellRoot {
         { id: "words", name: "Big words", icon: "\uf001", styles: [["left", "Left"], ["middle", "Middle"]] },
         { id: "solar", name: "Solar system", icon: "\uf185", card: true },
         { id: "cradle", name: "Newton's cradle", icon: "\uf0ec", card: true },
+        { id: "term", name: "Terminal", icon: "\uf120", card: true, free: true, term: true },
+        { id: "term2", name: "Terminal 2", icon: "\uf120", card: true, free: true, term: true },
+        { id: "term3", name: "Terminal 3", icon: "\uf120", card: true, free: true, term: true },
         { id: "date", name: "Date", icon: "\uf073", card: true,
           styles: [["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"]] }
     ]
@@ -76,7 +79,8 @@ ShellRoot {
     readonly property var catalog: [rawInfo("visualizer"), rawInfo("clock"), famEntry("media", "Music", "\uf001"),
         famEntry("weather", "Weather", "\uf0c2"), famEntry("date", "Date", "\uf073"), famEntry("resources", "System", "\uf2db"),
         rawInfo("week"), rawInfo("month"), rawInfo("count"), rawInfo("photo"), rawInfo("world"), rawInfo("net"), rawInfo("words"), rawInfo("solar"), rawInfo("cradle"),
-        rawInfo("storage"), rawInfo("battery"), rawInfo("focus")]
+        rawInfo("storage"), rawInfo("battery"), rawInfo("focus"), rawInfo("term")]
+        .concat(on("term") || on("term2") ? [rawInfo("term2")] : []).concat(on("term2") || on("term3") ? [rawInfo("term3")] : [])     // (one more when you have one)
     // what a widget is in the editor (a member of a family: the family, with its styles)
     function infoOf(id) { const f = famOf(id); if (f !== "") return catalog.filter(function(c) { return c.id === f })[0]; return rawInfo(id) }
     // the widget of a family that is on ("" when none)
@@ -125,7 +129,7 @@ ShellRoot {
     function saveGeom(id) {
         const w = wins[id]
         if (!w) return
-        const free = id === "visualizer"
+        const free = w.free
         patch(id, free ? { x: Math.round(w.px), y: Math.round(w.py), w: Math.round(w.fw), h: Math.round(w.fh) }
                        : { x: Math.round(w.px), y: Math.round(w.py), scale: Math.round(w.sc * 1000) / 1000 })
         ds(["geom", id, Math.round(w.px), Math.round(w.py), free ? "-" : (Math.round(w.sc * 1000) / 1000), free ? Math.round(w.fw) : "-", free ? Math.round(w.fh) : "-"])
@@ -709,6 +713,27 @@ ShellRoot {
             Component.onCompleted: root.reg(wid, datepillWin)
             Component.onDestruction: root.unreg(wid)
             DatePillWidget { id: dpW; anchors.fill: parent; pal: datepillWin.pal; bg: datepillWin.bgv; running: root.on("datepill") && Desk.awake }
+        }
+    }
+    // V9.8.1: terminals: btop, fastfetch, cava, your own command, or your shell (TermWidget.qml)
+    Variants {
+        model: ["term", "term2", "term3"]
+        Scope {
+            id: tv
+            required property string modelData
+            readonly property int nth: ["term", "term2", "term3"].indexOf(modelData)
+            LazyLoader { active: root.on(tv.modelData)
+                WidgetWindow {
+                    id: termWin
+                    wid: tv.modelData; wc: root.wc(wid); active: root.on(wid); editing: root.editing
+                    free: true; keys: true
+                    bw: root.sw; bh: root.sh; defW: 720; defH: 470; defX: 60 + 40 * tv.nth; defY: 90 + 40 * tv.nth
+                    onMoved: function(id, x, y) { root.savePos(id, x, y) }
+                    Component.onCompleted: root.reg(wid, termWin)
+                    Component.onDestruction: root.unreg(wid)
+                    TermWidget { anchors.fill: parent; win: termWin; bg: termWin.bgv; running: Desk.awake; editing: root.editing; cmd: termWin.wc.cmd !== undefined ? termWin.wc.cmd : "fastfetch"; px: termWin.wc.px || 13 }
+                }
+            }
         }
     }
     // made only while it is on (an off widget takes no memory)

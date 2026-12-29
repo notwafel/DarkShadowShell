@@ -18,7 +18,8 @@
 - [hypr-set blur-profile](../../bin/hypr-set) migrates the four Hyprland blur tuning values once during installation or update. Later changes made in Settings are saved in `hypr.json` and written to `rice-blur-profile.lua`, which loads after `user.lua`.
 - [rice-region](../../bin/rice-region) stores the language and publishes it to the user session. [LanguageChoice.qml](../../quickshell/rice-settings/LanguageChoice.qml) previews optional XDG folder renames. Confirmed moves update `user-dirs.dirs` and leave compatibility links at the old paths.
 - [DeskMenu.qml](../../quickshell/rice-desktop/DeskMenu.qml) uses one desktop input layer per output, also used to draw wallpaper effects. A single menu window follows the output where the request originated.
-- [rice-walls](../../bin/rice-walls) tracks its own mpvpaper processes by playback tags. Shell startup reconciles the players against the active video selections so static wallpapers do not retain a player.
+- [rice-walls](../../bin/rice-walls) identifies its mpvpaper processes by playback tags or the older shell playback options. Shell startup and the static-image path check those players against the active video selections.
+- [Bar.qml](../../quickshell/rice-desktop/Bar.qml) keeps islands on the short bar surface and aligns a separate card surface to the bar edge. The joined host alone drops its shadow while [Joint.qml](../../quickshell/rice-desktop/Joint.qml) coordinates the corners with the card's growth.
 
 ## System integrations
 

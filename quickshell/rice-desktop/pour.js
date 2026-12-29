@@ -3,6 +3,12 @@
 // them. `t` runs evenly, 0 the card is in the bar, 1 it is all there; every function gives a part of the full size.
 // What is in the card is never cut: it is scaled with the shape (fit) and is only seen once there is room for it (seen).
 function clamp(x) { return Math.max(0, Math.min(1, x)) }
+function smooth(x) { const t = clamp(x); return t * t * (3 - 2 * t) }
+// The card starts to grow while its host rounds into it. Widen only once the corners have met.
+function joinProgress(t, span) { return clamp(t / span) }
+function joinHeight(t, span) { return span > 0 ? t * (0.25 + 0.75 * smooth(joinProgress(t, span))) : t }
+function joinWidth(t, span) { return clamp((t - span) / (1 - span)) }
+function joinInset(host, t, span) { return host && span > 0 ? host.hr * (1 - smooth(joinProgress(t, span))) : 0 }
 function back(x, s) { const p = clamp(x) - 1; return 1 + (s + 1) * p * p * p + s * p * p }
 // the height: quickly out, with a little give; on the way back slowly off and then into the bar
 function high(t, out, give) { return out ? back(t / 0.88, give) : 1 - Math.pow(1 - clamp(t), 2.2) }

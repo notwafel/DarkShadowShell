@@ -4,6 +4,7 @@ hl.layer_rule({
     match = { namespace = "rice-launcher" },
     blur = true,
     ignore_alpha = 0.1,
+    no_anim = true,
 })
 hl.layer_rule({
     name  = "rice-bar-blur",

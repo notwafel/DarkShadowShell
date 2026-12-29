@@ -204,18 +204,15 @@ PanelWindow {
     visible: on || ghostOnly || barK > 0.01
     color: "transparent"
     anchors { top: !atBottom; bottom: atBottom; left: true; right: true }
-    // room below for the recording island; windows only keep away from the bar itself
-    // V9.1.5: the bar's window is as tall as the bar, with a little room for the corners of the Flow bar and the recording island.
-    // Use the short surface at rest. While a joined card is open, draw the bar and card in
-    // the same surface so the compositor treats the seam as one layer of glass.
-    readonly property bool mergeCards: on && (barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || isl.cardShown)
+    // Keep the bar in its short surface. Only the card maps another surface, so opening it
+    // never moves the other islands to a different scene graph or redraws them in a taller window.
     readonly property real fullH: barH + gap * 2 + 460
     implicitHeight: barH + gap * 2 + 64
     readonly property Item cardRoot: holder
     PanelWindow {
         id: cw
         screen: bar.screen
-        visible: bar.visible && (bar.mergeCards || bar.sticky || isl.cardShown)
+        visible: bar.visible && (bar.sticky || barPop.t > 0 || trayMenu.t > 0 || isl.cardShown)
         color: "transparent"
         anchors { top: !bar.atBottom; bottom: bar.atBottom; left: true; right: true }
         implicitHeight: bar.fullH
@@ -223,24 +220,13 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-bar"
         WlrLayershell.keyboardFocus: bar.sticky ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        mask: Region { item: cwPop; Region { item: cwMenu } Region { item: cwIsl } Region { item: cwBar } Region { item: cwRec } }
+        mask: Region { item: cwPop; Region { item: cwMenu } Region { item: cwIsl } }
         // stands where the bar does, so everything in it is placed as if it lay in the bar
         Item {
             id: holder
             x: bar.gap; y: bar.atBottom ? cw.height - bar.barH - bar.gap : bar.gap
             width: parent.width - 2 * bar.gap; height: bar.barH
             opacity: body.opacity
-        }
-        Item {
-            id: cwBar
-            width: bar.mergeCards && bar.shownBar ? cw.width : 0
-            height: bar.barH + bar.gap * 2
-            y: bar.atBottom ? cw.height - height : 0
-        }
-        Item {
-            id: cwRec
-            x: hitRec.x; width: bar.mergeCards ? hitRec.width : 0; height: hitRec.height
-            y: bar.atBottom ? holder.y - height : hitRec.y
         }
         Item { id: cwPop; x: holder.x + barPop.x; y: holder.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
         Item { id: cwMenu; x: holder.x + trayMenu.x + trayMenu.surface.x; y: holder.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height }
@@ -250,7 +236,7 @@ PanelWindow {
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
         NiriBlur {
             win: cw; radius: 24
-            items: (bar.mergeCards ? bar.glassParts : []).concat([barPop.look, trayMenu.surface, isl.joint])
+            items: [barPop.look, trayMenu.surface, isl.joint]
         }
     }
     function near(yes) { if (yes) { leaveT.stop(); peek = true } else leaveT.restart() }
@@ -264,8 +250,8 @@ PanelWindow {
     exclusionMode: ignoreZone ? ExclusionMode.Ignore : ExclusionMode.Normal
     exclusiveZone: ignoreZone ? -1 : barH + gap * 2 + (Fest.lights !== "" ? 6 : 0)          // (Christmas: a little room for the lights)
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
-    mask: Region { item: !bar.on || bar.mergeCards ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
-        Region { item: hitPop; intersection: Intersection.Subtract } Region { item: bar.mergeCards ? hitNone : hitRec } }
+    mask: Region { item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
+        Region { item: hitPop; intersection: Intersection.Subtract } Region { item: hitRec } }
     Item { id: hitMenu; x: bar.gap + trayMenu.x + trayMenu.surface.x; y: body.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height; z: 2 }
     Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height; z: 1 }
     // niri blurs this much of an open card
@@ -296,7 +282,7 @@ PanelWindow {
         if (!roots) l.push(isl.shell)
         return l
     }
-    NiriBlur { win: bar; radius: 23; items: bar.mergeCards ? [] : bar.glassParts }
+    NiriBlur { win: bar; radius: 23; items: bar.glassParts }
     HoverHandler {
         enabled: bar.hideOn
         onHoveredChanged: bar.near(hovered)
@@ -668,7 +654,7 @@ PanelWindow {
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
     readonly property bool cardGrows: notch
-    readonly property real seamLead: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
+    readonly property real joinSpan: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
     // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
     readonly property var islHost: notch ? (nc.there ? nc : whole)
         : (roots || isl.ghost ? whole : (isl.flatRest && isl.zone && isl.zone.any ? isl.zone : isl))
@@ -703,6 +689,11 @@ PanelWindow {
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
     // Remove the shadow and outline before drawing the extension, and keep them off until it is gone.
     readonly property bool joinedVisible: cardOpen || isl.cardShown
+    function hostJoined(h) {
+        return h && ((barPop.host === h && (barPop.open || barPop.t > 0))
+            || (trayMenu.host === h && (trayMenu.open || trayMenu.t > 0))
+            || (islHost === h && isl.cardShown) || (pourer && pourer.host === h))
+    }
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
         if (!c || c.host !== h || c.height <= 0.5) return v
@@ -857,7 +848,7 @@ PanelWindow {
         radius: Look.sq ? 0 : (height / 2)
         color: soft && !onlyIsland ? (tint ? Qt.alpha(gp.container, bar.alpha) : bar.bg) : "transparent"
         Behavior on color { ColorAnimation { duration: 300 } }
-        Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.joinedVisible }      // V4.98 Minimal mode
+        Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.hostJoined(zone) }      // V4.98 Minimal mode
         Row {
             id: row
             x: Math.round((parent.width - width) / 2); y: Math.round((parent.height - height) / 2)
@@ -899,7 +890,7 @@ PanelWindow {
                         Behavior on opacity { NumberAnimation { duration: 160 } } }
                     Shadow {
                         anchors.fill: pbg; radius: pbg.radius
-                        on: slot.pill && bar.shadowOn && !bar.joinedVisible
+                        on: slot.pill && bar.shadowOn && !bar.hostJoined(slot)
                         size: Look.shadowSize * 0.5
                     }
                     Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
@@ -908,7 +899,7 @@ PanelWindow {
                         readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
                         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
                         bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
-                        Frame { visible: Look.sq && Look.frameIn > 0 && !bar.joinedVisible } }      // V4.98 Minimal mode
+                        Frame { visible: Look.sq && Look.frameIn > 0 && !bar.hostJoined(slot) } }      // V4.98 Minimal mode
                     Loader { id: ld; anchors.centerIn: parent; sourceComponent: bar.compFor(modelData) }
                 }
             }
@@ -936,7 +927,7 @@ PanelWindow {
             x: nt.lx; width: Math.max(0, nt.rx - nt.lx); height: parent.height; color: bar.flowFill
             topLeftRadius: bar.atBottom ? nt.oL : 0; topRightRadius: bar.atBottom ? nt.oR : 0
             bottomLeftRadius: bar.atBottom ? 0 : nt.oL; bottomRightRadius: bar.atBottom ? 0 : nt.oR
-            Frame { visible: Look.sq && Look.frameIn > 0 && !bar.joinedVisible }
+            Frame { visible: Look.sq && Look.frameIn > 0 && !bar.hostJoined(nt) }
         }
         Ear { id: ne1; visible: nt.side >= 0 && !Look.sq && nb.width > 0; r: 14; fill: bar.flowFill; turn: bar.atBottom ? 2 : 1; x: nb.x - r; y: bar.atBottom ? nt.height - r : 0 }
         Ear { id: ne2; visible: nt.side <= 0 && !Look.sq && nb.width > 0; r: 14; fill: bar.flowFill; turn: bar.atBottom ? 3 : 0; x: nb.x + nb.width; y: bar.atBottom ? nt.height - r : 0 }
@@ -945,7 +936,6 @@ PanelWindow {
     // ---------- the bar ----------
     Item {
         id: body
-        parent: bar.mergeCards ? cw.contentItem : bar.contentItem
         x: bar.gap; y: bar.atBottom ? parent.height - bar.barH - bar.gap : bar.gap
         width: parent.width - 2 * bar.gap
         height: bar.barH
@@ -960,11 +950,11 @@ PanelWindow {
 
         // a soft shadow round the parts that float. Only round them: it was filled, so every pill had a darker one inside (V9.1.7)
         Repeater {
-            model: bar.shadowOn && !bar.joinedVisible ? (bar.card || bar.flow ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
+            model: bar.shadowOn ? (bar.card || bar.flow ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
             delegate: Item {
                 id: sd
                 required property var modelData
-                visible: modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true && bar.barK > 0.01
+                visible: !bar.hostJoined(modelData === body ? whole : modelData) && modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true && bar.barK > 0.01
                 // (not while a card is one piece with it: a line showed between the two)
                 opacity: bar.barK
                 x: modelData === body ? 0 : modelData.x; y: 1; width: modelData.width; height: bar.barH
@@ -979,7 +969,7 @@ PanelWindow {
         // flow / floating: one background behind everything
         Rectangle {
             id: bodyBg
-            Frame { }      // V4.98 Minimal mode
+            Frame { visible: Look.sq && Look.frameIn > 0 && !bar.hostJoined(whole) }
             anchors.fill: parent
             visible: (bar.flow || bar.card) && bar.barK > 0.01
             opacity: bar.barK
@@ -1105,7 +1095,7 @@ PanelWindow {
             // alpha of the panels; two alphas of one color looked like two colors where they met)
             hug: bar.on && !bar.vertical; hugFill: bar.fillOf(host); edge: hugFill
             grows: bar.notch; wall: bar.flow || bar.notch
-            seamLead: bar.seamLead
+            joinSpan: bar.joinSpan
             hostOf: function(x) { return bar.pourHostFor(x) }
             y: down ? bar.barH : -height
             z: 41
@@ -1125,6 +1115,7 @@ PanelWindow {
             host: bar.hostAt(ax)
             fill: bar.fillOf(host)
             grows: bar.cardGrows
+            joinSpan: bar.joinSpan
             onOpenChanged: if (open) { isl.closeCards(); isl.note = null }
         }
 

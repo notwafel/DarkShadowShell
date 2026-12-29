@@ -553,9 +553,16 @@ def fx_style(c):
 def cmd_show(p, on=None):
     """the picture on the desktop, coming in the way you chose. Always ends with awww showing it. on: only these screens"""
     c = load()
-    on = rest(c) if on is None else on
-    s = fx_style(c)
     live = os.environ.get("RICE_LIVE") == "1"
+    if on is None:
+        if not live:
+            try:
+                os.remove(LIVE)
+            except FileNotFoundError:
+                pass
+            reap_players(c)
+        on = rest(c)
+    s = fx_style(c)
     ok = s and not live and os.path.splitext(p)[1].lower() not in (".jxl", ".avif") and "\n" not in p
     if ok and subprocess.run([HOME + "/.local/bin/rice-running", "rice-desktop"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
         ok = False
@@ -710,22 +717,27 @@ MPV_PAT = r"^([^ ]*/)?\.?mpvpaper(-wrapped)?( |$)"     # mpvpaper, /usr/bin/mpvp
 
 OWN_TAG = "title=rice-own-"             # the videos on screens with a wallpaper of their own carry this name
 MAIN_TAG = "title=rice-main-wallpaper"
+LEGACY_MAIN = re.compile(
+    r" -p (?:--fps 30 )?-o loop panscan=1\.0 hwdec=auto-safe (?:vo=dmabuf-wayland )?"
+    r"profile=fast framedrop=vo load-scripts=no config=no(?: no-audio)? "
+)
 
 
 def player_scope(command):
-    """Identify our tagged players, plus the exact options of the previous main-wallpaper player."""
-    own_match = re.search(re.escape(OWN_TAG) + r"(\S+)", command)
+    """Identify tagged players and the two older sets of main-wallpaper options."""
+    own_match = re.search(r"\b" + re.escape(OWN_TAG) + r"(\S+)", command)
     if own_match:
         return own_match.group(1)
-    if MAIN_TAG in command or '-p --fps 30 -o loop panscan=1.0 hwdec=auto-safe vo=dmabuf-wayland profile=fast framedrop=vo load-scripts=no config=no' in command:
+    if re.search(r"\b" + re.escape(MAIN_TAG) + r"(?=\s|$)", command) or LEGACY_MAIN.search(command):
         return False
     return None
 
 
 def mpv_jobs():
-    for line in subprocess.run(["pgrep", "-af", MPV_PAT], capture_output=True, text=True).stdout.splitlines():
-        pid, _, command = line.partition(" ")
-        scope = player_scope(command)
+    command = ["pgrep", "-u", str(os.getuid()), "-af", MPV_PAT]
+    for line in subprocess.run(command, capture_output=True, text=True).stdout.splitlines():
+        pid, _, argv = line.partition(" ")
+        scope = player_scope(argv)
         if pid.isdigit() and scope is not None:
             yield int(pid), scope
 
@@ -738,42 +750,49 @@ def mpv_pids(which=None):
 
 def reap_players(c, outputs=None):
     """Clean up shell-owned video players when their wallpaper is no longer a video."""
-    if not managed(c):
+    jobs = {scope for _, scope in mpv_jobs()}
+    if not jobs:
         return
-    scopes = {scope for _, scope in mpv_jobs()}
-    if not live_now() and False in scopes:
+    if not managed(c):
+        stop_mpv(None)
+        return
+    if not live_now() and False in jobs:
         stop_live()
-    own_scopes = scopes - {False}
+    own_scopes = jobs - {False}
     if not own_scopes:
         return
     if outputs is None:
         outputs = shows()
+    # With a compositor response, ignore unplugged outputs and stale overrides for the main screen.
+    active = own(c, outputs) if outputs else (c.get("screens") or {})
     for scope in own_scopes:
-        path = (c.get("screens") or {}).get(scope)
-        if not isinstance(path, str) or not is_video(path) or not os.path.isfile(path) or (outputs and scope not in outputs):
+        path = active.get(scope)
+        if not isinstance(path, str) or not is_video(path) or not os.path.isfile(path):
             stop_own(scope)
 
 
 def stop_mpv(which):
-    """mpvpaper away for good: it can miss SIGTERM (paused while hidden, -p), so it gets SIGKILL when it stays"""
+    """Terminate the players present at the start of this request, including paused ones."""
+    pending = set(mpv_pids(which))
+
     def tell(sig):
-        for p in mpv_pids(which):
+        for pid in pending:
             try:
-                os.kill(p, sig)
+                os.kill(pid, sig)
             except OSError:
                 pass
-    for p in mpv_pids(which):
-        try:
-            os.kill(p, signal.SIGCONT)          # a held one (pause_live) can take its signal only running
-        except OSError:
-            pass
-    tell(15)
+
+    if not pending:
+        return
+    tell(signal.SIGTERM)
+    tell(signal.SIGCONT)
     for _ in range(15):
-        if not mpv_pids(which):
+        pending.intersection_update(mpv_pids(which))
+        if not pending:
             return
         time.sleep(0.1)
-    tell(9)
-    time.sleep(0.2)
+    pending.intersection_update(mpv_pids(which))
+    tell(signal.SIGKILL)
 
 
 def stop_live():
@@ -798,7 +817,7 @@ def pause_live(on):
 def play(n, v, c=None, own_=False):
     c = c or load()
     mpv = shutil.which("mpvpaper")
-    if not mpv:
+    if not mpv or not os.path.isfile(v) or not is_video(v):
         return False
     # profile=fast: cheaper scaling (a wallpaper needs no film-grade filters); hwdec: the graphics card decodes;
     # framedrop: a busy frame is skipped instead of piling up
@@ -817,12 +836,15 @@ def play(n, v, c=None, own_=False):
 
 def start_live(v, c=None):
     c = c or load()
-    if not shutil.which("mpvpaper"):
+    if not shutil.which("mpvpaper") or live_now() != v:
         return False
     stop_live()
+    started = False
     for n in rest(c) or ["ALL"]:
-        play(n, v, c)
-    return True
+        if live_now() != v:
+            break
+        started = play(n, v, c) or started
+    return started
 
 
 def still_of(f):

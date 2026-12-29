@@ -71,7 +71,6 @@ Item {
         if (open && t > 0.25) {
             if (Math.abs(x - ax) > areaW * 0.4 || (hostOf && hostOf(x) !== host)) { later = [k, x, fromW]; fold.restart(); return }
             // the next one comes in from the side it is on
-            Look.hush(480)
             const dir = x >= ax ? 1 : -1, was = leaf, next = leaf === la ? lb : la
             next.kind = k; next.put(dir)
             leaf = next; kind = k; ax = x
@@ -100,13 +99,12 @@ Item {
     property real fromW: 60
     property real barH: 38
     property real t: 0
-    property real seamLead: 0
-    readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
+    property real joinSpan: 0
     function turn(out) {
-        if (seamLead === 0 && t > 0) t = P.turn(t, out, give)
+        if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
     }
     onOpenChanged: {
-        Look.hush(open ? 560 : 360); tAnim.stop()
+        tAnim.stop()
         turn(open)
         tAnim.to = open ? 1 : 0; tAnim.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tAnim.start()
     }
@@ -116,10 +114,10 @@ Item {
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
     property bool folding: false
     readonly property bool pours: open && !folding
-    readonly property real part: seamLead > 0 && host ? Math.min(0.97, host.hw / Math.max(1, width))
+    readonly property real part: joinSpan > 0 && host ? Math.min(0.97, host.hw / Math.max(1, width))
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(motionT, seamLead > 0 || pours, give)
-    readonly property real kw: P.wide(motionT, seamLead > 0 || pours, give, part)          // of its full width
+    readonly property real kh: P.high(P.joinHeight(t, joinSpan), joinSpan > 0 || pours, give)
+    readonly property real kw: P.wide(P.joinWidth(t, joinSpan), joinSpan > 0 || pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 
@@ -162,7 +160,7 @@ Item {
 
     property real edgeAt: NaN                   // beside a side bar: it grows out of here (within the card)
     readonly property real cx: isNaN(edgeAt) ? gx - x : edgeAt
-    readonly property real w: Math.max(20, width * kw)
+    readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
     Item {
         id: shape
@@ -184,7 +182,7 @@ Item {
         }
         Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
-            host: pop.hug ? pop.host : null; squareHost: pop.seamLead > 0; progress: P.clamp(pop.t / (pop.seamLead || 0.6)) }
+            host: pop.hug ? pop.host : null; squareHost: pop.joinSpan > 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         Item {
             anchors.fill: parent

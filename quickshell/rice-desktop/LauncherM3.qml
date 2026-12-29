@@ -47,14 +47,13 @@ Item {
         target: ln
         function onOpenChanged() {
             tA.stop()
-            if (m3.hug && m3.t > 0) m3.t = P.turn(m3.t, ln.open, m3.give)
             m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)))
         }
     }
     // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
     readonly property real give: Math.min(1.1, 0.6 * Look.give)
-    readonly property real kh: hug ? P.high(t, ln.open, give) : 1
-    readonly property real kw: hug ? P.wide(t, ln.open, give, 0.42 + 0.55 * Look.broad) : 1
+    readonly property real kh: hug ? P.high(t, true, give) : 1
+    readonly property real kw: hug ? P.wide(t, true, give, 0.42 + 0.55 * Look.broad) : 1
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real soft: t * t * (3 - 2 * t)
     // A small damped settle after the card reaches full size. Keep attached cards on their seam.
@@ -71,6 +70,7 @@ Item {
         height: Math.max(0, m3.fullH * m3.kh)
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
+        visible: m3.t > 0
         scale: m3.hug || m3.side ? 1 : m3.growScale
         transform: Translate { x: m3.shake }
         transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center

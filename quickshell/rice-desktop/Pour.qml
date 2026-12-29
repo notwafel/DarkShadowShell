@@ -12,6 +12,8 @@ PanelWindow {
     property bool open: false
     property real cardW: 880
     property real cardH: 400
+    property real drawnHeight: cardH
+    Behavior on drawnHeight { enabled: pw.visible && pw.t >= 0.99; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     property real room: cardH                   // the most it can grow to while it is open (the window keeps one size)
     property color fill: pal ? pal.surface : "#141414"
     default property alias inside: hold.data
@@ -24,44 +26,66 @@ PanelWindow {
     property bool pre: false                    // the clear sheet behind it (Catch.qml) comes first, so it lies below
     function show() {
         if (pre) return
-        host = bar ? bar.gameHost : null
-        hug = !!host && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+        if (!visible) {
+            host = bar ? bar.gameHost : null
+            hug = !!host && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+            up = hug && bar.atBottom
+            edge = hug ? bar.pourEdge : 0
+            hostCenter = hug ? host.hx + host.hw / 2 + bar.gap : screenW / 2
+        }
         if (hug) bar.closeCards()
-        up = hug ? bar.atBottom : false
         pre = true
-        Qt.callLater(function() { if (pw.pre) { pw.open = true; goT.restart() } })
+        Qt.callLater(function() {
+            if (!pw.pre) return
+            pw.open = true
+            goT.restart()
+        })
     }
-    function hide() { pre = false; if (!open) return; open = false; goT.stop(); if (hug && seamLead === 0) t = P.turn(t, false, give); run(0, Look.ms(280)) }
+    function hide() {
+        pre = false
+        if (!open) return
+        open = false
+        goT.stop()
+        run(0, Look.ms(240))
+    }
     NumberAnimation { id: tA; target: pw; property: "t"; easing.type: Easing.Linear }
-    Timer { id: goT; interval: 30; onTriggered: pw.run(1, Look.ms(480)) }
-    function run(v, ms) { tA.stop(); tA.from = t; tA.to = v; tA.duration = Math.max(1, ms * Math.abs(v - t)); tA.start(); Look.hush(ms + 80) }
-    // out of the bar (pour.js); without the Flow bar the whole card comes down and grows the last bit
-    readonly property real give: Math.min(1.1, 0.6 * Look.give)
-    readonly property real seamLead: hug ? bar.seamLead : 0
-    readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
-    readonly property real startW: hug ? Math.min(0.98, host.hw / cardW) : 1
-    readonly property real kh: hug ? P.high(motionT, seamLead > 0 || open, give) : 1
-    readonly property real kw: hug ? P.wide(motionT, seamLead > 0 || open, give, startW) : 1
-    readonly property real fit: P.fit(kw, kh, Look.broad)
-    readonly property real soft: hug ? 1 : open ? P.back(t, 0.5) : 1 - Math.pow(1 - t, 2)
-
-    // where it lies on the screen
-    readonly property rect spot: {
-        const w = screen ? screen.width : 1920, h = screen ? screen.height : 1080
-        const center = hug && host ? host.hx + host.hw / 2 + bar.gap : w / 2
-        return Qt.rect(Math.max(0, Math.min(w - cardW, center - cardW / 2)), up ? h - edge - off - cardH : edge + off, cardW, cardH)
+    Timer { id: goT; interval: 16; onTriggered: pw.run(1, Look.ms(360)) }
+    function run(v, ms) {
+        tA.stop(); tA.from = t; tA.to = v
+        tA.duration = Math.max(1, ms * Math.abs(v - t))
+        tA.start()
     }
+    readonly property real give: Math.min(0.35, 0.3 * Look.give)
+    readonly property real joinSpan: hug ? bar.joinSpan : 0
+    readonly property real startW: hug ? Math.min(0.98, host.hw / cardW) : 1
+    readonly property real kh: hug ? Math.min(1, P.high(P.joinHeight(t, joinSpan), true, give)) : 1
+    readonly property real kw: hug ? Math.min(1, P.wide(P.joinWidth(t, joinSpan), true, give, startW)) : 1
+    readonly property real fit: P.fit(kw, kh, Look.broad)
+    readonly property real soft: P.smooth(t)
+
+    readonly property int padX: 26
+    readonly property int screenW: screen ? screen.width : 1920
+    property real hostCenter: 0
+    property real edge: 0
+    readonly property real leftEdge: Math.round(Math.max(0, Math.min(screenW - implicitWidth, hostCenter - implicitWidth / 2)))
+    readonly property rect spot: Qt.rect(leftEdge, up && screen ? screen.height - edge - implicitHeight : edge,
+        implicitWidth, implicitHeight)
     screen: Mon.screen
     visible: open || (t > 0.005 && !closeT.done)
-    Timer { id: closeT; property bool done: false; interval: 900; running: !pw.open; onRunningChanged: if (running) done = false; onTriggered: done = true }
-    // V9.1.3: (the timer is still "done" from the last time: the window went away and came back at the start of every close)
+    Timer {
+        id: closeT
+        property bool done: false
+        interval: 900
+        running: !pw.open
+        onRunningChanged: if (running) done = false
+        onTriggered: done = true
+    }
     Connections { target: pw; function onOpenChanged() { if (pw.open) closeT.done = false } }
     color: "transparent"
     anchors { left: true; top: !pw.up; bottom: pw.up }
     readonly property int off: hug ? 0 : 12
-    readonly property real edge: hug && bar.shownBar ? bar.pourEdge : 0
-    margins { left: pw.spot.x - 26; top: pw.edge; bottom: pw.edge }
-    implicitWidth: cardW + 52
+    margins { left: pw.leftEdge; top: pw.edge; bottom: pw.edge }
+    implicitWidth: cardW + 2 * padX
     implicitHeight: Math.max(room, cardH) + off + 34
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
@@ -71,31 +95,46 @@ PanelWindow {
 
     Item {
         id: shape
-        width: Math.max(20, pw.cardW * pw.kw)
-        height: Math.max(0, pw.cardH * pw.kh)
-        x: (pw.width - width) / 2
-        y: pw.up ? pw.height - height - pw.off : pw.off - (1 - pw.soft) * 26
-        scale: 0.94 + 0.06 * pw.soft; transformOrigin: pw.up ? Item.Bottom : Item.Top
-        opacity: pw.hug ? 1 : Math.min(1, pw.t * 3)
-        readonly property var skin: [bg, earL, earR]        // (NiriBlur.qml)
+        width: Math.max(1, pw.cardW * pw.kw - 2 * P.joinInset(pw.host, pw.t, pw.joinSpan))
+        height: Math.max(0, pw.drawnHeight * pw.kh)
+        readonly property real spread: pw.hug ? P.clamp((pw.kw - pw.startW) / (1 - pw.startW)) : 1
+        readonly property real middle: pw.hostCenter - pw.leftEdge
+        x: Math.max(0, Math.min(pw.width - width, middle + (pw.width / 2 - middle) * spread - width / 2))
+        y: pw.up ? pw.height - height - pw.off : pw.off - (1 - pw.soft) * 18
+        scale: pw.hug ? 1 : 0.96 + 0.04 * pw.soft
+        transformOrigin: pw.up ? Item.Bottom : Item.Top
+        opacity: pw.hug ? 1 : Math.min(1, pw.t * 4)
+        readonly property var skin: pw.hug ? joint.skin : [bg]
         Rectangle {
             id: bg
             anchors.fill: parent
-            readonly property real r: Look.sq ? 0 : Math.min(height / 2, width / 2, 32)
-            topLeftRadius: pw.hug && !pw.up ? 0 : r; topRightRadius: topLeftRadius
-            bottomLeftRadius: pw.hug && pw.up ? 0 : r; bottomRightRadius: bottomLeftRadius
-            color: pw.hostFill
-            border.width: pw.hug ? 0 : 1; border.color: pw.pal ? pw.pal.line : Qt.rgba(1, 1, 1, 0.06)
+            visible: !pw.hug
+            radius: Look.sq ? 0 : Math.min(height / 2, width / 2, 32)
+            color: pw.fill
+            border.width: 1
+            border.color: pw.pal ? pw.pal.line : Qt.rgba(1, 1, 1, 0.06)
             Frame { }
         }
-        readonly property real er: pw.hug && !bar.notch && !Look.sq ? Math.min(22, height * 0.5) : 0
-        Ear { id: earL; r: shape.er; fill: pw.hug ? pw.hostFill : "transparent"; turn: pw.up ? 2 : 1; x: -r; y: pw.up ? shape.height - r : 0 }
-        Ear { id: earR; r: shape.er; fill: pw.hug ? pw.hostFill : "transparent"; turn: pw.up ? 3 : 0; x: shape.width; y: pw.up ? shape.height - r : 0 }
+        Joint {
+            id: joint
+            anchors.fill: parent
+            visible: pw.hug
+            fill: pw.hostFill
+            host: pw.hug ? pw.host : null
+            at: pw.leftEdge + shape.x - (pw.bar ? pw.bar.gap : 0)
+            down: !pw.up
+            grows: pw.hug && pw.bar.notch
+            squareHost: pw.joinSpan > 0
+            progress: P.clamp(pw.t / (pw.joinSpan || 0.6))
+        }
         Pourer {
-            bar: pw.bar; host: pw.host; on: pw.hug && pw.visible; sx: pw.spot.x - 26 + shape.x
+            bar: pw.bar
+            host: joint.host
+            on: pw.hug && pw.visible
+            sx: pw.leftEdge + shape.x
             w: shape.width; h: shape.height
-            progress: P.clamp(pw.t / (pw.seamLead || 0.6))
-            squareHost: pw.seamLead > 0
+            progress: joint.progress
+            joint: joint
         }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
         Item {
@@ -104,7 +143,7 @@ PanelWindow {
                 id: hold
                 x: (shape.width - width) / 2; y: pw.up ? shape.height - height : 0
                 width: pw.cardW; height: pw.cardH
-                opacity: pw.hug ? P.seen(pw.kw, pw.kh, pw.open, Look.broad) : 1; scale: pw.fit
+                opacity: pw.hug ? P.seen(pw.kw, pw.kh, true, Look.broad) : 1; scale: pw.fit
                 transformOrigin: pw.up ? Item.Bottom : Item.Top
             }
         }

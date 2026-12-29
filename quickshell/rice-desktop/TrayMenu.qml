@@ -20,6 +20,7 @@ Item {
     property var host: null
     property color fill: pal ? pal.surface : "#141414"
     property bool grows: false
+    property real joinSpan: 0
     readonly property alias joint: jt
     readonly property alias surface: shape
     function show(it, x) { item = it; ax = x; stack = []; open = true }
@@ -35,22 +36,22 @@ Item {
     // one piece with the bar (Joint.qml), and folds back into it when it closes
     property real t: 0
     onOpenChanged: {
-        Look.hush(open ? 560 : 360); tA.stop()
-        if (t > 0.01) t = P.turn(t, open, give)
+        tA.stop()
+        if (joinSpan === 0 && t > 0.01) t = P.turn(t, open, give)
         tA.to = open ? 1 : 0; tA.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tA.start()
     }
     NumberAnimation { id: tA; target: tmu; property: "t"; easing.type: Easing.Linear }
     visible: t > 0.01
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
-    readonly property real part: Math.min(0.97, Math.max(28 / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(t, open, give)
-    readonly property real kw: P.wide(t, open, give, part)
+    readonly property real part: Math.min(0.97, joinSpan > 0 && host ? host.hw / width : Math.max(28 / width, 0.38 + 0.62 * Look.broad))
+    readonly property real kh: P.high(P.joinHeight(t, joinSpan), joinSpan > 0 || open, give)
+    readonly property real kw: P.wide(P.joinWidth(t, joinSpan), joinSpan > 0 || open, give, part)
     readonly property real fit: P.fit(kw, kh, Look.broad)
     // (at rest: the content is laid out at its full size, so the entries are where they will be from the first moment)
     width: 264
     height: Math.min(col.implicitHeight + 16, maxH)
     x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
-    readonly property real w: Math.max(20, width * kw)
+    readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
     Item {
         id: shape
@@ -61,7 +62,7 @@ Item {
         y: tmu.down ? 0 : tmu.height - height
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
         Joint { id: jt; anchors.fill: parent; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
-            grows: tmu.grows; progress: P.clamp(tmu.t / 0.6) }
+            grows: tmu.grows; squareHost: tmu.joinSpan > 0; progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         // the content is as big as the shape has room for, so nothing of it is ever cut off
         Item {

@@ -14,7 +14,7 @@ PanelWindow {
     screen: Mon.screen
     id: ln
     property bool open: false
-    onOpenChanged: if (!open) { ctx = null; qs = false; restT.restart() } else restT.stop()
+    onOpenChanged: if (!open) { ctx = null; qs = false }
     property var bar: null                    // the bar it can pour out of (shell.qml)
 
     // ---------- settings (rice-rofi state) ----------
@@ -289,21 +289,35 @@ PanelWindow {
 
     // ---------- opening and closing ----------
     function show() {
+        if (pre) return
         hoverAt = Qt.point(-1, -1)
-        settle()
-        rest()
-        // the clear sheet behind it first (Catch.qml), so it lies below
+        if (!visible) {
+            settle()
+            rest()
+        }
+        // Map the catcher, then the transparent launcher, before revealing the card.
         pre = true
-        Qt.callLater(function() { if (ln.pre) { ln.open = true; focusTimer.restart() } })
+        Qt.callLater(function() {
+            if (!ln.pre) return
+            ln.mapped = true
+            revealT.restart()
+        })
     }
     property bool pre: false
-    function hide() { pre = false; open = false }
+    property bool mapped: false
+    Timer { id: revealT; interval: 16; onTriggered: if (ln.pre) { ln.open = true; focusTimer.restart() } }
+    function hide() {
+        pre = false
+        mapped = false
+        revealT.stop()
+        focusTimer.stop()
+        open = false
+    }
     // V9.1.2: back to the start once it is closed (what you used most may have changed), so the next opening only shows what
     // is there already. It read its files and made every icon again in the middle of its way in
     property bool stale: true
     function rest() { if (query !== "") query = ""; if (cat !== "") cat = ""; if (stale) { recompute(); stale = false } else { cur = 0; resetScroll() } }
     Timer { id: settleT; interval: 420; onTriggered: ln.show() }
-    Timer { id: restT; interval: 320; onTriggered: ln.rest() }
     // V6.11 (issue #34): a result is picked by pointing only when the pointer really moves. The list changes under
     // a pointer that stands still while you type, and that gave hover events too, so Enter opened whatever happened
     // to be under it. hoverAt: where the pointer was last; (-1, -1) right after opening.
@@ -436,13 +450,14 @@ PanelWindow {
         id: usageProc
         running: true
         command: ["bash", "-c", "cat \"$HOME/.cache/rice/launcher-usage.json\" 2>/dev/null"]
-        stdout: StdioCollector { onStreamFinished: { try { ln.usage = JSON.parse(text); if (!ln.open) Qt.callLater(ln.rest) } catch (e) { } } }
+        stdout: StdioCollector { onStreamFinished: { try { ln.usage = JSON.parse(text); if (!ln.pre && !ln.visible) Qt.callLater(ln.rest) } catch (e) { } } }
     }
     // rice-launch writes a line into this file: open it, or close it when it is already open
     Trigger { name: "launcher-open"; fresh: true; onFired: function(o) { if (ln.pre) ln.hide(); else ln.show() } }
 
     // ---------- window ----------
-    visible: open || (m3.t > 0.005 && !closeT.done)
+    visible: mapped || open || (m3.t > 0.005 && !closeT.done)
+    onVisibleChanged: if (!visible) Qt.callLater(function() { if (!ln.visible && !ln.pre) ln.rest() })
     // if the closing animation ever stalls (the compositor sent no frames for a moment), it still goes away
     Timer { id: closeT; property bool done: false; interval: 900; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
     // V9.1.3: (the timer is still "done" from the last time: the window went away and came back at the start of every close)
@@ -458,11 +473,16 @@ PanelWindow {
     property bool hug: false
     property bool up: false
     property color hugFill: bar ? bar.flowFill : "#141414"
-    function settle() { hug = onFlow; up = hug ? bar.atBottom : where === "bottom"
-        atTop = sidew || (!up && (hug || where === "top")); atEnd = sidew || (up && (hug || where === "bottom")) }
+    function settle() {
+        hug = onFlow && bar.shownBar
+        up = hug ? bar.atBottom : where === "bottom"
+        atTop = sidew || (!up && (hug || where === "top"))
+        atEnd = sidew || (up && (hug || where === "bottom"))
+        edge = hug ? bar.pourEdge : sidew ? 0 : 58
+    }
     onOnFlowChanged: if (!visible) settle()
     onWhereChanged: if (!visible) settle()
-    onSidewChanged: settle()
+    onSidewChanged: if (!visible) settle()
     Component.onCompleted: settle()
     readonly property int padX: 26
     readonly property int padY: 12
@@ -472,7 +492,7 @@ PanelWindow {
     property bool atTop: false
     property bool atEnd: false
     anchors { left: ln.sidew; top: ln.atTop; bottom: ln.atEnd }
-    readonly property real edge: hug ? (bar.shownBar ? bar.pourEdge : 0) : (sidew ? 0 : 58)
+    property real edge: 58
     margins { top: ln.edge; bottom: ln.edge }
     // where it lies on the screen
     readonly property rect spot: { const w = screen ? screen.width : 1920, h = screen ? screen.height : 1080, c = m3.cw, f = m3.fullMax

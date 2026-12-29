@@ -28,6 +28,11 @@ ok(walls.player_scope("mpvpaper -o title=rice-main-wallpaper ALL video.mp4") is 
    and walls.player_scope("mpvpaper -o title=rice-own-DP-2 DP-2 video.mp4") == "DP-2"
    and walls.player_scope("mpvpaper -o no-audio ALL user-video.mp4") is None,
    "only recognized shell players are managed")
+legacy_opts = "loop panscan=1.0 hwdec=auto-safe {}profile=fast framedrop=vo load-scripts=no config=no no-audio"
+ok(walls.player_scope("mpvpaper -p -o " + legacy_opts.format("") + " ALL clip.mp4") is False
+   and walls.player_scope("/usr/bin/mpvpaper -p --fps 30 -o "
+                          + legacy_opts.format("vo=dmabuf-wayland ") + " DP-1 clip.mp4") is False,
+   "players from both older releases are recognized")
 stopped = set()
 walls.mpv_jobs = lambda: [(1, False), (2, "DP-1"), (3, "DP-2")]
 walls.live_now = lambda: ""

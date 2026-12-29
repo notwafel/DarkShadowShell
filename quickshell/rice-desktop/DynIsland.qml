@@ -199,7 +199,7 @@ Item {
 
     // the card: which one it shows (kept while it closes)
     property string cardMode: "media"
-    onCardWantChanged: { Look.hush(520); if (cardWant !== "") cardMode = cardWant }
+    onCardWantChanged: if (cardWant !== "") cardMode = cardWant
     readonly property real cw: cardMode === "notif" ? 440 : 470
     readonly property real ch: cardMode === "notif" ? 96 : 184
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
@@ -252,7 +252,7 @@ Item {
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
-    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: (!isl.bar ? Look.shadows && Look.shadowBar : isl.bar.shadowOn && !isl.bar.joinedVisible) && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
+    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: (!isl.bar ? Look.shadows && Look.shadowBar : isl.bar.shadowOn && !isl.bar.hostJoined(isl)) && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
     Rectangle {
         id: bg
         anchors.fill: parent
@@ -266,7 +266,7 @@ Item {
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
         color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
-        border.width: isl.flatRest || isl.ghost || (isl.bar && isl.bar.joinedVisible) ? 0 : 1
+        border.width: isl.flatRest || isl.ghost || (isl.bar && isl.bar.hostJoined(isl)) ? 0 : 1
         readonly property color stroke: isl.pal ? isl.pal.line : Look.veil(0.06)
         border.color: Qt.alpha(stroke, stroke.a * (1 - isl.held))
         clip: true
@@ -537,7 +537,7 @@ Item {
     }
 
     // ---------- the card: the player or a notification, just beside the bar ----------
-    // The card is drawn under the host in the same layer surface while they are joined.
+    // The card uses its own surface, aligned to the island’s edge.
     Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
         x: isl.x; y: isl.y; width: isl.width; height: isl.height
@@ -548,10 +548,9 @@ Item {
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
             property real t: 0
             readonly property bool out: isl.big
-            readonly property real seamLead: isl.bar ? isl.bar.seamLead : 0
-            readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
+            readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
             onOutChanged: {
-                if (seamLead === 0 && t > 0) t = P.turn(t, out, give)
+                if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
                 tA.stop(); tA.to = out ? 1 : 0; tA.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(isl.bar && isl.bar.popNext !== null ? 145 : 280) * t); tA.start()
             }
             NumberAnimation { id: tA; target: card; property: "t"; easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
@@ -562,11 +561,11 @@ Item {
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
-            readonly property real kh: P.high(motionT, seamLead > 0 || out, give)
-            readonly property real startW: seamLead > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
-            readonly property real kw: P.wide(motionT, seamLead > 0 || out, give, Math.min(0.97, startW / Math.max(1, cwA)))
+            readonly property real kh: P.high(P.joinHeight(t, joinSpan), joinSpan > 0 || out, give)
+            readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
+            readonly property real kw: P.wide(P.joinWidth(t, joinSpan), joinSpan > 0 || out, give, Math.min(0.97, startW / Math.max(1, cwA)))
             readonly property real fit: P.fit(kw, kh, Look.broad)
-            width: Math.min(isl.areaW, Math.max(20, cwA * kw))
+            width: Math.min(isl.areaW, Math.max(20, cwA * kw - 2 * P.joinInset(jt.host, t, joinSpan)))
             height: Math.max(0, chA * kh)
             // the middle of the part of the bar the island sits in, and always on the screen
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
@@ -576,8 +575,8 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
-                squareHost: card.seamLead > 0
-                progress: P.clamp(card.t / (card.seamLead || 0.6))
+                squareHost: card.joinSpan > 0
+                progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
             Item {

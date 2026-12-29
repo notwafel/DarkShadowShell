@@ -13,11 +13,11 @@ Item {
     readonly property real at: sx - (bar ? bar.gap : 0)
     width: w; height: h
     property real progress: Math.max(0, Math.min(1, h / 26))
-    property bool squareHost: false
-    readonly property real k: Look.sq ? 0 : progress * progress * (3 - 2 * progress)
-    readonly property real reach: bar && bar.notch ? k : 0
-    readonly property real outL: host ? host.hr * (squareHost || at <= host.hx ? 1 - k : 1) : 0
-    readonly property real outR: host ? host.hr * (squareHost || at + w >= host.hx + host.hw ? 1 - k : 1) : 0
+    property var joint: null
+    readonly property real k: joint ? joint.k : Look.sq ? 0 : progress * progress * (3 - 2 * progress)
+    readonly property real reach: joint ? joint.open : bar && bar.notch ? k : 0
+    readonly property real outL: joint ? joint.outL : host ? host.hr * (at <= host.hx ? 1 - k : 1) : 0
+    readonly property real outR: joint ? joint.outR : host ? host.hr * (at + w >= host.hx + host.hw ? 1 - k : 1) : 0
     onOnChanged: tell()
     Component.onCompleted: tell()
     Component.onDestruction: if (bar && bar.pourer === po) bar.pourer = null

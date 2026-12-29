@@ -31,8 +31,7 @@ Item {
     readonly property real sl: grows ? Math.min(0, hl) : hl
     readonly property real sr: grows ? Math.min(0, width - hr) : width - hr
     function ear(s) { return s < 0 ? Math.min(22, height * 0.5, -s * 0.55) : Math.min(neck, s * 0.4) }
-    // The host's lower corner starts at mid-height and its tangent travels to the edge.
-    // Once it reaches the edge, the new shoulders can round out as the card grows.
+    // The host rounds into the card as it grows. Parts of the host beyond the card keep their corners.
     readonly property real corner: hround * (1 - k)
     readonly property real shoulder: squareHost ? Math.max(0, Math.min(1, height / 26)) : k
     readonly property real el: Look.sq ? 0 : ear(sl) * shoulder * (1 - wallL)
@@ -40,7 +39,10 @@ Item {
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
-    function rest(s, e) { return corner + (squareHost || s >= 0 ? 0 : Math.min(hround, Math.max(0, -s - e))) * k }
+    function rest(s, e) {
+        const free = Math.min(hround, Math.max(0, -s - e))
+        return squareHost ? Math.max(corner, free) : corner + free * k
+    }
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
     readonly property real open: grows ? (reach < 0 ? k : Math.max(0, Math.min(1, reach))) : 0

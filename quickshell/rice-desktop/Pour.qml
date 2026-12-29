@@ -124,7 +124,7 @@ PanelWindow {
             at: pw.leftEdge + shape.x - (pw.bar ? pw.bar.gap : 0)
             down: !pw.up
             grows: pw.hug && pw.bar.notch
-            squareHost: pw.joinSpan > 0
+            roundedJoin: pw.joinSpan > 0
             progress: P.clamp(pw.t / (pw.joinSpan || 0.6))
         }
         Pourer {

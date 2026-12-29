@@ -67,7 +67,7 @@ Item {
         y: tmu.down ? 0 : tmu.height - height
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
         Joint { id: jt; anchors.fill: parent; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
-            grows: tmu.grows; squareHost: tmu.joinSpan > 0; progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
+            grows: tmu.grows; roundedJoin: tmu.joinSpan > 0; progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         Item {
             anchors.fill: parent

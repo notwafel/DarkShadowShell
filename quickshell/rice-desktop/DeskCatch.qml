@@ -21,9 +21,12 @@ PanelWindow {
     Hole { id: h2; of: dc.bar ? dc.bar.holes[2] : null }
     Hole { id: h3; of: dc.bar ? dc.bar.holes[3] : null }
     Hole { id: h4; of: dc.bar ? dc.bar.holes[4] : null }
+    Hole { id: h5; of: dc.bar ? dc.bar.holes[5] : null }
+    Hole { id: h6; of: dc.bar ? dc.bar.holes[6] : null }
     Item { id: all; anchors.fill: parent }
     mask: Region { item: all
         Region { item: h0; intersection: Intersection.Subtract } Region { item: h1; intersection: Intersection.Subtract } Region { item: h2; intersection: Intersection.Subtract }
-        Region { item: h3; intersection: Intersection.Subtract } Region { item: h4; intersection: Intersection.Subtract } }
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: dc.bar.closeCards() }
+        Region { item: h3; intersection: Intersection.Subtract } Region { item: h4; intersection: Intersection.Subtract }
+        Region { item: h5; intersection: Intersection.Subtract } Region { item: h6; intersection: Intersection.Subtract } }
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: dc.bar.dismissCards() }
 }

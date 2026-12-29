@@ -806,7 +806,7 @@ ShellRoot {
     Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; touch -a \"$HOME/.cache/rice/arrive\""])
     LazyPanel { name: "arrive"; keep: 20000; Arrive { wallpaper: root.wallpaper; onLockedNow: { Desk.away(); mainBar.hideAway() } onBack: { Desk.comeBack(); mainBar.comeBack() } } }
     LazyPanel { name: "wall-fx"; keep: 8000; WallFx { } }
-    Bar { id: mainBar; nf: notifs; onAskCard: function(kind, y) { root.menu(kind, "0 " + (vertical ? 1 : Math.round(root.sw / 2)) + " " + y) } }
+    Bar { id: mainBar; nf: notifs; onToggleControl: function(x) { root.toggleControl(mainBar, x) }; onAskCard: function(kind, y) { root.menu(kind, "0 " + (vertical ? 1 : Math.round(root.sw / 2)) + " " + y) } }
     readonly property var barRef: mainBar
     // V8.10: the person in your wallpaper, cut out when the wallpaper changes (rice-depth: only once it is set up)
     Connections { target: Depth; function onCurrentChanged() { depthT.restart() } }
@@ -821,7 +821,7 @@ ShellRoot {
     // Settings > System > Monitors > Bar on every screen: the same bar on the other screens too
     Variants {
         model: Mon.everywhere ? Mon.others : []
-        Scope { id: ob; required property var modelData; Bar { id: otherBar; scr: ob.modelData; nf: notifs } DeskCatch { bar: otherBar } }
+        Scope { id: ob; required property var modelData; Bar { id: otherBar; scr: ob.modelData; nf: notifs; onToggleControl: function(x) { root.toggleControl(otherBar, x) } } DeskCatch { bar: otherBar } }
     }
     DeskCatch { bar: mainBar }
     // V9.1.6: the equalizer follows the output you listen on, from the start
@@ -874,9 +874,27 @@ ShellRoot {
     LazyPanel { id: gameP; name: "gamebar-open"; keep: 20000; GamePanel { bar: root.barRef; gb: root.cfg.gamebar ? root.cfg.gamebar : ({}) } }
     Catch { on: gameP.item !== null && gameP.item.pre; dim: gameP.item && !gameP.item.hug ? 0.28 : 0; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
     Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode }
-    // made only when opened, let go two minutes after it closed (less memory from the start)
-    LazyPanel { id: ccP; name: "cc-open"; keep: 30000; ControlCenter { nf: notifs } }
-    Catch { on: ccP.item !== null && ccP.item.pre; dim: ccP.item && ccP.item.edit ? 0.45 : 0; hole: ccP.item ? Qt.rect(ccP.item.sw - ccP.item.implicitWidth, 0, ccP.item.implicitWidth, 9999) : Qt.rect(0, 0, 0, 0); onHit: ccP.item.away() }
+    property var controlRequest: null
+    function startControlRequest() {
+        if (!ccP.item || !controlRequest) return
+        const request = controlRequest
+        controlRequest = null
+        if (request.bar) ccP.item.toggleFrom(request.bar, request.x)
+    }
+    function toggleControl(bar, x) {
+        controlRequest = { bar: bar, x: x }
+        ccP.load()
+        startControlRequest()
+    }
+    LazyPanel {
+        id: ccP
+        name: "cc-open"
+        keep: 30000
+        retain: !!item && item.busy
+        onItemChanged: root.startControlRequest()
+        ControlCenter { nf: notifs }
+    }
+    Catch { on: ccP.item !== null && ccP.item.pre && !ccP.item.attached; dim: ccP.item && ccP.item.edit ? 0.45 : 0; hole: ccP.item ? Qt.rect(ccP.item.sw - ccP.item.implicitWidth, 0, ccP.item.implicitWidth, 9999) : Qt.rect(0, 0, 0, 0); onHit: ccP.item.away() }
 
     // V9.3.1 Christmas: snow that gathers on windows and widgets (off until you turn it on)
     LazyLoader { active: Fest.onWins || Fest.onWids; SnowPile { bar: mainBar; dock: dockObj; wins: root.wins; editing: root.editing || root.locked } }

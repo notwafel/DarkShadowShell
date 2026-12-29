@@ -14,7 +14,7 @@ Item {
     property real wallL: 0                     // 1: this side lies on the edge of the screen
     property real wallR: 0
     property real r: 28
-    property bool squareHost: false
+    property bool roundedJoin: false
     property bool grows: false                 // the host opens as wide as the card (a notch)
 
     // it takes hold while the first bit comes out
@@ -30,10 +30,15 @@ Item {
     // how far the card stands out at each side (below 0: the host does)
     readonly property real sl: grows ? Math.min(0, hl) : hl
     readonly property real sr: grows ? Math.min(0, width - hr) : width - hr
-    function ear(s) { return s < 0 ? Math.min(22, height * 0.5, -s * 0.55) : Math.min(neck, s * 0.4) }
+    function ear(s) {
+        if (s < 0) return Math.min(22, height * 0.5, -s * 0.55)
+        // When the card is wider, the concave shoulder sits above its top edge.
+        // Leave a little of the panel's own rounding visible beyond the shoulder.
+        return roundedJoin && host ? Math.min(18, hround, height * 0.5, s * 0.6) : Math.min(neck, s * 0.4)
+    }
     // The host rounds into the card as it grows. Parts of the host beyond the card keep their corners.
     readonly property real corner: hround * (1 - k)
-    readonly property real shoulder: squareHost ? Math.max(0, Math.min(1, height / 26)) : k
+    readonly property real shoulder: roundedJoin ? Math.max(0, Math.min(1, height / 26)) : k
     readonly property real el: Look.sq ? 0 : ear(sl) * shoulder * (1 - wallL)
     readonly property real er: Look.sq ? 0 : ear(sr) * shoulder * (1 - wallR)
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
@@ -41,7 +46,8 @@ Item {
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
     function rest(s, e) {
         const free = Math.min(hround, Math.max(0, -s - e))
-        return squareHost ? Math.max(corner, free) : corner + free * k
+        const covered = Math.max(0, Math.min(1, s / Math.max(1, hround)))
+        return roundedJoin ? Math.max(corner * (1 - covered), free) : corner + free * k
     }
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
@@ -65,9 +71,9 @@ Item {
     Rectangle { id: neckRect; visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.nl; width: Math.max(0, j.nr - j.nl); height: j.neck; y: j.down ? -height : j.height }
     // where the card is wider: beside the neck, on the card. Where the host is wider: under the host, beside the card
     Ear { id: leftEar; visible: j.el > 0.5; r: j.el; fill: j.fill; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
-        y: j.down ? -j.neck + (j.sl > 0 ? j.neck - r : 0) : j.height + (j.sl > 0 ? 0 : j.neck - r) }
+        y: j.down ? (j.sl > 0 ? -r : -j.neck) : j.height + (j.sl > 0 ? 0 : j.neck - r) }
     Ear { id: rightEar; visible: j.er > 0.5; r: j.er; fill: j.fill; turn: j.sr > 0 ? (j.down ? 3 : 0) : (j.down ? 0 : 3); x: j.sr > 0 ? j.nr : j.width
-        y: j.down ? -j.neck + (j.sr > 0 ? j.neck - r : 0) : j.height + (j.sr > 0 ? 0 : j.neck - r) }
+        y: j.down ? (j.sr > 0 ? -r : -j.neck) : j.height + (j.sr > 0 ? 0 : j.neck - r) }
     // on the edge of the screen: the rounding goes on under the card
     Ear { id: leftWall; r: j.wallL * 20; fill: j.fill; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
     Ear { id: rightWall; r: j.wallR * 20; fill: j.fill; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }

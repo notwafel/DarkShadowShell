@@ -255,6 +255,8 @@ Item {
     Shadow {
         anchors.fill: bg
         radius: bg.radius
+        glass: bg
+        offsetY: 0
         on: (isl.bar ? isl.bar.shadowOn : Look.shadows && Look.shadowBar) && !isl.flatRest && !isl.ghost
         size: Look.shadowSize * 0.5
         cutouts: isl.bar ? isl.bar.shadowCutsAt(isl.x, isl.y, width, height, extent) : []
@@ -584,7 +586,7 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
-                squareHost: card.joinSpan > 0
+                roundedJoin: card.joinSpan > 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }

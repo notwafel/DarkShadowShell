@@ -17,6 +17,16 @@ Item {
     property bool keep: false
     property bool outline: false
     property var cutouts: []
+    property Item glass: null
+    // A shadow drawn through the translucent host is darker than the adjacent card.
+    // Once they join, subtract both shapes rather than cutting only the card below it.
+    readonly property bool ring: outline || glass !== null
+    readonly property var maskedCuts: {
+        if (!glass || cutouts.length === 0) return cutouts
+        return [{ x: 0, y: 0, w: glass.width, h: glass.height,
+            tl: glass.topLeftRadius, tr: glass.topRightRadius,
+            bl: glass.bottomLeftRadius, br: glass.bottomRightRadius }].concat(cutouts)
+    }
     readonly property real extent: Math.ceil(outline ? Math.max(1, size / 3) + Math.abs(offsetY) : size + Math.abs(offsetY))
     visible: on && strength > 0.01 && (outline || keep || !Look.blursAll)
     Item {
@@ -40,24 +50,25 @@ Item {
                 x: sh.extent - spread; y: sh.extent + sh.offsetY - spread
                 width: sh.width + 2 * spread; height: sh.height + 2 * spread
                 radius: Look.sq ? 0 : sh.radius + spread
-                color: sh.outline ? "transparent" : Qt.rgba(0, 0, 0, sh.amp * (1 - (index + 1) * 0.8 / 6))
-                border.width: sh.outline ? spread : 0
-                border.color: Qt.rgba(0, 0, 0, sh.strength * 0.07)
+                readonly property real shade: sh.outline ? sh.strength * 0.07 : sh.amp * (1 - (index + 1) * 0.8 / 6)
+                color: sh.ring ? "transparent" : Qt.rgba(0, 0, 0, shade)
+                border.width: sh.ring ? spread : 0
+                border.color: Qt.rgba(0, 0, 0, shade)
             }
         }
     }
     Loader {
         id: mask
-        active: sh.visible && sh.cutouts.length > 0
+        active: sh.visible && sh.maskedCuts.length > 0
         width: ink.width; height: ink.height
         sourceComponent: Item {
             visible: false
             layer.enabled: true
             Repeater {
-                model: sh.cutouts.length
+                model: sh.maskedCuts.length
                 Item {
                     required property int index
-                    readonly property var cut: sh.cutouts[index]
+                    readonly property var cut: sh.maskedCuts[index]
                     x: cut ? cut.x + sh.extent : 0; y: cut ? cut.y + sh.extent : 0
                     width: cut ? cut.w : 0; height: cut ? cut.h : 0
                     Rectangle {

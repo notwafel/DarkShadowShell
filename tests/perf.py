@@ -53,6 +53,20 @@ ok("P.islandPart(width, host.hw, originW)" in read("BarPop.qml"),
    "wide groups leave room for their menus to grow sideways")
 ok("width: tmu.t *" not in tm and "contentHeight: ecol.implicitHeight" in tm, "its entries are laid out where they will be while it pours out")
 
+joint = read("Joint.qml")
+ok("roundedJoin && host ? Math.min(18" in joint and "(j.sl > 0 ? -r" in joint,
+   "a wider island card draws its concave shoulder above the seam")
+shadow = read("Shadow.qml")
+ok("sh.radius + spread" in shadow,
+   "the bar shadow follows the rounded painted edges")
+ok("glass !== null" in shadow and "].concat(cutouts)" in shadow,
+   "joined glass keeps shadow away from the host and panel interiors")
+cc = read("ControlCenter.qml")
+ok("parent: cc.attached ? cc.attachBar.cardRoot : cc.contentItem" in cc and "P.islandHeight" in cc and
+   "visible: !attached &&" in cc and "bar.toggleControl" in bar,
+   "the bell opens the control center in the same surface as the island")
+ok("!cc.attachBar.islandCardsShown" in cc, "the bell lets another island card fold before opening")
+
 dm = read("DeskMenu.qml")
 card = re.search(r"Rectangle \{\s*\n\s*id: card\b.*?\n\s*\}", dm, re.S)
 ok(card is not None, "the desktop menu has its card")

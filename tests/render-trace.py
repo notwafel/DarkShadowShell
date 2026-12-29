@@ -41,3 +41,25 @@ assert draws == {bar: 1, widget: 1}, draws
 assert state == {bar: 2, widget: 1}, state
 assert trace.snapshot() == ({}, {})
 print("render-trace: layer names, buffer damage, state-only commits and destroyed surfaces")
+
+trace = module.Trace()
+trace.take('Quickshell failed to load configuration')
+assert trace.status() == "waiting for Wayland protocol traffic"
+trace.take('[12:34:56.100000] wl_display#1.delete_id(15)')
+assert trace.status() == "Wayland trace active, waiting for rice-* layers"
+
+for line in (
+    '\x1b[90m[12:34:56.123456] TID#987 \x1b[0m{Default Queue}  -> \x1b[32mzwlr_layer_shell_v1#7\x1b[0m.get_layer_surface(new id zwlr_layer_surface_v1#25, wl_surface#26, nil, 2, "rice-widget")',
+    '[12:34:56.123457] TID#987 {Default Queue} zwlr_layer_surface_v1#25.configure(16, 320, 180)',
+    '[12:34:56.123458] TID#987 {Default Queue} -> wl_surface#26.attach(wl_buffer#17, 0, 0)',
+    '[12:34:56.123459] TID#987 {Default Queue} -> wl_surface#26.commit()',
+):
+    trace.take(line)
+
+draws, state = trace.snapshot()
+assert draws == {("rice-widget", "26", None, ("320", "180"), None): 1}, draws
+assert not state, state
+assert trace.status() == "tracked layers idle (0 commits)"
+trace.take('[12:34:56.123460] TID#987 {Default Queue} -> wl_surface#26.destroy()')
+assert trace.status() == "no active rice-* layers"
+print("render-trace: wall-clock timestamps, thread identifiers, terminal colors and startup status")

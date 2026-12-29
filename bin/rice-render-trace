@@ -8,7 +8,12 @@ import sys
 import threading
 import time
 
-OUTGOING = re.compile(r"^\[\s*[\d.]+\]\s*(?:\{[^}]*\}\s*)?->\s+(.*)")
+ANSI_COLOR = re.compile(r"\x1b\[[0-9;]*m")
+PROTOCOL = re.compile(
+    r"^\[\s*(?:\d+(?:\.\d+)?|\d{2}:\d{2}:\d{2}\.\d+)\]\s*"
+    r"(?:TID#\d+\s*)?(?:\{[^}]*\}\s*)?(?P<outgoing>->\s*)?"
+    r"(?P<message>[a-z][a-z0-9_]*[@#]\d+\.[a-z][a-z0-9_]*\(.*\))$"
+)
 LAYER = re.compile(
     r'zwlr_layer_shell_v1[@#]\d+\.get_layer_surface\('
     r'new id zwlr_layer_surface_v1[@#](\d+),\s*wl_surface[@#](\d+),\s*'
@@ -17,7 +22,6 @@ LAYER = re.compile(
 SURFACE = re.compile(r"wl_surface[@#](\d+)\.(attach|damage_buffer|damage|commit|destroy)\((.*)\)$")
 LAYER_SIZE = re.compile(r"zwlr_layer_surface_v1[@#](\d+)\.set_size\((\d+),\s*(\d+)\)")
 CONFIGURE = re.compile(
-    r"^\[\s*[\d.]+\]\s*(?:\{[^}]*\}\s*)?"
     r"zwlr_layer_surface_v1[@#](\d+)\.configure\(\d+,\s*(\d+),\s*(\d+)\)"
 )
 BUFFER = re.compile(r"wl_buffer[@#]\d+")
@@ -25,6 +29,7 @@ BUFFER = re.compile(r"wl_buffer[@#]\d+")
 
 class Trace:
     def __init__(self):
+        self.seen_protocol = False
         self.seen_layer = False
         self.layers = {}
         self.surfaces = {}
@@ -36,15 +41,21 @@ class Trace:
         self.state = Counter()
 
     def take(self, line):
-        outgoing = OUTGOING.search(line.strip())
-        if not outgoing:
-            size = CONFIGURE.match(line.strip())
+        if "\x1b" in line:
+            line = ANSI_COLOR.sub("", line)
+        event = PROTOCOL.match(line.strip())
+        if not event:
+            return
+
+        self.seen_protocol = True
+        message = event["message"]
+        if not event["outgoing"]:
+            size = CONFIGURE.match(message)
             if size:
                 surface = self.layers.get(size[1])
                 if surface in self.surfaces:
                     self.configured[surface] = (size[2], size[3])
             return
-        message = outgoing[1]
         layer = LAYER.match(message)
         if layer:
             layer_id, surface, output, namespace = layer.groups()
@@ -86,18 +97,27 @@ class Trace:
             self.configured.pop(surface, None)
             self.layers = {layer: item for layer, item in self.layers.items() if item != surface}
 
+    def status(self):
+        if not self.seen_protocol:
+            return "waiting for Wayland protocol traffic"
+        if not self.seen_layer:
+            return "Wayland trace active, waiting for rice-* layers"
+        if not self.surfaces:
+            return "no active rice-* layers"
+        return "tracked layers idle (0 commits)"
+
     def snapshot(self):
         frames, state = self.frames, self.state
         self.frames, self.state = Counter(), Counter()
         return frames, state
 
 
-def report(since, frames, state):
+def report(since, frames, state, status=""):
     now = time.monotonic()
     elapsed = max(0.01, now - since)
     stamp = time.strftime("%H:%M:%S")
     if not frames and not state:
-        print(f"{stamp}  {elapsed:.1f}s  no tracked layer commits", flush=True)
+        print(f"{stamp}  {elapsed:.1f}s  {status}", flush=True)
         return now
     ordered = sorted(frames.keys() | state.keys(), key=lambda key: (-frames[key], key[0], key[1]))
     for key in ordered:
@@ -137,15 +157,21 @@ def main():
         while not finished.wait(args.interval):
             with lock:
                 frames, state = trace.snapshot()
-            since = report(since, frames, state)
+                status = trace.status()
+            since = report(since, frames, state, status)
     except KeyboardInterrupt:
         pass
     with lock:
         frames, state = trace.snapshot()
     if frames or state:
         report(since, frames, state)
+    if not trace.seen_protocol:
+        print("No Wayland protocol traffic received. Check that Quickshell started with "
+              "WAYLAND_DEBUG=client in the current Wayland session.", file=sys.stderr)
+        return 1
     if not trace.seen_layer:
-        print("No rice-* Wayland layers seen. Check that the desktop shell started.", file=sys.stderr)
+        print("Wayland protocol received, but no rice-* layer was created. "
+              "Stop rice-desktop and launch its Quickshell config in the trace command.", file=sys.stderr)
         return 1
     return 0
 

@@ -4,7 +4,6 @@ import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
-import "pour.js" as P
 
 // The control center grows from the bell on an island bar. Shortcuts can open the side panel.
 // V8.10: your tiles on top (CcGrid.qml: the pencil lets you move, stretch, add and remove them), your notifications below.
@@ -16,38 +15,52 @@ PanelWindow {
     readonly property var panelRoot: cc       // (for the grid, whose own property has the same name)
     property var nf: null                      // Notifs.qml
     property var attachBar: null
-    property var host: null
     property real origin: 0
     readonly property bool attached: attachBar !== null
-    readonly property bool busy: pre || t > 0.01
-    readonly property bool down: !attached || !attachBar.atBottom
-    readonly property alias attachedJoint: joint
-    readonly property rect jointRect: Qt.rect(shape.x, shape.y, shape.width, shape.height)
-    readonly property rect panelRect: Qt.rect(finalX, down ? (attached ? attachBar.barH : 58) : -panelH, panelW, panelH)
+    readonly property var attachedCard: attached ? attachBar.controlCard : null
+    readonly property Item hostedPage: attachedCard ? attachedCard.controlLeaf : null
+    readonly property bool busy: pre || t > 0.01 || hostedPage !== null
     readonly property rect shelfRect: Qt.rect(side.x, side.y, side.visible ? side.width : 0, side.height)
 
     function toggleFrom(bar, x) {
+        if (attached && attachBar === bar) {
+            origin = x
+            bar.toggleControlCard(x)
+            syncCard()
+            return
+        }
         if (pre) { hide(); return }
+        if (attached) releaseBar()
         const full = ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
-        if (t <= 0.01 && bar.unifiedCards && !full) {
-            const source = bar.hostAt(x)
-            if (source) {
-                bar.closeCards()
-                attachBar = bar
-                host = source
-                origin = x
-                bar.controlCenter = cc
-            }
+        if (!attached && t <= 0.01 && bar.unifiedCards && bar.hostAt(x) && !full) {
+            attachBar = bar
+            origin = x
+            bar.controlCenter = cc
+            bar.toggleControlCard(x)
+            syncCard()
+            return
         }
         show()
     }
+    function syncCard() {
+        if (!attachedCard) return
+        const active = attachedCard.open && attachedCard.kind === "control"
+        open = active
+        pre = active
+        if (!active && !hostedPage) releaseBar()
+    }
     function releaseBar() {
         if (!attachBar) return
-        if (attachBar.controlCenter === cc) attachBar.controlCenter = null
+        const previous = attachBar
         attachBar = null
-        host = null
+        if (previous.controlCenter === cc) previous.controlCenter = null
     }
-    onTChanged: if (t <= 0.001 && !pre && !open) releaseBar()
+    Connections {
+        target: cc.attachedCard
+        function onOpenChanged() { Qt.callLater(cc.syncCard) }
+        function onKindChanged() { Qt.callLater(cc.syncCard) }
+        function onControlLeafChanged() { Qt.callLater(cc.syncCard) }
+    }
     Component.onDestruction: releaseBar()
     // V5.03: the notifications in groups (one per app, the app with the newest first); the groups you opened
     property var openGroups: ({})
@@ -69,26 +82,30 @@ PanelWindow {
     // t runs evenly in time; every part eases on its own (quick start, long soft landing, like Material 3's
     // emphasized-decelerate), so the panel opens in one smooth wave and closes with a quick, accelerating fade
     // Light mode (slower computers): a quicker opening (fewer frames to draw)
-    Behavior on t { NumberAnimation { duration: Look.ms(cc.open ? (cc.attached ? 480 : 720) : 260); easing.type: Easing.Linear } }
+    Behavior on t { NumberAnimation { duration: Look.ms(cc.open ? 720 : 260); easing.type: Easing.Linear } }
     function ease(p) { return 1 - Math.pow(1 - p, 4) }
     readonly property real et: ease(t)
     // each part of the panel comes in a little after the one above it (i = its place, from the top)
     function stg(i) { if (attached) return 1; return ease(Math.max(0, Math.min(1, (cc.t - i * 0.035) / 0.615))) }   // i up to 11
-    onOpenChanged: { if (!attached) Look.hush(open ? 760 : 300); t = open ? 1 : 0; if (open) lateT.restart(); else edit = false }
-    Timer { id: lateT; interval: 420; onTriggered: cc.refresh() }     // V9.1.2: after its way in, not in the middle of it
-    // the clear sheet behind it (Catch.qml) comes first, so it lies below
+    onOpenChanged: {
+        if (!attached) { Look.hush(open ? 760 : 300); t = open ? 1 : 0 }
+        if (open) lateT.restart()
+        else edit = false
+    }
+    Timer { id: lateT; interval: 420; onTriggered: cc.refresh() }
+    // The standalone catcher maps before the window. An attached card is driven by BarPop.
     property bool pre: false
     function show() {
         if (pre) return
+        if (attached) { attachBar.toggleControlCard(origin); return }
         pre = true
-        if (!attached) Qt.callLater(function() { if (cc.pre) cc.open = true })
+        Qt.callLater(function() { if (cc.pre) cc.open = true })
     }
-    Timer {
-        interval: 1
-        running: cc.pre && cc.attached && !cc.open && !cc.attachBar.islandCardsShown
-        onTriggered: cc.open = true
+    function hide() {
+        if (attached && attachedCard.kind === "control") { attachedCard.close(); return }
+        pre = false
+        open = false
     }
-    function hide() { pre = false; open = false; if (t <= 0.001) releaseBar() }
     onPreChanged: if (!pre && open) open = false
     function away() { if (edit) edit = false; else hide() }
     // V9.1.2: the window is as wide as the panel, not as the screen: this is the screen
@@ -218,15 +235,10 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: cc.away() }
     Item { focus: cc.open; Keys.onEscapePressed: cc.away() }
 
-    readonly property real panelW: Math.min(440, Math.max(1, (attached ? presentation.width : width) - 24))
+    readonly property real panelW: attached && attachedCard ? attachedCard.cardW("control") : Math.min(440, Math.max(1, width - 24))
     readonly property real panelH: Math.max(1, attached
-        ? Math.min(attachBar.fullH - attachBar.pourEdge - 8, (attachBar.screen ? attachBar.screen.height : 1080) - attachBar.pourEdge - 12)
+        ? Math.min(436, (attachBar.screen ? attachBar.screen.height : 1080) - attachBar.pourEdge - 12)
         : height - 70)
-    readonly property real finalX: attached ? Math.max(8, Math.min(presentation.width - panelW - 8, origin - panelW / 2))
-        : width - panelW - 12 + 64 * (1 - et)
-    readonly property real part: attached && host ? P.islandPart(panelW, host.hw, 32) : 1
-    readonly property real kw: attached ? P.islandWidth(t, part) : 1
-
     Item {
         id: presentation
         parent: cc.attached ? cc.attachBar.cardRoot : cc.contentItem
@@ -251,31 +263,17 @@ PanelWindow {
     Item {
         id: shape
         parent: presentation
-        width: cc.attached ? Math.max(1, cc.panelW * cc.kw - 2 * P.joinInset(cc.host, cc.t, cc.attachBar.joinSpan)) : cc.panelW
-        height: cc.attached ? cc.panelH * P.islandHeight(cc.t) : cc.panelH
-        readonly property real spread: cc.attached ? P.clamp((cc.kw - cc.part) / (1 - cc.part)) : 1
-        readonly property real center: cc.origin + (cc.finalX + cc.panelW / 2 - cc.origin) * spread
-        x: cc.attached ? Math.max(cc.finalX, Math.min(cc.finalX + cc.panelW - width, center - width / 2)) : cc.finalX
-        y: cc.attached ? (cc.down ? cc.attachBar.barH : -height) : 58
-        scale: cc.attached ? 1 : 0.94 + 0.06 * cc.et
+        width: cc.panelW; height: cc.panelH
+        x: cc.width - width - 12 + 64 * (1 - cc.et); y: 58
+        visible: !cc.attached
+        scale: 0.94 + 0.06 * cc.et
         transformOrigin: Item.TopRight
-        opacity: cc.attached ? 1 : Math.min(1, cc.et * 1.5)
-        Joint {
-            id: joint
-            anchors.fill: parent
-            visible: cc.attached
-            host: cc.host; at: shape.x; down: cc.down
-            fill: cc.attached ? cc.attachBar.fillOf(cc.host) : cc.surface
-            roundedJoin: cc.attached
-            progress: cc.attached ? P.clamp(cc.t / cc.attachBar.joinSpan) : 0
-        }
+        opacity: Math.min(1, cc.et * 1.5)
         Item { id: viewport; anchors.fill: parent; clip: true }
     }
     Item {
         id: panel
-        parent: viewport
-        x: cc.attached ? cc.finalX - shape.x : 0
-        y: cc.down ? 0 : shape.height - height
+        parent: cc.hostedPage || viewport
         width: cc.panelW; height: cc.panelH
         Rectangle {
             id: sideGlass
@@ -497,9 +495,9 @@ PanelWindow {
         opacity: p
         width: 300; height: sc.implicitHeight + 40
         x: cc.attached ? Math.max(8, Math.min(presentation.width - width - 8,
-            cc.finalX >= width + 14 ? cc.finalX - width - 14 : cc.finalX + panel.width + 14))
+            cc.attachedCard.x >= width + 14 ? cc.attachedCard.x - width - 14 : cc.attachedCard.x + panel.width + 14))
             : shape.x - width - 14 + 40 * (1 - p)
-        y: cc.attached ? (cc.down ? cc.attachBar.barH : -Math.min(height, cc.panelH)) : shape.y
+        y: cc.attached ? (!cc.attachBar.atBottom ? cc.attachBar.barH : -Math.min(height, cc.panelH)) : shape.y
         radius: Look.sq ? 0 : 30; color: Qt.rgba(cc.surface.r, cc.surface.g, cc.surface.b, Math.max(0.96, cc.surface.a)); border.width: 1; border.color: pal.line
         Frame { }
         MouseArea { anchors.fill: parent }

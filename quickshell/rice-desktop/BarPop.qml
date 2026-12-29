@@ -31,6 +31,7 @@ Item {
     // whether the ends of the bar are the edges of the screen
     property var hostOf: null
     property var host: null
+    property var controlPage: null
     property real neckH: 0
     property bool grows: false
     property bool wall: true
@@ -60,16 +61,24 @@ Item {
         battery: [["battery_full", Tr.t("Battery")], ["bolt", Tr.t("Power")], ["mouse", Tr.t("Devices")]],
         power: []
     })
-    function cardW(k) { return k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
+    function cardW(k) { return k === "control" ? Math.min(440, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
 
     // the two that take turns
     property Item leaf: la
+    readonly property Item controlLeaf: (open || t > 0.01)
+        ? (la.kind === "control" ? la : lb.kind === "control" ? lb : null) : null
     readonly property int glide: Look.ms(420)
     property var later: null                    // [kind, x, fromW]: it folds first and opens there
     function toggle(k, x) {
         if (open && (later ? later[0] : kind) === k) { close(); return }
-        if (open && t > 0.25) {
-            if (Math.abs(x - ax) > areaW * 0.4 || (hostOf && hostOf(x) !== host)) { later = [k, x, fromW]; fold.restart(); return }
+        const sharedSwitch = k === "control" || kind === "control"
+            || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
+        if (open && (t > 0.25 || sharedSwitch)) {
+            const nextHost = hostOf ? hostOf(x) : null
+            if (!sharedSwitch && (Math.abs(x - ax) > areaW * 0.4 || nextHost !== host)) {
+                later = [k, x, fromW]; fold.restart(); return
+            }
+            if (sharedSwitch) host = nextHost
             // the next one comes in from the side it is on
             const dir = x >= ax ? 1 : -1, was = leaf, next = leaf === la ? lb : la
             next.kind = k; next.put(dir)

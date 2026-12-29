@@ -89,13 +89,14 @@ PanelWindow {
     readonly property real pourEdge: barH + gap
     property var pourer: null                                     // the one that stands on the bar now (Pourer.qml)
     property var nf: null                                         // Notifs.qml, for the island
-    // (while a card or the launcher hangs on the bar a notification is a pop-up: the island's lay over that card)
-    // another card is open, or on its way: the player of the island stays away
     property var controlCenter: null
+    readonly property Item controlCard: barPop
+    function toggleControlCard(x) { barPop.fromW = 32; barPop.toggle("control", x) }
     signal toggleControl(real x)
-    readonly property bool cardOpen: (controlCenter !== null && controlCenter.busy) || barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || pourer !== null || popNext !== null
-    readonly property bool cardHangs: cardOpen || isl.pinned
-    readonly property bool islandNotifs: hasIsland && bc.island_dynamic !== false && bc.island_notifs !== false && !cardHangs
+    readonly property bool cardOpen: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || pourer !== null || popNext !== null
+    readonly property bool centerCardOpen: ((barPop.t > 0.01 || barPop.open) && barPop.host === islHost)
+        || (isl.cardShown && isl.cardMode === "media")
+    readonly property bool islandNotifs: !extra && hasIsland && bc.island_dynamic !== false && bc.island_notifs !== false
     readonly property bool islandVolume: hasIsland && bc.island_dynamic !== false && bc.island_volume !== false
     // the Google style's colors: tonal, made from your theme color (the same as the control center)
     // (the bar's Transparency is its own now: before V4.83 it was made 0.14 more solid here, so with the default the
@@ -270,7 +271,6 @@ PanelWindow {
         Region { item: bar.unifiedCards ? hitPop : hitNone }
         Region { item: bar.unifiedCards ? hitIsl : hitNone }
         Region { item: hitRec }
-        Region { item: hitControl }
         Region { item: hitControlShelf }
     }
     Item {
@@ -282,25 +282,16 @@ PanelWindow {
     }
     Item { id: hitPop; x: body.x + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
     Item {
-        id: hitControl
-        readonly property rect area: bar.controlCenter ? bar.controlCenter.panelRect : Qt.rect(0, 0, 0, 0)
-        x: body.x + area.x; y: body.y + area.y
-        width: bar.controlCenter && bar.controlCenter.t > 0.01 ? area.width : 0
-        height: area.height
-    }
-    Item {
         id: hitControlShelf
         readonly property rect area: bar.controlCenter ? bar.controlCenter.shelfRect : Qt.rect(0, 0, 0, 0)
         x: body.x + area.x; y: body.y + area.y
         width: area.width; height: area.height
     }
     // a card of the island or the tray menu is open: Esc, a click on the desktop (shell.qml) or another window closes it
-    readonly property bool islandCardsShown: barPop.t > 0.01 || trayMenu.t > 0.01 || isl.cardShown
-    readonly property bool sticky: isl.sticky || trayMenu.open || barPop.open || (controlCenter !== null && controlCenter.pre)
+    readonly property bool sticky: isl.sticky || trayMenu.open || barPop.open
     function closeCards() {
         popNext = null
         isl.closeCards(); trayMenu.close(); barPop.close()
-        if (controlCenter) controlCenter.hide()
     }
     function dismissCards() {
         if (controlCenter && controlCenter.edit) controlCenter.away()
@@ -340,7 +331,7 @@ PanelWindow {
     }
     NiriBlur {
         win: bar; radius: 23
-        items: bar.unifiedCards ? bar.glassParts.concat([barPop.look, trayMenu.surface, isl.joint, bar.controlCenter ? bar.controlCenter.attachedJoint : null]) : bar.glassParts
+        items: bar.unifiedCards ? bar.glassParts.concat([barPop.look, trayMenu.surface, isl.joint]) : bar.glassParts
     }
     HoverHandler {
         enabled: bar.hideOn
@@ -751,11 +742,11 @@ PanelWindow {
     }
     function outOf(h, right) {
         let r = h.hr
-        for (const joint of [pourer, controlCenter ? controlCenter.attachedJoint : null, isl.joint, barPop.joint, trayMenu.joint])
+        for (const joint of [pourer, isl.joint, barPop.joint, trayMenu.joint])
             r = open1(joint, h, right, r)
         return r
     }
-    function heldBy(h) { let k = 0; for (const c of [pourer, controlCenter ? controlCenter.attachedJoint : null, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
+    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
     // Geometry is in the body's coordinates. Sample the painted skin rather than the
     // input region, which deliberately stays at the menu's full size during its animation.
     function addShadowCuts(cuts, joint, x, y) {
@@ -777,10 +768,6 @@ PanelWindow {
         if (barPop.visible && barPop.hug) addShadowCuts(cuts, barPop.joint, barPop.rect.x, barPop.rect.y)
         if (trayMenu.visible) addShadowCuts(cuts, trayMenu.joint, trayMenu.x + trayMenu.surface.x, trayMenu.y + trayMenu.surface.y)
         if (isl.cardShown) addShadowCuts(cuts, isl.joint, isl.x + isl.cardItem.x, isl.y + isl.cardItem.y)
-        if (controlCenter && controlCenter.busy) {
-            const r = controlCenter.jointRect
-            addShadowCuts(cuts, controlCenter.attachedJoint, r.x, r.y)
-        }
         if (pourer && pourer.height > 0.01) {
             const y = atBottom ? -pourer.height : barH
             if (pourer.joint) addShadowCuts(cuts, pourer.joint, pourer.at, y)
@@ -801,8 +788,7 @@ PanelWindow {
     function hostJoined(h) {
         return h && ((barPop.host === h && (barPop.open || barPop.t > 0))
             || (trayMenu.host === h && (trayMenu.open || trayMenu.t > 0))
-            || (islHost === h && isl.cardShown) || (pourer && pourer.host === h)
-            || (controlCenter && controlCenter.host === h && controlCenter.busy))
+            || (islHost === h && isl.cardShown) || (pourer && pourer.host === h))
     }
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
@@ -824,7 +810,7 @@ PanelWindow {
         if (s) { popAt(s, k); return }
         barPop.fromW = 40; barPop.toggle(k, isNaN(x) || x <= 0 ? body.width - 200 : x - gap)
     }
-    readonly property var holes: [hitBar, hitPop, hitMenu, hitIsl, hitRec, hitControl, hitControlShelf]
+    readonly property var holes: [hitBar, hitPop, hitMenu, hitIsl, hitRec, hitControlShelf]
 
     Component { id: mWeather
         Item { property bool shown: true; width: wr.implicitWidth + 4; height: bar.barH
@@ -1193,7 +1179,7 @@ PanelWindow {
         BarPop {
             id: barPop
             parent: bar.cardRoot
-            pal: cp; keys: bar.cardKeys
+            pal: cp; keys: bar.cardKeys; controlPage: bar.controlCenter
             down: !bar.atBottom
             areaW: body.width
             wx: bar.wx
@@ -1209,7 +1195,7 @@ PanelWindow {
             y: down ? bar.barH : -height
             z: 41
             // one card at a time: the island's card folds away when one of these opens, and the other way round
-            onOpenChanged: if (open) { trayMenu.close(); isl.closeCards(); isl.note = null; if (bar.controlCenter) bar.controlCenter.hide() }
+            onOpenChanged: if (open) { trayMenu.close(); isl.closeCards(); isl.note = null }
         }
         TrayMenu {
             id: trayMenu
@@ -1225,7 +1211,7 @@ PanelWindow {
             fill: bar.fillOf(host)
             grows: bar.cardGrows
             joinSpan: bar.joinSpan
-            onOpenChanged: if (open) { isl.closeCards(); isl.note = null; if (bar.controlCenter) bar.controlCenter.hide() }
+            onOpenChanged: if (open) { isl.closeCards(); isl.note = null }
         }
 
         // ---------- the recording island: hangs under the bar while the screen is recorded ----------

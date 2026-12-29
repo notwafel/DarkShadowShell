@@ -108,7 +108,12 @@ Item {
         target: isl.nf
         ignoreUnknownSignals: true
         function onShowed(n) {
-            if (isl.ghost || !isl.on("island_notifs") || (isl.bar && isl.bar.cardHangs)) return
+            if (isl.ghost || !isl.bar || !isl.bar.islandNotifs || n.urgency === 2) return
+            if (isl.bar.centerCardOpen) {
+                isl.noteDot = true
+                dotT.restart()
+                return
+            }
             isl.note = n
             noteRun.stop(); isl.noteLeft = 1; noteRun.duration = isl.noteLife; noteRun.start()
         }
@@ -123,6 +128,9 @@ Item {
             isl.bar.openCard(({ system: "system", weather: "weather", music: "music" })[p[1]] || "calendar")
         }
     }
+    property bool noteDot: false
+    Timer { id: dotT; interval: 3800; onTriggered: isl.noteDot = false }
+
     // it stays while the wave runs out; pointing at it holds the wave
     readonly property int noteLife: nf ? Math.max(3, nf.timeout) * 1000 : 5000
     property real noteLeft: 1
@@ -285,6 +293,17 @@ Item {
             // (V9.1.7: the cards that pour out of the bar in every style; before, the Flow bar alone had them)
             onClicked: function(m) { Sfx.play("click"); isl.bar.popAt(isl, m.button === Qt.RightButton ? "system" : isl.clickKind) }
             onWheel: function(e) { Vol.nudge(isl.bar.sink, Look.notches(e) * 0.04) }
+        }
+
+        Rectangle {
+            anchors.top: parent.top; anchors.right: parent.right
+            anchors.topMargin: 7; anchors.rightMargin: 9
+            width: 5; height: 5; radius: width / 2
+            color: isl.pal ? isl.pal.primary : "white"
+            opacity: isl.noteDot ? 0.9 : 0
+            visible: opacity > 0
+            z: 8
+            Behavior on opacity { NumberAnimation { duration: 180 } }
         }
 
         // ---------- idle: the time ----------

@@ -51,10 +51,11 @@ ok("clip: tmu.joinSpan > 0" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and
    "tray rows stay at their final size and position as the viewport reveals them")
 ok("P.islandPart(width, host.hw, originW)" in read("BarPop.qml"),
    "wide groups leave room for their menus to grow sideways")
-ok("width: tmu.t *" not in tm and "contentHeight: ecol.implicitHeight" in tm, "its entries are laid out where they will be while it pours out")
+ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan > 0 ? P.smooth" in tm,
+   "tray rows are virtualized and the shoulders animate with the width")
 
 joint = read("Joint.qml")
-ok("roundedJoin && host ? Math.min(18" in joint and "(j.sl > 0 ? -r" in joint,
+ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
 shadow = read("Shadow.qml")
 ok("sh.radius + spread" in shadow,
@@ -62,10 +63,12 @@ ok("sh.radius + spread" in shadow,
 ok("glass !== null" in shadow and "].concat(cutouts)" in shadow,
    "joined glass keeps shadow away from the host and panel interiors")
 cc = read("ControlCenter.qml")
-ok("parent: cc.attached ? cc.attachBar.cardRoot : cc.contentItem" in cc and "P.islandHeight" in cc and
-   "visible: !attached &&" in cc and "bar.toggleControl" in bar,
-   "the bell opens the control center in the same surface as the island")
-ok("!cc.attachBar.islandCardsShown" in cc, "the bell lets another island card fold before opening")
+ok("parent: cc.hostedPage || viewport" in cc and 'k === "control" || kind === "control"' in read("BarPop.qml"),
+   "the bell shares the card geometry and slides its page when switching to another menu")
+
+ok("islandNotifs: !extra &&" in bar and "centerCardOpen" in read("DynIsland.qml")
+   and "Look.hush(" not in read("Notifs.qml"),
+   "notifications only animate on the main bar and do not pause other panels")
 
 dm = read("DeskMenu.qml")
 card = re.search(r"Rectangle \{\s*\n\s*id: card\b.*?\n\s*\}", dm, re.S)

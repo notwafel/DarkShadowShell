@@ -38,7 +38,7 @@ Item {
     readonly property int tabH: mine.length > 1 ? 38 : 0
     readonly property int headH: tabH > 0 ? tabH + 14 : 0
     width: pop.cardW(kind)
-    readonly property real want: Math.min(436, (ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
+    readonly property real want: kind === "control" && pop.controlPage ? pop.controlPage.panelH : Math.min(436, (ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
     height: pop.height
     visible: kind !== "" && Math.abs(off) < 0.999
     x: (pop.width - width) / 2 + off * (pop.width + 10)
@@ -53,7 +53,7 @@ Item {
         id: ld
         x: lf.pop.pad; y: lf.pop.pad + lf.headH; width: parent.width - 2 * lf.pop.pad
         // kept while the card folds away; nothing runs once it is closed
-        active: lf.pop.visible && lf.kind !== ""
+        active: lf.pop.visible && lf.kind !== "" && lf.kind !== "control"
         asynchronous: lf.clippedReveal
         sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower })[lf.kind] || null
     }

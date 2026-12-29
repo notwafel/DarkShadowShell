@@ -13,15 +13,28 @@ case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$P
 running() { "$HOME/.local/bin/rice-running" rice-desktop; }
 # The bar can reconnect to the session tray after a restart. Start its watcher first
 # and keep it outside the desktop supervisor and its stop/restart commands.
+tray_ready() {
+  [ "$(gdbus call --session --timeout 1 --dest org.freedesktop.DBus \
+    --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner \
+    org.darkshadowshell.Tray 2>/dev/null)" = "(true,)" ]
+}
 prepare_tray() {
-  local tray_dir="$HOME/.config/quickshell/rice-tray" i
+  local tray_dir="$HOME/.config/quickshell/rice-tray" native="$HOME/.local/bin/rice-trayd" i
   [ -f "$tray_dir/shell.qml" ] || return 0
+  if [ -x "$native" ] && command -v gdbus >/dev/null 2>&1; then
+    tray_ready && return 0
+  else
+    native=
+  fi
   if ! "$HOME/.local/bin/rice-running" rice-tray; then
     mkdir -p "$C"
+    local -a start=(qs -n -p "$tray_dir")
+    [ -n "$native" ] && start=("$native" "$tray_dir")
     setsid -f flock -n --no-fork "${XDG_RUNTIME_DIR:-$C}/darkshadow-tray.lock" \
-      qs -n -p "$tray_dir" >"$C/tray.log" 2>&1 </dev/null || return 0
+      "${start[@]}" >"$C/tray.log" 2>&1 </dev/null || return 0
   fi
   for ((i = 0; i < 10; ++i)); do
+    if [ -n "$native" ]; then tray_ready && return 0; fi
     [ "$(timeout 0.25 qs -p "$tray_dir" ipc call tray ready 2>/dev/null)" = true ] && return 0
     sleep 0.1
   done

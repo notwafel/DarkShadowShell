@@ -54,4 +54,14 @@ esac
         "tray-start", "desktop-stop", "desktop-start", "desktop-stop", "desktop-start", "desktop-stop",
     ]
 
+    (home / "events").unlink()
+    (home / "watcher").unlink()
+    stub("rice-trayd", 'echo native-start >>"$HOME/events"; touch "$HOME/native"\n')
+    stub("gdbus", 'if [ -e "$HOME/native" ]; then echo "(true,)"; else echo "(false,)"; fi\n')
+    for mode in ("tray", "restart", "restart", "stop"):
+        subprocess.run(["bash", str(root / "bin/rice-desktop"), mode], env=env, check=True, timeout=10)
+    assert (home / "events").read_text().splitlines() == [
+        "native-start", "desktop-stop", "desktop-start", "desktop-stop", "desktop-start", "desktop-stop",
+    ]
+
 print("tray: kept across desktop restarts")

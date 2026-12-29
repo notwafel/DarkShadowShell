@@ -40,7 +40,10 @@ Item {
         if (joinSpan === 0 && t > 0.01) t = P.turn(t, open, give)
         tA.to = open ? 1 : 0; tA.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tA.start()
     }
-    NumberAnimation { id: tA; target: tmu; property: "t"; easing.type: Easing.Linear }
+    NumberAnimation {
+        id: tA; target: tmu; property: "t"; easing.type: Easing.Linear
+        onFinished: if (!tmu.open) { tmu.item = null; tmu.stack = [] }
+    }
     visible: t > 0.01
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
     readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, 28)
@@ -67,7 +70,9 @@ Item {
         y: tmu.down ? 0 : tmu.height - height
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
         Joint { id: jt; anchors.fill: parent; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
-            grows: tmu.grows; roundedJoin: tmu.joinSpan > 0; progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
+            grows: tmu.grows; roundedJoin: tmu.joinSpan > 0
+            shoulderProgress: tmu.joinSpan > 0 ? P.smooth(tmu.t / 0.66) : -1
+            progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         Item {
             anchors.fill: parent
@@ -102,27 +107,29 @@ Item {
             }
         }
         // the entries scroll when the menu is taller than the room it has (header 52, line, Close app 44)
-        Flickable {
+        ListView {
             SmoothWheel { flick: fl }
             id: fl
             width: parent.width
-            height: Math.min(ecol.implicitHeight, Math.max(120, tmu.maxH - 16 - 52 - 44 - 9 - 3 * col.spacing))
-            contentWidth: width
-            contentHeight: ecol.implicitHeight
+            readonly property real menuHeight: {
+                const rows = tmu.entries
+                let h = Math.max(0, rows.length - 1) * spacing
+                for (let i = 0; i < rows.length; i++) h += rows[i].isSeparator ? 9 : 40
+                return h
+            }
+            height: Math.max(0, Math.min(menuHeight, tmu.maxH - 16 - 52 - 44 - 9 - 3 * col.spacing))
             clip: true
+            contentHeight: menuHeight
             boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            interactive: contentHeight > height
-            Column {
-            id: ecol
-            width: fl.width
+            interactive: menuHeight > height
             spacing: 2
-        Repeater {
             model: tmu.entries
             delegate: Item {
                 id: en
+                required property var modelData
+                required property int index
                 readonly property var e: modelData
-                width: ecol.width
+                width: fl.width
                 height: e.isSeparator ? 9 : 40
                 // The island viewport reveals rows in place; other bar styles keep their existing fade.
                 opacity: tmu.joinSpan > 0 ? 1 : Math.max(0, Math.min(1, (tmu.t - 0.15 - Math.min(index, 10) * 0.015) / 0.25))
@@ -159,8 +166,6 @@ Item {
                         tmu.close()
                     }
                 }
-            }
-        }
             }
         }
         Rectangle { width: parent.width - 24; x: 12; height: 1; color: tmu.pal ? tmu.pal.line : "#333"; visible: tmu.entries.length > 0 }

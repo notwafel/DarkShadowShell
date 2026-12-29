@@ -15,6 +15,7 @@ Item {
     property real wallR: 0
     property real r: 28
     property bool roundedJoin: false
+    property real shoulderProgress: -1
     property bool grows: false                 // the host opens as wide as the card (a notch)
 
     // it takes hold while the first bit comes out
@@ -34,18 +35,19 @@ Item {
         if (s < 0) return Math.min(22, height * 0.5, -s * 0.55)
         // When the card is wider, the concave shoulder sits above its top edge.
         // Leave a little of the panel's own rounding visible beyond the shoulder.
-        return roundedJoin && host ? Math.min(18, hround, height * 0.5, s * 0.6) : Math.min(neck, s * 0.4)
+        return roundedJoin && host ? Math.min(24, hround + 4, height * 0.5, s) : Math.min(neck, s * 0.4)
     }
     // The host rounds into the card as it grows. Parts of the host beyond the card keep their corners.
     readonly property real corner: hround * (1 - k)
-    readonly property real shoulder: roundedJoin ? Math.max(0, Math.min(1, height / 26)) : k
+    readonly property real shoulder: shoulderProgress >= 0 ? shoulderProgress
+        : roundedJoin ? Math.max(0, Math.min(1, height / 26)) : k
     readonly property real el: Look.sq ? 0 : ear(sl) * shoulder * (1 - wallL)
     readonly property real er: Look.sq ? 0 : ear(sr) * shoulder * (1 - wallR)
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
     function rest(s, e) {
-        const free = Math.min(hround, Math.max(0, -s - e))
+        const free = Math.min(hround, Math.max(0, -s - e - (roundedJoin ? 1 : 0)))
         const covered = Math.max(0, Math.min(1, s / Math.max(1, hround)))
         return roundedJoin ? Math.max(corner * (1 - covered), free) : corner + free * k
     }

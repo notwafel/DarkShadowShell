@@ -1,7 +1,6 @@
 pragma Singleton
 import Quickshell
 import QtQuick
-import "widget-coverage.js" as Coverage
 
 // V8.60: how the desktop widgets come and go with the windows (shell.qml says when, WidgetWindow.qml draws it).
 // One clock for all of them, `t`, in ms: it runs forward while the desktop is empty and back while windows cover it, and
@@ -30,33 +29,11 @@ Singleton {
     // V9.1.2: the lock screen: they are gone behind it, and flow in again when you are back
     property bool held: false
     property var windowRects: []
-    property var targetRects: []
-    property var paintedRects: []
-    property var receding: []
-    property double motionAt: 0
-
-    onWindowRectsChanged: {
-        if (Coverage.sameRects(targetRects, windowRects)) return
-        targetRects = windowRects
-        receding = Coverage.recedingEdges(paintedRects, windowRects)
-        motionAt = Date.now()
-        paintedRects = Coverage.sample(receding, 0)
-        reveal.running = receding.some(edge => edge.moves)
-    }
-    FrameAnimation {
-        id: reveal
-        onTriggered: {
-            const elapsed = Date.now() - dk.motionAt
-            const progress = elapsed < 0 ? 1 : Math.min(1, elapsed / 32)
-            dk.paintedRects = Coverage.sample(dk.receding, progress)
-            if (progress === 1) running = false
-        }
-    }
     // Subtract the union of the windows, keeping the exposed pieces in widget-local coordinates.
     // null means fully exposed, so the widget can draw directly without a mask texture.
     function visibleParts(x, y, w, h, scale) {
         let parts = null
-        for (const window of paintedRects) {
+        for (const window of windowRects) {
             const l = (window[0] - x) / scale, t = (window[1] - y) / scale
             const r = l + window[2] / scale, b = t + window[3] / scale
             if (l >= w || t >= h || r <= 0 || b <= 0) continue

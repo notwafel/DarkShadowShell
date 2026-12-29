@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -782,7 +783,15 @@ def run(args):
     for k in ("RICE_GUI", "NO_COLOR", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE"):
         env.pop(k, None)   # a terminal the Update Center opened must ask, not act like the background update
     snapshot()
-    code = subprocess.call(["./install.sh", "--update"] + args, env=env)
+    # The installer receives Ctrl+C in the same foreground group. Keep the terminal
+    # attached until pacman and the installer finish cleaning up.
+    previous = signal.signal(signal.SIGINT, lambda *_: None)
+    try:
+        code = subprocess.call(["./install.sh", "--update"] + args, env=env)
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    if code in (130, -signal.SIGINT):
+        sys.exit(130)
     print()
     try:
         input("Press Enter to close")

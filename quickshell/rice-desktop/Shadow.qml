@@ -62,10 +62,16 @@ Item {
         active: sh.visible && sh.maskedCuts.length > 0
         width: ink.width; height: ink.height
         sourceComponent: Item {
+            id: cutMask
             visible: false
             layer.enabled: true
+            // Reuse delegates when curved pieces appear and disappear during the reveal.
+            readonly property int count: sh.maskedCuts.length
+            property int capacity: 0
+            Component.onCompleted: capacity = Math.max(capacity, count)
+            onCountChanged: capacity = Math.max(capacity, count)
             Repeater {
-                model: sh.maskedCuts.length
+                model: cutMask.capacity
                 Item {
                     required property int index
                     readonly property var cut: sh.maskedCuts[index]

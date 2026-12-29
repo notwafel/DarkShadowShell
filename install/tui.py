@@ -777,7 +777,7 @@ class Work(threading.Thread):
         self.stop = True
         if self.proc and self.proc.poll() is None:
             try:
-                os.killpg(self.proc.pid, signal.SIGTERM)
+                os.killpg(self.proc.pid, signal.SIGINT)
             except OSError:
                 pass
 

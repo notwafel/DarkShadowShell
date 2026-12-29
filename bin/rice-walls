@@ -204,6 +204,21 @@ def is_video(f):
     return f.rsplit(".", 1)[-1].lower() in VIDEOS
 
 
+def video_source(path):
+    if not path or not is_video(path) or not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "rb") as source:
+            head = source.read(16)
+    except OSError:
+        return False
+    # A still image can replace a video in place while keeping the old extension.
+    return not (head.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a",
+                                 b"BM", b"\xff\x0a", b"\x00\x00\x00\x0cJXL "))
+                or head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+                or head[4:12] in (b"ftypavif", b"ftypavis"))
+
+
 SCANNED = {}
 
 
@@ -321,7 +336,7 @@ def describe(f, thumb):
     q = dict(stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20)
     magick, ident = shutil.which("magick"), shutil.which("identify")
     try:
-        if is_video(f):
+        if video_source(f):
             if shutil.which("ffprobe"):
                 o = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                                     "-of", "csv=p=0", f], **q).stdout.decode().strip().split(",")
@@ -358,7 +373,7 @@ def save_meta(m):
 
 def live_now():
     v = read(LIVE)
-    return v if v and os.path.isfile(v) and is_video(v) else ""
+    return v if video_source(v) else ""
 
 
 OVER = ("off", "stars", "rain", "storm", "snow", "petals", "fireflies", "fireworks")
@@ -484,7 +499,7 @@ def rest(c, outs=None):
 def set_own(n, f):
     """one screen's own wallpaper. The colors stay with the main screen's"""
     stop_own(n)
-    if is_video(f):
+    if video_source(f):
         still = still_of(f)
         if still:
             awww_img(still, ["--transition-type", "none"], [n])
@@ -506,7 +521,7 @@ def fix_screens():
     cur = read(CURRENT).strip()
     for n, now in outs.items():
         f = o.get(n, "")
-        if f and is_video(f):
+        if f and video_source(f):
             if not mpv_pids(n):
                 set_own(n, f)
         elif f and now != f:
@@ -620,7 +635,7 @@ def cmd_list():
     need, out = [], []
     meta, plain = load_meta(), []
     for f in files:
-        vid = is_video(f)
+        vid = video_source(f)
         t = THUMBS + "/" + os.path.basename(f)
         if vid or not os.path.isfile(t):
             t = MY_THUMBS + "/" + key(f) + ".jpg"
@@ -748,26 +763,53 @@ def mpv_pids(which=None):
             if which is None or (which is True and scope is not False) or which == scope]
 
 
+def replaces_video(picture, video):
+    if not picture or not os.path.isfile(picture):
+        return False
+    known_picture = picture.rsplit(".", 1)[-1].lower() in PICS or (is_video(picture) and not video_source(picture))
+    frame = live_frame_path(video)
+    return known_picture and os.path.isfile(frame) and os.path.realpath(picture) != os.path.realpath(frame)
+
+
 def reap_players(c, outputs=None):
     """Clean up shell-owned video players when their wallpaper is no longer a video."""
     jobs = {scope for _, scope in mpv_jobs()}
-    if not jobs:
-        return
     if not managed(c):
-        stop_mpv(None)
+        if jobs:
+            stop_mpv(None)
         return
-    if not live_now() and False in jobs:
-        stop_live()
+    selected = read(LIVE)
+    video = live_now()
     own_scopes = jobs - {False}
-    if not own_scopes:
-        return
     if outputs is None:
-        outputs = shows()
+        outputs = shows() if video or own_scopes or c.get("screens") else {}
+    try:
+        live_selection_pending = time.time() - os.stat(LIVE).st_mtime < 5
+    except OSError:
+        live_selection_pending = False
+    if video and outputs and not live_selection_pending:
+        main_outputs = rest(c, outputs) or list(outputs)
+        if all(replaces_video(outputs.get(name), video) for name in main_outputs):
+            video = ""
+    if not video:
+        if selected and read(LIVE) == selected:
+            try:
+                os.unlink(LIVE)
+            except FileNotFoundError:
+                pass
+        if False in jobs:
+            stop_live()
     # With a compositor response, ignore unplugged outputs and stale overrides for the main screen.
     active = own(c, outputs) if outputs else (c.get("screens") or {})
+    replaced = {scope: outputs[scope] for scope, path in active.items()
+                if isinstance(path, str) and is_video(path) and replaces_video(outputs.get(scope), path)}
+    if replaced:
+        # Remember the static override so fix_screens does not relaunch the same video.
+        c["screens"].update(replaced)
+        save(c)
     for scope in own_scopes:
         path = active.get(scope)
-        if not isinstance(path, str) or not is_video(path) or not os.path.isfile(path):
+        if scope in replaced or not isinstance(path, str) or not video_source(path):
             stop_own(scope)
 
 
@@ -817,7 +859,7 @@ def pause_live(on):
 def play(n, v, c=None, own_=False):
     c = c or load()
     mpv = shutil.which("mpvpaper")
-    if not mpv or not os.path.isfile(v) or not is_video(v):
+    if not mpv or not video_source(v):
         return False
     # profile=fast: cheaper scaling (a wallpaper needs no film-grade filters); hwdec: the graphics card decodes;
     # framedrop: a busy frame is skipped instead of piling up
@@ -847,10 +889,14 @@ def start_live(v, c=None):
     return started
 
 
+def live_frame_path(video):
+    return LIVE_DIR + "/" + key(video) + ".jpg"
+
+
 def still_of(f):
     """one frame of a video ("" when none could be made)"""
     os.makedirs(LIVE_DIR, exist_ok=True)
-    still = LIVE_DIR + "/" + key(f) + ".jpg"
+    still = live_frame_path(f)
     return still if os.path.isfile(still) or frame(f, still) else ""
 
 
@@ -903,7 +949,7 @@ def cmd_set(f, on=""):
     if not os.path.isfile(f):
         sys.exit("rice-walls: not a file: " + f)
     os.makedirs(CACHE, exist_ok=True)
-    if is_video(f) and not shutil.which("mpvpaper"):
+    if video_source(f) and not shutil.which("mpvpaper"):
         notify("Live wallpapers need mpvpaper", "Install the mpvpaper package, then pick the video again.")
         sys.exit("rice-walls: live wallpapers need mpvpaper")
     if on:
@@ -926,7 +972,7 @@ def cmd_set(f, on=""):
             have[on] = f
         c["screens"] = have
         save(c)
-        if on == m and on != "all" and is_video(now):
+        if on == m and on != "all" and video_source(now):
             for n in new:
                 play(n, now, c, own_=True)
         if on not in ("all", m):
@@ -934,7 +980,7 @@ def cmd_set(f, on=""):
             if live_now():                        # the live wallpaper leaves this screen
                 start_live(live_now(), c)
             return
-    if is_video(f):
+    if video_source(f):
         still = still_of(f)
         open(LIVE, "w").write(f)
         start_live(f)
@@ -1143,7 +1189,7 @@ def main(a):
     elif cmd == "colors" and arg:
         # Waypaper set this wallpaper itself: only the colors (and what the shell remembers)
         p = os.path.abspath(os.path.expanduser(arg))
-        if os.path.isfile(p) and not is_video(p):
+        if os.path.isfile(p) and not video_source(p):
             if os.path.exists(LIVE):
                 os.remove(LIVE)
             reap_players(load())
@@ -1163,6 +1209,8 @@ def main(a):
         c = load()
         c["picker"] = arg == "on"
         save(c)
+    elif cmd == "is-live":
+        sys.exit(0 if video_source(arg) else 1)
     elif cmd == "reconcile":
         reap_players(load())
     elif cmd == "awww":

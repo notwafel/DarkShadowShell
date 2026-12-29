@@ -143,6 +143,8 @@ BIN="$HOME/.local/bin"
 SUDO_PID=""
 cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; show_cursor; }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # one installer at a time: two of them write the same staging files, checksums and backups.
 # A GUI update holds rice-update's lock and passes RICE_UPDATE_LOCK=1, so its child is not stopped by this one.
 if [ "$DRY_RUN" != 1 ] && [ "${RICE_UPDATE_LOCK:-0}" != 1 ]; then
@@ -1428,6 +1430,7 @@ step_finish() {
     has_hypr && task "Your Hyprland settings" python3 "$BIN/hypr-set" regen
     # an update re-applies your settings quietly: one line instead of ten
     task "Refreshing your settings (bar, dock, blur, notifications, lock screen)" refresh_look
+    [ -x "$BIN/rice-extras" ] && task "Password prompts in the shell style" t "$BIN/rice-extras" migrate-askpass
   else
     [ -x "$BIN/desktop-set" ] && task "Desktop widgets settings" t "$BIN/desktop-set" state
     [ -x "$BIN/rice-cc" ] && task "Notifications shown by the shell (Google-style pop-ups and control center)" t "$BIN/rice-cc" migrate

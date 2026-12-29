@@ -8,7 +8,10 @@ img="$1"
 [[ -f "$img" ]] || { echo "commands.sh: not a file: $img" >&2; exit 1; }
 shopt -s nocasematch
 case "$img" in
-  *.mp4|*.webm|*.mkv|*.mov|*.avi|*.m4v) exec "$HOME/.local/bin/rice-walls" set "$img" ;;
+  *.mp4|*.webm|*.mkv|*.mov|*.avi|*.m4v)
+    if [ -x "$HOME/.local/bin/rice-walls" ] && "$HOME/.local/bin/rice-walls" is-live "$img"; then
+      exec "$HOME/.local/bin/rice-walls" set "$img"
+    fi ;;
 esac
 shopt -u nocasematch
 

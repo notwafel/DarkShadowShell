@@ -80,7 +80,7 @@ def workspace_ids(monitor):
     return ids
 
 
-def coverage(mon_name, mons, clients=None, with_ids=False):
+def coverage(mon_name, mons, clients=None):
     if clients is None:
         clients = hypr("clients")
     if not mons or clients is None:
@@ -108,10 +108,7 @@ def coverage(mon_name, mons, clients=None, with_ids=False):
         try:
             x, y = c["at"]
             w, h = c["size"]
-            box = [round(x - rect[0]), round(y - rect[1]), round(w), round(h)]
-            if with_ids:
-                box.append(c.get("address"))
-            boxes.append(box)
+            boxes.append([round(x - rect[0]), round(y - rect[1]), round(w), round(h)])
         except (KeyError, TypeError, ValueError):
             continue
     return tiled, floating, boxes
@@ -264,7 +261,7 @@ def main():
         clients = hypr("clients")
         if clients is None:
             return
-        state = coverage(mon, monitors, clients, with_ids=track_rects)
+        state = coverage(mon, monitors, clients)
         if state is None:
             return
         tiled, floating, boxes = state

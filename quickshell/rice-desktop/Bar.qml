@@ -856,7 +856,7 @@ PanelWindow {
             HoverLine { on: sm2.containsMouse; color: bar.fg }
         }
     }
-    // Music: a note (three small bars dancing while a song plays); a click opens the music card
+    // Music: a note and a playback mark; a click opens the music card
     Component { id: mMusic
         Item { property bool shown: true; width: mu.width; height: bar.barH
             Rectangle {
@@ -876,9 +876,10 @@ PanelWindow {
                 readonly property color ic: wide ? gp.primary : (bar.goo && playing ? gp.inkPrimary : bar.fg)
                 Item {
                     visible: mu.wide; x: 34; width: parent.width - 46; height: parent.height; clip: true
-                    readonly property bool run: mt1.implicitWidth > width
+                    readonly property bool run: mum.containsMouse && mt1.implicitWidth > width
                     id: mq
                     Text { id: mt1; anchors.verticalCenter: parent.verticalCenter; text: bar.track; color: gp.inkContainer; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium
+                        width: mq.run ? implicitWidth : mq.width; elide: mq.run ? Text.ElideNone : Text.ElideRight
                         property real go: 0
                         x: mq.run ? -go * (implicitWidth + 36) : 0
                         onTextChanged: { go = 0; wait = 1 }
@@ -893,10 +894,9 @@ PanelWindow {
                 Row { anchors.verticalCenter: parent.verticalCenter; x: mu.wide ? 10 : (parent.width - width) / 2; spacing: 3
                     MIcon { visible: !mu.wide; anchors.verticalCenter: parent.verticalCenter; size: 16; name: "music_note"; glyph: String.fromCodePoint(0xF075A); color: mu.ic }
                     Row { visible: mu.playing; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 12
-                        Repeater { model: 3
-                            Rectangle { width: 3; radius: Look.sq ? 0 : (1.5); anchors.bottom: parent.bottom; color: mu.ic
-                                height: 3 + 9 * (muPulse.lv(index))
-                                Pulse { id: muPulse; running: mu.playing } } } }
+                        Repeater { model: [7, 12, 9]
+                            Rectangle { required property int modelData; width: 3; radius: Look.sq ? 0 : 1.5; anchors.bottom: parent.bottom; color: mu.ic
+                                height: modelData } } }
                 }
             }
             MouseArea { id: mum; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); bar.popAt(parent, "music") } }

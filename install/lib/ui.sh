@@ -86,14 +86,32 @@ step() {
   return 0
 }
 
+# Run pacman in the foreground group. It handles Ctrl+C and releases its own database lock.
+is_pacman() {
+  if [ "${1:-}" = sudo ]; then
+    shift
+    while [[ "${1:-}" == -[nE] ]]; do shift; done
+  fi
+  local exe="${1:-}"
+  [ "${exe##*/}" = pacman ]
+}
+
+exit_if_interrupted() {
+  case "$1" in 130|143) exit "$1" ;; esac
+}
+
 # task "message" cmd args...  -> spinner, output to $LOG, never blocks on a terminal prompt
 task() {
   local msg="$1"; shift
   if [ "${DRY_RUN:-0}" = 1 ]; then printf '    %s○%s %s %s(dry run)%s\n' "$CG3" "$C0" "$msg" "$CG3" "$C0"; return 0; fi
-  if [ "$IS_TTY" != 1 ]; then
+  if [ "$IS_TTY" != 1 ] || is_pacman "$@"; then
     # Settings > Update Center reads this output live: there the step shows as running until ✔ or ✘ comes
     [ "${RICE_GUI:-0}${RICE_TUI:-0}" != 00 ] && printf '    ▶ %s\n' "$msg"
-    if "$@" >>"$LOG" 2>&1 </dev/null; then ok "$msg"; return 0; else fail "$msg  (details: $LOG)"; return 1; fi
+    local rc=0
+    "$@" >>"$LOG" 2>&1 </dev/null || rc=$?
+    exit_if_interrupted "$rc"
+    if [ "$rc" = 0 ]; then ok "$msg"; else fail "$msg  (details: $LOG)"; fi
+    return "$rc"
   fi
   local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏') i=0 pid rc t0
   t0=$SECONDS
@@ -106,6 +124,7 @@ task() {
     i=$((i + 1)); sleep 0.08
   done
   wait "$pid"; rc=$?
+  exit_if_interrupted "$rc"
   show_cursor
   printf '\r\e[K'
   if [ "$rc" != 0 ]; then fail "$msg  (details: $LOG)"
@@ -123,8 +142,12 @@ live() {
   note "What it prints is shown below (also in $LOG). Ctrl+C stops it."
   { echo; echo "### $msg"; } >>"$LOG"
   local t0=$SECONDS rc
-  if [ "${1:-}" = sudo ] && command -v script >/dev/null 2>&1; then
-    # the command gets a terminal of its own (util-linux's script), so pacman and dnf draw their download bars as
+  if is_pacman "$@"; then
+    # Keep the log reader alive until pacman finishes its signal cleanup.
+    "$@" </dev/null 2>&1 | (trap '' INT TERM; exec tee -a "$LOG")
+    rc=${PIPESTATUS[0]}
+  elif [ "${1:-}" = sudo ] && command -v script >/dev/null 2>&1; then
+    # the command gets a terminal of its own (util-linux's script), so dnf draws its download bars as
     # they go: through a plain pipe they print nothing while downloading, and "Retrieving packages..." looked stuck
     # for minutes. sudo stays outside that terminal (its password is remembered per terminal, and a new one would
     # ask again with nobody able to answer); -e: script ends with the command's exit code
@@ -136,6 +159,7 @@ live() {
     "$@" 2>&1 </dev/null | tee -a "$LOG"
     rc=${PIPESTATUS[0]}
   fi
+  exit_if_interrupted "$rc"
   if [ "$rc" = 0 ]; then ok "$msg  ($((SECONDS - t0))s)"; else fail "$msg  (details: $LOG)"; fi
   return "$rc"
 }

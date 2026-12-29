@@ -22,6 +22,7 @@ Item {
     readonly property bool side: ln.lay === "side"
     readonly property bool drawer: !spot
     readonly property bool hug: ln.hug
+    readonly property bool compactMotion: spot && !hug
     readonly property bool up: ln.up                    // it grows upwards (a bar at the bottom, or placed there)
     readonly property real w0: ln.rs.width || 620
     readonly property real cw: side ? Math.max(460, Math.min(580, w0 - 100)) : (spot ? Math.max(560, Math.min(1000, w0 + 60)) : Math.max(680, Math.min(1120, w0 + 140)))
@@ -47,7 +48,9 @@ Item {
         target: ln
         function onOpenChanged() {
             tA.stop()
-            m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)))
+            const ms = m3.compactMotion ? (ln.open ? 120 : 95)
+                : ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)
+            m3.run(ln.open ? 1 : 0, Look.ms(ms))
         }
     }
     // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
@@ -59,10 +62,11 @@ Item {
     // A small damped settle after the card reaches full size. Keep attached cards on their seam.
     readonly property real shake: {
         const p = P.clamp((t - 0.72) / 0.28)
-        return !hug && !side ? 2 * Math.min(1, Look.give) * Math.sin(2 * Math.PI * p) * Math.pow(1 - p, 2) : 0
+        return !compactMotion && !hug && !side ? 2 * Math.min(1, Look.give) * Math.sin(2 * Math.PI * p) * Math.pow(1 - p, 2) : 0
     }
 
-    readonly property real growScale: 0.96 + 0.04 * P.back(t, Math.min(0.55, 0.4 * Look.give))
+    readonly property real growScale: compactMotion ? 1 - 0.98 * Math.pow(1 - t, 6)
+        : 0.96 + 0.04 * P.back(t, Math.min(0.55, 0.4 * Look.give))
 
     Item {
         id: shape
@@ -71,7 +75,7 @@ Item {
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
         visible: m3.t > 0
-        opacity: m3.soft
+        opacity: m3.compactMotion ? 1 : m3.soft
         scale: m3.hug || m3.side ? 1 : m3.growScale
         transform: Translate { x: m3.shake }
         transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center

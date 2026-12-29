@@ -2,6 +2,7 @@
 # rice-extras: the switches of the extras (~/.config/rice/extras.json).
 #   rice-extras state                JSON
 #   rice-extras askpass on|off       the shell's own window for the administrator's password, or the one you had before
+#   rice-extras migrate-askpass      enable the shell prompt once during an update
 #   rice-extras take-over            the shell calls it before it registers: the other password agents of this session stop
 set -u
 F="$HOME/.config/rice/extras.json"
@@ -25,14 +26,30 @@ start_other() {
   done
   return 1
 }
+set_askpass() {
+  local tmp
+  mkdir -p "${F%/*}" || return
+  tmp="$(mktemp "$F.XXXXXX")" || return
+  printf '{"askpass": %s}\n' "$1" >"$tmp" && mv "$tmp" "$F"
+}
 case "${1:-state}" in
   state) if [ -s "$F" ]; then cat "$F"; else echo '{"askpass": false}'; fi ;;
   askpass)
     case "${2:-}" in on) v=true ;; off) v=false ;; *) echo "usage: rice-extras askpass on|off" >&2; exit 2 ;; esac
-    mkdir -p "${F%/*}"; printf '{"askpass": %s}\n' "$v" >"$F.tmp" && mv "$F.tmp" "$F"
+    set_askpass "$v" || exit 1
     # (off: the shell lets go first, then the other one can take the place)
     if [ "$v" = false ]; then sleep 1; start_other || { echo "No other password window is installed (hyprpolkitagent)" >&2; exit 1; }; fi ;;
+  migrate-askpass)
+    marker="${F%/*}/extras-askpass-v1"
+    [ ! -e "$marker" ] || exit 0
+    if ! grep -Eq '"askpass"[[:space:]]*:[[:space:]]*true' "$F" 2>/dev/null; then
+      if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$HOME/.local/bin/rice-sys" ]; then
+        "$HOME/.local/bin/rice-sys" polkit
+      fi
+      set_askpass true || exit 1
+    fi
+    touch "$marker" ;;
   take-over) stop_others ;;
   give-back) start_other ;;
-  *) sed -n '2,5p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,6p' "$0" >&2; exit 2 ;;
 esac

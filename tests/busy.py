@@ -104,10 +104,10 @@ try:
     updates = []
     threading.Thread(target=lambda: [updates.append(json.loads(line)) for line in rects.stdout], daemon=True).start()
     time.sleep(0.35)
-    check(updates == [{"busy": False, "rects": [[10, 50, 400, 300, "0x1"]], "dockRects": []}], "floating windows report individual widget coverage")
+    check(updates == [{"busy": False, "rects": [[10, 50, 400, 300]], "dockRects": []}], "floating windows report individual widget coverage")
     window["at"] = [450, 200]
     time.sleep(0.45)
-    check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300, "0x1"]], "dockRects": []}, "a drag updates coverage without Hyprland events")
+    check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300]], "dockRects": []}, "a drag updates coverage without Hyprland events")
     # Change while an event's 60 ms and 250 ms follow-up checks are queued.
     # Neither follow-up should hold faster geometry samples back.
     window["floating"] = False
@@ -121,6 +121,12 @@ try:
     while updates[-1]["rects"][0][0] != 750 and time.monotonic() < until:
         time.sleep(0.005)
     check(updates[-1]["rects"][0][0] == 750, "event follow-up checks do not delay drag polling")
+    for x in (860, 1170, 920):
+        window["at"] = [x, 200]
+        until = time.monotonic() + 0.12
+        while updates[-1]["rects"][0][0] != x and time.monotonic() < until:
+            time.sleep(0.005)
+        check(updates[-1]["rects"][0][0] == x, "fast drag keeps publishing intermediate positions")
     window["at"] = [1900, 700]
     time.sleep(0.25)
     check(updates[-1]["dockRects"] == [[-20, 700, 400, 300]], "a window straddling outputs reaches the dock in its own coordinates")

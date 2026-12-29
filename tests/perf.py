@@ -42,8 +42,13 @@ for file in ("BarPop.qml", "DynIsland.qml"):
     s = read(file)
     ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
        file + " reveals its full-size content inside the growing island")
-ok("running: eq.go && eq.visible && !Look.locked; covered: false" in read("DynIsland.qml"),
-   "the visible island equalizer runs over a regular window")
+island = read("DynIsland.qml")
+ok("PlaybackMark { visible: Player.playing" in island and "running: Player.playing" not in island and "eqPulse" not in island
+   and "value: Player.frac; moving: false" in island,
+   "playback does not keep the island rendering between state and progress updates")
+viz = read("BarViz.qml")
+ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
+   and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
 ok("P.islandWidth" in tm and "P.islandHeight" in tm and "Joint { id: jt" in tm,
    "the tray uses the same island motion as other cards")
@@ -88,7 +93,6 @@ for f, need in [
     ("Snowfall.qml", "sf.visible && !Fest.calm && !Look.covered"),
     ("Sky.qml", "width > 0 && !Look.covered"),
     ("AtomMark.qml", "!Look.covered && !Look.calm"),
-    ("DynIsland.qml", "Player.playing && isl.big && isl.cardMode === \"media\" && !Look.locked"),
     ("shell.qml", 'Binding { target: Look; property: "locked"; value: root.locked }'),
 ]:
     ok(need in read(f), f + " pauses at idle/behind windows/lock")

@@ -282,9 +282,6 @@ Item {
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
         color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
-        border.width: isl.flatRest || isl.ghost || (isl.bar && isl.bar.hostJoined(isl)) ? 0 : 1
-        readonly property color stroke: isl.pal ? isl.pal.line : Look.veil(0.06)
-        border.color: Qt.alpha(stroke, stroke.a * (1 - isl.held))
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -316,7 +313,7 @@ Item {
                 spacing: 9
                 ShapeImage { visible: Player.playing; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
                     kind: Look.shape; source: Player.art; empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
-                    SlowSpin { turn: 360; period: 9000; running: Player.playing && isl.pillMode === "idle" && !Look.locked } }
+                }
                 // the date (as the bar's Date module) and the time in a pill in your key color
                 Text { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
                     text: isl.bar ? Tr.loc.dayName(isl.bar.now.getDay(), Locale.ShortFormat) + ", " + isl.bar.two(isl.bar.now.getDate()) + "/" + isl.bar.two(isl.bar.now.getMonth() + 1) : ""
@@ -336,7 +333,7 @@ Item {
                     Text { anchors.verticalCenter: parent.verticalCenter; text: isl.wTemp.replace(/[CF]$/, ""); color: isl.pal ? isl.pal.dim : "#aaa"
                         font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
                 }
-                Eq { visible: Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14; go: isl.pillMode === "idle" }
+                PlaybackMark { visible: Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14 }
                 // V9.6.1: the last hour of the year
                 Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : height / 2; color: isl.pal ? isl.pal.container : "#333"
                     Row { id: nyR; anchors.centerIn: parent; spacing: 5
@@ -575,7 +572,6 @@ Item {
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
             property real t: 0
             readonly property bool out: isl.big
-            readonly property bool decorate: joinSpan === 0 || t >= 0.99
             readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
             onOutChanged: {
                 if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
@@ -684,12 +680,12 @@ Item {
                             font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.DemiBold }
                         Text { width: parent.width; elide: Text.ElideRight; text: Player.artist; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
                     }
-                    // a wave that moves while it plays
-                    Eq { x: parent.width - 58; y: 22; h: 22; bars: 5; go: isl.big && Player.playing && isl.cardMode === "media" && card.decorate }
+                    // Playback state remains visible without scheduling frames.
+                    PlaybackMark { x: parent.width - 58; y: 22; h: 22; bars: 5; visible: Player.playing }
                     Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
                     WavyLine {
                         x: 56; y: 105; width: parent.width - 112; height: 22
-                        value: Player.frac; moving: Player.playing && card.decorate; seekable: true
+                        value: Player.frac; moving: false; seekable: true
                         color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                         onMoved: function(v) { Player.seekTo(v) }
                     }
@@ -705,7 +701,7 @@ Item {
                             Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: isl.pal ? isl.pal.primary : "white"
                                 scale: pm.pressed ? 0.86 : (pm.containsMouse ? 1.06 : 1)
                                 Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-                                SlowSpin { turn: 360; period: 12000; running: Player.playing && isl.big && isl.cardMode === "media" && !Look.locked && card.decorate } }
+                            }
                             MIcon { anchors.centerIn: parent; size: 20; filled: true; name: Player.playing ? "pause" : "play_arrow"; glyph: ""
                                 color: isl.pal ? isl.pal.inkPrimary : "black" }
                             MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
@@ -749,22 +745,19 @@ Item {
         NumberAnimation { id: outA; target: fc; property: "opacity"; to: 0; duration: 80 }
         Behavior on scale { enabled: fc.inCard && card.joinSpan === 0; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
     }
-    // a small equalizer: round bars in your key color that bounce while music plays
-    component Eq: Row {
+    // The small playback mark stays still between player state changes.
+    component PlaybackMark: Row {
         id: eq
         property int bars: 4
         property real h: 14
-        property bool go: true
         spacing: 2.5
-        Pulse { id: eqPulse; running: eq.go && eq.visible && !Look.locked; covered: false }
         Repeater {
             model: eq.bars
             delegate: Rectangle {
                 id: bb
                 width: 3.5; radius: Look.sq ? 0 : (2); anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
-                property real lv: 0.3 + 0.7 * eqPulse.lv(index)
-                height: Math.max(4, eq.h * lv)
+                height: Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
             }
         }
     }

@@ -35,11 +35,45 @@ ok(walls.player_scope("mpvpaper -p -o " + legacy_opts.format("") + " ALL clip.mp
    "players from both older releases are recognized")
 stopped = set()
 walls.mpv_jobs = lambda: [(1, False), (2, "DP-1"), (3, "DP-2")]
+real_live_now = walls.live_now
 walls.live_now = lambda: ""
 walls.stop_live = lambda: stopped.add(False)
 walls.stop_own = lambda name: stopped.add(name)
 walls.reap_players({"screens": {"DP-1": "/missing.mp4"}}, {"DP-1": "", "DP-2": ""})
 ok(stopped == {False, "DP-1", "DP-2"}, "static or missing wallpapers release stale video players")
+
+
+with tempfile.TemporaryDirectory() as state:
+    walls.LIVE = state + "/live"
+    walls.LIVE_DIR = state + "/frames"
+    walls.CONF = state + "/wallpapers.json"
+    os.mkdir(walls.LIVE_DIR)
+    video = state + "/video.mp4"
+    replacement = state + "/still.png"
+    with open(video, "wb") as file:
+        file.write(b"\x00\x00\x00\x18ftypisom")
+    still = walls.live_frame_path(video)
+    for path in (still, replacement):
+        with open(path, "wb") as file:
+            file.write(b"\x89PNG\r\n\x1a\n")
+    walls.live_now = real_live_now
+    walls.mpv_jobs = lambda: [(1, False), (2, "DP-2")]
+    walls.stop_live = lambda: stopped.add(False)
+    walls.stop_own = lambda name: stopped.add(name)
+    walls.main_screen = lambda _: "DP-1"
+    with open(walls.LIVE, "w") as file:
+        file.write(video)
+    os.utime(walls.LIVE, (1, 1))
+    config = {"screens": {"DP-2": video}}
+    stopped.clear()
+    walls.reap_players(config, {"DP-1": still, "DP-2": still})
+    ok(stopped == set() and walls.live_now() == video, "a live wallpaper keeps playing over its own frame")
+    walls.reap_players(config, {"DP-1": replacement, "DP-2": replacement})
+    ok(stopped == {False, "DP-2"} and not os.path.exists(walls.LIVE) and config["screens"]["DP-2"] == replacement,
+       "a changed picture clears stale video selections on both outputs")
+    with open(video, "wb") as file:
+        file.write(b"\x89PNG\r\n\x1a\n")
+    ok(not walls.video_source(video), "a still image with the old video extension does not start mpvpaper")
 
 
 H = tempfile.mkdtemp()

@@ -1067,7 +1067,9 @@ PanelWindow {
             st: bar.st
             sink: bar.sink
             barH: bar.barH
-            hug: bar.on && !bar.vertical; hugFill: bar.skin
+            // the card is the same glass as the bar it pours out of (flowFill: the bar's alpha, not the other surface
+            // alpha of the panels; two alphas of one color looked like two colors where they met)
+            hug: bar.on && !bar.vertical; hugFill: bar.skin; edge: bar.skin
             grows: bar.notch; wall: bar.flow || bar.notch; neckH: bar.roots ? 0 : 10
             hostOf: function(x) { return bar.hostAt(x) }
             readonly property real away: hug ? joint.neck : 8

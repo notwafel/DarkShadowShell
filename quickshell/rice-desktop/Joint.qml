@@ -20,6 +20,11 @@ Item {
     property real outL: -1
     property real outR: -1
     property real reach: -1
+    // the edge the card pours out of (its own `at` in the bar), and how wide the opening at that edge is (0..1): the
+    // first moment is only a small opening under the host, between the host's own straight corners, that widens into
+    // the neck as the card comes out. -1: the whole width of the card from the first frame
+    property real from: NaN
+    property real throat: -1
 
     // it takes hold while the first bit comes out
     readonly property real k: Look.sq ? 0 : Math.max(0, Math.min(1, height / 26))
@@ -57,8 +62,10 @@ Item {
         bottomLeftRadius: j.down ? j.bl : j.tl; bottomRightRadius: j.down ? j.br : j.tr
         Frame { visible: Look.sq && Look.frameIn > 0 }
     }
-    // the neck
-    Rectangle { id: jneck; visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.nl; width: Math.max(0, j.nr - j.nl); height: j.neck; y: j.down ? -height : j.height }
+    // the neck: from the middle of the host (or the card's own middle beside a side bar) out to both sides
+    readonly property real neckMid: isNaN(from) ? width / 2 : Math.max(j.nl, Math.min(j.nr, from - at))
+    readonly property real neckHW: throat < 0 ? (j.nr - j.nl) / 2 : Math.max(0, Math.min((j.nr - j.nl) / 2, width / 2, throat * width / 2))
+    Rectangle { id: jneck; visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.neckMid - j.neckHW; width: 2 * j.neckHW; height: j.neck; y: j.down ? -height : j.height }
     // where the card is wider: beside the neck, on the card. Where the host is wider: under the host, beside the card
     Ear { id: ear1; visible: j.el > 0.5; r: j.el; fill: j.fill; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
         y: j.down ? -j.neck + (j.sl > 0 ? j.neck - r : 0) : j.height + (j.sl > 0 ? 0 : j.neck - r) }

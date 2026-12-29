@@ -56,6 +56,8 @@ Item {
         x: { const x = (tmu.ax - tmu.x) + (tmu.width / 2 - (tmu.ax - tmu.x)) * go - width / 2; return width > tmu.width ? (tmu.width - width) / 2 : Math.max(0, Math.min(tmu.width - width, x)) }
         y: tmu.down ? 0 : tmu.height - height
         Joint { id: jt; anchors.fill: parent; fill: tmu.pal ? tmu.pal.surface : "#141414"; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
+            from: tmu.host.hx + tmu.host.hw / 2
+            throat: Math.min(1, Math.max(0, tmu.t) * 2.5)
             outL: tmu.t > 0.01 ? 0 : tmu.host.hr
             outR: outL }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop

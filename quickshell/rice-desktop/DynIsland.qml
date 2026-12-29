@@ -550,8 +550,11 @@ Item {
             x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
             y: isl.down ? isl.bh + jt.neck : -height - jt.neck
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x; neckH: isl.bar && isl.bar.roots ? 0 : 10; grows: !!isl.bar && isl.bar.notch
-                // the part of the bar it pours out of: the island's own place in the bar
+                // the part of the bar it pours out of: the island's own place in the bar; the opening in the middle
+                // under the island widens as it comes out (the island keeps its corners until the card has left it)
                 host: isl.bar && !isl.ghost ? isl.host : null
+                from: isl.bar && !isl.ghost ? isl.host.hx + isl.host.hw / 2 : NaN
+                throat: Math.min(1, Math.max(0, card.t) * 2.5)
                 outL: card.t > 0.01 ? 0 : isl.host.hr
                 outR: outL
                 reach: isl.bar && isl.bar.notch ? Math.min(1, card.t * 3) : 0 }

@@ -199,10 +199,10 @@ Item {
     // the whole card at rest, in the bar's coordinates (the bar puts the blur there: the blur stays still while the card
     // pours out and folds back, instead of stretching after the shape every frame)
     readonly property bool cardLive: big || card.t > 0.01
+    // (the card at rest, from the middle of its part of the bar: the same place as card's own x/y with no neck)
     readonly property var cardRect: QtObject {
         readonly property real width: isl.cardLive ? isl.cw : 0
         readonly property real height: isl.ch
-        // the middle of the part of the bar it stands in, inside the screen
         readonly property real x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - isl.cw, (isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x) - isl.cw / 2))
         readonly property real y: isl.down ? isl.bh : -isl.ch
     }
@@ -519,11 +519,11 @@ Item {
 
     // ---------- the card: the player or a notification, just beside the bar ----------
     // (V9.1.5: in the window of the bar's cards, over the same place)
-    // V9.9.0: in every style the card comes out of the bar's own surface like every card of the bar (Joint.qml, Bar.qml:
-    // pourHost = the part of the bar the island sits in, pourFrom = the middle of it): the opening in the bar widens
-    // from there to the card's sides, a pill is round until the card touches its corners and then opens into it, a bar
-    // that is one piece (notch, flow, floating) has no corners of its own there and just opens. While the card is still
-    // the island (no taller, no wider) the island itself is not drawn: the card is the island
+    // V9.9.0: the card comes out of the part of the bar the island sits in, like every card of the bar (Joint.qml):
+    // the opening in it widens from the middle to the card's sides (Joint.from/throat), a pill is round until the card
+    // touches its corners and then opens into it, a bar that is one piece (notch, flow, floating) has no corners of
+    // its own there and just opens. While the card is still the island (no taller, no wider) the island itself is not
+    // drawn: the card is the island
     Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
         x: isl.x; y: isl.y; width: isl.width; height: isl.height
@@ -558,7 +558,7 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 neckH: isl.bar ? isl.bar.cardNeck : 0; grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
-                from: isl.bar ? isl.pourFromOf(isl) : NaN
+                from: isl.partMid < 0 ? isl.x + isl.width / 2 : isl.partMid
                 throat: Math.min(1, Math.max(0, card.t) * 2.5)
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }

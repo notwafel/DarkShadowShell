@@ -30,8 +30,17 @@ Item {
     readonly property bool dynamic: cfg.island_dynamic !== false
     function on(k) { return dynamic && cfg[k] !== false }
 
-    readonly property bool audioEnabled: !ghost && on("island_audio_wave") && bar && (!bar.extra || (cardShown && cardMode === "media"))
-    IslandAudio { id: sound; listening: isl.audioEnabled && isl.visible && isl.bar.shownBar && !Look.locked && !Look.flat }
+    readonly property bool playerWaves: playing && !ghost && on("island_audio_wave")
+        && bar && (!bar.extra || (cardShown && cardMode === "media"))
+    // A playback indication follows the media player's state. No mixed output capture.
+    Pulse {
+        id: playerPulse
+        interval: isl.cardShown && isl.cardMode === "media" ? 50 : 66
+        covered: false
+        running: isl.playerWaves && isl.visible && isl.bar.shownBar && !Look.locked && !Look.flat
+            && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+    }
+    readonly property real wavePhase: playerPulse.t * 2 * Math.PI / 1.6
 
     Instantiator { model: isl.visible && isl.cardShown && isl.cardMode === "media" && !Look.locked ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     readonly property var source: Pipewire.defaultAudioSource
@@ -336,7 +345,7 @@ Item {
                     Text { anchors.verticalCenter: parent.verticalCenter; text: isl.wTemp.replace(/[CF]$/, ""); color: isl.pal ? isl.pal.dim : "#aaa"
                         font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
                 }
-                PlaybackMark { visible: isl.audioEnabled || Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14 }
+                PlaybackMark { visible: Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14 }
                 // V9.6.1: the last hour of the year
                 Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : height / 2; color: isl.pal ? isl.pal.container : "#333"
                     Row { id: nyR; anchors.centerIn: parent; spacing: 5
@@ -388,8 +397,7 @@ Item {
                     visible: !mic || !isl.micMuted
                     width: parent.width - isl.bh - 48; height: 18; anchors.verticalCenter: parent.verticalCenter
                     value: mic ? isl.micVol : isl.muted ? 0 : Math.min(1, isl.vol); moving: false; seekable: true
-                    audioLevel: isl.audioEnabled && (mic ? !isl.micMuted : !isl.muted) ? sound.energy : 0
-                    audioPhase: sound.phase
+                    externalPhase: isl.playerWaves && (mic ? !isl.micMuted : !isl.muted) ? isl.wavePhase : 0
                     color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                     onMoved: function(v) { if (mic) { isl.source.audio.volume = v; isl.show("mic", 1600) } else { Vol.set(isl.bar.sink, v); isl.show("volume", 1600) } }
                 }
@@ -691,8 +699,7 @@ Item {
                     WavyLine {
                         x: 56; y: 105; width: parent.width - 112; height: 22
                         value: Player.frac; moving: false; seekable: true
-                        audioLevel: isl.audioEnabled ? sound.energy : 0
-                        audioPhase: sound.phase
+                        externalPhase: isl.playerWaves ? isl.wavePhase : 0
                         color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                         onMoved: function(v) { Player.seekTo(v) }
                     }
@@ -752,7 +759,7 @@ Item {
         NumberAnimation { id: outA; target: fc; property: "opacity"; to: 0; duration: 80 }
         Behavior on scale { enabled: fc.inCard && card.joinSpan === 0; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
     }
-    // The small bars use the audio output, including sounds with no metadata.
+    // The small bars follow the player, with the same clock as its wave.
     component PlaybackMark: Row {
         id: eq
         property int bars: 4
@@ -764,7 +771,7 @@ Item {
                 id: bb
                 width: 3.5; radius: Look.sq ? 0 : (2); anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
-                height: isl.audioEnabled ? Math.round(4 + (eq.h - 4) * sound.levels[index])
+                height: isl.playerWaves ? Math.round(4 + (eq.h - 4) * playerPulse.lv(index))
                     : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
             }
         }

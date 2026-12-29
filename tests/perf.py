@@ -43,10 +43,10 @@ for file in ("BarPop.qml", "DynIsland.qml"):
     ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
-audio = read("IslandAudio.qml")
-ok("audioLevel: isl.audioEnabled" in island and "CavaFeed.bands" in audio
-   and "Player.playing" not in audio and "paintTick.stop()" in audio,
-   "island waves take output audio independently of MPRIS and stop repainting in silence")
+ok("playerWaves: playing" in island and "readonly property bool playing: Player.playing" in island
+   and "id: playerPulse" in island and "externalPhase: isl.playerWaves" in island
+   and "IslandAudio" not in island and "CavaFeed" not in island and "CavaUser" not in island,
+   "island waves follow MPRIS and share a clock without capturing the output mix")
 widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: !w.rectClip" in widget,

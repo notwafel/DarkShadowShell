@@ -20,7 +20,7 @@
 - [rice-region](../../bin/rice-region) stores the language and publishes it to the user session. [LanguageChoice.qml](../../quickshell/rice-settings/LanguageChoice.qml) previews optional XDG folder renames. Confirmed moves update `user-dirs.dirs` and leave compatibility links at the old paths.
 - [DeskMenu.qml](../../quickshell/rice-desktop/DeskMenu.qml) uses one desktop input layer per output, also used to draw wallpaper effects. A single menu window follows the output where the request originated.
 - [rice-walls](../../bin/rice-walls) identifies its mpvpaper processes by playback tags or the older shell playback options. Shell startup and the static-image path reconcile those players with the active selections and the pictures reported by awww or swww.
-- [Bar.qml](../../quickshell/rice-desktop/Bar.qml) keeps the bar and its cards on a shared surface in Dynamic, Islands and Pills. The host drops its shadow while [Joint.qml](../../quickshell/rice-desktop/Joint.qml) coordinates the corners with the card's growth. The growing viewport reveals content laid out at its final size. The shadow mask uses the visible panel skin and reuses its delegates as the shoulder contours appear. The [island](../../quickshell/rice-desktop/DynIsland.qml) uses [IslandAudio.qml](../../quickshell/rice-desktop/IslandAudio.qml) to drive its waves from the shared output monitor. Its paint timer stops in silence. The `rice-bar set island_audio_wave off` switch isolates the audio effects in a GPU comparison. The optional spectrum module samples and compares pixel heights separately from panel animation.
+- [Bar.qml](../../quickshell/rice-desktop/Bar.qml) keeps the bar and its cards on a shared surface in Dynamic, Islands and Pills. The host drops its shadow while [Joint.qml](../../quickshell/rice-desktop/Joint.qml) coordinates the corners with the card's growth. The growing viewport reveals content laid out at its final size. The shadow mask uses the visible panel skin and reuses its delegates as the shoulder contours appear. The [island](../../quickshell/rice-desktop/DynIsland.qml) uses MPRIS playback state and one shared [Pulse.qml](../../quickshell/rice-desktop/Pulse.qml) clock for its bars and waves. It does not open the output monitor. The `rice-bar set island_audio_wave off` switch isolates the audio effects in a GPU comparison. The optional spectrum module samples and compares pixel heights separately from panel animation.
 
 ### GPU diagnosis on Wayland
 
@@ -35,7 +35,7 @@ env WAYLAND_DEBUG=client qs -n -p "$HOME/.config/quickshell/rice-desktop" 2>&1 |
 
 Compare `draws/s` before and during playback. The filter reports buffer or damage commits per layer and separates state-only commits. It discards the raw protocol log. These counters measure client submissions, while NVIDIA reports process GPU utilization. Press Ctrl+C, then run `rice-desktop restart` to restore the normal supervisor.
 
-The spectrum follows the monitor of the default audio output. A stream routed to another output is outside that capture. Play an audio file with `pw-play` to exercise the output monitor without starting an MPRIS player.
+The optional spectrum widgets track the default output independently of MPRIS. The island animates when an MPRIS player reports playback, so playing an audio file using `pw-play` does not start the island wave by itself.
 
 ## System integrations
 

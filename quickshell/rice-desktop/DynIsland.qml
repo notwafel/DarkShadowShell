@@ -523,10 +523,9 @@ Item {
     // ---------- the card: the player or a notification, just beside the bar ----------
     // (V9.1.5: in the window of the bar's cards, over the same place)
     // V9.9.0: the card comes out of the part of the bar the island sits in, like every card of the bar (Joint.qml):
-    // the opening in it widens from the middle to the card's sides (Joint.from/throat), a pill is round until the card
-    // touches its corners and then opens into it, a bar that is one piece (notch, flow, floating) has no corners of
-    // its own there and just opens. While the card is still the island (no taller, no wider) the island itself is not
-    // drawn: the card is the island
+    // a pill is round until the card touches its corners and then opens into it, a bar that is one piece (notch, flow,
+    // floating) has no corners of its own there and just opens. While the card is still the island (no taller, no
+    // wider) the island itself is not drawn: the card is the island
     Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
         x: isl.x; y: isl.y; width: isl.width; height: isl.height
@@ -548,11 +547,13 @@ Item {
             property real chA: isl.ch
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+            // V9.9.0: the card grows from the island's own size to the whole card over the whole animation: one
+            // opening (pour.js), the whole panel comes out at once instead of a jump from the island to a card
             readonly property real kh: P.high(t, out, give)
             readonly property real kw: P.wide(t, out, give, Math.min(0.97, Math.max(isl.width / cwA, 0.38 + 0.62 * Look.broad)))
             readonly property real fit: P.fit(kw, kh, Look.broad)
-            width: Math.max(20, cwA * kw)
-            height: Math.max(0, chA * kh)
+            width: Math.max(20, isl.width + (cwA - isl.width) * kw)
+            height: Math.max(0, isl.bh + (chA - isl.bh) * kh)
             // the middle of the part of the bar the island sits in, and always on the screen
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))

@@ -167,6 +167,34 @@ hl.config({
   hl.animation({ leaf = "windowsIn", enabled = true, speed = 4, bezier = "ds-stream", style = "popin 88%" })
   hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "ds-leave", style = "popin 92%" })
   hl.animation({ leaf = "windowsMove", enabled = true, speed = 4, spring = "ds-place" })
+  -- V9.9.0: dragging a window with SUPER + LMB repaints every frame what lies behind it, and the blur of every
+  -- translucent window (its 3 passes + noise + vibrancy, a 2nd pass at 2x the first) is redone for all of them:
+  -- that is the ~30 % GPU in a drag. While a window is held (hl.on("dragactive")) the blur takes one pass and a
+  -- smaller size; the frame it is let go the settings of hypr-set come back as they were.
+  do
+      local function blur(ps, sz)
+          pcall(hl.config, { decoration = { blur = { passes = ps, size = sz } } })
+      end
+      local passes, size = 3, 8
+      local function value(k)            -- what hypr-set last set (the config file is one thing, the live values another)
+          local p = io.popen("hyprctl getoption " .. k .. " 2>/dev/null")
+          if not p then return nil end
+          local t = p:read("*a") or ""; p:close()
+          return tonumber(t:match("([%d%.]+)%s*$") or "")
+      end
+      local held = false
+      pcall(hl.on, "dragactive", function(active)
+          if active and not held then
+              held = true
+              passes = value("decoration.blur.passes") or passes
+              size = value("decoration.blur.size") or size
+              blur(1, 4)
+          elseif not active and held then
+              held = false
+              blur(passes, size)
+          end
+      end)
+  end
   hl.animation({ leaf = "workspaces", enabled = true, speed = 4.5, bezier = "ds-stream", style = "slidefade 35%" })
   hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "ds-stream", style = "slidefadevert 20%" })
   hl.animation({ leaf = "layers", enabled = true, speed = 2.4, bezier = "ds-stream", style = "fade" })

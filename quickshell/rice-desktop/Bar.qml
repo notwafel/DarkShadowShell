@@ -369,6 +369,9 @@ PanelWindow {
 
     property var now: new Date()
     Timer { interval: bc.seconds === true ? 1000 : 15000; running: bar.on || bar.ghostOnly; repeat: true; triggeredOnStart: true; onTriggered: bar.now = new Date() }
+    // V9.8.1: seconds shown: stop when no screen shows the bar (screen off, a monitor unplugged), and pause while a
+    // fullscreen app or the lock screen covers it: a 1 s repaint wakes the GPU even with nothing visible
+    Timer { interval: 1000; running: bc.seconds === true && bar.visible && !Look.covered && !Look.locked; repeat: true; onTriggered: bar.now = new Date() }
     function two(n) { return n < 10 ? "0" + n : "" + n }
     readonly property string days: "SunMonTueWedThuFriSat"
     readonly property string months: "JanFebMarAprMayJunJulAugSepOctNovDec"
@@ -423,7 +426,7 @@ PanelWindow {
                 readonly property var pl: bar.goo && bar.logoColor === "default" ? [ink, ink, ink, ink] : bar.logoPal("atom"); hot: pl[0]; warm: pl[1]; cool: pl[2]; glowColor: pl[3]
                 // (pointed at, it runs as before)
                 live: bar.logoLive && !lm.containsMouse && !bar.logoMove; load: AtomLife.load; beat: AtomLife.beat
-                running: visible && (lm.containsMouse || bar.logoMove || bar.logoLive); scale: lm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } } }
+                running: visible && (lm.containsMouse || bar.logoMove || bar.logoLive) && !Look.covered && !Look.locked; scale: lm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } } }
             AtomHold { on: bar.logoKey === "atom" && bar.logoLive && !bar.logoMove && bar.visible }
             MoonMark { visible: bar.logoKey === "moon"; anchors.centerIn: parent; size: bar.goo ? bar.barH - 8 : 28; extras: false
                 readonly property var pl: bar.logoPal("moon"); moonTop: pl[0]; moonBottom: pl[1]; glowColor: pl[3]
@@ -757,7 +760,7 @@ PanelWindow {
                         // V9.1.2: 30 steps a second, and it stands still between two runs (it redrew the whole bar on every
                         // frame of the screen for as long as a song with a long name played)
                         property real wait: 0
-                        Timer { interval: 33; repeat: true; running: mq.run && mu.wide && bar.on && mu.visible && !Look.calm && mt1.wait <= 0
+                        Timer { interval: 33; repeat: true; running: mq.run && mu.wide && bar.on && mu.visible && !Look.calm && !Look.covered && !Look.locked && mt1.wait <= 0
                             onTriggered: { const n = mt1.go + 33 / Math.max(4000, mt1.implicitWidth * 26); if (n >= 1) { mt1.go = 0; mt1.wait = 1 } else mt1.go = n } }
                         Timer { interval: 6000; running: mq.run && mt1.wait > 0; onTriggered: mt1.wait = 0 } }
                     Text { visible: mq.run; anchors.verticalCenter: parent.verticalCenter; x: mt1.x + mt1.implicitWidth + 36; text: bar.track; color: mt1.color; font: mt1.font }

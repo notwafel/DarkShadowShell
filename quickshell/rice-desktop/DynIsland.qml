@@ -255,7 +255,7 @@ Item {
                 spacing: 9
                 ShapeImage { visible: Player.playing; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
                     kind: Look.shape; source: Player.art; empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
-                    SlowSpin { turn: 360; period: 9000; running: Player.playing && isl.pillMode === "idle" } }
+                    SlowSpin { turn: 360; period: 9000; running: Player.playing && isl.pillMode === "idle" && !Look.locked } }
                 // the date (as the bar's Date module) and the time in a pill in your key color
                 Text { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
                     text: isl.bar ? Tr.loc.dayName(isl.bar.now.getDay(), Locale.ShortFormat) + ", " + isl.bar.two(isl.bar.now.getDate()) + "/" + isl.bar.two(isl.bar.now.getMonth() + 1) : ""
@@ -551,7 +551,7 @@ Item {
                     id: nIc
                     x: 16; y: 16; width: 46; height: 46
                     Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333"
-                        SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" } }
+                        SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" && !Look.locked } }
                     Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
                         source: isl.said.icon !== "" ? (isl.said.icon.indexOf("/") === 0 ? "file://" + isl.said.icon : Icons.get(isl.said.icon, true)) : Icons.get((isl.said.app || "dialog-information").toLowerCase(), true)
                         visible: status === Image.Ready }
@@ -618,7 +618,7 @@ Item {
                         Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: isl.pal ? isl.pal.primary : "white"
                             scale: pm.pressed ? 0.86 : (pm.containsMouse ? 1.06 : 1)
                             Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-                            SlowSpin { turn: 360; period: 12000; running: Player.playing && isl.big && isl.cardMode === "media" } }
+                            SlowSpin { turn: 360; period: 12000; running: Player.playing && isl.big && isl.cardMode === "media" && !Look.locked } }
                         MIcon { anchors.centerIn: parent; size: 20; filled: true; name: Player.playing ? "pause" : "play_arrow"; glyph: ""
                             color: isl.pal ? isl.pal.inkPrimary : "black" }
                         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
@@ -671,7 +671,7 @@ Item {
                 color: isl.pal ? isl.pal.primary : "white"
                 property real lv: 0.3 + 0.7 * eqPulse.lv(index)
                 height: Math.max(4, eq.h * lv)
-                Pulse { id: eqPulse; running: eq.go && eq.visible }
+                Pulse { id: eqPulse; running: eq.go && eq.visible && !Look.locked && !Look.covered }
             }
         }
     }

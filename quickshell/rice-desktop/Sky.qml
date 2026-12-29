@@ -19,7 +19,7 @@ Item {
     property real t: 40 + Math.random() * 300
     readonly property real end: 1500
     function step(s) { t = t > end ? 20 : t + Math.min(0.07, s) * flow }
-    readonly property bool going: running && visible && width > 0
+    readonly property bool going: running && visible && width > 0 && !Look.covered
     // no more than about 70 pictures a second, however fast the screen is
     property real wait: 0
     FrameAnimation { running: sk.going && !sk.light; onTriggered: { sk.wait += Math.min(0.1, frameTime); if (sk.wait >= 0.013) { const s = sk.wait; sk.wait = 0; sk.step(s) } } }

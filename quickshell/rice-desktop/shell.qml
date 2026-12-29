@@ -382,6 +382,8 @@ ShellRoot {
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
     Binding { target: Look; property: "covered"; value: (!Desk.awake || root.editing) && !root.locked }
+    // V9.8.1: the bar and the island keep running while the lock screen is up, but nothing behind it is seen
+    Binding { target: Look; property: "locked"; value: root.locked }
     // the video wallpaper stops while a window covers the desktop and while the lock screen is up: mpvpaper's
     // pause only listens to fullscreen windows, so a maximized one kept it playing behind the glass
     // (Wm.told: the compositor's own fullscreen pause is enough there)

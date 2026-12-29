@@ -10,7 +10,7 @@ Item {
     property real speed: 1
     clip: true
     property real t: 40
-    Timer { interval: Fest.beat; repeat: true; running: sf.running && sf.visible && !Fest.calm; onTriggered: sf.t += interval / 1000 * sf.speed }
+    Timer { interval: Fest.beat; repeat: true; running: sf.running && sf.visible && !Fest.calm && !Look.covered; onTriggered: sf.t += interval / 1000 * sf.speed }
     Repeater {
         model: sf.thick ? [[2, 400, 460, 34, 5, 0.8], [2, 330, 380, 47, 8, 0.85], [1, 480, 540, 62, 11, 0.9], [1, 390, 440, 80, 14, 0.95], [0, 560, 620, 98, 19, 1]]
             : [[2, 400, 460, 17, 5, 0.75], [1, 480, 540, 29, 11, 0.85], [0, 560, 620, 46, 19, 0.95]]

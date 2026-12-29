@@ -82,6 +82,12 @@ Item {
         running: true; repeat: true
         onTriggered: ck.now = new Date()
     }
+    // the analog face's seconds dot: only while the widget is on screen and nothing covers it (a hidden widget's
+    // 1 s tick redrew the whole desktop surface, and the compositor with it, all the time)
+    Timer {
+        interval: 1000; running: ck.secs && ck.visible && !Look.covered; repeat: true
+        onTriggered: ck.now = new Date()
+    }
 
     // one digit: the new one rolls up out of the line, the old one rolls up and away
     component Digit: Item {

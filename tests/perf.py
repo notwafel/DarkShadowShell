@@ -37,3 +37,17 @@ ok(card is not None, "the desktop menu has its card")
 ok(re.search(r'NPal \{ id: pal; theme: "shell"; alpha: Look\.panel; cardAlpha: Look\.tiles \}', dm) is not None and
    "color: pal.surface" in card.group(0), "the desktop menu card is the see-through panel surface")
 ok("NiriBlur { win: win; items: [card] }" in dm, "niri blurs behind the desktop menu card")
+
+# V9.8.1: what keeps redrawing at idle: the clock's seconds dot only while the widget is seen, the bar's seconds and
+# song title, the snow and the sky stop behind windows and on the lock screen, the atom also holds still in a calm
+for f, need in [
+    ("ClockWidget.qml", "running: ck.secs && ck.visible && !Look.covered"),
+    ("Bar.qml", "running: bc.seconds === true && bar.visible && !Look.covered && !Look.locked"),
+    ("Bar.qml", "!Look.calm && !Look.covered && !Look.locked"),
+    ("Snowfall.qml", "sf.visible && !Fest.calm && !Look.covered"),
+    ("Sky.qml", "width > 0 && !Look.covered"),
+    ("AtomMark.qml", "!Look.covered && !Look.calm"),
+    ("DynIsland.qml", "Player.playing && isl.big && isl.cardMode === \"media\" && !Look.locked"),
+    ("shell.qml", 'Binding { target: Look; property: "locked"; value: root.locked }'),
+]:
+    ok(need in read(f), f + " pauses at idle/behind windows/lock")

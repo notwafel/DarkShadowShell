@@ -71,6 +71,7 @@ Item {
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
         visible: m3.t > 0
+        opacity: m3.soft
         scale: m3.hug || m3.side ? 1 : m3.growScale
         transform: Translate { x: m3.shake }
         transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
@@ -108,7 +109,7 @@ Item {
                 id: card
                 x: (shape.width - width) / 2; y: m3.up ? shape.height - height : 0
                 width: m3.cw; height: m3.fullH
-                opacity: m3.hug ? P.seen(m3.kw, m3.kh, ln.open, Look.broad) : m3.soft; scale: m3.fit
+                opacity: m3.hug ? P.seen(m3.kw, m3.kh, true, Look.broad) : 1; scale: m3.fit
                 transformOrigin: m3.up ? Item.Bottom : Item.Top
 
                 // ---------- the search ----------

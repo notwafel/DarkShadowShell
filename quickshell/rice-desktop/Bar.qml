@@ -674,8 +674,20 @@ PanelWindow {
         const v = right ? c.outR : c.outL
         return v < 0 ? Math.min(r, right ? c.ownOutR : c.ownOutL) : Math.min(r, v)
     }
+    // the island's own corners: its card lies on it while it is still the island (DynIsland.pouring); they stay round
+    // until the card crosses the island's side, and go straight as it widens into them (Joint.inPill)
+    function slotRound(s, right) {
+        if (!isl.pouring || Look.sq) return s.hr
+        const j = isl.joint
+        const cardA = j.at, cardB = j.at + j.width, hx = isl.x, hr = isl.x + isl.width
+        const k = Math.max(0, Math.min(1, (right ? cardB - hr : hx - cardA) / Math.max(1, isl.width * 0.5)))
+        return s.hr * (1 - k)
+    }
     function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu, h, right, h.hr)))) }
-    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k }
+    function heldBy(h) {
+        if (h && isl.pouring && (h === isl || h.onlyIsland || h.isle)) return 1
+        let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k
+    }
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
         if (!c || c.host !== h || c.height <= 0.5) return v
@@ -872,8 +884,8 @@ PanelWindow {
                         Behavior on opacity { NumberAnimation { duration: 160 } } }
                     Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
                         radius: Look.sq ? 0 : (height / 2); color: bar.bg
-                        readonly property real oL: slot.pill ? bar.outOf(slot, false) : radius
-                        readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
+                        readonly property real oL: slot.pill ? (slot.isle ? bar.slotRound(slot, false) : bar.outOf(slot, false)) : radius
+                        readonly property real oR: slot.pill ? (slot.isle ? bar.slotRound(slot, true) : bar.outOf(slot, true)) : radius
                         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
                         bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
                         Frame { } }      // V4.98 Minimal mode

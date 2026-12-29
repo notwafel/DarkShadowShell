@@ -193,6 +193,14 @@ Item {
     readonly property bool cardShown: big || card.t > 0.01
     readonly property real cardT: card.t
     readonly property Item cardItem: card
+    // while the card is still the island (its height is below the island's) the card and the island are one surface: no
+    // border and no corners of the island where the card lies on it (Bar.qml: heldBy, outOf)
+    readonly property var pillHost: QtObject {
+        readonly property real hx: isl.x; readonly property real hw: isl.width; readonly property real hr: Look.sq ? 0 : isl.height / 2
+        readonly property real hh: isl.height; readonly property real r: 10
+    }
+    // (the card lies on the island until it is as tall as the island and crossed it at both sides)
+    readonly property bool pouring: card.t > 0.01 && (card.height < isl.height || (card.inPill && card.width > isl.width * 0.6))
     // the part of the screen it takes (the bar lets the pointer through everywhere else)
     readonly property real ux: cardShown ? Math.min(0, card.x) : 0
     readonly property real uy: cardShown ? Math.min(0, card.y) : 0
@@ -248,8 +256,8 @@ Item {
         topLeftRadius: isl.down ? radius : oL; topRightRadius: isl.down ? radius : oR
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
-        color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
-        border.width: isl.flatRest || isl.ghost ? 0 : 1
+        color: isl.flatRest || isl.pouring ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
+        border.width: isl.flatRest || isl.ghost || isl.pouring ? 0 : 1
         border.color: isl.pal ? isl.pal.line : Look.veil(0.06)
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
@@ -522,8 +530,10 @@ Item {
     // (V9.1.5: in the window of the bar's cards, over the same place)
     Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
-        x: isl.x; y: isl.y; width: isl.width; height: isl.height; z: 30
+        x: isl.x; y: isl.y; width: isl.width; height: isl.height
         visible: isl.visible
+        // (while it is still the island it is drawn in the island's place, above it; out of the island it is in the card's)
+        z: isl.pouring ? 5 : 30
         Item {
             id: card
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
@@ -547,17 +557,26 @@ Item {
             height: Math.max(0, chA * kh)
             // in the middle of that part, and always on the screen
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
-            x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
-            y: isl.down ? isl.bh + jt.neck : -height - jt.neck
-            Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x; neckH: isl.bar && isl.bar.roots ? 0 : 10; grows: !!isl.bar && isl.bar.notch
-                // the part of the bar it pours out of: the island's own place in the bar; the opening in the middle
-                // under the island widens as it comes out (the island keeps its corners until the card has left it)
-                host: isl.bar && !isl.ghost ? isl.host : null
-                from: isl.bar && !isl.ghost ? isl.host.hx + isl.host.hw / 2 : NaN
+            // V9.9.0: the card comes out of the island itself: while it is no taller than the island it is the island
+            // (same middle, lying on it), and the island's corners stay round. Past that it hangs below, its neck
+            // widening from the middle out to the island's width, and the island's corners go straight as the card
+            // widens into them
+            readonly property bool inPill: height < isl.height
+            x: inPill ? mid - width / 2 : Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
+            // in the island's frame (x is the island's own x, the card's place in the bar is isl.x + card.x):
+            // the island's place in the screen
+            readonly property real place: isl.x + x - (isl.cardShown && parent !== isl ? 0 : 0)
+            y: (inPill ? (isl.down ? 0 : isl.height - height) : (isl.down ? isl.bh + jt.neck : -height - jt.neck)) - (isl.pouring ? 0 : 0)
+            Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x; neckH: 0; grows: false
+                // the island itself: the part of the bar it pours out of, its width and its roundness. Never a notch's
+                // opening: the island keeps its own shape (the island's corners are opened by Bar.qml: outOf/heldBy)
+                host: isl.pillHost
+                from: isl.x + isl.pillHost.hx + isl.pillHost.hw / 2
                 throat: Math.min(1, Math.max(0, card.t) * 2.5)
-                outL: card.t > 0.01 ? 0 : isl.host.hr
-                outR: outL
-                reach: isl.bar && isl.bar.notch ? Math.min(1, card.t * 3) : 0 }
+                pillH: isl.height
+                outL: -1
+                outR: -1
+                reach: 0 }
             HoverHandler { id: hovC }
             Item {
               anchors.fill: parent; clip: true

@@ -25,6 +25,12 @@ Item {
     // the neck as the card comes out. -1: the whole width of the card from the first frame
     property real from: NaN
     property real throat: -1
+    // a pill host that pours as one piece with the card: while the card height H is below the host height, the host's
+    // corners into this shape are round (the pill is the top of the card), the neck is not drawn and the card lies
+    // over the host. -1: the host keeps its corners (outL/outR)
+    property real pillH: -1
+    readonly property bool inPill: pillH > 0 && (height < pillH || (height < pillH + 2 * hround && width < host.hw + 2 * r - 2)) && !Look.sq
+    readonly property alias shirt: jbg
 
     // it takes hold while the first bit comes out
     readonly property real k: Look.sq ? 0 : Math.max(0, Math.min(1, height / 26))
@@ -54,7 +60,7 @@ Item {
     readonly property real br: bend * (1 - wallR)
 
     // what it is made of (NiriBlur.qml: the blur has the same shape)
-    readonly property var skin: [jbg, jneck, ear1, ear2, ear3, ear4]
+    readonly property var skin: [jbg, jneck, jstrip, ear1, ear2, ear3, ear4]
     Rectangle {
         id: jbg
         anchors.fill: parent; color: j.fill
@@ -64,8 +70,19 @@ Item {
     }
     // the neck: from the middle of the host (or the card's own middle beside a side bar) out to both sides
     readonly property real neckMid: isNaN(from) ? width / 2 : Math.max(j.nl, Math.min(j.nr, from - at))
-    readonly property real neckHW: throat < 0 ? (j.nr - j.nl) / 2 : Math.max(0, Math.min((j.nr - j.nl) / 2, width / 2, throat * width / 2))
-    Rectangle { id: jneck; visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.neckMid - j.neckHW; width: 2 * j.neckHW; height: j.neck; y: j.down ? -height : j.height }
+    readonly property real wide0: Math.max(0, Math.min(width / 2, (hr - hl) / 2))
+    // (in a pill the opening never passes the host's own width: the card widens beside it, not the neck)
+    readonly property real mouth: throat < 0 ? 1 : throat
+    readonly property real neckHW: Math.min((j.nr - j.nl) / 2, j.mouth * (j.inPill ? j.wide0 : Math.max(j.wide0, (j.nr - j.nl) / 2)))
+    Rectangle { id: jneck; visible: !j.inPill && j.neck > 0.01 && j.neckHW > 0.5; color: j.fill; x: j.neckMid - j.neckHW; width: 2 * j.neckHW; height: j.neck; y: j.down ? -height : j.height }
+    // the pill's own corners at the host: round at the outside while the card is still the host, straight as it grows wider
+    readonly property real stripX: j.inPill ? Math.max(0, j.hl) : 0
+    readonly property real stripW: j.inPill ? Math.max(0, Math.min(width - j.stripX, j.hr - Math.max(0, j.hl))) : 0
+    Rectangle { id: jstrip; visible: j.inPill && j.stripW > 1; color: j.fill; x: j.stripX; width: j.stripW; height: j.neck; y: j.down ? -height : j.height
+        topLeftRadius: !j.down && j.hround > 0 && j.stripX <= 0.5 ? j.hround : 0
+        topRightRadius: !j.down && j.stripX + j.stripW >= j.width - 0.5 ? j.hround : 0
+        bottomLeftRadius: j.down && j.stripX <= 0.5 ? j.hround : 0
+        bottomRightRadius: j.down && j.stripX + j.stripW >= j.width - 0.5 ? j.hround : 0 }
     // where the card is wider: beside the neck, on the card. Where the host is wider: under the host, beside the card
     Ear { id: ear1; visible: j.el > 0.5; r: j.el; fill: j.fill; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
         y: j.down ? -j.neck + (j.sl > 0 ? j.neck - r : 0) : j.height + (j.sl > 0 ? 0 : j.neck - r) }

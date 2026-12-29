@@ -381,13 +381,15 @@ ShellRoot {
     Binding { target: Desk; property: "edge"; value: mainBar.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
-    Binding { target: Look; property: "covered"; value: (!Desk.awake || root.editing) && !root.locked }
+    readonly property bool covered: (!Desk.awake || root.editing) && !root.locked
+    Binding { target: Look; property: "covered"; value: root.covered }
     // V9.8.1: the bar and the island keep running while the lock screen is up, but nothing behind it is seen
     Binding { target: Look; property: "locked"; value: root.locked }
     // the video wallpaper stops while a window covers the desktop and while the lock screen is up: mpvpaper's
     // pause only listens to fullscreen windows, so a maximized one kept it playing behind the glass
     // (Wm.told: the compositor's own fullscreen pause is enough there)
-    onCoveredChanged: { const on = Look.covered; if (Wm.told || Wm.mango || on === vidPaused) return; vidPaused = on; vidT.restart() }
+    // (the handler is named for the property of the shell: a Binding on Look.covered fires no onCoveredChanged here)
+    onCoveredChanged: { if (Wm.told || Wm.mango || covered === vidPaused) return; vidPaused = covered; vidT.restart() }
     property bool vidPaused: false
     Timer { id: vidT; interval: 250; onTriggered: Quickshell.execDetached(["bash", "-c", "p=\"$HOME/.local/bin/rice-walls\"; [ -x \"$p\" ] && \"$p\" pause " + (root.vidPaused ? "on" : "off") + " >/dev/null 2>&1"]) }
     Process {

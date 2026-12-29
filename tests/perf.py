@@ -45,8 +45,12 @@ for file in ("BarPop.qml", "DynIsland.qml"):
 ok("running: eq.go && eq.visible && !Look.locked; covered: false" in read("DynIsland.qml"),
    "the visible island equalizer runs over a regular window")
 tm = read("TrayMenu.qml")
-ok("opacity: P.seen(" in tm and "Joint { id: jt" in tm and "PropertyAnimation" not in tm,
-   "the tray menu pours out of the bar like the other cards")
+ok("P.islandWidth" in tm and "P.islandHeight" in tm and "Joint { id: jt" in tm,
+   "the tray uses the same island motion as other cards")
+ok("clip: tmu.joinSpan > 0" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
+   "tray rows stay at their final size and position as the viewport reveals them")
+ok("P.islandPart(width, host.hw, originW)" in read("BarPop.qml"),
+   "wide groups leave room for their menus to grow sideways")
 ok("width: tmu.t *" not in tm and "contentHeight: ecol.implicitHeight" in tm, "its entries are laid out where they will be while it pours out")
 
 dm = read("DeskMenu.qml")

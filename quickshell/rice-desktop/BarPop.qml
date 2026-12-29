@@ -114,7 +114,8 @@ Item {
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
     property bool folding: false
     readonly property bool pours: open && !folding
-    readonly property real part: joinSpan > 0 && host ? Math.min(0.97, host.hw / Math.max(1, width))
+    readonly property real originW: host && host.mods && host.mods.length > 1 ? fromW : host ? host.hw : fromW
+    readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
     readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
     readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width

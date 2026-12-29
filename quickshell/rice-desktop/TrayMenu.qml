@@ -43,13 +43,18 @@ Item {
     NumberAnimation { id: tA; target: tmu; property: "t"; easing.type: Easing.Linear }
     visible: t > 0.01
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
-    readonly property real part: Math.min(0.97, joinSpan > 0 && host ? host.hw / width : Math.max(28 / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(P.joinHeight(t, joinSpan), joinSpan > 0 || open, give)
-    readonly property real kw: P.wide(P.joinWidth(t, joinSpan), joinSpan > 0 || open, give, part)
+    readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, 28)
+        : Math.min(0.97, Math.max(28 / width, 0.38 + 0.62 * Look.broad))
+    readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, open, give)
+    readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, open, give, part)
     readonly property real fit: P.fit(kw, kh, Look.broad)
     // (at rest: the content is laid out at its full size, so the entries are where they will be from the first moment)
     width: 264
     height: Math.min(col.implicitHeight + 16, maxH)
+    Behavior on height {
+        enabled: tmu.joinSpan > 0 && tmu.t > 0.01
+        NumberAnimation { duration: Look.ms(180); easing.type: Easing.OutCubic }
+    }
     x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
     readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
@@ -64,15 +69,17 @@ Item {
         Joint { id: jt; anchors.fill: parent; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
             grows: tmu.grows; squareHost: tmu.joinSpan > 0; progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
-        // the content is as big as the shape has room for, so nothing of it is ever cut off
         Item {
-            id: hold
-            x: (shape.width - width) / 2; y: tmu.down ? 0 : shape.height - height
-            width: tmu.width; height: tmu.height
-            opacity: P.seen(tmu.kw, tmu.kh, tmu.open, Look.broad); scale: tmu.fit
-            transformOrigin: tmu.down ? Item.Top : Item.Bottom
-            // the menu stays open and clickable from the first moment: the entries fade in, the whole menu does not (and the
-    // pointer never has to "wait" for it)
+            anchors.fill: parent
+            clip: tmu.joinSpan > 0
+            Item {
+                id: hold
+                x: tmu.joinSpan > 0 ? -shape.x : (shape.width - width) / 2
+                y: tmu.down ? 0 : shape.height - height
+                width: tmu.width; height: tmu.height
+                opacity: tmu.joinSpan > 0 ? 1 : P.seen(tmu.kw, tmu.kh, tmu.open, Look.broad)
+                scale: tmu.joinSpan > 0 ? 1 : tmu.fit
+                transformOrigin: tmu.down ? Item.Top : Item.Bottom
     Column {
         id: col
         x: 8; y: 8; width: tmu.width - 16
@@ -117,8 +124,8 @@ Item {
                 readonly property var e: modelData
                 width: ecol.width
                 height: e.isSeparator ? 9 : 40
-                // it comes in once the menu has opened (the menu itself grows out of the bar first)
-                opacity: tmu.t > 0.15 ? Math.max(0, Math.min(1, (tmu.t - 0.15 - Math.min(index, 10) * 0.015) / 0.25)) : 0
+                // The island viewport reveals rows in place; other bar styles keep their existing fade.
+                opacity: tmu.joinSpan > 0 ? 1 : Math.max(0, Math.min(1, (tmu.t - 0.15 - Math.min(index, 10) * 0.015) / 0.25))
                 Rectangle { visible: en.e.isSeparator; anchors.centerIn: parent; width: parent.width - 24; height: 1; color: tmu.pal ? tmu.pal.line : "#333" }
                 Rectangle {
                     visible: !en.e.isSeparator
@@ -174,6 +181,7 @@ Item {
             }
         }
     }
-    }
+            }
+        }
     }
 }

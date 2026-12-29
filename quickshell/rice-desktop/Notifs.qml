@@ -190,7 +190,10 @@ Scope {
     PanelWindow {
         screen: Mon.screen
         id: popWin
-        visible: nfy.shellMode && nfy.pops.length > 0
+        // the window is up while any pop-up is still on its way out too (a pop-up that went back up was cut off: the window
+        // closed the moment it left the list, while it was still animating up and shrinking)
+        readonly property bool going: nfy.pops.length > 0 || popCol.gone > 0
+        visible: nfy.shellMode && going
         color: "transparent"
         anchors { top: nfy.posY === "top"; bottom: nfy.posY === "bottom"; right: nfy.posX === "right"; left: nfy.posX === "left" }
         margins { top: 50; bottom: 10; left: 4; right: 4 }
@@ -203,9 +206,12 @@ Scope {
         WlrLayershell.namespace: "rice-notify-popup"
         // niri: blur behind each pop-up (Hyprland blurs this layer with its own rule)
         NiriBlur { win: popWin; radius: nfy.radius
-            items: Array.prototype.filter.call(popCol.children, function(c) { return c.popup === true }) }
+            items: Array.prototype.filter.call(popCol.children, function(c) { return c.popup === true })
+            // the cards scale and slide in, the blur does not: it keeps their box
+            fixed: true }
         Column {
             id: popCol
+            property int gone: 0            // pop-ups still playing their way out
             x: 20; y: nfy.posY === "top" ? 16 : parent.height - height - 16
             width: parent.width - 40
             spacing: 10
@@ -223,6 +229,9 @@ Scope {
                     out: nfy.leaving.indexOf(key) >= 0
                     onClosed: nfy.dismissPop(key)
                     onTimedOut: nfy.unpop(key)
+                    // the window stays up while it plays its way out
+                    onOutChanged: { popCol.gone += out ? 1 : -1 }
+                    Component.onDestruction: if (out) popCol.gone--
                 }
             }
         }

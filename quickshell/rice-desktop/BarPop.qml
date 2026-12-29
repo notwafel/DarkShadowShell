@@ -22,7 +22,10 @@ Item {
     property real areaW: 1920
     property bool open: false
     property bool hug: false
-    property color hugFill: "#141414"
+    // the surface of the panels (the control center, the clipboard, the desktop menu): the same see-through glass, with
+    // the same tiles on it, everywhere the cards of the bar are made; `cp` is the palette of the bar's cards
+    readonly property color hugFill: pal ? pal.surface : "#141414"
+    readonly property color edge: pal ? pal.line : Look.veil(0.06)
     // V9.1.7: the part of the bar it grows out of (Bar.qml: hostAt), the room between the two, a notch that opens for it, and
     // whether the ends of the bar are the edges of the screen
     property var hostOf: null
@@ -32,6 +35,10 @@ Item {
     property bool wall: true
     readonly property alias joint: jt
     readonly property Item look: hug ? jt : bg          // what is drawn behind it (NiriBlur.qml)
+    // the whole card at rest, in the bar's coordinates (the bar puts its blur and its holes there)
+    readonly property var rect: QtObject { readonly property real x: pop.x + shape.x; readonly property real y: pop.y + shape.y; readonly property real width: shape.width; readonly property real height: shape.height }
+    // where the card comes out of the bar: the part of the bar it stands on
+    readonly property var hostItem: QtObject { readonly property real hx: pop.host ? pop.host.hx : pop.ax - pop.fromW / 2; readonly property real hw: pop.host ? pop.host.hw : pop.fromW; readonly property real hr: pop.host ? pop.host.hr : pop.fromW / 2 }
     property var wx: null                       // the weather (the bar fetches it)
     property var st: ({})                       // the numbers (the bar reads them)
     property var sink: null                     // the speakers
@@ -164,12 +171,17 @@ Item {
             anchors.fill: parent
             visible: !pop.hug
             radius: Look.sq ? 0 : Math.min(height / 2, width / 2, 28)
-            color: pop.pal ? pop.pal.surface : "#141414"
-            border.width: 1; border.color: pop.pal ? pop.pal.line : Look.veil(0.06)
+            color: pop.hugFill
+            border.width: 1; border.color: pop.edge
             Frame { visible: Look.sq && Look.frameIn > 0 }
         }
-        Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; host: pop.hug ? pop.host : null; at: pop.x + shape.x
-            neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR }
+        Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
+            neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
+            // the card pours out of its own part of the bar: no neck until it has left it, and no width of its own before
+            host: pop.hug ? pop.hostItem : null
+            outL: pop.hug && pop.t <= 0.01 ? pop.hostItem.hr : 0
+            outR: outL
+            reach: pop.grows ? Math.min(1, pop.t * 3) : 0 }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         Item {
             anchors.fill: parent

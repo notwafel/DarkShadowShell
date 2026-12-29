@@ -164,12 +164,16 @@ Item {
     property string faceNow: pillMode
     onPillModeChanged: { faceNow = ""; swapT.restart() }
     Timer { id: swapT; interval: 90; onTriggered: isl.faceNow = isl.pillMode }
+    // the surface of the panels (the control center, the clipboard, the desktop menu): the island, its card and every
+    // piece joined to the bar use the same see-through glass as the cards of the bar (BarPop.qml: hugFill)
     property color fill: pal ? pal.surface : "#141414"
     property bool flatRest: false
     property real areaW: 1920                    // how wide the bar is (the card stays inside it)
     property var cardHost: null                  // the part of the bar the card comes out of (Bar.qml: hostAt)
     readonly property alias joint: jt
     readonly property alias shell: bg            // (NiriBlur.qml)
+    // the part of the bar it stands in: the host a card comes out of (its own place, not the whole zone)
+    readonly property var host: QtObject { readonly property real hx: isl.x; readonly property real hw: isl.width; readonly property real hr: Look.sq ? 0 : isl.height / 2 }
     // V6.01: the middle of the bar part the island sits in (in the bar's coordinates; -1 = the island's own
     // middle). With more modules beside the island the card is centred on that part, so it lines up with it
     property real partMid: -1
@@ -194,6 +198,16 @@ Item {
     readonly property real uy: cardShown ? Math.min(0, card.y) : 0
     readonly property real uw: (cardShown ? Math.max(width, card.x + card.width) : width) - ux
     readonly property real uh: (cardShown ? Math.max(height, card.y + card.height) : height) - uy
+    // the whole card at rest, in the bar's coordinates (the bar puts the blur there: the blur stays still while the card
+    // pours out and folds back, instead of stretching after the shape every frame)
+    readonly property bool cardLive: big || card.t > 0.01
+    readonly property var cardRect: QtObject {
+        readonly property real width: isl.cardLive ? isl.cw : 0
+        readonly property real height: isl.ch
+        // the middle of the part of the bar it stands in, inside the screen
+        readonly property real x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - isl.cw, (isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x) - isl.cw / 2))
+        readonly property real y: isl.down ? isl.bh : -isl.ch
+    }
 
     // pointing at it: opens the player; cards close a moment after the pointer leaves (opened ones wait longer)
     readonly property bool hovering: hov.hovered || hovC.hovered
@@ -235,6 +249,8 @@ Item {
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
         color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
+        border.width: isl.flatRest || isl.ghost ? 0 : 1
+        border.color: isl.pal ? isl.pal.line : Look.veil(0.06)
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -533,7 +549,12 @@ Item {
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
             y: isl.down ? isl.bh + jt.neck : -height - jt.neck
-            Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; host: isl.cardHost; at: isl.x + card.x; neckH: isl.bar && isl.bar.roots ? 0 : 10; grows: !!isl.bar && isl.bar.notch }
+            Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x; neckH: isl.bar && isl.bar.roots ? 0 : 10; grows: !!isl.bar && isl.bar.notch
+                // the part of the bar it pours out of: the island's own place in the bar
+                host: isl.bar && !isl.ghost ? isl.host : null
+                outL: card.t > 0.01 ? 0 : isl.host.hr
+                outR: outL
+                reach: isl.bar && isl.bar.notch ? Math.min(1, card.t * 3) : 0 }
             HoverHandler { id: hovC }
             Item {
               anchors.fill: parent; clip: true

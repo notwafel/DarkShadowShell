@@ -233,8 +233,9 @@ PanelWindow {
         Item { id: keyCatch; focus: true; Keys.onEscapePressed: bar.closeCards() }
         // (a bar that hides stays while you are on its card)
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
-        // niri: the blur behind the cards, in their own shape
-        NiriBlur { win: cw; radius: 24; items: [barPop.look, trayMenu, isl.joint] }
+        // niri: the blur behind the cards, in their own shape. The whole card at rest (not its growing shape), so the
+        // glass does not stretch and shrink with it
+        NiriBlur { win: cw; radius: 24; items: [barPop.rect, trayMenu, isl.cardRect] }
     }
     function near(yes) { if (yes) { leaveT.stop(); peek = true } else leaveT.restart() }
     // V6.80: with the frame the bar takes the whole edge, ignoring the room the frame keeps at the sides (its
@@ -247,9 +248,10 @@ PanelWindow {
     exclusionMode: ignoreZone ? ExclusionMode.Ignore : ExclusionMode.Normal
     exclusiveZone: ignoreZone ? -1 : barH + gap * 2 + (Fest.lights !== "" ? 6 : 0)          // (Christmas: a little room for the lights)
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
-    mask: Region { item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitRec } }
-    Item { id: hitMenu; x: bar.gap + trayMenu.x; y: body.y + trayMenu.y; width: trayMenu.visible ? trayMenu.width : 0; height: trayMenu.height }
-    Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
+    mask: Region { item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
+        Region { item: hitPop; intersection: Intersection.Subtract } Region { item: hitRec } }
+    Item { id: hitMenu; x: bar.gap + trayMenu.x; y: body.y + trayMenu.y; width: trayMenu.visible ? trayMenu.width : 0; height: trayMenu.height; z: 2 }
+    Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height; z: 1 }
     // niri blurs this much of an open card
     // a card of the island or the tray menu is open: Esc, a click on the desktop (shell.qml) or another window closes it
     readonly property bool sticky: isl.sticky || trayMenu.open || barPop.open
@@ -260,8 +262,9 @@ PanelWindow {
     onStyChanged: closeCards()
     onStickyChanged: if (sticky) keyCatch.forceActiveFocus()
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    // the island when it has grown out of the bar
-    Item { id: hitIsl; x: bar.gap + isl.x + isl.ux; y: body.y + isl.y + isl.uy; width: isl.visible && bar.shownBar ? isl.uw : 0; height: isl.uh }
+    // the region cuts its first item off the ones after it: a card of the bar takes the pointer only where it lies
+    // (hitMenu and hitPop go before the bar's bar, so a card hanging over the bar cannot be clicked under it)
+    Item { id: hitIsl; x: bar.gap + isl.x + isl.ux; y: body.y + isl.y + isl.uy; width: isl.visible && bar.shownBar ? isl.uw : 0; height: isl.uh; z: 1 }
     Item { id: hitBar; width: parent.width; height: bar.barH + bar.gap * 2; y: bar.atBottom ? parent.height - height : 0 }
     Item { id: hitRec; x: recIsland.x + bar.gap; width: recIsland.width; height: bar.recOn && bar.shownBar ? 54 : 0; y: bar.atBottom ? 0 : bar.barH + bar.gap * 2 }
     Item { id: hitAll; anchors.fill: parent }
@@ -666,12 +669,20 @@ PanelWindow {
         return best
     }
     // how round a host may still be at the side its card comes out of (right: its right corner)
-    function open1(c, h, right, r) { return c && c.host === h && c.height > 0.5 ? Math.min(r, right ? c.outR : c.outL) : r }
-    function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, h.hr))) }
-    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k }
+    function open1(c, h, right, r) {
+        if (!c || c.host !== h || c.height <= 0.5) return r
+        const v = right ? c.outR : c.outL
+        return v < 0 ? Math.min(r, right ? c.ownOutR : c.ownOutL) : Math.min(r, v)
+    }
+    function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu, h, right, h.hr)))) }
+    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu]) if (c && c.host === h) k = Math.max(k, Math.min(1, c.height / 26)); return k }
     // and how far a notch opens for it
-    function wide1(c, h, right, v) { return c && c.host === h && c.height > 0.5 ? (right ? Math.max(v, h.hx + h.hw + (c.at + c.width - h.hx - h.hw) * c.reach) : Math.min(v, h.hx - (h.hx - c.at) * c.reach)) : v }
-    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, v))) }
+    function wide1(c, h, right, v) {
+        if (!c || c.host !== h || c.height <= 0.5) return v
+        const k = c.reach < 0 ? c.ownReach : c.reach
+        return right ? Math.max(v, h.hx + h.hw + (c.at + c.width - h.hx - h.hw) * k) : Math.min(v, h.hx - (h.hx - c.at) * k)
+    }
+    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, wide1(trayMenu, h, right, v)))) }
     // the module that shows this kind of card (a key opens it there too)
     readonly property var modOf: ({ wifi: "network", sound: "volume", bluetooth: "bluetooth", battery: "battery", power: "power", weather: "weather", system: "sysmon", music: "music", calendar: "island" })
     function slotOf(k) { for (const s of slots) if (s && s.visible && s.shown && s.mod === modOf[k]) return s; return null }
@@ -991,7 +1002,7 @@ PanelWindow {
             readonly property real hx: x
             readonly property real hw: width
             readonly property real hr: Look.sq ? 0 : height / 2
-            cardHost: bar.hostAt(x + width / 2)
+            cardHost: host
             onPinnedChanged: if (pinned) barPop.close()
             bar: bar
             pal: gp
@@ -1074,6 +1085,8 @@ PanelWindow {
             maxH: Math.max(200, bar.fullH - bar.barH - bar.gap * 2 - 16)
             y: down ? bar.barH + 8 : -height - 8
             z: 40
+            // grows out of the bar: its host is the part the tray icon is in (ax is the icon's centre)
+            readonly property var host: QtObject { readonly property real hx: ax - 14; readonly property real hw: 28; readonly property real hr: 14 }
         }
 
         // ---------- the recording island: hangs under the bar while the screen is recorded ----------

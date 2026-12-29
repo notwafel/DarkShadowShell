@@ -29,6 +29,17 @@ m3 = read("LauncherM3.qml")
 beh = re.findall(r"Behavior on \w+ \{([^\n]*)", m3)
 ok(len(beh) > 0 and all("enabled: m3." in b for b in beh), "every launcher Behavior waits for the card to open")
 
+# V9.8.2: the tray menu is a region of its own in the bar's mask (not cut off by the bar's own strip), so its entries
+# take clicks from the moment it is seen
+bar = read("Bar.qml")
+mask = re.search(r"mask: Region \{ item: !bar\.on[^\n]*\n[^\n]*\n", bar).group(0)
+ok("hitMenu; intersection: Intersection.Subtract" in mask and "hitPop; intersection: Intersection.Subtract" in mask and
+   mask.index("hitMenu") < mask.index("hitPop") < mask.index("hitRec"), "the bar leaves the open cards out of its own strip")
+tm = read("TrayMenu.qml")
+ok("opacity: P.seen(" in tm and "Joint { id: jt" in tm and "PropertyAnimation" not in tm,
+   "the tray menu pours out of the bar like the other cards")
+ok("width: tmu.t *" not in tm and "contentHeight: ecol.implicitHeight" in tm, "its entries are laid out where they will be while it pours out")
+
 dm = read("DeskMenu.qml")
 card = re.search(r"Rectangle \{\s*\n\s*id: card\b.*?\n\s*\}", dm, re.S)
 ok(card is not None, "the desktop menu has its card")

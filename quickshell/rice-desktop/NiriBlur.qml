@@ -21,6 +21,7 @@ Item {
     property real radius: 0
     property var radii: []
     property bool on: true
+    property bool fixed: false                 // keep the items' box (the blur does not scale or slide with them)
     readonly property bool want: Wm.niri && on && !Look.flat && win !== null && !!items && items.length > 0
     x: 0; y: 0; width: 0; height: 0
     enabled: false
@@ -52,7 +53,7 @@ Item {
             let k = 0, a = 1
             if (it && it.visible && it.width > 0.5 && it.height > 0.5) {
                 k = 1
-                for (let p = it; p; p = p.parent) { if (p !== it || it.blurRadius === undefined) a *= p.opacity; k *= p.scale }
+                for (let p = it; p; p = p.parent) { if (p !== it || it.blurRadius === undefined) a *= p.opacity; if (!fixed) k *= p.scale }
                 if (a < 0.05 || (it.color !== undefined && it.color.a < 0.04)) k = 0
             }
             if (k <= 0) { real.put(i, null, null, 0, 0, 0, 0); now += "-"; continue }

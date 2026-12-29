@@ -15,6 +15,11 @@ Item {
     property real wallR: 0
     property real r: 28
     property bool grows: false                 // the host opens as wide as the card (a notch)
+    // how round the host's corners at this card still are (0 while it pours out of its own part of the bar: the bar
+    // keeps its own corners then, no neck yet), and how far a notch opens for the card; -1: as the shape gives
+    property real outL: -1
+    property real outR: -1
+    property real reach: -1
 
     // it takes hold while the first bit comes out
     readonly property real k: Look.sq ? 0 : Math.max(0, Math.min(1, height / 26))
@@ -32,9 +37,10 @@ Item {
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
     function rest(s, e) { return hround + ((s >= 0 ? 0 : Math.max(0, Math.min(hround, -s - e))) - hround) * k }
-    readonly property real outL: rest(sl, el)
-    readonly property real outR: rest(sr, er)
-    readonly property real reach: grows ? k : 0
+    // what the host reads: how round its corners at this card may still be, and, a notch, how far it opens for the card
+    readonly property real ownOutL: rest(sl, el)
+    readonly property real ownOutR: rest(sr, er)
+    readonly property real ownReach: grows ? k : 0
     readonly property real tl: mine(sl, el)
     readonly property real tr: mine(sr, er)
     readonly property real nl: Math.max(0, hl)

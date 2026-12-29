@@ -189,6 +189,9 @@ Item {
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
     // card. So one notification showed after the start, and none after it)
     readonly property bool cardShown: big || card.t > 0.01
+    // V9.9.0: the card still stands in the island's place (drawn over it, the island itself hidden): one surface, no
+    // second island showing through behind the card while it comes out or folds back
+    readonly property bool pouring: card.t > 0.01 && card.width <= width + 0.5 && card.height <= height + 0.5
     readonly property real cardT: card.t
     readonly property Item cardItem: card
     // the part of the screen it takes (the bar lets the pointer through everywhere else)
@@ -555,11 +558,10 @@ Item {
             x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
             // under the bar, one neck away (a bar that is one piece has no neck: the opening starts at the bar's edge)
             y: isl.down ? isl.bh + jt.neck : -height - jt.neck
+            // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 neckH: isl.bar ? isl.bar.cardNeck : 0; grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
-                from: isl.partMid < 0 ? isl.x + isl.width / 2 : isl.partMid
-                throat: Math.min(1, Math.max(0, card.t) * 2.5)
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
             Item {

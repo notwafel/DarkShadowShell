@@ -101,11 +101,8 @@ def load():
     elif raw.get("music_added") is True:
         c["music_added"] = True
     c["layout"] = clean_layout(lay)
-    # V8.10: the Flow bar is the new one: everyone sees it once (the others stay in Settings > Bar)
-    if raw and raw.get("flow") is not True:
-        c["style"] = "flow"
-        c["_migrated"] = True
-    c["flow"] = True
+    # V8.10: the Flow bar was the new one, everyone saw it once. V9.9.0: not again: forcing the style on load made
+    # every style you picked turn into Flow on the next start (Flow only when bar.json has no style yet)
     c["v"] = raw.get("v", 1) if isinstance(raw.get("v", 1), int) else 1
     if c.pop("_migrated", False) and raw:
         try:

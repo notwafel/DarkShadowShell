@@ -41,8 +41,8 @@ PanelWindow {
     property real barK: on ? 1 : 0
     Behavior on barK { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     // the style asked for; the bar fades and settles into it (sty follows want once the old look has gone)
-    readonly property string want: bc.style === "google" || bc.style === undefined ? "dynamic"
-        : (bc.style === "flat" ? "flow" : ["flow", "islands", "pills", "notch", "floating"].indexOf(bc.style) >= 0 ? bc.style : "dynamic")
+    readonly property string want: bc.style === undefined || bc.style === "" ? "flow"
+        : (bc.style === "google" ? "dynamic" : (bc.style === "flat" ? "flow" : ["flow", "islands", "pills", "notch", "floating"].indexOf(bc.style) >= 0 ? bc.style : "dynamic"))
     property string sty: "dynamic"
     property real swap: 0                       // 0 shown .. 1 gone (while the style changes)
     property bool styReady: false
@@ -661,8 +661,7 @@ PanelWindow {
     // V9.9.0: the island's card comes out of islHost: the notch it is in (a notch style), else its own place on the bar
     // (a zone, its pill in the Pills style, the whole bar when that is one piece or the bar has no island module). With a
     // neck on a pill or a floating module, none when the bar is one piece (notch, flow, floating); the opening in the
-    // bar widens from the middle of that part (and of the island's place), like every card of the bar does. A notch
-    // keeps its own width for the island's card (narrower than the card) and opens inside its corners
+    // bar widens from the middle of that part (and of the island's place), like every card of the bar does
     readonly property var islHost: notch ? (nc.there ? nc : whole) : (isl.zone && isl.zone.any && isl.zone.visible ? isl.zone : whole)
     function pourHostFor(x) { return x === isl ? islHost : (x === islHost ? islHost : hostAt(x)) }
     function pourFromOf(h) {
@@ -689,9 +688,6 @@ PanelWindow {
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {
         if (!c || hostOf(c) !== h || c.height <= 0.5) return r
-        // (a host that pours as wide as the card, a notch, opens as its card comes out; a notch that keeps its own
-        // width, the one the island card pours out of, stays round and the opening in it widens inside its corners)
-        if (c.grows && c.host && c.reach > 0.05) return r
         const v = right ? c.outR : c.outL
         return v < 0 ? Math.min(r, right ? c.ownOutR : c.ownOutL) : Math.min(r, v)
     }

@@ -53,6 +53,10 @@ ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    "a widget's first exposed strip draws with a rectangular clip")
 ok("0.985 + 0.015 * soft" in m3 and "compactMotion ? 1 : m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")
+desktop = read("shell.qml")
+ok(all("!" + name + ".occluded" in desktop for name in ("mediaWin", "musicWin", "playerWin"))
+   and "moving: me.running && Player.playing" in read("MediaWidget.qml"),
+   "covered media widgets suspend playback animations even when their surfaces stay mapped")
 viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")

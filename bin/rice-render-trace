@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Summarize layer surface commits from one client's WAYLAND_DEBUG stream."""
+
+import argparse
+from collections import Counter
+import re
+import sys
+import threading
+import time
+
+OUTGOING = re.compile(r"^\[\s*[\d.]+\]\s*(?:\{[^}]*\}\s*)?->\s+(.*)")
+LAYER = re.compile(
+    r'zwlr_layer_shell_v1[@#]\d+\.get_layer_surface\('
+    r'new id zwlr_layer_surface_v1[@#](\d+),\s*wl_surface[@#](\d+),\s*'
+    r'(?:wl_output[@#](\d+)|nil|null|\(nil\)),\s*\d+,\s*"(rice-[a-zA-Z0-9_-]+)"'
+)
+SURFACE = re.compile(r"wl_surface[@#](\d+)\.(attach|damage_buffer|damage|commit|destroy)\((.*)\)$")
+LAYER_SIZE = re.compile(r"zwlr_layer_surface_v1[@#](\d+)\.set_size\((\d+),\s*(\d+)\)")
+CONFIGURE = re.compile(
+    r"^\[\s*[\d.]+\]\s*(?:\{[^}]*\}\s*)?"
+    r"zwlr_layer_surface_v1[@#](\d+)\.configure\(\d+,\s*(\d+),\s*(\d+)\)"
+)
+BUFFER = re.compile(r"wl_buffer[@#]\d+")
+
+
+class Trace:
+    def __init__(self):
+        self.seen_layer = False
+        self.layers = {}
+        self.surfaces = {}
+        self.outputs = {}
+        self.sizes = {}
+        self.configured = {}
+        self.drawing = set()
+        self.frames = Counter()
+        self.state = Counter()
+
+    def take(self, line):
+        outgoing = OUTGOING.search(line.strip())
+        if not outgoing:
+            size = CONFIGURE.match(line.strip())
+            if size:
+                surface = self.layers.get(size[1])
+                if surface in self.surfaces:
+                    self.configured[surface] = (size[2], size[3])
+            return
+        message = outgoing[1]
+        layer = LAYER.match(message)
+        if layer:
+            layer_id, surface, output, namespace = layer.groups()
+            self.seen_layer = True
+            self.layers[layer_id] = surface
+            self.surfaces[surface] = namespace
+            self.outputs[surface] = output
+            self.sizes.pop(surface, None)
+            self.configured.pop(surface, None)
+            self.drawing.discard(surface)
+            return
+        size = LAYER_SIZE.match(message)
+        if size:
+            surface = self.layers.get(size[1])
+            if surface in self.surfaces:
+                self.sizes[surface] = (size[2], size[3])
+            return
+        event = SURFACE.match(message)
+        if not event:
+            return
+        surface, operation, args = event.groups()
+        if surface not in self.surfaces:
+            return
+        if operation in ("damage", "damage_buffer") or (operation == "attach" and BUFFER.match(args)):
+            self.drawing.add(surface)
+        elif operation == "commit":
+            key = (self.surfaces[surface], surface, self.outputs[surface],
+                   self.configured.get(surface), self.sizes.get(surface))
+            if surface in self.drawing:
+                self.frames[key] += 1
+                self.drawing.remove(surface)
+            else:
+                self.state[key] += 1
+        elif operation == "destroy":
+            self.drawing.discard(surface)
+            del self.surfaces[surface]
+            self.outputs.pop(surface, None)
+            self.sizes.pop(surface, None)
+            self.configured.pop(surface, None)
+            self.layers = {layer: item for layer, item in self.layers.items() if item != surface}
+
+    def snapshot(self):
+        frames, state = self.frames, self.state
+        self.frames, self.state = Counter(), Counter()
+        return frames, state
+
+
+def report(since, frames, state):
+    now = time.monotonic()
+    elapsed = max(0.01, now - since)
+    stamp = time.strftime("%H:%M:%S")
+    if not frames and not state:
+        print(f"{stamp}  {elapsed:.1f}s  no tracked layer commits", flush=True)
+        return now
+    ordered = sorted(frames.keys() | state.keys(), key=lambda key: (-frames[key], key[0], key[1]))
+    for key in ordered:
+        namespace, surface, output, configured, requested = key
+        size = configured or requested
+        label = "configured" if configured else "requested"
+        dimensions = f"  {label}={size[0]}x{size[1]}" if size else ""
+        print(f"{stamp}  {namespace}  surface={surface}  output={output or 'auto'}{dimensions}"
+              f"  draws/s={frames[key] / elapsed:.1f}  state/s={state[key] / elapsed:.1f}"
+              f"  ({elapsed:.1f}s)", flush=True)
+    return now
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--interval", type=float, default=5, help="seconds per summary (default: 5)")
+    args = parser.parse_args()
+    if not 0.1 <= args.interval <= 60:
+        parser.error("--interval must be between 0.1 and 60 seconds")
+
+    trace = Trace()
+    lock = threading.Lock()
+    finished = threading.Event()
+
+    def read():
+        try:
+            for line in sys.stdin:
+                with lock:
+                    trace.take(line)
+        finally:
+            finished.set()
+
+    since = time.monotonic()
+    print("Layer commits from Quickshell. Only summary data is printed. Press Ctrl+C to stop.", flush=True)
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        while not finished.wait(args.interval):
+            with lock:
+                frames, state = trace.snapshot()
+            since = report(since, frames, state)
+    except KeyboardInterrupt:
+        pass
+    with lock:
+        frames, state = trace.snapshot()
+    if frames or state:
+        report(since, frames, state)
+    if not trace.seen_layer:
+        print("No rice-* Wayland layers seen. Check that the desktop shell started.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

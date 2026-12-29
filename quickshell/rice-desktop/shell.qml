@@ -481,7 +481,7 @@ ShellRoot {
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, mediaWin)
             Component.onDestruction: root.unreg(wid)
-            MediaWidget { anchors.fill: parent; pal: mediaWin.pal; bg: mediaWin.bgv; running: root.on("media") && Desk.awake }
+            MediaWidget { anchors.fill: parent; pal: mediaWin.pal; bg: mediaWin.bgv; running: root.on("media") && Desk.awake && !mediaWin.occluded }
         }
     }
     // made only while it is on (an off widget takes no memory)
@@ -661,7 +661,7 @@ ShellRoot {
             Component.onCompleted: root.reg(wid, playerWin)
             Component.onDestruction: root.unreg(wid)
             PlayerWidget { id: plW; anchors.fill: parent; words: root.wc("player").words !== false; onSetWords: function(v) { root.patch("player", { words: v }); root.wset("player", "words", v ? "on" : "off") }
-                pal: playerWin.pal; bg: playerWin.bgv; running: (playerWin.visible || playerWin.full) && !root.locked }
+                pal: playerWin.pal; bg: playerWin.bgv; running: (playerWin.visible || playerWin.full) && !playerWin.occluded && !root.locked }
         }
     }
     // made only while it is on (an off widget takes no memory)
@@ -710,7 +710,7 @@ ShellRoot {
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, musicWin)
             Component.onDestruction: root.unreg(wid)
-            MusicCardWidget { id: musW; anchors.fill: parent; pal: musicWin.pal; bg: musicWin.bgv; running: root.on("music") && Desk.awake }
+            MusicCardWidget { id: musW; anchors.fill: parent; pal: musicWin.pal; bg: musicWin.bgv; running: root.on("music") && Desk.awake && !musicWin.occluded }
         }
     }
     // made only while it is on (an off widget takes no memory)

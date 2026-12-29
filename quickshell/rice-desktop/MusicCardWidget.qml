@@ -140,7 +140,7 @@ Item {
             visible: mc.lines.length === 0 && mc.plain === ""
             spacing: 8
             Blob { width: 16; height: 16; kind: "cookie"; color: mc.fg3; anchors.verticalCenter: parent.verticalCenter
-                RotationAnimator on rotation { from: 0; to: 360; duration: 1600; loops: Animation.Infinite; running: mc.loading } }
+                RotationAnimator on rotation { from: 0; to: 360; duration: 1600; loops: Animation.Infinite; running: mc.running && mc.loading } }
             T { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: mc.fg3
                 text: Lyrics.note
                 MouseArea { anchors.fill: parent; enabled: Lyrics.lyOff && !Look.locked; cursorShape: Qt.PointingHandCursor; onClicked: Lyrics.turnOn() } }

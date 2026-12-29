@@ -621,7 +621,7 @@
  "Keep how the desktop looks right now under a name: the colors, the wallpaper, corners and shapes, the bar, widgets, notifications, windows, motion and the font. It shows up above with the others.": "Zapisz pod nazwą to, jak pulpit wygląda teraz: kolory, tapetę, rogi i kształty, pasek, widżety, powiadomienia, okna, ruch i czcionkę. Pojawi się wyżej razem z innymi.",
  "Keep notifications when clicked": "Zachowaj powiadomienia po kliknięciu",
  "Hide near windows": "Ukrywaj przy oknach",
- "Show on the desktop and reveal at the screen edge. In Infinite Desktop, hide when a window comes within 10 px.": "Pokazuje dock na pustym pulpicie i po najechaniu na krawędź. Na Nieskończonym pulpicie chowa go, gdy okno zbliży się na 10 px.",
+ "Hide when a window comes within 10 px of the dock. Move within 20 px of the screen edge to reveal it.": "Chowa dock, gdy okno znajdzie się w odległości 10 px. Zbliż kursor na 20 px do krawędzi ekranu, aby go pokazać.",
  "Show duration": "Czas wysuwania",
  "Hide duration": "Czas chowania",
  "Keep room for it": "Zostaw dla niego miejsce",

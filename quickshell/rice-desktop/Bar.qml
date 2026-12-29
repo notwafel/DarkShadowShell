@@ -96,7 +96,8 @@ PanelWindow {
     readonly property bool cardOpen: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || pourer !== null || popNext !== null
     readonly property bool centerCardOpen: ((barPop.t > 0.01 || barPop.open) && barPop.host === islHost)
         || (isl.cardShown && isl.cardMode === "media")
-    readonly property bool islandNotifs: !extra && hasIsland && bc.island_dynamic !== false && bc.island_notifs !== false
+    property bool notificationTarget: !extra
+    readonly property bool islandNotifs: hasIsland && bc.island_dynamic !== false && bc.island_notifs !== false
     readonly property bool islandVolume: hasIsland && bc.island_dynamic !== false && bc.island_volume !== false
     // the Google style's colors: tonal, made from your theme color (the same as the control center)
     // (the bar's Transparency is its own now: before V4.83 it was made 0.14 more solid here, so with the default the
@@ -220,7 +221,7 @@ PanelWindow {
         width: body.width; height: body.height
         opacity: body.opacity
         z: 2
-        Item { id: joinedKeys; Keys.onEscapePressed: bar.dismissCards() }
+        Item { id: joinedKeys; Keys.onPressed: event => bar.dismissOnKey(event) }
     }
     PanelWindow {
         id: cw
@@ -244,7 +245,7 @@ PanelWindow {
         Item { id: cwPop; x: holder.x + barPop.x; y: holder.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
         Item { id: cwMenu; x: holder.x + trayMenu.x + trayMenu.surface.x; y: holder.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height }
         Item { id: cwIsl; x: holder.x + isl.x + isl.cardItem.x; y: holder.y + isl.y + isl.cardItem.y; width: isl.cardShown && bar.shownBar ? isl.cardItem.width : 0; height: isl.cardItem.height }
-        Item { id: keyCatch; focus: true; Keys.onEscapePressed: bar.dismissCards() }
+        Item { id: keyCatch; focus: true; Keys.onPressed: event => bar.dismissOnKey(event) }
         // (a bar that hides stays while you are on its card)
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
         NiriBlur {
@@ -292,6 +293,13 @@ PanelWindow {
     function closeCards() {
         popNext = null
         isl.closeCards(); trayMenu.close(); barPop.close()
+    }
+    property var outsideCatcher: null
+    onOutsideCatcherChanged: if (outsideCatcher && sticky) cardKeys.forceActiveFocus()
+    function dismissOnKey(event) {
+        if (!sticky || (event.key !== Qt.Key_Escape && !outsideCatcher)) return
+        event.accepted = true
+        dismissCards()
     }
     function dismissCards() {
         if (controlCenter && controlCenter.edit) controlCenter.away()

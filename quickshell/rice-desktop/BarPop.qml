@@ -76,7 +76,7 @@ Item {
         if (open && (t > 0.25 || sharedSwitch)) {
             const nextHost = hostOf ? hostOf(x) : null
             if (!sharedSwitch && (Math.abs(x - ax) > areaW * 0.4 || nextHost !== host)) {
-                later = [k, x, fromW]; fold.restart(); return
+                later = [k, x, fromW]; tAnim.stop(); turn(false); folding = true; fold.start(); return
             }
             if (sharedSwitch) host = nextHost
             // the next one comes in from the side it is on
@@ -97,11 +97,20 @@ Item {
         if (open) { tAnim.stop(); folding = false; t = 0; tAnim.to = 1; tAnim.duration = Look.ms(480); tAnim.start() } else open = true
     }
     function close() { later = null; fold.stop(); open = false; folding = false }
-    SequentialAnimation {
+    SampledMotion {
         id: fold
-        ScriptAction { script: { tAnim.stop(); pop.turn(false); pop.folding = true } }
-        NumberAnimation { target: pop; property: "t"; to: 0.02; duration: Look.ms(200) }
-        ScriptAction { script: { const l = pop.later; pop.later = null; if (l && pop.open) { pop.fromW = l[2]; pop.start(l[0], l[1]) } } }
+        target: pop
+        property: "t"
+        to: 0.02
+        duration: Look.ms(200)
+        onFinished: {
+            const next = pop.later
+            pop.later = null
+            if (next && pop.open) {
+                pop.fromW = next[2]
+                pop.start(next[0], next[1])
+            }
+        }
     }
 
     // the module it grows out of: its width on the bar and the bar's height
@@ -117,7 +126,7 @@ Item {
         turn(open)
         tAnim.to = open ? 1 : 0; tAnim.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tAnim.start()
     }
-    NumberAnimation { id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear }
+    SampledMotion { id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear }
     visible: t > 0.01
     // it pours (pour.js): down out of the module and out to both sides, and it settles with a little give
     readonly property real give: Math.min(1.3, 0.8 * Look.give)

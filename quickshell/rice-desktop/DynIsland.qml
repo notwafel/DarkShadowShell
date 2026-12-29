@@ -83,7 +83,7 @@ Item {
     // no island on the bar: only the card shows (the clock or a key asked for it), in the middle of the bar
     property bool ghost: false
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
-    readonly property bool sticky: big && pinned
+    readonly property bool sticky: cardWant === "media" && pinned
     function closeCards() { pinned = false; hoverOpen = false }
     // Another window taking the focus closes the opened card. Opening the card takes the keyboard, so the window
     // that had it (Settings, a browser) lets it go: that is not "another window" and must not close the card again
@@ -120,8 +120,8 @@ Item {
         target: isl.nf
         ignoreUnknownSignals: true
         function onShowed(n) {
-            if (isl.ghost || !isl.bar || !isl.bar.islandNotifs || n.urgency === 2) return
-            if (isl.bar.centerCardOpen) {
+            if (isl.ghost || !isl.bar || !isl.bar.islandNotifs || !isl.bar.notificationTarget || n.urgency === 2) return
+            if (isl.bar.centerCardOpen || isl.sticky) {
                 isl.noteDot = true
                 dotT.restart()
                 return
@@ -146,7 +146,7 @@ Item {
     // it stays while the wave runs out; pointing at it holds the wave
     readonly property int noteLife: nf ? Math.max(3, nf.timeout) * 1000 : 5000
     property real noteLeft: 1
-    NumberAnimation { id: noteRun; target: isl; property: "noteLeft"; to: 0; paused: running && isl.hovering }
+    SampledMotion { id: noteRun; target: isl; property: "noteLeft"; to: 0; paused: running && isl.hovering }
     onNoteLeftChanged: if (noteLeft <= 0.001 && note) note = null
 
 
@@ -590,7 +590,7 @@ Item {
                 if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
                 tA.stop(); tA.to = out ? 1 : 0; tA.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(isl.bar && isl.bar.popNext !== null ? 145 : 280) * t); tA.start()
             }
-            NumberAnimation { id: tA; target: card; property: "t"; easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
+            SampledMotion { id: tA; target: card; property: "t"; easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
             visible: t > 0.01
             readonly property real give: Math.min(1.3, 0.8 * Look.give)
             property real cwA: isl.cw

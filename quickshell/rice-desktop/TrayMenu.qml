@@ -40,7 +40,7 @@ Item {
         if (joinSpan === 0 && t > 0.01) t = P.turn(t, open, give)
         tA.to = open ? 1 : 0; tA.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tA.start()
     }
-    NumberAnimation {
+    SampledMotion {
         id: tA; target: tmu; property: "t"; easing.type: Easing.Linear
         onFinished: if (!tmu.open) { tmu.item = null; tmu.stack = [] }
     }

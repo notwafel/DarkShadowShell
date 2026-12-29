@@ -83,9 +83,12 @@ cc = read("ControlCenter.qml")
 ok("parent: cc.hostedPage || viewport" in cc and 'k === "control" || kind === "control"' in read("BarPop.qml"),
    "the bell shares the card geometry and slides its page when switching to another menu")
 
-ok("islandNotifs: !extra &&" in bar and "centerCardOpen" in read("DynIsland.qml")
-   and "Look.hush(" not in read("Notifs.qml"),
-   "notifications only animate on the main bar and do not pause other panels")
+ok("notificationTarget" in read("DynIsland.qml") and "centerCardOpen" in read("DynIsland.qml")
+   and "Hyprland.focusedMonitor" in desktop and "Look.hush(" not in read("Notifs.qml"),
+   "notifications use one output and do not pause other panels")
+ok("model: Quickshell.screens" in desktop and "bar: root.cardOwner" in desktop
+   and "dc.bar.dismissCards()" in read("DeskCatch.qml") and "!outsideCatcher" in bar,
+   "outside clicks across outputs and outside keypresses can dismiss bar cards")
 
 dm = read("DeskMenu.qml")
 card = re.search(r"Rectangle \{\s*\n\s*id: card\b.*?\n\s*\}", dm, re.S)

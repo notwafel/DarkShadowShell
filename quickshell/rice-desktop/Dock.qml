@@ -22,22 +22,10 @@ Scope {
     property bool windowGeometryReady: false
     readonly property bool smartHide: dc.smartHide === true
     readonly property bool autoHide: smartHide || dc.hover !== false
-    readonly property bool canvas: Wm.hypr && canvasFile.present
-    FileView {
-        id: canvasFile
-        property bool present: false
-        onLoaded: present = true
-        onLoadFailed: present = false
-        path: dock.smartHide && Wm.hypr ? Quickshell.env("HOME") + "/.config/hypr/rice-canvas.lua" : ""
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-    }
     readonly property bool windowNear: {
         if (!smartHide) return false
         if (Wm.told) return !Wm.known || Wm.busyOn(Mon.screen ? Mon.screen.name : "", true)
         if (!windowGeometryReady) return true
-        if (!canvas) return windowRects.length > 0
         if (!Mon.screen) return false
         const w = Mon.screen.width, h = Mon.screen.height
         const full = style === "full"
@@ -82,8 +70,20 @@ Scope {
     property bool editing: false
 
     // 0 = hidden, 1 = shown; the window stays until the slide is over
-    property real t: reveal ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Look.ms(dock.reveal ? (dock.dc.showMs ?? 440) : (dock.dc.hideMs ?? 260)); easing.type: Easing.BezierSpline; easing.bezierCurve: dock.reveal ? Look.decel : Look.accel } }     // (V9.1.5: at the pace of your motion style)
+    property real t: 0
+    onRevealChanged: if (slide) {
+        slide.to = reveal ? 1 : 0
+        slide.duration = Look.ms(reveal ? (dc.showMs ?? 140) : (dc.hideMs ?? 300))
+        slide.start()
+    }
+    Component.onCompleted: if (reveal && !slide.running) t = 1
+    SampledMotion {
+        id: slide
+        target: dock
+        property: "t"
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: dock.reveal ? Look.decel : Look.accel
+    }
 
     property bool initDone: false
     // Settings > Dock > Pinned at startup: at the start, and at once when you switch it (V4.95; before, it waited for the
@@ -96,7 +96,7 @@ Scope {
     }
     // it only hides when the pointer is really off the dock (a stray "exited" while the dock grows or while an icon
     // is clicked made it hide and come back over and over)
-    Timer { id: hideTimer; interval: 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    Timer { id: hideTimer; interval: dock.smartHide ? 120 : 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
     onWindowNearChanged: if (smartHide && windowNear && dockMouse && !dockMouse.containsMouse && !overPanelItems)
         hovering = false
     // V5.01: the pointer on the dock's own card, its apps and modules included. A module or an icon with its own
@@ -192,10 +192,20 @@ Scope {
         px = p
         magnifyFrame.running = true
     }
-    // Both pointer handlers can fire for the same move. Use the latest position once per frame.
+    // The mouse handlers can both report a position. Keep the latest one and
+    // use the same visual update budget as the dock slide.
     FrameAnimation {
         id: magnifyFrame
-        onTriggered: { running = false; dock.updateMagnification() }
+        property double nextFrame: 0
+        onTriggered: {
+            const now = Date.now()
+            if (now < nextFrame) return
+            const gap = slide.frameInterval
+            const due = Math.max(now - gap, nextFrame)
+            nextFrame = due + (Math.floor((now - due) / gap) + 1) * gap
+            running = false
+            dock.updateMagnification()
+        }
     }
     function updateMagnification() {
         if (mag <= 0 || !panelItem) return
@@ -292,15 +302,18 @@ Scope {
         visible: dock.on && dock.autoHide && !dock.reveal && dock.t < 0.05
         color: "transparent"
         anchors { bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
-        implicitWidth: dock.vert ? 3 : Math.max(200, panel.width)
-        implicitHeight: dock.vert ? Math.max(200, panel.height) : 3
+        readonly property int depth: dock.smartHide ? 20 : 3
+        implicitWidth: dock.vert ? depth : Math.max(200, panel.width)
+        implicitHeight: dock.vert ? Math.max(200, panel.height) : depth
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-dock-edge"
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
+            acceptedButtons: Qt.NoButton
             onEntered: { hideTimer.stop(); dock.hovering = true }
+            onExited: if (dock.smartHide && !dockMouse.containsMouse && !dock.overPanelItems) hideTimer.restart()
         }
     }
 

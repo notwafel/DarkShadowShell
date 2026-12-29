@@ -159,20 +159,20 @@ Item {
         }
         ToggleRow {
             label: I18n.t("Hide near windows")
-            desc: I18n.t("Show on the desktop and reveal at the screen edge. In Infinite Desktop, hide when a window comes within 10 px.")
+            desc: I18n.t("Hide when a window comes within 10 px of the dock. Move within 20 px of the screen edge to reveal it.")
             checked: page.dv("smartHide", false) === true
             onToggled: function(v) { page.ctl.dset("dock", "smartHide", v ? "on" : "off") }
         }
         SliderRow {
             label: I18n.t("Show duration")
             unit: " ms"; from: 60; to: 1000; step: 10
-            value: Number(page.dv("showMs", 440))
+            value: Number(page.dv("showMs", 140))
             onCommitted: function(v) { page.ctl.dset("dock", "showMs", Math.round(v)) }
         }
         SliderRow {
             label: I18n.t("Hide duration")
             unit: " ms"; from: 60; to: 1000; step: 10
-            value: Number(page.dv("hideMs", 260))
+            value: Number(page.dv("hideMs", 300))
             onCommitted: function(v) { page.ctl.dset("dock", "hideMs", Math.round(v)) }
         }
         ToggleRow {

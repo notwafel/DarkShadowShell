@@ -42,13 +42,13 @@ Item {
 
     // ---------- opening and closing: t runs evenly, the shape eases on its own ----------
     property real t: 0
-    NumberAnimation { id: tA; target: m3; property: "t"; easing.type: Easing.Linear }
+    SampledMotion { id: tA; target: m3; property: "t"; easing.type: Easing.Linear }
     function run(v, ms) { tA.stop(); tA.from = t; tA.to = v; tA.duration = Math.max(1, ms * Math.abs(v - t)); tA.start(); Look.hush(ms + 80) }
     Connections {
         target: ln
         function onOpenChanged() {
             tA.stop()
-            const ms = m3.compactMotion ? (ln.open ? 120 : 95)
+            const ms = m3.compactMotion ? (ln.open ? 150 : 120)
                 : ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)
             m3.run(ln.open ? 1 : 0, Look.ms(ms))
         }

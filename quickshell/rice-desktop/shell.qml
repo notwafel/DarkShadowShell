@@ -3,6 +3,7 @@
 //@ pragma Env QSG_ATLAS_HEIGHT=512
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Services.UPower
 import QtQuick
@@ -806,7 +807,29 @@ ShellRoot {
     Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; touch -a \"$HOME/.cache/rice/arrive\""])
     LazyPanel { name: "arrive"; keep: 20000; Arrive { wallpaper: root.wallpaper; onLockedNow: { Desk.away(); mainBar.hideAway() } onBack: { Desk.comeBack(); mainBar.comeBack() } } }
     LazyPanel { name: "wall-fx"; keep: 8000; WallFx { } }
-    Bar { id: mainBar; nf: notifs; onToggleControl: function(x) { root.toggleControl(mainBar, x) }; onAskCard: function(kind, y) { root.menu(kind, "0 " + (vertical ? 1 : Math.round(root.sw / 2)) + " " + y) } }
+    property var cardOwner: null
+    function trackBarCard(bar) {
+        if (bar.sticky) {
+            const previous = cardOwner
+            cardOwner = bar
+            if (previous && previous !== bar) previous.closeCards()
+        } else if (cardOwner === bar) {
+            cardOwner = null
+        }
+    }
+    readonly property string notificationOutput: {
+        const output = Wm.hypr && Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : Wm.focusedOutput
+        return Mon.everywhere && Mon.others.some(screen => screen.name === output)
+            ? output : (mainBar.screen ? mainBar.screen.name : "")
+    }
+    Bar {
+        id: mainBar
+        nf: notifs
+        notificationTarget: screen && screen.name === root.notificationOutput
+        onStickyChanged: root.trackBarCard(mainBar)
+        onToggleControl: function(x) { root.toggleControl(mainBar, x) }
+        onAskCard: function(kind, y) { root.menu(kind, "0 " + (vertical ? 1 : Math.round(root.sw / 2)) + " " + y) }
+    }
     readonly property var barRef: mainBar
     // V8.10: the person in your wallpaper, cut out when the wallpaper changes (rice-depth: only once it is set up)
     Connections { target: Depth; function onCurrentChanged() { depthT.restart() } }
@@ -821,9 +844,23 @@ ShellRoot {
     // Settings > System > Monitors > Bar on every screen: the same bar on the other screens too
     Variants {
         model: Mon.everywhere ? Mon.others : []
-        Scope { id: ob; required property var modelData; Bar { id: otherBar; scr: ob.modelData; nf: notifs; onToggleControl: function(x) { root.toggleControl(otherBar, x) } } DeskCatch { bar: otherBar } }
+        Scope {
+            id: ob
+            required property var modelData
+            Bar {
+                id: otherBar
+                scr: ob.modelData
+                nf: notifs
+                notificationTarget: screen && screen.name === root.notificationOutput
+                onStickyChanged: root.trackBarCard(otherBar)
+                onToggleControl: function(x) { root.toggleControl(otherBar, x) }
+            }
+        }
     }
-    DeskCatch { bar: mainBar }
+    Variants {
+        model: Quickshell.screens
+        DeskCatch { required property var modelData; screen: modelData; bar: root.cardOwner }
+    }
     // V9.1.6: the equalizer follows the output you listen on, from the start
     readonly property bool eqOn: Eq.on
     // ... and screen time counts from the start, once you turned it on (Usage.qml)

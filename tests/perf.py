@@ -36,21 +36,17 @@ mask = bar[bar.index("item: !bar.on ? hitNone"):bar.index("    Item {\n        i
 ok("bar.unifiedCards ? hitNone : hitMenu; intersection: Intersection.Subtract" in mask and
    "bar.unifiedCards ? hitMenu : hitNone" in mask and "bar.unifiedCards ? hitIsl : hitNone" in mask,
    "cards have an input region both in the shared island surface and in the separate card surface")
-ok("unifiedCards && cardOpen ? fullH" in bar and "parent: bar.mergeCards" not in bar,
-   "island cards share the bar and reserve extra surface only while open")
-for file in ("BarPop.qml", "dynisland/IslandPanel.qml"):
+ok("implicitHeight: unifiedCards ? fullH" in bar and "parent: bar.mergeCards" not in bar,
+   "an island can use the full surface without moving it into a new window on open")
+for file in ("BarPop.qml", "DynIsland.qml"):
     s = read(file)
     ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
-pill = read("dynisland/IslandPill.qml")
-player = read("dynisland/IslandPlayer.qml")
-level = read("dynisland/IslandLevel.qml")
-ok("PlaybackMark {" in pill and "IslandLevel {" in player
-   and "SlowSpin {" not in player and "Timer" not in level and "Canvas" not in level,
-   "island playback and volume use geometry updates without a paint loop")
-ok("active: island.cardShown" in island and "onRetired:" in island,
-   "the island drops its panel and content after it folds away")
+audio = read("IslandAudio.qml")
+ok("audioLevel: isl.audioEnabled" in island and "CavaFeed.bands" in audio
+   and "Player.playing" not in audio and "paintTick.stop()" in audio,
+   "island waves take output audio independently of MPRIS and stop repainting in silence")
 widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: !w.rectClip" in widget,

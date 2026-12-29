@@ -8,6 +8,8 @@ Item {
     property real value: 0                // 0 .. 1
     property bool moving: true            // the wave travels (music playing ...)
     property bool wavy: Look.wavy
+    property real audioLevel: -1          // >= 0: phase comes from an output monitor
+    property real audioPhase: 0
     property real thick: Look.waveThick
     property color color: "#9ec9bd"
     property color track: Look.veil(0.14)
@@ -21,10 +23,13 @@ Item {
     // was a picture drawn by the processor up to 240 times a second for every moving wave: V4.84)
     Timer {
         interval: 50; repeat: true      // V4.96: 20 a second (a canvas drawn by the processor)
-        running: wl.visible && wl.moving && wl.wavy && !Look.editHost && !Look.calm
+        running: wl.visible && wl.moving && wl.audioLevel < 0 && wl.wavy && !Look.editHost && !Look.calm
         onTriggered: wl.phase = (Date.now() % 1600) / 1600 * Math.PI * 2
     }
     onPhaseChanged: cv.requestPaint()
+    onAudioLevelChanged: if (visible && wavy) cv.requestPaint()
+    onAudioPhaseChanged: if (visible && wavy && audioLevel > 0) cv.requestPaint()
+    onVisibleChanged: if (visible) cv.requestPaint()
     onShownChanged: cv.requestPaint()
     onThickChanged: cv.requestPaint()
     onWavyChanged: cv.requestPaint()
@@ -49,12 +54,15 @@ Item {
                 c.beginPath(); c.arc(w - t / 2, mid, Math.max(1.5, t / 2 - 0.5), 0, Math.PI * 2); c.fill()
             }
             // the part that is done
-            const amp = wl.wavy ? Math.min(mid - t / 2 - 1, 2.2 + t * 0.45) * Math.sin(Math.PI * f) : 0
+            const audio = wl.audioLevel >= 0
+            const strength = audio ? 0.45 + 0.55 * Math.sqrt(wl.audioLevel) : 1
+            const amp = wl.wavy ? Math.min(mid - t / 2 - 1, 2.2 + t * 0.45) * Math.sin(Math.PI * f) * strength : 0
+            const phase = audio ? wl.audioPhase : wl.phase
             const wlen = 20 + t * 2.5
             c.strokeStyle = wl.color
             c.beginPath()
             for (let x = t / 2; x <= hx - (wl.handle ? gap : 0); x += 2) {
-                const y = mid + amp * Math.sin(x / wlen * Math.PI * 2 - wl.phase)
+                const y = mid + amp * Math.sin(x / wlen * Math.PI * 2 - phase)
                 if (x === t / 2) c.moveTo(x, y); else c.lineTo(x, y)
             }
             c.stroke()

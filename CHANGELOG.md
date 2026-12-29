@@ -1,3 +1,15 @@
+## V9.8.1 (fork: notwafel)
+
+- Control center tiles keep their order; one bar card at a time (#100, #101)
+- Dragging a window in the Task view stays put while it reloads (#103)
+- No own blur work on Hyprland; soft wallpaper copies are only made while shown
+- Desktop menu card is the see-through panel surface on every compositor; launcher animations idle at rest
+- Live wallpaper pauses behind windows and on the lock screen, dmabuf output at 30 fps
+- Updates remove files the new version no longer ships, keep your edits
+- Updates keep the language you picked; English stays English
+- `config/rice/` default settings (wallpaper metadata), put in once and never touched by updates
+- Docs: update backups in `~/DarkShadow-backups/before-updates`, `config/rice/` defaults
+
 # Changelog
 
 ## V9.8.0: lock screens you want to look at

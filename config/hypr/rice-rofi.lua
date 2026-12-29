@@ -10,6 +10,7 @@ hl.layer_rule({
     match = { namespace = "rice-bar" },
     blur = true,
     ignore_alpha = 0.25,
+    no_anim = true,
 })
 hl.layer_rule({
     name  = "rice-walls-blur",
@@ -40,12 +41,6 @@ hl.layer_rule({
     match = { namespace = "rice-osd" },
     blur = true,
     ignore_alpha = 0.1,
-})
-hl.layer_rule({
-    name  = "rice-gamebar-blur",
-    match = { namespace = "rice-gamebar" },
-    blur = true,
-    ignore_alpha = 0.5,
 })
 hl.layer_rule({
     name  = "rice-keys-blur",

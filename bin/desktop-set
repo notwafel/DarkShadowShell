@@ -279,6 +279,8 @@ def dock_blur(c):
     if c.get("gamebar", {}).get("blur", True):
         text += ('hl.layer_rule({\n    name  = "rice-gamebar-blur",\n    match = { namespace = "rice-gamebar" },\n'
                  '    blur = true,\n    ignore_alpha = 0.3,\n})\n')
+    text += ('hl.layer_rule({\n    name  = "rice-gamebar-noanim",\n    match = { namespace = "rice-gamebar" },\n'
+             '    no_anim = true,\n})\n')
     if c.get("widgetBlur", True):
         # only where a card is (the rest of the widget surface is fully clear)
         text += ('hl.layer_rule({\n    name  = "rice-widget-blur",\n    match = { namespace = "rice-widget" },\n'

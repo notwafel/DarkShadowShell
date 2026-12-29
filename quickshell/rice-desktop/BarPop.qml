@@ -103,7 +103,7 @@ Item {
     property real seamLead: 0
     readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
     function turn(out) {
-        if (t > seamLead) t = seamLead + (1 - seamLead) * P.turn(motionT, out, give)
+        if (seamLead === 0 && t > 0) t = P.turn(t, out, give)
     }
     onOpenChanged: {
         Look.hush(open ? 560 : 360); tAnim.stop()
@@ -116,9 +116,10 @@ Item {
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
     property bool folding: false
     readonly property bool pours: open && !folding
-    readonly property real part: Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(motionT, pours, give)
-    readonly property real kw: P.wide(motionT, pours, give, part)          // of its full width
+    readonly property real part: seamLead > 0 && host ? Math.min(0.97, host.hw / Math.max(1, width))
+        : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
+    readonly property real kh: P.high(motionT, seamLead > 0 || pours, give)
+    readonly property real kw: P.wide(motionT, seamLead > 0 || pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 

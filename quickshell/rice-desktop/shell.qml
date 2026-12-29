@@ -369,7 +369,7 @@ ShellRoot {
         onTriggered: { if (!lockProc.running) lockProc.running = true }
     }
 
-    // ---- widgets always fade out while windows are open on this screen (no switch since REIMAGINED)
+    // ---- Hyprland supplies window geometry, so only the covered pieces of widgets disappear.
     // (asked: not known yet, right after the start: they wait for the answer instead of showing up over your windows)
     // (niri and MangoWM tell it to Wm.qml directly, so the widgets are there in the moment the workspace starts to slide in)
     property bool busyH: false
@@ -377,11 +377,11 @@ ShellRoot {
     readonly property bool busy: Wm.told ? Wm.busyOn(root.scr ? root.scr.name : "") : busyH
     readonly property bool asked: askedH || (Wm.told && Wm.known)
     Timer { interval: 1500; running: !root.asked; onTriggered: root.askedH = true }
-    Binding { target: Desk; property: "shown"; value: root.asked && (!root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
+    Binding { target: Desk; property: "shown"; value: root.asked && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
     Binding { target: Desk; property: "edge"; value: mainBar.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
-    readonly property bool covered: (!Desk.awake || root.editing) && !root.locked
+    readonly property bool covered: (!Desk.awake || root.editing || (Wm.hypr && root.busy)) && !root.locked
     Binding { target: Look; property: "covered"; value: root.covered }
     // V9.8.1: the bar and the island keep running while the lock screen is up, but nothing behind it is seen
     Binding { target: Look; property: "locked"; value: root.locked }
@@ -836,8 +836,8 @@ ShellRoot {
     LazyLoader { active: Vol.look === "columns"; VolumeColumns { } }
     // V9.00: numbers and keys over your games (Settings > Gaming); two small files are watched, nothing else while off
     Hud { }
-    LazyPanel { id: gameP; name: "gamebar-open"; GamePanel { bar: root.barRef; gb: root.cfg.gamebar ? root.cfg.gamebar : ({}) } }
-    Catch { on: gameP.item !== null && gameP.item.pre; dim: 0.28; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
+    LazyPanel { id: gameP; name: "gamebar-open"; keep: 20000; GamePanel { bar: root.barRef; gb: root.cfg.gamebar ? root.cfg.gamebar : ({}) } }
+    Catch { on: gameP.item !== null && gameP.item.pre; dim: gameP.item && !gameP.item.hug ? 0.28 : 0; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
     Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode }
     // made only when opened, let go two minutes after it closed (less memory from the start)
     LazyPanel { id: ccP; name: "cc-open"; keep: 30000; ControlCenter { nf: notifs } }

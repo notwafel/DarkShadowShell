@@ -13,19 +13,16 @@ Singleton {
     property string lang: "en"
     // the window is on screen (shell.qml): what looks again every few seconds rests while Settings waits hidden
     property bool shown: true
-    // V9.4.1: what only decorates (the shapes on the cards, the atom, falling snow, small previews) moves while you use this
-    // window. Seven seconds after your last move it slows down and stands still, and at the next one it goes on: before, the
-    // window was drawn 30 to 57 times a second for as long as it was open, with the blur behind it every time
-    property bool awake: true
+    // Decorative motion winds down after a short pause. Motion previews have their own longer timer.
+    property bool awake: false
     property real flow: awake ? 1 : 0
-    Behavior on flow { NumberAnimation { duration: prefs.awake ? 500 : 1700; easing.type: Easing.InOutSine } }
+    Behavior on flow { NumberAnimation { duration: prefs.awake ? 180 : 300; easing.type: Easing.InOutSine } }
     readonly property bool moves: shown && (awake || flow > 0.004)
-    // a page that shows you a motion (Motion, Terminal): long enough to watch it with your hands off
-    property bool watched: true
+    property bool watched: false
     readonly property bool plays: shown && watched
     function poke() { awake = true; watched = true; restT.restart(); watchT.restart() }
-    Timer { id: restT; interval: 7000; running: true; onTriggered: prefs.awake = false }
-    Timer { id: watchT; interval: 25000; running: true; onTriggered: prefs.watched = false }
+    Timer { id: restT; interval: 1500; onTriggered: prefs.awake = false }
+    Timer { id: watchT; interval: 25000; onTriggered: prefs.watched = false }
     property var about: ({})              // this computer (rice-about): read once, there at once the next time
     // how Settings moves (Settings > Motion): expressive = a little spring, standard = calm curves; speed 0.5 .. 2
     property var win: null            // the Settings window: a page reads it from its first moment on (PageSlot.qml)

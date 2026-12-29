@@ -2,8 +2,7 @@
 # rice-settings          open the Settings app, or close it when it is open
 # rice-settings preload  start it hidden (at login), so it opens at once
 # rice-settings PAGE     open it on a page (a number: 0 Home, 2 DarkShadow bar, 7 Launcher, 8 Theme, 10 Notifications ...)
-# Closed, Settings waits hidden ("lazy": it quits after a minute) (~/.cache/rice/settings-parked), so opening it again is instant:
-# it is woken through ~/.cache/rice/settings-show ("TIME PAGE", "TIME -" or "TIME hide").
+# With Keep Settings ready enabled, the hidden instance wakes through ~/.cache/rice/settings-show.
 # V9.1.5: what a page used goes back to the system soon after you leave it (rice-desktop has the same line)
 export MALLOC_CONF="${MALLOC_CONF:-dirty_decay_ms:1500,muzzy_decay_ms:0}"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
@@ -20,7 +19,7 @@ wake() {
   return 1
 }
 # rice-settings lazy on|off|state: do not keep Settings ready in the background (it takes about 100 MB of memory);
-# an explicit opt-out skips preload entirely. By default the hidden process expires after a minute.
+# Keeping an instance ready is opt-in.
 LAZY="$HOME/.config/rice/settings-lazy"
 KEEP="$HOME/.config/rice/settings-keep"
 lazy() { [ ! -e "$KEEP" ]; }
@@ -98,12 +97,12 @@ fp_add() { case ":${XDG_DATA_DIRS}:" in *":$1:"*) ;; *) [ -d "$1" ] && XDG_DATA_
 fp_add "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
 fp_add "/var/lib/flatpak/exports/share"
 export XDG_DATA_DIRS
-# rice-settings preload (at login): Settings starts hidden and waits, so even the first opening is instant.
-# Not when you chose "lazy".
+if lazy; then export RICE_SETTINGS_KEEP=0; else export RICE_SETTINGS_KEEP=1; fi
+# Only start a hidden instance at login if the user opted in.
 if [ "${1:-}" = preload ]; then
+  lazy && exit 0
   alive && exit 0
   [ -e "$C/flat" ] && exit 0
-  [ -e "$LAZY" ] && lazy && exit 0
   baseline="$(cat "$C/settings-show" 2>/dev/null)"
   : >"$P"
   RICE_SETTINGS_HIDDEN=1 RICE_SETTINGS_BASELINE="$baseline" \
@@ -134,4 +133,6 @@ rm -f "$P" "$C/settings-page"
 log "started (takes a moment)"
 tail -n 40 "$C/settings-open.log" >"$C/settings-open.log.tmp" 2>/dev/null && mv "$C/settings-open.log.tmp" "$C/settings-open.log"
 [ -n "${1:-}" ] && printf '%s\n' "$1" >"$C/settings-page"
-exec qs -n -p "$HOME/.config/quickshell/rice-settings"
+printf '%s\n' "$$" >"$C/settings-pid"
+RICE_SETTINGS_BASELINE="$(cat "$C/settings-show" 2>/dev/null)" \
+  exec qs -n -p "$HOME/.config/quickshell/rice-settings"

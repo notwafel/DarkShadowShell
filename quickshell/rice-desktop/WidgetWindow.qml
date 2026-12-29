@@ -126,7 +126,10 @@ PanelWindow {
         }
     }
 
-    readonly property bool occluded: !editing && !Look.locked && Desk.overlaps(px + tx, py + ty, dispW, dispH)
+    readonly property var exposed: editing || Look.locked || ts <= 0 ? null
+        : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts)
+    readonly property bool occluded: exposed !== null && exposed.length === 0
+    readonly property bool partial: exposed !== null && !occluded
     visible: active && !full && !occluded && (Desk.warm || fk > 0)
     // Edit mode: its content moves into the editor's window (Look.editHost), and back when you are done
     color: "transparent"
@@ -155,6 +158,24 @@ PanelWindow {
     NiriBlur { win: w; items: w.blurCards; radius: w.pal.radius
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing }
     Item { id: nothing; width: 0; height: 0 }
+    Loader {
+        id: exposureMask
+        active: w.visible && w.partial
+        width: holder.width; height: holder.height
+        sourceComponent: Item {
+            visible: false
+            layer.enabled: true
+            Repeater {
+                model: w.exposed || []
+                Rectangle {
+                    required property rect modelData
+                    x: modelData.x; y: modelData.y
+                    width: modelData.width; height: modelData.height
+                    color: "white"
+                }
+            }
+        }
+    }
 
     Item {
         id: holder
@@ -173,6 +194,12 @@ PanelWindow {
         visible: w.fk > 0 && !w.occluded
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
+        layer.enabled: exposureMask.item !== null
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            maskEnabled: true
+            maskSource: exposureMask.item
+        }
 
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as
         // Hyprland does it for the layer: where it is more than a hint)

@@ -91,8 +91,8 @@ PanelWindow {
     property var nf: null                                         // Notifs.qml, for the island
     // (while a card or the launcher hangs on the bar a notification is a pop-up: the island's lay over that card)
     // another card is open, or on its way: the player of the island stays away
-    readonly property bool cardOpen: barPop.open || trayMenu.open || pourer !== null || popNext !== null
-    readonly property bool cardHangs: barPop.open || trayMenu.open || pourer !== null || isl.pinned
+    readonly property bool cardOpen: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || pourer !== null || popNext !== null
+    readonly property bool cardHangs: cardOpen || isl.pinned
     readonly property bool islandNotifs: hasIsland && bc.island_dynamic !== false && bc.island_notifs !== false && !cardHangs
     readonly property bool islandVolume: hasIsland && bc.island_dynamic !== false && bc.island_volume !== false
     // the Google style's colors: tonal, made from your theme color (the same as the control center)
@@ -106,7 +106,7 @@ PanelWindow {
     readonly property bool shadowOn: bc.shadow !== false && Look.shadows && Look.shadowBar
     // auto-hide: shown while the pointer is on it (and a moment after it leaves)
     property bool peek: false
-    readonly property bool shownBar: (!hideOn || peek || !on || sticky)
+    readonly property bool shownBar: (!hideOn || peek || !on || sticky || pourer !== null)
     Timer { id: leaveT; interval: 700; onTriggered: bar.peek = false }
     readonly property bool floating: !flow && !notch
     // V3.36: the island is the clock (an old "clock" in the layout is the island now)
@@ -206,16 +206,16 @@ PanelWindow {
     anchors { top: !atBottom; bottom: atBottom; left: true; right: true }
     // room below for the recording island; windows only keep away from the bar itself
     // V9.1.5: the bar's window is as tall as the bar, with a little room for the corners of the Flow bar and the recording island.
-    // The cards (BarPop, TrayMenu, the island's card) are in a window of their own, which is only there while one of them is
-    // open: a bar that moves (the visualizer, a title that runs) no longer has the room of its cards drawn and blurred with it.
-    // Neither of the two ever changes its size while you see it: Hyprland squeezes such a window for a moment (V9.1.2)
+    // Use the short surface at rest. While a joined card is open, draw the bar and card in
+    // the same surface so the compositor treats the seam as one layer of glass.
+    readonly property bool mergeCards: on && (barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || isl.cardShown)
     readonly property real fullH: barH + gap * 2 + 460
     implicitHeight: barH + gap * 2 + 64
     readonly property Item cardRoot: holder
     PanelWindow {
         id: cw
         screen: bar.screen
-        visible: bar.visible && (bar.sticky || barPop.t > 0.01 || trayMenu.t > 0.01 || isl.cardShown)
+        visible: bar.visible && (bar.mergeCards || bar.sticky || isl.cardShown)
         color: "transparent"
         anchors { top: !bar.atBottom; bottom: bar.atBottom; left: true; right: true }
         implicitHeight: bar.fullH
@@ -223,7 +223,7 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-bar"
         WlrLayershell.keyboardFocus: bar.sticky ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        mask: Region { item: cwPop; Region { item: cwMenu } Region { item: cwIsl } }
+        mask: Region { item: cwPop; Region { item: cwMenu } Region { item: cwIsl } Region { item: cwBar } Region { item: cwRec } }
         // stands where the bar does, so everything in it is placed as if it lay in the bar
         Item {
             id: holder
@@ -231,15 +231,27 @@ PanelWindow {
             width: parent.width - 2 * bar.gap; height: bar.barH
             opacity: body.opacity
         }
+        Item {
+            id: cwBar
+            width: bar.mergeCards && bar.shownBar ? cw.width : 0
+            height: bar.barH + bar.gap * 2
+            y: bar.atBottom ? cw.height - height : 0
+        }
+        Item {
+            id: cwRec
+            x: hitRec.x; width: bar.mergeCards ? hitRec.width : 0; height: hitRec.height
+            y: bar.atBottom ? holder.y - height : hitRec.y
+        }
         Item { id: cwPop; x: holder.x + barPop.x; y: holder.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
         Item { id: cwMenu; x: holder.x + trayMenu.x + trayMenu.surface.x; y: holder.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height }
         Item { id: cwIsl; x: holder.x + isl.x + isl.cardItem.x; y: holder.y + isl.y + isl.cardItem.y; width: isl.cardShown && bar.shownBar ? isl.cardItem.width : 0; height: isl.cardItem.height }
         Item { id: keyCatch; focus: true; Keys.onEscapePressed: bar.closeCards() }
         // (a bar that hides stays while you are on its card)
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
-        // niri: the blur behind the cards, in their own shape. The whole card at rest (not its growing shape), so the
-        // glass does not stretch and shrink with it
-        NiriBlur { win: cw; radius: 24; items: [barPop.rect, trayMenu.surface, isl.cardRect] }
+        NiriBlur {
+            win: cw; radius: 24
+            items: (bar.mergeCards ? bar.glassParts : []).concat([barPop.look, trayMenu.surface, isl.joint])
+        }
     }
     function near(yes) { if (yes) { leaveT.stop(); peek = true } else leaveT.restart() }
     // V6.80: with the frame the bar takes the whole edge, ignoring the room the frame keeps at the sides (its
@@ -252,14 +264,14 @@ PanelWindow {
     exclusionMode: ignoreZone ? ExclusionMode.Ignore : ExclusionMode.Normal
     exclusiveZone: ignoreZone ? -1 : barH + gap * 2 + (Fest.lights !== "" ? 6 : 0)          // (Christmas: a little room for the lights)
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
-    mask: Region { item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
-        Region { item: hitPop; intersection: Intersection.Subtract } Region { item: hitRec } }
+    mask: Region { item: !bar.on || bar.mergeCards ? hitNone : (bar.shownBar ? hitBar : hitStrip); Region { item: hitMenu; intersection: Intersection.Subtract }
+        Region { item: hitPop; intersection: Intersection.Subtract } Region { item: bar.mergeCards ? hitNone : hitRec } }
     Item { id: hitMenu; x: bar.gap + trayMenu.x + trayMenu.surface.x; y: body.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height; z: 2 }
     Item { id: hitPop; x: bar.gap + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height; z: 1 }
     // niri blurs this much of an open card
     // a card of the island or the tray menu is open: Esc, a click on the desktop (shell.qml) or another window closes it
     readonly property bool sticky: isl.sticky || trayMenu.open || barPop.open
-    function closeCards() { isl.closeCards(); trayMenu.close(); barPop.close() }
+    function closeCards() { popNext = null; isl.closeCards(); trayMenu.close(); barPop.close() }
     // the bar moves or changes its style: what is open belongs to the old one
     onVerticalChanged: closeCards()
     onAtBottomChanged: closeCards()
@@ -275,19 +287,16 @@ PanelWindow {
     Item { id: hitNone; width: 0; height: 0 }
     Item { id: hitStrip; width: parent.width; height: 3; y: bar.atBottom ? parent.height - 3 : 0 }
     // niri: blur behind whatever the bar is made of in this style (Hyprland: a layer rule)
-    NiriBlur {
-        win: bar
-        radius: 23
-        items: {
-            const l = [recIsland]
-            if (bar.flow || bar.card) l.push(bodyBg, footL, footR)
-            else if (bar.notch) l.push(footL, footR, nl, nc, nr)
-            else if (bar.sty === "pills") { for (const s of bar.slots) if (s && s.pill) l.push(s.pillBg) }
-            else l.push(zl, zc, zr)
-            if (!bar.roots) l.push(isl.shell)
-            return l
-        }
+    readonly property var glassParts: {
+        const l = [recIsland]
+        if (flow || card) l.push(bodyBg, footL, footR)
+        else if (notch) l.push(footL, footR, nl, nc, nr)
+        else if (sty === "pills") { for (const s of slots) if (s && s.pill) l.push(s.pillBg) }
+        else l.push(zl, zc, zr)
+        if (!roots) l.push(isl.shell)
+        return l
     }
+    NiriBlur { win: bar; radius: 23; items: bar.mergeCards ? [] : bar.glassParts }
     HoverHandler {
         enabled: bar.hideOn
         onHoveredChanged: bar.near(hovered)
@@ -648,7 +657,7 @@ PanelWindow {
     // V9.4.0: the player that hangs from the island goes back in first, then the card comes out: never one over the other
     property var popNext: null
     function popAt(it, k) {
-        const x = it.mapToItem(body, it.width / 2, 0).x, w = it.width + 16
+        const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
         if (isl.cardShown) { popNext = [k, x, w]; isl.closeCards(); isl.note = null; return }
         barPop.fromW = w; barPop.toggle(k, x)
     }
@@ -671,6 +680,7 @@ PanelWindow {
     property var slots: []                       // the modules (the Pills style: each is a host of its own)
     QtObject { id: whole; readonly property real hx: 0; readonly property real hw: body.width; readonly property real hr: bar.card ? 18 : 0 }
     readonly property var pourHost: !roots ? null : (notch ? nc : whole)
+    readonly property var gameHost: takesCards && shownBar ? (hasIsland ? islHost : pourHost) : null
     function hostAt(x) {
         if (vertical || !on) return null
         if (flow || card) return whole
@@ -691,10 +701,8 @@ PanelWindow {
     }
     function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu.joint, h, right, h.hr)))) }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
-    // Separate layer surfaces sample one another through compositor blur. Remove the bar's
-    // shadow and outline before mapping its extension, and keep them off until it is gone.
-    readonly property bool joinedVisible: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0
-        || isl.cardShown || pourer !== null
+    // Remove the shadow and outline before drawing the extension, and keep them off until it is gone.
+    readonly property bool joinedVisible: cardOpen || isl.cardShown
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
         if (!c || c.host !== h || c.height <= 0.5) return v
@@ -889,6 +897,11 @@ PanelWindow {
                     Rectangle { visible: slot.lay; anchors.centerIn: parent; width: slot.full; height: bar.barH - 8; radius: Look.sq ? 0 : (height / 2)
                         color: bar.fg; opacity: sh.hovered ? 0.1 : 0
                         Behavior on opacity { NumberAnimation { duration: 160 } } }
+                    Shadow {
+                        anchors.fill: pbg; radius: pbg.radius
+                        on: slot.pill && bar.shadowOn && !bar.joinedVisible
+                        size: Look.shadowSize * 0.5
+                    }
                     Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
                         radius: Look.sq ? 0 : (height / 2); color: bar.bg
                         readonly property real oL: slot.pill ? bar.outOf(slot, false) : radius
@@ -932,7 +945,8 @@ PanelWindow {
     // ---------- the bar ----------
     Item {
         id: body
-        x: bar.gap; y: bar.atBottom ? bar.height - bar.barH - bar.gap : bar.gap
+        parent: bar.mergeCards ? cw.contentItem : bar.contentItem
+        x: bar.gap; y: bar.atBottom ? parent.height - bar.barH - bar.gap : bar.gap
         width: parent.width - 2 * bar.gap
         height: bar.barH
         opacity: (bar.shownBar ? 1 : 0) * (1 - bar.swap)
@@ -946,7 +960,7 @@ PanelWindow {
 
         // a soft shadow round the parts that float. Only round them: it was filled, so every pill had a darker one inside (V9.1.7)
         Repeater {
-            model: bar.shadowOn && !bar.joinedVisible ? (bar.card ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
+            model: bar.shadowOn && !bar.joinedVisible ? (bar.card || bar.flow ? [body] : (body.soft ? [zl, zc, zr] : [])) : []
             delegate: Item {
                 id: sd
                 required property var modelData
@@ -955,8 +969,10 @@ PanelWindow {
                 opacity: bar.barK
                 x: modelData === body ? 0 : modelData.x; y: 1; width: modelData.width; height: bar.barH
                 Repeater { model: 4
-                    Rectangle { required property int index; readonly property int w: index + 1; anchors.fill: parent; anchors.margins: -w; color: "transparent"; border.width: w; border.color: Qt.rgba(0, 0, 0, 0.04)
-                        radius: Look.sq ? 0 : (bar.card ? 18 : bar.barH / 2) + w } }
+                    Rectangle { required property int index; readonly property int w: Math.max(1, Math.round((index + 1) * Look.shadowSize / 12))
+                        anchors.fill: parent; anchors.margins: -w; color: "transparent"; border.width: w
+                        border.color: Qt.rgba(0, 0, 0, Look.shadowStrength * 0.07)
+                        radius: Look.sq ? 0 : (bar.card ? 18 : bar.flow ? bar.flowR : bar.barH / 2) + w } }
             }
         }
 

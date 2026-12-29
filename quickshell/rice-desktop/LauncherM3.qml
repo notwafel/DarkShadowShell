@@ -59,11 +59,11 @@ Item {
     readonly property real soft: t * t * (3 - 2 * t)
     // A small damped settle after the card reaches full size. Keep attached cards on their seam.
     readonly property real shake: {
-        const p = P.clamp((t - 0.55) / 0.45)
-        return !hug && !side ? 6 * Math.min(1, Look.give) * Math.sin(3 * Math.PI * p) * Math.pow(1 - p, 2) : 0
+        const p = P.clamp((t - 0.72) / 0.28)
+        return !hug && !side ? 2 * Math.min(1, Look.give) * Math.sin(2 * Math.PI * p) * Math.pow(1 - p, 2) : 0
     }
 
-    readonly property real growScale: 0.72 + 0.28 * P.back(t, Math.min(1.05, 0.72 * Look.give))
+    readonly property real growScale: 0.96 + 0.04 * P.back(t, Math.min(0.55, 0.4 * Look.give))
 
     Item {
         id: shape

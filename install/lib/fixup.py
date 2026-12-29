@@ -121,29 +121,16 @@ def clamp_json(path):
         changes.append("%s: shadow render_power clamped to 1..4" % os.path.basename(path))
 
 
-def migrate_default_blur(path):
-    """Reduce the cost of the old shipped blur settings. User overrides load separately."""
+def wire_blur_profile(path):
     try:
         text = open(path).read()
     except OSError:
         return
-    old = (
-        "        blur = {\n"
-        "            enabled   = true,\n"
-        "            size      = 12,\n"
-        "            passes    = 2,\n"
-        "            vibrancy  = 0.1696,\n"
-        "        },"
-    )
-    previous = old.replace("size      = 12", "size      = 6").replace("passes    = 2", "passes    = 1")
-    if '"rice-settings"' not in text:
-        return
-    if old in text or previous in text:
-        original = old if old in text else previous
-        new = previous.replace("size      = 6", "size      = 8")
+    line = 'pcall(require, "rice-blur-profile")'
+    if '"rice-settings"' in text and line not in text:
         keep(path)
-        write_atomic(path, text.replace(original, new, 1))
-        changes.append("hyprland.lua: balanced default blur")
+        write_atomic(path, text.rstrip() + "\n\n-- The shell applies its four blur tuning values after user overrides.\n" + line + "\n")
+        changes.append("hyprland.lua: shell blur profile")
 
 
 def migrate_main(path):
@@ -223,7 +210,7 @@ if os.path.isdir(hypr):
             clamp_lua(os.path.join(hypr, f))
     fix_requires(os.path.join(hypr, "hyprland.lua"))
     migrate_main(os.path.join(hypr, "hyprland.lua"))
-    migrate_default_blur(os.path.join(hypr, "hyprland.lua"))
+    wire_blur_profile(os.path.join(hypr, "hyprland.lua"))
     for extra in ("hyprland-gui.lua",):
         pth = os.path.join(hypr, extra)
         try:

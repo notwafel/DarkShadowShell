@@ -226,12 +226,13 @@ def main():
     last = None
     track_rects = "--rects" in sys.argv
     moving = False
+    last_move = 0
     monitors, monitors_at = None, 0
     # With a fixed output, focus alone cannot change which windows cover it.
     events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
     def say(rects_only=False):
-        nonlocal last, moving, monitors, monitors_at
+        nonlocal last, moving, last_move, monitors, monitors_at
         now = time.monotonic()
         if not rects_only or not monitors or now - monitors_at >= 0.8:
             monitors, monitors_at = hypr("monitors"), now
@@ -239,9 +240,11 @@ def main():
         if state is None:
             return
         tiled, floating, boxes = state
-        moving = track_rects and floating and not tiled
+        moving = track_rects and floating
         value = json.dumps({"busy": tiled, "rects": boxes}, separators=(",", ":")) if track_rects else ("1" if tiled else "0")
         if value != last:
+            if rects_only and last is not None:
+                last_move = now
             last = value
             print(value, flush=True)
 
@@ -259,7 +262,7 @@ def main():
                 now = time.monotonic()
                 # Dragging a floating window within its workspace sends no move events.
                 if moving and not checks:
-                    checks.append(now + 0.16)
+                    checks.append(now + (0.05 if now - last_move < 0.3 else 0.16))
                     rects_only = True
                 s.settimeout(max(0.005, min(checks) - now) if checks else 30)
                 try:

@@ -146,8 +146,10 @@ hl.config({
 
         blur = {
             enabled   = true,
-            size      = 8,
-            passes    = 1,
+            size      = 1,
+            passes    = 4,
+            noise     = 0.00,
+            contrast  = 1.00,
             vibrancy  = 0.1696,
         },
     },
@@ -167,9 +169,6 @@ hl.config({
   hl.animation({ leaf = "windowsIn", enabled = true, speed = 4, bezier = "ds-stream", style = "popin 88%" })
   hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "ds-leave", style = "popin 92%" })
   hl.animation({ leaf = "windowsMove", enabled = true, speed = 4, spring = "ds-place" })
-  -- V9.9.0: dragging a window with SUPER + LMB repaints every frame what lies behind it, and the blur of every
-  -- translucent window may need to be drawn again. A smaller blur radius and one pass reduce the cost.
-  -- The blur defaults are set above. Settings and user.lua can override them.
   hl.animation({ leaf = "workspaces", enabled = true, speed = 4.5, bezier = "ds-stream", style = "slidefade 35%" })
   hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "ds-stream", style = "slidefadevert 20%" })
   hl.animation({ leaf = "layers", enabled = true, speed = 2.4, bezier = "ds-stream", style = "fade" })
@@ -478,5 +477,8 @@ pcall(require, "rice-keymap")
 -- your window rules and the gaming workspace (Settings > Desktop > Window rules)
 pcall(require, "rice-rules")
 
--- yours: ~/.config/hypr/user.lua (updates never change it; it is loaded last, so it wins)
+-- yours: ~/.config/hypr/user.lua (updates never change this file)
 pcall(require, "user")
+
+-- The shell applies its four blur tuning values after user overrides.
+pcall(require, "rice-blur-profile")

@@ -1413,6 +1413,10 @@ step_finish() {
   rm -f "$fx"
   [ "${WANT[4]:-0}" = 1 ] && have_settings && step_settings
   [ -x "$BIN/rice-region" ] && task "Session language" t "$BIN/rice-region" write-env
+  if has_hypr; then
+    bk_one "$HOME/.config/rice/hypr.json"
+    task "Hyprland blur profile" python3 "$BIN/hypr-set" blur-profile
+  fi
   if [ "$MODE" = update ]; then
     # V7.0: your Hyprland settings written again by this version (V6.x wrote touchpad tap-to-click with a name
     # Hyprland's Lua does not know: the setting did nothing and every reload showed an error)

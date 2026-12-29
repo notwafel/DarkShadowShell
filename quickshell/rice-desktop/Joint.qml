@@ -31,12 +31,16 @@ Item {
     readonly property real sl: grows ? Math.min(0, hl) : hl
     readonly property real sr: grows ? Math.min(0, width - hr) : width - hr
     function ear(s) { return s < 0 ? Math.min(22, height * 0.5, -s * 0.55) : Math.min(neck, s * 0.4) }
-    readonly property real el: Look.sq ? 0 : ear(sl) * k * (1 - wallL)
-    readonly property real er: Look.sq ? 0 : ear(sr) * k * (1 - wallR)
+    // The host's lower corner starts at mid-height and its tangent travels to the edge.
+    // Once it reaches the edge, the new shoulders can round out as the card grows.
+    readonly property real corner: hround * (1 - k)
+    readonly property real shoulder: squareHost ? Math.max(0, Math.min(1, height / 26)) : k
+    readonly property real el: Look.sq ? 0 : ear(sl) * shoulder * (1 - wallL)
+    readonly property real er: Look.sq ? 0 : ear(sr) * shoulder * (1 - wallR)
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
-    function rest(s, e) { return hround + ((squareHost || s >= 0 ? 0 : Math.max(0, Math.min(hround, -s - e))) - hround) * k }
+    function rest(s, e) { return corner + (squareHost || s >= 0 ? 0 : Math.min(hround, Math.max(0, -s - e))) * k }
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
     readonly property real open: grows ? (reach < 0 ? k : Math.max(0, Math.min(1, reach))) : 0
@@ -47,20 +51,22 @@ Item {
     readonly property real bl: bend * (1 - wallL)
     readonly property real br: bend * (1 - wallR)
 
+    readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
     Rectangle {
+        id: bg
         anchors.fill: parent; color: j.fill
         topLeftRadius: j.down ? j.tl : j.bl; topRightRadius: j.down ? j.tr : j.br
         bottomLeftRadius: j.down ? j.bl : j.tl; bottomRightRadius: j.down ? j.br : j.tr
         Frame { visible: Look.sq && Look.frameIn > 0 }
     }
     // the neck
-    Rectangle { visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.nl; width: Math.max(0, j.nr - j.nl); height: j.neck; y: j.down ? -height : j.height }
+    Rectangle { id: neckRect; visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.nl; width: Math.max(0, j.nr - j.nl); height: j.neck; y: j.down ? -height : j.height }
     // where the card is wider: beside the neck, on the card. Where the host is wider: under the host, beside the card
-    Ear { visible: j.el > 0.5; r: j.el; fill: j.fill; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
+    Ear { id: leftEar; visible: j.el > 0.5; r: j.el; fill: j.fill; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
         y: j.down ? -j.neck + (j.sl > 0 ? j.neck - r : 0) : j.height + (j.sl > 0 ? 0 : j.neck - r) }
-    Ear { visible: j.er > 0.5; r: j.er; fill: j.fill; turn: j.sr > 0 ? (j.down ? 3 : 0) : (j.down ? 0 : 3); x: j.sr > 0 ? j.nr : j.width
+    Ear { id: rightEar; visible: j.er > 0.5; r: j.er; fill: j.fill; turn: j.sr > 0 ? (j.down ? 3 : 0) : (j.down ? 0 : 3); x: j.sr > 0 ? j.nr : j.width
         y: j.down ? -j.neck + (j.sr > 0 ? j.neck - r : 0) : j.height + (j.sr > 0 ? 0 : j.neck - r) }
     // on the edge of the screen: the rounding goes on under the card
-    Ear { r: j.wallL * 20; fill: j.fill; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
-    Ear { r: j.wallR * 20; fill: j.fill; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
+    Ear { id: leftWall; r: j.wallL * 20; fill: j.fill; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
+    Ear { id: rightWall; r: j.wallR * 20; fill: j.fill; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
 }

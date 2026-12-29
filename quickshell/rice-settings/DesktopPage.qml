@@ -268,15 +268,12 @@ Item {
         Item {
             id: perf
             width: parent.width; height: perfCol.implicitHeight
-            property bool lazy: false
-            Process { running: true; command: [Quickshell.env("HOME") + "/.local/bin/rice-settings", "lazy", "state"]
-                stdout: StdioCollector { onStreamFinished: perf.lazy = text.trim() === "on" } }
             Column {
                 id: perfCol
                 width: parent.width; spacing: 8
                 ToggleRow { label: I18n.t("Keep Settings ready in the background"); desc: I18n.t("Opens at once, but waits in memory (about 100 MB). Off: it starts when you open it and quits after you close it")
-                    checked: !perf.lazy
-                    onToggled: function(v) { perf.lazy = !v; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" lazy \"$1\"", "_", v ? "off" : "on"]) } }
+                    checked: page.ctl.keepReady
+                    onToggled: function(v) { page.ctl.keepReady = v; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" lazy \"$1\"", "_", v ? "off" : "on"]) } }
                 T { width: parent.width; wrapMode: Text.WordWrap; kind: "dim"
                     text: I18n.t("Less memory: turn off the widgets you do not use (an off widget takes no memory now), and the Visualizer. Panels like the control center are only made when you open them.") }
             }

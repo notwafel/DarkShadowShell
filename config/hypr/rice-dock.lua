@@ -19,6 +19,11 @@ hl.layer_rule({
     ignore_alpha = 0.3,
 })
 hl.layer_rule({
+    name  = "rice-gamebar-noanim",
+    match = { namespace = "rice-gamebar" },
+    no_anim = true,
+})
+hl.layer_rule({
     name  = "rice-widget-blur",
     match = { namespace = "rice-widget" },
     blur = true,

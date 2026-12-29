@@ -49,7 +49,11 @@ Item {
     readonly property string cardWant: note ? "notif"
         : ((pinned || hoverOpen) && Player.has && !ghost && !(bar && bar.cardOpen) ? "media" : "")
     readonly property bool big: cardWant !== ""
-    function show(what, ms) { if (flash !== what && what !== "ws") bump.restart(); flash = what; flashT.interval = ms; flashT.restart() }
+    function show(what, ms) {
+        if (bar && bar.joinedVisible) return
+        if (flash !== what && what !== "ws") bump.restart()
+        flash = what; flashT.interval = ms; flashT.restart()
+    }
     // something new in the island: it gives a small squeeze, like a drop landing
     property real squeeze: 0
     SequentialAnimation {
@@ -57,7 +61,13 @@ Item {
         NumberAnimation { target: isl; property: "squeeze"; to: 1; duration: 110; easing.type: Easing.OutQuad }
         NumberAnimation { target: isl; property: "squeeze"; to: 0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
     }
-    Timer { id: flashT; onTriggered: isl.flash = "" }
+    Timer { id: flashT; onTriggered: if (!isl.bar || !isl.bar.joinedVisible) isl.flash = "" }
+    Connections {
+        target: isl.bar
+        function onJoinedVisibleChanged() {
+            if (!isl.bar.joinedVisible && isl.flash !== "") flashT.restart()
+        }
+    }
     // no island on the bar: only the card shows (the clock or a key asked for it), in the middle of the bar
     property bool ghost: false
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
@@ -176,7 +186,13 @@ Item {
     property real partMid: -1
     readonly property var zone: part
     // its width in the bar
-    readonly property real restW: ghost ? 0 : tw
+    property real heldW: 0
+    Binding {
+        target: isl; property: "heldW"; value: isl.tw
+        when: !isl.bar || !isl.bar.joinedVisible
+        restoreMode: Binding.RestoreNone
+    }
+    readonly property real restW: ghost ? 0 : heldW > 0 ? heldW : tw
     width: Math.round(restW); height: bh
     // a calm change of width: the modules beside it and the notch move with it, so no bounce here
     Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
@@ -188,7 +204,7 @@ Item {
     readonly property real ch: cardMode === "notif" ? 96 : 184
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
     // card. So one notification showed after the start, and none after it)
-    readonly property bool cardShown: big || card.t > 0.01
+    readonly property bool cardShown: big || card.t > 0
     readonly property real cardT: card.t
     readonly property Item cardItem: card
     // the part of the screen it takes (the bar lets the pointer through everywhere else)
@@ -211,7 +227,7 @@ Item {
     readonly property bool hovering: hov.hovered || hovC.hovered
     HoverHandler { id: hov }
     onHoveringChanged: {
-        if (hovering) { closeT.stop(); pinT.stop(); if (on("island_hover") && !big && !ghost) openT.restart() }
+        if (hovering) { closeT.stop(); pinT.stop(); if (on("island_hover") && !big && !ghost && !bar.cardOpen) openT.restart() }
         else { openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
     }
     Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = Player.has && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
@@ -221,9 +237,11 @@ Item {
     Connections {
         target: isl.bar
         function onCardOpenChanged() {
-            if (!isl.bar.cardOpen) return
-            isl.hoverOpen = false; closeT.stop(); openT.stop()
-            if (Player.has && !isl.pinned && isl.hovering) openT.restart()
+            if (isl.bar.cardOpen) {
+                isl.hoverOpen = false; openT.stop()
+            } else if (isl.on("island_hover") && Player.has && !isl.pinned && isl.hovering) {
+                openT.restart()
+            }
         }
     }
     Timer { id: pinT; interval: Math.max(2, isl.cfg.island_close || 4) * 1000; onTriggered: isl.pinned = false }
@@ -234,7 +252,7 @@ Item {
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
-    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost && (!isl.bar || !isl.bar.joinedVisible); size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
+    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: (!isl.bar ? Look.shadows && Look.shadowBar : isl.bar.shadowOn && !isl.bar.joinedVisible) && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
     Rectangle {
         id: bg
         anchors.fill: parent
@@ -519,11 +537,7 @@ Item {
     }
 
     // ---------- the card: the player or a notification, just beside the bar ----------
-    // (V9.1.5: in the window of the bar's cards, over the same place)
-    // V9.9.0: the card comes out of the part of the bar the island sits in, like every card of the bar (Joint.qml):
-    // a pill is round until the card touches its corners and then opens into it, a bar that is one piece (notch, flow,
-    // floating) has no corners of its own there and just opens. While the card is still the island (no taller, no
-    // wider) the island itself is not drawn: the card is the island
+    // The card is drawn under the host in the same layer surface while they are joined.
     Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
         x: isl.x; y: isl.y; width: isl.width; height: isl.height
@@ -537,7 +551,7 @@ Item {
             readonly property real seamLead: isl.bar ? isl.bar.seamLead : 0
             readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
             onOutChanged: {
-                if (t > seamLead) t = seamLead + (1 - seamLead) * P.turn(motionT, out, give)
+                if (seamLead === 0 && t > 0) t = P.turn(t, out, give)
                 tA.stop(); tA.to = out ? 1 : 0; tA.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(isl.bar && isl.bar.popNext !== null ? 145 : 280) * t); tA.start()
             }
             NumberAnimation { id: tA; target: card; property: "t"; easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
@@ -548,8 +562,9 @@ Item {
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
-            readonly property real kh: P.high(motionT, out, give)
-            readonly property real kw: P.wide(motionT, out, give, Math.min(0.97, Math.max(isl.width / cwA, 0.38 + 0.62 * Look.broad)))
+            readonly property real kh: P.high(motionT, seamLead > 0 || out, give)
+            readonly property real startW: seamLead > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
+            readonly property real kw: P.wide(motionT, seamLead > 0 || out, give, Math.min(0.97, startW / Math.max(1, cwA)))
             readonly property real fit: P.fit(kw, kh, Look.broad)
             width: Math.min(isl.areaW, Math.max(20, cwA * kw))
             height: Math.max(0, chA * kh)

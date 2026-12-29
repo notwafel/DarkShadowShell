@@ -9,6 +9,8 @@ import QtQuick
 ShellRoot {
 FloatingWindow {
     id: win
+    signal languageApplied(string code)
+    function chooseLanguage(code) { languageChoice.pick(code) }
     // never translated: Hyprland and niri find the window by this title (its blur, size and floating rules)
     title: "Rice Settings"
     // about half of a 1080p screen, a little bigger on bigger screens, never more than fits
@@ -1311,6 +1313,15 @@ FloatingWindow {
             return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<font color='" + M3.primary + "'><b>" + esc(t.slice(i, i + w.length)) + "</b></font>" + esc(t.slice(i + w.length))
         }
 
+
+        LanguageChoice {
+            id: languageChoice
+            onApplied: function(code) {
+                win.status = I18n.t("Language saved. Reopen running applications to update their language.")
+                win.languageApplied(code)
+            }
+            onFailed: function(message) { win.status = message }
+        }
 
         // ---------- your profile picture (click it in the sidebar) ----------
         FacePicker { id: faceBox; onChanged: { faceReload.restart(); win.faceRev++ } }

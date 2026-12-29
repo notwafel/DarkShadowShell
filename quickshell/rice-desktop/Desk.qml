@@ -28,6 +28,10 @@ Singleton {
 
     // V9.1.2: the lock screen: they are gone behind it, and flow in again when you are back
     property bool held: false
+    property var windowRects: []
+    function overlaps(x, y, w, h) {
+        return windowRects.some(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1])
+    }
     function away() { held = true; lead.stop(); fa.running = false; t = 0 }
     function comeBack() { if (!held) return; held = false; if (shown) { warm = true; awake = true; backT.restart() } }
     Timer { id: backT; interval: 260; onTriggered: if (dk.shown && !dk.held) fa.running = true }

@@ -394,12 +394,21 @@ ShellRoot {
     Timer { id: vidT; interval: 250; onTriggered: Quickshell.execDetached(["bash", "-c", "p=\"$HOME/.local/bin/rice-walls\"; [ -x \"$p\" ] && \"$p\" pause " + (root.vidPaused ? "on" : "off") + " >/dev/null 2>&1"]) }
     Process {
         id: busyProc
-        command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-watch\" \"$1\"", "_", root.scr ? root.scr.name : ""]
+        command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-watch\" \"$1\" --rects", "_", root.scr ? root.scr.name : ""]
         // always on: everything the shell listens for in the background, in one process (rice-watch)
         // (it only listens to the window manager's events): hiding and the widgets' motion use it
         running: true
-        stdout: SplitParser { onRead: function(line) { root.busyH = line.trim() === "1"; if (!Wm.told) root.askedH = true } }
-        onRunningChanged: if (!running) { root.busyH = false; watchT.restart() }
+        stdout: SplitParser {
+            onRead: function(line) {
+                try {
+                    const state = JSON.parse(line)
+                    root.busyH = state === 1 || state.busy === true
+                    Desk.windowRects = state.rects || []
+                    if (!Wm.told) root.askedH = true
+                } catch (e) { }
+            }
+        }
+        onRunningChanged: if (!running) { root.busyH = false; Desk.windowRects = []; watchT.restart() }
     }
     Timer { id: watchT; interval: 3000; onTriggered: busyProc.running = true }
 

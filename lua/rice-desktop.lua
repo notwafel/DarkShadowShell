@@ -1,4 +1,5 @@
 -- starts the desktop widgets, dock, hot corner and welcome screen (DarkShadow's Shell)
+pcall(require, "rice-language")
 hl.on("hyprland.start", function()
     -- without systemd (Void): PipeWire and the password prompt agent are started here
     hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/rice-sys session")

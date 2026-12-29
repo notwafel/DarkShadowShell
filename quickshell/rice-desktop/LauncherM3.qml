@@ -48,7 +48,7 @@ Item {
         function onOpenChanged() {
             tA.stop()
             if (m3.hug && m3.t > 0) m3.t = P.turn(m3.t, ln.open, m3.give)
-            m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 480 : 360) : (m3.hug ? 280 : 240)))
+            m3.run(ln.open ? 1 : 0, Look.ms(ln.open ? (m3.hug ? 240 : 180) : (m3.hug ? 140 : 120)))
         }
     }
     // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
@@ -64,9 +64,8 @@ Item {
         height: Math.max(0, m3.fullH * m3.kh)
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
-        scale: m3.hug || m3.side ? 1 : 0.82 + 0.18 * m3.soft
+        scale: m3.hug || m3.side ? 1 : 0.72 + 0.28 * m3.soft
         transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
-        opacity: m3.hug ? 1 : m3.soft
         readonly property var skin: [bg, earL, earR]        // (NiriBlur.qml)
         Rectangle {
             id: bg
@@ -101,7 +100,7 @@ Item {
                 id: card
                 x: (shape.width - width) / 2; y: m3.up ? shape.height - height : 0
                 width: m3.cw; height: m3.fullH
-                opacity: m3.hug ? P.seen(m3.kw, m3.kh, ln.open, Look.broad) : 1; scale: m3.fit
+                opacity: m3.hug ? P.seen(m3.kw, m3.kh, ln.open, Look.broad) : m3.soft; scale: m3.fit
                 transformOrigin: m3.up ? Item.Bottom : Item.Top
 
                 // ---------- the search ----------

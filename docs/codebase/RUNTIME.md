@@ -14,6 +14,7 @@
 - [sync.sh](../../sync.sh) exports selected settings into [settings/rice/](../../settings/rice/). [install.sh](../../install.sh) seeds missing defaults through `default_settings` from [config/rice/](../../config/rice/). The installer imports snapshots on install or with `--use-saved-settings`. Regular updates preserve local values.
 - [UpdatePage.qml](../../quickshell/rice-settings/UpdatePage.qml) calls [rice-update gui](../../bin/rice-update), which locks the update and runs [install.sh](../../install.sh) in the background. The installer copies from the checkout into the installed tree. `copy_tree` stages changed files and swaps `shell.qml` last. [The installer notes](../ARCHITECTURE.md#install-and-update) describe preservation of edited QML.
 - [rice-settings](../../bin/rice-settings) preloads a hidden Settings process at login by default. It wakes through `~/.cache/rice/settings-show`. `rice-settings lazy on` opts out of preload and allows the hidden process to exit after one minute.
+- [rice-region](../../bin/rice-region) stores the language and publishes it to the user session. [LanguageChoice.qml](../../quickshell/rice-settings/LanguageChoice.qml) previews optional XDG folder renames. Confirmed moves update `user-dirs.dirs` and leave compatibility links at the old paths.
 
 ## System integrations
 

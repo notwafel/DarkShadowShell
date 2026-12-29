@@ -30,6 +30,7 @@ d = tmp + "/hypr/sig"
 os.makedirs(d)
 ws, clients, stop = {"now": 1}, [], []
 queries = []
+window = {"workspace": {"id": 1}, "mapped": True, "at": [10, 50], "size": [1900, 1000], "floating": False}
 
 
 def listen(name):
@@ -46,7 +47,7 @@ def answer(s):
         queries.append(q)
         r = [{"name": "DP-1", "focused": True, "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1,
               "activeWorkspace": {"id": ws["now"]}}] if "monitors" in q else \
-            [{"workspace": {"id": 1}, "mapped": True, "at": [10, 50], "size": [1900, 1000], "floating": False}]
+            [window]
         c.sendall(json.dumps(r).encode())
         c.close()
 
@@ -93,6 +94,22 @@ stop.append(1)
 p.kill()
 check([v for _, v in got] == [v for _, v in want], "every switch is told, while a title keeps changing")
 check(max(g[0] - w[0] for g, w in zip(got, want)) < 0.1, "and right away")
+
+ws["now"] = 1
+window.update(floating=True, size=[400, 300])
+rects = subprocess.Popen([sys.executable, ROOT + "/bin/rice-busy", "DP-1", "--rects"],
+                         stdout=subprocess.PIPE, text=True, env=env)
+try:
+    updates = []
+    threading.Thread(target=lambda: [updates.append(json.loads(line)) for line in rects.stdout], daemon=True).start()
+    time.sleep(0.35)
+    check(updates == [{"busy": False, "rects": [[10, 50, 400, 300]]}], "floating windows report individual widget coverage")
+    window["at"] = [450, 200]
+    time.sleep(0.45)
+    check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300]]}, "a drag updates coverage without Hyprland events")
+finally:
+    rects.kill()
+    rects.wait()
 
 ld = importlib.machinery.SourceFileLoader("rice_busy", ROOT + "/bin/rice-busy")
 mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("rice_busy", ld))

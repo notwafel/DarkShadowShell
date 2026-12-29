@@ -126,7 +126,8 @@ PanelWindow {
         }
     }
 
-    visible: active && !full && (Desk.warm || fk > 0)
+    readonly property bool occluded: !editing && !Look.locked && Desk.overlaps(px + tx, py + ty, dispW, dispH)
+    visible: active && !full && !occluded && (Desk.warm || fk > 0)
     // Edit mode: its content moves into the editor's window (Look.editHost), and back when you are done
     color: "transparent"
     readonly property bool full: editing && Look.editHost !== null
@@ -169,7 +170,7 @@ PanelWindow {
         property real opS: w.op
         Behavior on opS { NumberAnimation { duration: 120 } }
         opacity: opS * w.fk
-        visible: w.fk > 0
+        visible: w.fk > 0 && !w.occluded
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
 
@@ -179,7 +180,7 @@ PanelWindow {
         // glass, from the wallpaper itself
         readonly property bool ownGlass: Wm.mango && !w.full && !w.passive && Look.blur && !Look.flat && Look.wallPath !== "" && w.bw > 0 && w.bh > 0 && w.bgv * Look.widgetAlpha > 0.05
         Loader {
-            active: holder.ownGlass
+            active: holder.ownGlass && !w.occluded
             z: -2; width: holder.width; height: holder.height
             sourceComponent: Item {
                 readonly property real sk: 480 / Math.max(1, w.bw)

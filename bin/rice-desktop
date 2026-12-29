@@ -38,19 +38,6 @@ case "$1" in
       [ -e "$HOME/.cache/rice/$f" ] || : >"$HOME/.cache/rice/$f"
     done
     [ -x "$HOME/.local/bin/rice-welcome" ] && "$HOME/.local/bin/rice-welcome" start >/dev/null 2>&1 &
-    # the language and keyboard chosen in Settings (rice-region): the programs started from here (launcher, keybinds,
-    # menus) speak it too. Terminals that are already open keep the old one until they start again
-    if [ -x "$HOME/.local/bin/rice-region" ]; then
-      rice_lang_env="$("$HOME/.local/bin/rice-region" env 2>/dev/null || true)"
-      while IFS= read -r v; do
-        case "$v" in
-          LANG=*|LANGUAGE=*|XKB_DEFAULT_LAYOUT=*) v="${v//\"/}"; export "${v%%=*}=${v#*=}";;
-        esac
-      done <<<"$rice_lang_env"
-      unset rice_lang_env
-      # the programs systemd starts (d-Bus, swaync) read the same at their next start
-      "$HOME/.local/bin/rice-region" write-env 2>/dev/null || true
-    fi
     # Japanese, Korean or Chinese chosen in Settings > Languages: their font, if it is not there yet (rice-fonts cjk)
     if [ "$1" = start ]; then
       l="$(grep -o '"lang": *"[^"]*"' "$HOME/.config/rice/settings-app.json" 2>/dev/null | sed 's/.*"\([^"]*\)"$/\1/')"
@@ -112,6 +99,19 @@ case "$1" in
   # V4.94: the shell runs under this: after a crash it starts again by itself (at most 4 times in 2 minutes; a stop
   # or a restart ends it normally, so nothing comes back then). What it says goes to ~/.cache/rice/desktop.log
   keep)
+    # the language and keyboard chosen in Settings (rice-region): the programs started from here (launcher, keybinds,
+    # menus) speak it too. Terminals that are already open keep the old one until they start again
+    if [ -x "$HOME/.local/bin/rice-region" ]; then
+      rice_lang_env="$("$HOME/.local/bin/rice-region" env 2>/dev/null || true)"
+      while IFS= read -r v; do
+        case "$v" in
+          LANG=*|LANGUAGE=*|LC_MESSAGES=*|XKB_DEFAULT_LAYOUT=*|XKB_DEFAULT_OPTIONS=*) v="${v//\"/}"; export "${v%%=*}=${v#*=}";;
+        esac
+      done <<<"$rice_lang_env"
+      unset rice_lang_env
+      # the programs systemd starts (d-Bus, swaync) read the same at their next start
+      "$HOME/.local/bin/rice-region" write-env 2>/dev/null || true
+    fi
     # Settings is ready in the background after login or restart.
     if [ -x "$HOME/.local/bin/rice-settings" ]; then ( sleep 2; "$HOME/.local/bin/rice-settings" preload ) >/dev/null 2>&1 & fi
     # V9.1.5: what a closed panel used goes back to the system after a moment (jemalloc, which Quickshell is built with, keeps

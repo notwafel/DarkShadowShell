@@ -91,7 +91,7 @@ Item {
     function close() { later = null; fold.stop(); open = false; folding = false }
     SequentialAnimation {
         id: fold
-        ScriptAction { script: { tAnim.stop(); pop.t = P.turn(pop.t, false, pop.give); pop.folding = true } }
+        ScriptAction { script: { tAnim.stop(); pop.turn(false); pop.folding = true } }
         NumberAnimation { target: pop; property: "t"; to: 0.02; duration: Look.ms(200) }
         ScriptAction { script: { const l = pop.later; pop.later = null; if (l && pop.open) { pop.fromW = l[2]; pop.start(l[0], l[1]) } } }
     }
@@ -100,9 +100,14 @@ Item {
     property real fromW: 60
     property real barH: 38
     property real t: 0
+    property real seamLead: 0
+    readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
+    function turn(out) {
+        if (t > seamLead) t = seamLead + (1 - seamLead) * P.turn(motionT, out, give)
+    }
     onOpenChanged: {
         Look.hush(open ? 560 : 360); tAnim.stop()
-        if (t > 0.01) t = P.turn(t, open, give)
+        turn(open)
         tAnim.to = open ? 1 : 0; tAnim.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tAnim.start()
     }
     NumberAnimation { id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear }
@@ -112,8 +117,8 @@ Item {
     property bool folding: false
     readonly property bool pours: open && !folding
     readonly property real part: Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(t, pours, give)
-    readonly property real kw: P.wide(t, pours, give, part)          // of its full width
+    readonly property real kh: P.high(motionT, pours, give)
+    readonly property real kw: P.wide(motionT, pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 
@@ -178,7 +183,7 @@ Item {
         }
         Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
-            host: pop.hug ? pop.host : null; progress: P.clamp(pop.t / 0.6) }
+            host: pop.hug ? pop.host : null; progress: P.clamp(pop.t / (pop.seamLead || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         Item {
             anchors.fill: parent

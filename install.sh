@@ -1398,6 +1398,7 @@ step_finish() {
   grep -v '^nothing to fix$' "$fx" 2>/dev/null | while IFS= read -r line; do note "$line"; done
   rm -f "$fx"
   [ "${WANT[4]:-0}" = 1 ] && have_settings && step_settings
+  [ -x "$BIN/rice-region" ] && task "Session language" t "$BIN/rice-region" write-env
   if [ "$MODE" = update ]; then
     # V7.0: your Hyprland settings written again by this version (V6.x wrote touchpad tap-to-click with a name
     # Hyprland's Lua does not know: the setting did nothing and every reload showed an error)
@@ -1806,13 +1807,13 @@ note "Full log: $LOG"
 printf '\n'
 # the welcome intro (once): night falls, the moon draws itself in, then Settings opens with a short tour.
 # After a new install it plays at the next login (Hyprland starts it), so offer a reboot.
-# After an update inside Hyprland it plays right away, if it has not been seen yet.
 intro_pending=0
 [ -x "$BIN/rice-welcome" ] && [ ! -f "$HOME/.config/rice/welcome-seen" ] && [ ! -f "$HOME/.config/rice/welcome-off" ] && intro_pending=1
 if [ "$DRY_RUN" != 1 ]; then
-  if [ "$MODE" = update ]; then
-    if [ "$intro_pending" = 1 ] && [ "$IN_HYPR$IN_NIRI$IN_MANGO" != 000 ]; then info "Starting the welcome intro..."; detach "$BIN/rice-welcome" start 1; fi
-  else
+  if [ "$MODE" = update ] && [ "$intro_pending" = 1 ]; then
+    mkdir -p "$HOME/.config/rice"
+    : >"$HOME/.config/rice/welcome-seen"
+  elif [ "$MODE" != update ]; then
     [ "$intro_pending" = 1 ] && info "The welcome intro and a short tour of Settings start when you log in."
     if [ "$ASSUME_YES" != 1 ] && [ "$IS_TTY" = 1 ] && confirm_no "Reboot now?"; then
       info "Rebooting..."

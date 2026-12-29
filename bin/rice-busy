@@ -63,35 +63,36 @@ def on_screen(c, r):
     return x < r[0] + r[2] and x + w > r[0] and y < r[1] + r[3] and y + h > r[1]
 
 
-def busy(mon_name):
+def coverage(mon_name):
     mons = hypr("monitors")
     clients = hypr("clients")
     if not mons or clients is None:
-        return None                 # no answer this time: what was said last still holds
-    mon = None
-    for m in mons:
-        if (mon_name and m.get("name") == mon_name) or (not mon_name and m.get("focused")):
-            mon = m
-    if mon is None:
-        mon = mons[0]
+        return None
+    mon = next((m for m in mons if m.get("name") == mon_name or (not mon_name and m.get("focused"))), mons[0])
     ids = {mon.get("activeWorkspace", {}).get("id")}
     sp = mon.get("specialWorkspace", {}) or {}
     if sp.get("id"):
         ids.add(sp.get("id"))
     rect = mon_rect(mon)
-    # only tiled (or fullscreen) windows hide the widgets; floating ones leave them alone, and so does one that
-    # is not on the screen at all (a floating window can be anywhere)
+    tiled = False
+    floating = False
+    boxes = []
     for c in clients:
-        if (c.get("workspace", {}) or {}).get("id") not in ids:
-            continue
-        if not c.get("mapped", True) or c.get("hidden", False):
+        if c.get("workspace", {}).get("id") not in ids or not c.get("mapped", True) or c.get("hidden", False):
             continue
         if not on_screen(c, rect):
             continue
         if c.get("floating", False) and not c.get("fullscreen", 0):
+            floating = True
+        else:
+            tiled = True
+        try:
+            x, y = c["at"]
+            w, h = c["size"]
+            boxes.append([round(x - rect[0]), round(y - rect[1]), round(w), round(h)])
+        except (KeyError, TypeError, ValueError):
             continue
-        return True
-    return False
+    return tiled, floating, boxes
 
 
 class Niri:
@@ -224,15 +225,22 @@ def main():
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         return mango_main(mon)
     last = None
+    track_rects = "--rects" in sys.argv
+    moving = False
     # With a fixed output, focus alone cannot change which windows cover it.
     events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
     def say():
-        nonlocal last
-        b = busy(mon)
-        if b is not None and b != last:
-            last = b
-            print("1" if b else "0", flush=True)
+        nonlocal last, moving
+        state = coverage(mon)
+        if state is None:
+            return
+        tiled, floating, boxes = state
+        moving = track_rects and floating and not tiled
+        value = json.dumps({"busy": tiled, "rects": boxes}, separators=(",", ":")) if track_rects else ("1" if tiled else "0")
+        if value != last:
+            last = value
+            print(value, flush=True)
 
     say()
     while True:
@@ -245,6 +253,9 @@ def main():
             checks = []
             while True:
                 now = time.monotonic()
+                # Dragging a floating window within its workspace sends no move events.
+                if moving and not checks:
+                    checks.append(now + 0.16)
                 s.settimeout(max(0.005, min(checks) - now) if checks else 30)
                 try:
                     data = s.recv(65536)

@@ -82,7 +82,7 @@ PanelWindow {
     // flow: the colors and the state layers of the Dynamic style on one solid bar without pills
     readonly property bool flow: sty === "flow"
     readonly property real flowR: (flow || notch) && !Look.sq ? 20 : 0
-    readonly property color flowFill: Look.sq ? gp.minSurface : Qt.rgba(gp.surface.r, gp.surface.g, gp.surface.b, Look.flat ? 1 : alpha)
+    readonly property color flowFill: liftSurface(gp.surface)
     readonly property bool goo: sty !== "islands" && sty !== "pills"     // the Material 3 look of the Dynamic style
     // the launcher and the game hub pour out of these too (Pour.qml, Launcher.qml)
     readonly property bool roots: flow || card || notch
@@ -178,7 +178,11 @@ PanelWindow {
     readonly property color dim: goo ? gp.dim : Look.mist(0.66)
     readonly property color line: goo ? "transparent" : Look.veil(0.09)
     readonly property real alpha: Look.flat ? 1 : (bc.opacity !== undefined ? bc.opacity : 0.64)
-    readonly property color bg: Look.sq ? gp.minSurface : (goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
+    readonly property color bg: liftSurface(Look.sq || goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
+    function liftSurface(c) {
+        const lift = Look.light ? 0.22 : 0.045
+        return Qt.rgba(c.r + (1 - c.r) * lift, c.g + (1 - c.g) * lift, c.b + (1 - c.b) * lift, c.a)
+    }
     readonly property real gap: floating ? 8 : 0
     property string cfgText: ""
     property bool cfgReady: false
@@ -655,6 +659,7 @@ PanelWindow {
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
     readonly property bool cardGrows: notch
+    readonly property real seamLead: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.13 : 0
     // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
     readonly property var islHost: notch ? (nc.there ? nc : whole)
         : (roots || isl.ghost ? whole : (isl.flatRest && isl.zone && isl.zone.any ? isl.zone : isl))
@@ -681,11 +686,22 @@ PanelWindow {
     function fillOf(h) { return h && h === isl.zone && h.soft && !h.onlyIsland ? h.color : skin }
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {
-        if (!c || c.host !== h || c.height <= 0.5) return r
+        if (!c || c.host !== h || c.k <= 0) return r
         return Math.min(r, right ? c.outR : c.outL)
     }
     function outOf(h, right) { return open1(pourer, h, right, open1(isl.joint, h, right, open1(barPop.joint, h, right, open1(trayMenu.joint, h, right, h.hr)))) }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
+    function joining(h) {
+        return (pourer !== null && pourer.host === h)
+            || (isl.cardShown && isl.joint.host === h)
+            || ((barPop.open || barPop.t > 0) && barPop.host === h)
+            || ((trayMenu.open || trayMenu.t > 0) && trayMenu.host === h)
+    }
+    function shadowCovered(h) {
+        return joining(h) || [pourer, isl.joint, barPop.joint, trayMenu.joint].some(function(c) {
+            return c && c.host && c.height > 0.5 && c.at < h.hx + h.hw + 8 && c.at + c.width > h.hx - 8
+        })
+    }
     // and how far a notch opens for it
     function wide1(c, h, right, v) {
         if (!c || c.host !== h || c.height <= 0.5) return v
@@ -941,9 +957,10 @@ PanelWindow {
             delegate: Item {
                 id: sd
                 required property var modelData
-                visible: modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true && bar.barK > 0.01
+                visible: modelData.visible !== false && modelData.width > 0 && modelData.onlyIsland !== true
+                    && bar.barK > 0.01 && !bar.shadowCovered(modelData === body ? whole : modelData)
                 // (not while a card is one piece with it: a line showed between the two)
-                opacity: bar.barK * (1 - bar.heldBy(modelData === body ? whole : modelData))
+                opacity: bar.barK
                 x: modelData === body ? 0 : modelData.x; y: 1; width: modelData.width; height: bar.barH
                 Repeater { model: 4
                     Rectangle { required property int index; readonly property int w: index + 1; anchors.fill: parent; anchors.margins: -w; color: "transparent"; border.width: w; border.color: Qt.rgba(0, 0, 0, 0.04)
@@ -1080,6 +1097,7 @@ PanelWindow {
             // alpha of the panels; two alphas of one color looked like two colors where they met)
             hug: bar.on && !bar.vertical; hugFill: bar.fillOf(host); edge: hugFill
             grows: bar.notch; wall: bar.flow || bar.notch
+            seamLead: bar.seamLead
             hostOf: function(x) { return bar.pourHostFor(x) }
             y: down ? bar.barH : -height
             z: 41

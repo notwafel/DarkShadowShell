@@ -135,11 +135,15 @@ def migrate_default_blur(path):
         "            vibrancy  = 0.1696,\n"
         "        },"
     )
-    if old in text and '"rice-settings"' in text:
-        new = old.replace("size      = 12", "size      = 6").replace("passes    = 2", "passes    = 1")
+    previous = old.replace("size      = 12", "size      = 6").replace("passes    = 2", "passes    = 1")
+    if '"rice-settings"' not in text:
+        return
+    if old in text or previous in text:
+        original = old if old in text else previous
+        new = previous.replace("size      = 6", "size      = 8")
         keep(path)
-        write_atomic(path, text.replace(old, new, 1))
-        changes.append("hyprland.lua: lower-cost default blur")
+        write_atomic(path, text.replace(original, new, 1))
+        changes.append("hyprland.lua: balanced default blur")
 
 
 def migrate_main(path):

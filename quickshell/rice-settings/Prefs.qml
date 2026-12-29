@@ -27,7 +27,6 @@ Singleton {
     Timer { id: restT; interval: 7000; running: true; onTriggered: prefs.awake = false }
     Timer { id: watchT; interval: 25000; running: true; onTriggered: prefs.watched = false }
     property var about: ({})              // this computer (rice-about): read once, there at once the next time
-    function setLang(v) { lang = v; save("lang", v) }
     // how Settings moves (Settings > Motion): expressive = a little spring, standard = calm curves; speed 0.5 .. 2
     property var win: null            // the Settings window: a page reads it from its first moment on (PageSlot.qml)
     property string motion: "expressive"
@@ -93,6 +92,19 @@ Singleton {
             "try: d=json.load(open(p))\nexcept Exception: d={}\nd[sys.argv[1]]=json.loads(sys.argv[2])\n" +
             "json.dump(d,open(p+'.tmp','w'))\nos.replace(p+'.tmp',p)",
             key, JSON.stringify(value)])
+    }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/settings-app.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const code = JSON.parse(text()).lang
+                if (typeof code === "string" && /^[a-zA-Z-]{2,6}$/.test(code)) prefs.lang = code
+                else if (code === "") prefs.lang = "en"
+            } catch (e) { }
+        }
     }
     function setScroll(v) {
         scroll = Math.max(0.3, Math.min(3, Math.round(v * 20) / 20))

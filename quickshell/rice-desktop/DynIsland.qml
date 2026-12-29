@@ -234,7 +234,7 @@ Item {
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
-    Shadow { opacity: 1 - isl.held; anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
+    Shadow { anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost && (!isl.bar || !isl.bar.shadowCovered(isl)); size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
     Rectangle {
         id: bg
         anchors.fill: parent
@@ -534,9 +534,11 @@ Item {
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
             property real t: 0
             readonly property bool out: isl.big
+            readonly property real seamLead: isl.bar ? isl.bar.seamLead : 0
+            readonly property real motionT: P.clamp((t - seamLead) / (1 - seamLead))
             onOutChanged: {
-                if (t > 0.01) t = P.turn(t, out, give)
-                tA.stop(); tA.to = out ? 1 : 0; tA.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tA.start()
+                if (t > seamLead) t = seamLead + (1 - seamLead) * P.turn(motionT, out, give)
+                tA.stop(); tA.to = out ? 1 : 0; tA.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(isl.bar && isl.bar.popNext !== null ? 145 : 280) * t); tA.start()
             }
             NumberAnimation { id: tA; target: card; property: "t"; easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
             visible: t > 0.01
@@ -546,8 +548,8 @@ Item {
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
-            readonly property real kh: P.high(t, out, give)
-            readonly property real kw: P.wide(t, out, give, Math.min(0.97, Math.max(isl.width / cwA, 0.38 + 0.62 * Look.broad)))
+            readonly property real kh: P.high(motionT, out, give)
+            readonly property real kw: P.wide(motionT, out, give, Math.min(0.97, Math.max(isl.width / cwA, 0.38 + 0.62 * Look.broad)))
             readonly property real fit: P.fit(kw, kh, Look.broad)
             width: Math.min(isl.areaW, Math.max(20, cwA * kw))
             height: Math.max(0, chA * kh)
@@ -559,7 +561,7 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
-                progress: P.clamp(card.t / 0.6)
+                progress: P.clamp(card.t / (card.seamLead || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
             Item {

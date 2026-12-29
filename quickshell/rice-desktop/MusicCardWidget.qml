@@ -84,7 +84,7 @@ Item {
                 anchors.fill: parent; kind: "cookie"; color: mc.acc
                 scale: pm.pressed ? 0.9 : 1
                 Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
-                SlowSpin { turn: 360; period: 14000; running: mc.running && Player.playing }
+                SlowSpin { maxFps: 30; turn: 360; period: 14000; running: mc.running && Player.playing }
             }
             MIcon { anchors.centerIn: parent; size: 22; name: Player.playing ? "pause" : "play_arrow"; glyph: String.fromCodePoint(Player.playing ? 0xF03E4 : 0xF040A); color: mc.pal ? mc.pal.inkOn : "#10201c" }
             MouseArea { id: pm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }

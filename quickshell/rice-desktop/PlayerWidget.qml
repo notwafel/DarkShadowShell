@@ -41,7 +41,7 @@ Item {
             source: Player.art
             empty: pw.pal ? pw.pal.chip : "#2a2c30"
             fallbackColor: pw.pal ? pw.pal.fg3 : "#8a8a8f"
-            SlowSpin { turn: 360; period: 24000; running: pw.running && Player.playing }
+            SlowSpin { maxFps: 30; turn: 360; period: 24000; running: pw.running && Player.playing }
         }
     }
     T {

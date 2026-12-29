@@ -133,6 +133,8 @@ PanelWindow {
     // a texture mask is only needed when the exposed area has several pieces.
     readonly property bool rectClip: exposed !== null && exposed.length <= 1 && ts === 1 && tx === 0 && ty === 0
     readonly property rect strip: rectClip && !occluded ? exposed[0] : Qt.rect(0, 0, 0, 0)
+    // Window mapping is kept warm for smooth reveals; only exposed content needs to run.
+    readonly property bool contentActive: active && (visible || full) && fk > 0 && !occluded && !Look.locked
     // A passing window can cover the last pixel briefly. Keep the Wayland surface mapped
     // through that gap while immediately hiding its contents and input region.
     // On Hyprland the window can start moving again at any time, so keep the empty surface mapped.
@@ -227,7 +229,7 @@ PanelWindow {
         property real opS: w.op
         Behavior on opS { NumberAnimation { duration: 120 } }
         opacity: opS * w.fk
-        visible: w.fk > 0 && (w.rectClip || !w.occluded)
+        visible: w.fk > 0 && !w.occluded
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
         layer.enabled: !w.rectClip && exposureMask.item !== null

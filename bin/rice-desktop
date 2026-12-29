@@ -24,6 +24,11 @@ rescue() {
 }
 # a fresh login never starts in the widget editor
 [ "$1" = start ] && "$HOME/.local/bin/desktop-set" edit off >/dev/null 2>&1
+# V9.8.3: the shell runs on Hyprland, niri and MangoWM only (Wm.qml). On another compositor (e.g. driftwm, river)
+# the shell would draw a second bar over a Session it does not know: it stays off
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -z "${NIRI_SOCKET:-}" ] && [ -z "${MANGO_INSTANCE_SIGNATURE:-}" ] \
+   && [ "${RICE_FORCE_SHELL:-}" != 1 ] && [ "${RICE_INSTALLING:-}" != 1 ]; then exit 0; fi
 case "$1" in
   start|ensure)
     # the request files the shell watches (launcher, menus, dashboard): they exist from the start, so the

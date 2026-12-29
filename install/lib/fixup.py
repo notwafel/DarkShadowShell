@@ -166,7 +166,7 @@ hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("$HOME/.local/bin/rice-volume mi
     # V9.9.0: an older update wrote a drag block with an event Hyprland's lua does not have (dragactive): drop it
     # (its comment and the `do` ... `end` at the same indent), a newer note stays
     m = re.search(r'^[ \t]*-- V9\.9\.0: dragging a window[^\n]*\n', n, flags=re.M)
-    if m and "dragactive" in n[m.end():m.end() + 2000]:
+    if m and "dragactive" in n[m.end():m.end() + 900]:
         e = n.find("\n  end\n", m.end())
         if e >= 0:
             n = n[:m.start()] + n[e + 7:]

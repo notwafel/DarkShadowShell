@@ -39,21 +39,22 @@ PanelWindow {
     property real pv: ready && !leaving && mode !== "dock" ? 1 : 0
     Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
-    // V9.8.2 (#105): a narrow screen (one that stands on its side): the picture above, the panel below it. Beside each other
-    // the picture was tiny, and the buttons under it began outside of the screen
+    // Give a portrait desktop preview the full width and place its controls above it.
     readonly property bool tall: ph > pw
     readonly property int sideW: tall ? Math.max(1, Math.min(pw - 56, 460)) : Math.min(360, Math.max(1, pw - 112))
     readonly property real pw: Math.max(1, width > 1 ? width : screen ? screen.width : 1920)
     readonly property real ph: Math.max(1, height > 1 ? height : screen ? screen.height : 1080)
     readonly property real previewW: Math.max(1, pw - (tall ? 56 : sideW + 84))
-    readonly property real previewH: Math.max(1, (ph - 184) * (tall ? 0.52 : 1))
+    readonly property real portraitPanelH: Math.min(380, Math.max(150, ph * 0.22))
+    readonly property real previewH: Math.max(1, tall && mode === "desktop" ? ph - 194 - portraitPanelH : (ph - 184) * (tall ? 0.52 : 1))
     readonly property real k1: Math.min(1, previewW / pw, previewH / ph)
     readonly property real sideX: tall && mode !== "dock" ? Math.round((width - sideW) / 2) : width - sideW - 28
-    readonly property real sideY: tall && mode !== "dock" ? Math.round(84 + ph * k1 + 18) : 84
+    readonly property real sideY: tall && mode !== "dock" ? (mode === "desktop" ? 64 : Math.round(84 + ph * k1 + 18)) : 84
+    readonly property real sideHeight: tall && mode === "desktop" ? portraitPanelH : ph - sideY - sideEnd
     readonly property real sideEnd: tall ? 92 : 28               // (the buttons at the bottom stay free)
     readonly property real k: 1 - (1 - k1) * pv
     readonly property real ox: pv * (tall ? (width - pw * k1) / 2 : 28 + (width - sideW - 84 - pw * k1) / 2)
-    readonly property real oy: pv * (tall ? 84 : 84 + (height - 184 - ph * k1) / 2)
+    readonly property real oy: pv * (tall ? (mode === "desktop" ? 64 + portraitPanelH + 22 : 84) : 84 + (height - 184 - ph * k1) / 2)
     readonly property bool solid: pv > 0.001
     // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
     // there and something can show it (not while the dock is edited, nor while the wallpaper is a video)
@@ -743,7 +744,7 @@ PanelWindow {
         mode: ed.mode
         width: ed.sideW
         x: ed.sideX - ed.rightRoom; y: ed.sideY + ed.topRoom + ed.tabsH
-        maxH: ed.height - y - ed.sideEnd
+        maxH: ed.sideHeight - ed.topRoom - ed.tabsH
         shown: ed.ready && !ed.leaving && (ed.mode !== "lock" || ed.part === "widgets") && !ed.clockPanel
         z: 30
     }
@@ -786,7 +787,7 @@ PanelWindow {
         property real p: shown ? 1 : 0
         Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.height - ed.sideY - ed.sideEnd - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.sideHeight - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
         Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Frame { visible: Look.sq && Look.frameIn > 0 }
         MouseArea { anchors.fill: parent }

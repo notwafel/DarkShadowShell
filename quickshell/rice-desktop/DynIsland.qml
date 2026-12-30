@@ -363,6 +363,7 @@ Item {
                 }
                 PlaybackMark {
                     id: idleMark
+                    bars: 6; barWidth: 2; spacing: 2
                     visible: Player.playing
                     anchors.verticalCenter: parent.verticalCenter
                     h: 14
@@ -793,7 +794,10 @@ Item {
             interval: 42
             onTriggered: beatWindow.sampledLevels = IslandBeat.levels
         }
-        PlaybackMark { h: 14; levels: beatWindow.sampledLevels }
+        PlaybackMark {
+            bars: idleMark.bars; barWidth: idleMark.barWidth; spacing: idleMark.spacing
+            h: idleMark.h; levels: beatWindow.sampledLevels
+        }
     }
     Pulse { id: playbackPulse; running: isl.mediaPulse; interval: 42; covered: false }
 
@@ -858,20 +862,27 @@ Item {
     component PlaybackMark: Row {
         id: eq
         property int bars: 4
+        property real barWidth: 3.5
         property real h: 14
         property var levels: []
+        function levelAt(i) {
+            if (bars !== 6) return levels[i % levels.length]
+            const at = i * (levels.length - 1) / (bars - 1)
+            const low = Math.floor(at), high = Math.ceil(at)
+            return levels[low] + (levels[high] - levels[low]) * (at - low)
+        }
         height: h
         spacing: 2.5
         Repeater {
             model: eq.bars
             delegate: Rectangle {
                 id: bb
-                width: 3.5; radius: Look.sq ? 0 : (2); anchors.verticalCenter: parent.verticalCenter
+                width: eq.barWidth; radius: Look.sq ? 0 : width / 2; anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
                 required property int index
                 height: eq.levels.length === 4
-                    ? Math.round(4 + (eq.h - 4) * eq.levels[index % 4] / 10)
-                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
+                    ? Math.round(4 + (eq.h - 4) * eq.levelAt(index) / 10)
+                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56, 0.46][index]))
             }
         }
     }

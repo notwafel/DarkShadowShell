@@ -33,6 +33,19 @@ ok(walls.player_scope("mpvpaper -p -o " + legacy_opts.format("") + " ALL clip.mp
    and walls.player_scope("/usr/bin/mpvpaper -p --fps 30 -o "
                           + legacy_opts.format("vo=dmabuf-wayland ") + " DP-1 clip.mp4") is False,
    "players from both older releases are recognized")
+with tempfile.TemporaryDirectory() as state:
+    previous = walls.DIR
+    walls.DIR = state
+    marker = os.path.join(state, "gaming-on")
+    open(marker, "w").close()
+    ok(walls.gaming_suspends_video(), "gaming suspends video wallpaper by default")
+    with open(os.path.join(state, "effects.json"), "w") as config:
+        json.dump({"keep_wallpaper": True}, config)
+    ok(not walls.gaming_suspends_video(), "gaming can keep video wallpaper on by explicit choice")
+    os.unlink(marker)
+    ok(not walls.gaming_suspends_video(), "leaving gaming mode allows wallpaper playback again")
+    walls.DIR = previous
+
 stopped = set()
 walls.mpv_jobs = lambda: [(1, False), (2, "DP-1"), (3, "DP-2")]
 real_live_now = walls.live_now

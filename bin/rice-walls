@@ -525,7 +525,7 @@ def fix_screens():
     for n, now in outs.items():
         f = o.get(n, "")
         if f and video_source(f):
-            if not mpv_pids(n):
+            if not gaming_suspends_video() and not mpv_pids(n):
                 set_own(n, f)
         elif f and now != f:
             awww_img(f, ["--transition-type", "none"], [n])
@@ -859,10 +859,19 @@ def pause_live(on):
                     pass
 
 
+def gaming_suspends_video():
+    if not os.path.exists(DIR + "/gaming-on"):
+        return False
+    try:
+        return json.load(open(DIR + "/effects.json")).get("keep_wallpaper") is not True
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
 def play(n, v, c=None, own_=False):
     c = c or load()
     mpv = shutil.which("mpvpaper")
-    if not mpv or not video_source(v):
+    if not mpv or gaming_suspends_video() or not video_source(v):
         return False
     # profile=fast: cheaper scaling (a wallpaper needs no film-grade filters); hwdec: the graphics card decodes;
     # framedrop: a busy frame is skipped instead of piling up
@@ -881,7 +890,7 @@ def play(n, v, c=None, own_=False):
 
 def start_live(v, c=None):
     c = c or load()
-    if not shutil.which("mpvpaper") or live_now() != v:
+    if gaming_suspends_video() or not shutil.which("mpvpaper") or live_now() != v:
         return False
     stop_live()
     started = False
@@ -1262,6 +1271,16 @@ def main(a):
         else:
             sys.exit("over " + "|".join(OVER) + " | over amount N")
         save(c)
+    elif cmd == "gaming":
+        if gaming_suspends_video():
+            stop_mpv(None)
+        if not gaming_suspends_video():
+            c = load()
+            if managed(c):
+                fix_screens()
+                v = live_now()
+                if v and not mpv_pids(False):
+                    start_live(v, c)
     elif cmd == "pause" and arg in ("on", "off"):
         pause_live(arg == "on")
     elif cmd == "live" and arg == "sound" and len(a) > 3 and a[3] in ("on", "off"):

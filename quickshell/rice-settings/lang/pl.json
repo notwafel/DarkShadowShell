@@ -2940,5 +2940,7 @@
  "Arrows end in a sharp point, and Copy closes the editor": "Strzałki mają ostry czubek, a kopiowanie zamyka edytor",
  "The boot animation says what is wrong": "Animacja startu mówi, co jest nie tak",
  "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it": "Gdy nie da się jej zbudować, widzisz prawdziwy powód i możesz skopiować log. Pozostałość po usuniętym jądrze już jej nie zatrzymuje",
- "Ctrl+C copies": "Ctrl+C kopiuje"
+ "Ctrl+C copies": "Ctrl+C kopiuje",
+ "Keep live wallpaper": "Zachowaj animowaną tapetę",
+ "Keep video wallpapers playing in Gaming Mode": "Odtwarzaj tapety wideo w trybie gry"
 }

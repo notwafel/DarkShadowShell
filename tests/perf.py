@@ -89,7 +89,8 @@ viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
-ok("P.islandWidth" in tm and "P.islandHeight" in tm and "Joint { id: jt" in tm,
+ok("P.islandPart(width, host.hw, host.hw)" in tm
+   and "areaW, host.hx + host.hw / 2, x + width / 2" in tm and "Joint { id: jt" in tm,
    "the tray uses the same island motion as other cards")
 ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")

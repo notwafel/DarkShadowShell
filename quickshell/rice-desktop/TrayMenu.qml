@@ -47,7 +47,7 @@ Item {
     }
     visible: t > 0.01
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
-    readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, 28)
+    readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, host.hw)
         : Math.min(0.97, Math.max(28 / width, 0.38 + 0.62 * Look.broad))
     readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, open, give)
     readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, open, give, part)

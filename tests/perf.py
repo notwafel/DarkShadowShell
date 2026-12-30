@@ -90,9 +90,9 @@ ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
 ok("P.islandPart(width, host.hw, host.hw)" in tm
-   and "menuCenter: joinSpan > 0 && host ? host.hx + host.hw / 2 : ax" in tm
+   and "x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))" in tm
    and "areaW, x + width / 2, x + width / 2" in tm and "Joint { id: jt" in tm,
-   "the tray expands from its host around a fixed center")
+   "the tray expands around the final position under the selected icon")
 ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")
 bar_pop = read("BarPop.qml")

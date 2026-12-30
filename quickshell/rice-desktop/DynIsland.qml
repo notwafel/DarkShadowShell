@@ -667,7 +667,9 @@ Item {
                 : P.islandBox(panelT, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
                               center, part, P.joinInset(jt.host, t, joinSpan))
             width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
-            height: islandBox ? islandBox.height : Math.max(0, chA * kh)
+            height: !islandBox ? Math.max(0, chA * kh)
+                : isl.cardMode === "panel" ? Math.max(Math.min(1, islandBox.height),
+                    chA * P.islandHeight((t - 0.18) / 0.82)) : islandBox.height
             x: islandBox ? islandBox.x - isl.x : leftFor(width)
             y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)

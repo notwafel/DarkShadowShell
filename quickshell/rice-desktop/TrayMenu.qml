@@ -59,11 +59,12 @@ Item {
         enabled: tmu.joinSpan > 0 && tmu.t > 0.01
         NumberAnimation { duration: Look.ms(180); easing.type: Easing.OutCubic }
     }
-    x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
+    readonly property real menuCenter: joinSpan > 0 && host ? host.hx + host.hw / 2 : ax
+    x: Math.max(8, Math.min(areaW - width - 8, menuCenter - width / 2))
     readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
     readonly property var islandBox: joinSpan <= 0 || !host ? null
-        : P.islandBox(t, width, height, areaW, host.hx + host.hw / 2, x + width / 2,
+        : P.islandBox(t, width, height, areaW, x + width / 2, x + width / 2,
                       part, P.joinInset(host, t, joinSpan), host.hw)
     Item {
         id: shape

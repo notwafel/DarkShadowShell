@@ -213,6 +213,7 @@ PanelWindow {
     readonly property bool unifiedCards: on && joinSpan > 0
     readonly property real fullH: barH + gap * 2 + 460
     implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
+    readonly property Item jointPaintParent: unifiedCards ? body : null
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
     readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
     Item {
@@ -276,10 +277,10 @@ PanelWindow {
     }
     Item {
         id: hitMenu
-        x: body.x + trayMenu.x + (bar.unifiedCards ? 0 : trayMenu.surface.x)
-        y: body.y + trayMenu.y + (bar.unifiedCards ? 0 : trayMenu.surface.y)
-        width: trayMenu.visible ? (bar.unifiedCards ? trayMenu.width : trayMenu.surface.width) : 0
-        height: bar.unifiedCards ? trayMenu.height : trayMenu.surface.height
+        x: body.x + trayMenu.x + trayMenu.surface.x
+        y: body.y + trayMenu.y + trayMenu.surface.y
+        width: trayMenu.visible ? trayMenu.surface.width : 0
+        height: trayMenu.visible ? trayMenu.surface.height : 0
     }
     Item { id: hitPop; x: body.x + barPop.x; y: body.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
     Item {
@@ -392,16 +393,17 @@ PanelWindow {
         const all = SystemTray.items.values || []
         const net = hasMod("network"), bt = hasMod("bluetooth")
         return all.filter(function(it) {
-            const k = ((it.id || "") + " " + (it.title || "")).toLowerCase()
+            const k = (it.id || "").toLowerCase()
             if (net && /nm-applet|networkmanager|network manager|nm-tray|connman/.test(k)) return false
             if (bt && /blueman|bluetooth/.test(k)) return false
             return true
         })
     }
     // workspaces: Hyprland or niri (Wm.qml)
-    readonly property int focusedId: Wm.focusedId
-    function occupied(id) { return Wm.occupied(id) }
-    function maxWs() { return Wm.maxWs(bar.nws) }
+    readonly property string outputName: screen ? screen.name : ""
+    readonly property int focusedId: Wm.activeId(outputName)
+    function occupied(id) { return Wm.occupied(id, outputName) }
+    function maxWs() { return Wm.maxWs(bar.nws, outputName) }
     // ws-go: Hyprland (its Lua dispatchers) or niri (focus-workspace)
     function goWs(id) { Wm.goWs(id) }
     function run(cmd) { Quickshell.execDetached(["bash", "-c", cmd]) }
@@ -574,8 +576,20 @@ PanelWindow {
                 delegate: Item {
                     id: ti
                     width: bar.traySize; height: bar.barH
-                    IconImage { anchors.centerIn: parent; implicitSize: bar.traySize; source: Icons.src(modelData.icon)
-                        scale: tm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } } }
+                    required property var modelData
+                    readonly property string wantedIcon: bar.shownBar ? Icons.src(modelData.icon) : ""
+                    onWantedIconChanged: if (!iconTick.running) iconTick.start()
+                    Timer { id: iconTick; interval: 16; onTriggered: trayIcon.source = ti.wantedIcon }
+                    Image {
+                        id: trayIcon
+                        anchors.centerIn: parent
+                        width: bar.traySize; height: width
+                        sourceSize.width: Math.ceil(width * (Screen.devicePixelRatio || 1))
+                        sourceSize.height: sourceSize.width
+                        asynchronous: true
+                        retainWhileLoading: true
+                        cache: false
+                    }
                     MouseArea {
                         id: tm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: Qt.PointingHandCursor
@@ -742,7 +756,11 @@ PanelWindow {
         return best
     }
     // A card uses the same fill as the surface its Joint attaches to.
-    function fillOf(h) { return h && h === isl.zone && h.soft && !h.onlyIsland ? h.color : skin }
+    function fillOf(h) { return h && h.pillFill !== undefined ? h.pillFill : skin }
+    function skinOwner(h) {
+        if (!unifiedCards || !h || h === whole) return null
+        return [barPop.joint, trayMenu.joint, isl.joint].find(j => j && j.visible && j.height > 0.01 && j.host === h) || null
+    }
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {
         if (!c || c.host !== h || c.k <= 0) return r
@@ -884,20 +902,16 @@ PanelWindow {
                 readonly property color ic: wide ? gp.primary : (bar.goo && playing ? gp.inkPrimary : bar.fg)
                 Item {
                     visible: mu.wide; x: 34; width: parent.width - 46; height: parent.height; clip: true
-                    readonly property bool run: mum.containsMouse && mt1.implicitWidth > width
-                    id: mq
-                    Text { id: mt1; anchors.verticalCenter: parent.verticalCenter; text: bar.track; color: gp.inkContainer; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium
-                        width: mq.run ? implicitWidth : mq.width; elide: mq.run ? Text.ElideNone : Text.ElideRight
-                        property real go: 0
-                        x: mq.run ? -go * (implicitWidth + 36) : 0
-                        onTextChanged: { go = 0; wait = 1 }
-                        // V9.1.2: 30 steps a second, and it stands still between two runs (it redrew the whole bar on every
-                        // frame of the screen for as long as a song with a long name played)
-                        property real wait: 0
-                        Timer { interval: 33; repeat: true; running: mq.run && mu.wide && bar.on && mu.visible && !Look.calm && !Look.covered && !Look.locked && mt1.wait <= 0
-                            onTriggered: { const n = mt1.go + 33 / Math.max(4000, mt1.implicitWidth * 26); if (n >= 1) { mt1.go = 0; mt1.wait = 1 } else mt1.go = n } }
-                        Timer { interval: 6000; running: mq.run && mt1.wait > 0; onTriggered: mt1.wait = 0 } }
-                    Text { visible: mq.run; anchors.verticalCenter: parent.verticalCenter; x: mt1.x + mt1.implicitWidth + 36; text: bar.track; color: mt1.color; font: mt1.font }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: bar.track
+                        color: gp.inkContainer
+                        font.family: Fonts.main
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                    }
                 }
                 Row { anchors.verticalCenter: parent.verticalCenter; x: mu.wide ? 10 : (parent.width - width) / 2; spacing: 3
                     MIcon { visible: !mu.wide; anchors.verticalCenter: parent.verticalCenter; size: 16; name: "music_note"; glyph: String.fromCodePoint(0xF075A); color: mu.ic }
@@ -937,6 +951,7 @@ PanelWindow {
         // Google: the zone with the clock gets a tinted pill of its own
         readonly property bool tint: bar.goo && mods.length === 1 && mods[0] === "clock"
         readonly property bool onlyIsland: mods.length === 1 && mods[0] === "island"
+        readonly property color pillFill: tint ? Qt.alpha(gp.container, bar.alpha) : bar.bg
         // the gap between modules lives inside each module, so a module that comes or goes slides the others
         readonly property real sp: bar.sty === "pills" ? 8 : (bar.goo ? 2 : 14)
         // a card comes out of it (hostAt)
@@ -950,8 +965,7 @@ PanelWindow {
         width: Math.max(0, row.width - sp) + (soft && any && !onlyIsland ? (bar.goo ? 12 : 28) : 0)
         height: bar.barH
         radius: Look.sq ? 0 : (height / 2)
-        color: soft && !onlyIsland ? (tint ? Qt.alpha(gp.container, bar.alpha) : bar.bg) : "transparent"
-        Behavior on color { ColorAnimation { duration: 300 } }
+        color: soft && !onlyIsland && !bar.skinOwner(zone) ? pillFill : "transparent"
         Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.hostJoined(zone) }      // V4.98 Minimal mode
         Row {
             id: row
@@ -998,7 +1012,7 @@ PanelWindow {
                         size: Look.shadowSize * 0.5
                         cutouts: bar.shadowCutsAt(slot.hx, 0, width, height, extent)
                     }
-                    Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
+                    Rectangle { id: pbg; visible: slot.pill && !bar.skinOwner(slot); anchors.centerIn: parent; width: slot.full; height: bar.barH
                         radius: Look.sq ? 0 : (height / 2); color: bar.bg
                         readonly property real oL: slot.pill ? bar.outOf(slot, false) : radius
                         readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
@@ -1196,6 +1210,7 @@ PanelWindow {
             barH: bar.barH
             // the card is the same glass as the bar it pours out of (flowFill: the bar's alpha, not the other surface
             // alpha of the panels; two alphas of one color looked like two colors where they met)
+            ownerBar: bar
             hug: bar.on && !bar.vertical; hugFill: bar.fillOf(host); edge: hugFill
             grows: bar.notch; wall: bar.flow || bar.notch
             joinSpan: bar.joinSpan
@@ -1211,6 +1226,7 @@ PanelWindow {
             pal: cp
             down: !bar.atBottom
             areaW: body.width
+            ownerBar: bar
             maxH: Math.max(200, bar.fullH - bar.barH - bar.gap * 2 - 16)
             y: down ? bar.barH : -height
             z: 40

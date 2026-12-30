@@ -19,11 +19,12 @@ Item {
         running: wa.visible && wa.moving && wa.wavy && !Look.editHost && !Look.calm
         onTriggered: wa.phase = (Date.now() % 2200) / 2200 * Math.PI * 2
     }
-    onPhaseChanged: cv.requestPaint()
-    onValueChanged: cv.requestPaint()
-    onThickChanged: cv.requestPaint()
-    onWavyChanged: cv.requestPaint()
-    onColorChanged: cv.requestPaint()
+    onVisibleChanged: if (visible) cv.requestPaint()
+    onPhaseChanged: if (visible) cv.requestPaint()
+    onValueChanged: if (visible) cv.requestPaint()
+    onThickChanged: if (visible) cv.requestPaint()
+    onWavyChanged: if (visible) cv.requestPaint()
+    onColorChanged: if (visible) cv.requestPaint()
     Canvas {
         id: cv
         anchors.fill: parent

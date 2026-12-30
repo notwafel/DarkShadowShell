@@ -65,3 +65,27 @@ esac
     ]
 
 print("tray: kept across desktop restarts")
+
+# Exercise the force-quit branch without signaling a real process.
+import importlib.machinery
+import importlib.util
+import signal
+from unittest.mock import patch
+
+loader = importlib.machinery.SourceFileLoader("rice_tray", str(root / "bin/rice-tray"))
+tray = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+loader.exec_module(tray)
+entry = {"id": "test-item", "service": ":1.43", "pid": 4312, "name": "test-app"}
+
+for exited in (True, False):
+    with patch.object(tray, "items", return_value=[entry]), \
+         patch.object(tray, "bus", return_value=entry["pid"]), \
+         patch.object(tray.os, "pidfd_open", return_value=9, create=True), \
+         patch.object(tray.os, "close"), \
+         patch.object(tray.select, "poll") as poll, \
+         patch.object(tray.signal, "pidfd_send_signal", create=True) as send:
+        poll.return_value.poll.return_value = [(9, 1)] if exited else []
+        tray.quit(entry["id"])
+        assert [c.args for c in send.call_args_list] == [(9, signal.SIGTERM)] + ([] if exited else [(9, signal.SIGKILL)])
+        poll.return_value.poll.assert_called_once_with(5000)
+print("tray: waits five seconds and force-quits only the same process if it stays")

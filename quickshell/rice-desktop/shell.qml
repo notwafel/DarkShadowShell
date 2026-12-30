@@ -213,7 +213,7 @@ ShellRoot {
             Look.widgetAlpha = j.widgetOpacity !== undefined ? Math.max(0.2, Math.min(1, Number(j.widgetOpacity))) : 1
             // one widget style now: Google (Material You cards in your theme color)
             Look.theme = "google"
-            Look.fps = j.fps !== undefined ? Math.max(0, Number(j.fps)) : 30   // V4.95: 30 by default (the slow decorative turns look the same, half the redraws)
+            Look.fps = j.fps === 0 ? 0 : Math.max(60, Math.min(90, Number(j.fps) || 60))
             Look.adapt = j.widgetAdapt !== false
         } catch (e) { }
     }
@@ -541,11 +541,12 @@ ShellRoot {
         WidgetWindow {
             id: monthWin
             wid: "month"; wc: root.wc("month"); active: root.on("month"); editing: root.editing
-            bw: root.sw; bh: root.sh; cw: 330; ch: 308; defX: 40; defY: 400
+            bw: root.sw; bh: root.sh; cw: 330; ch: monthW.wantH; defX: 40; defY: 400
+            onChChanged: Qt.callLater(monthWin.fit)
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, monthWin)
             Component.onDestruction: root.unreg(wid)
-            MonthWidget { anchors.fill: parent; pal: monthWin.pal; bg: monthWin.bgv; running: monthWin.contentActive }
+            MonthWidget { id: monthW; anchors.fill: parent; pal: monthWin.pal; bg: monthWin.bgv; running: monthWin.contentActive }
         }
     }
     LazyLoader { active: root.on("count")
@@ -800,7 +801,7 @@ ShellRoot {
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // the clipboard history (SUPER + V)
-    LazyPanel { name: "clip-open"; ClipboardPanel { } }
+    LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: dockObj.bottomClearance } }
     LazyPanel { name: "walls-open"; WallPicker { } }
     // V9.00: our own animations of a new wallpaper (made for the moment it takes)
     // V9.1.2: back from the lock screen (the file is there from the start, so the first time is noticed at once too)

@@ -154,7 +154,7 @@
 [12, "Blur behind widgets", "Widgets", "Frosted glass: the widgets take the colors of your wallpaper. Off: plain dark cards", "row"],
 [12, "See-through terminal", "Widgets", "How much of what is behind the terminal (kitty) shows through. Blur behind it: Settings > Hyprland > Blur. Off in gaming mode without blur", "row"],
 [12, "Transparency of the widgets", "Widgets", "How much of the wallpaper shows through the cards (with blur: frosted glass), on Hyprland and niri", "row"],
-[12, "Frame rate", "Widgets", "How smooth the moving parts of the widgets are (turning shapes, the visualizer). Screen: as fast as your monitor (144, 180 Hz ...), a little more work", "row"],
+[12, "Frame rate", "Widgets", "How smooth the moving parts of the widgets are (turning shapes, the visualizer). Screen: follow the display, up to 90 FPS", "row"],
 [12, "Task view", "", "", "section"],
 [12, "Super alone opens it", "Task view", "Press Super and let go (Super + a key still does what it did)", "row"],
 [12, "Live pictures of the windows", "Task view", "Off: their icons (lighter)", "row"],
@@ -511,5 +511,8 @@
 [66, "Your own", "", "A GIF, a video of a few seconds, a picture, or a folder with a Plymouth theme. Click one, drop it here, or write where it is", "section"],
 [66, "How big", "Your own", "Of the height of your screen", "row"],
 [66, "Others on this computer", "", "Plymouth themes from your distribution, or ones you added", "section"],
-[66, "What it changes", "", "It is tried out in a temporary place first. When that fails, nothing on your boot partition was touched", "section"]
+[66, "What it changes", "", "It is tried out in a temporary place first. When that fails, nothing on your boot partition was touched", "section"],
+[67, "Shape library", "", "Click one to make it yours.", "section"],
+[67, "Corners", "", "How round cards, lists, menus, buttons and fields are in Settings.", "section"],
+[67, "Corners", "Corners", "1.0 is the Material 3 look; lower is squarer", "row"]
 ]

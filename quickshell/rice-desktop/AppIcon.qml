@@ -20,6 +20,9 @@ Item {
     property bool hover: false
     property bool pressed: false
     property bool active: false          // the focused app
+    property color filledColor: "transparent"
+    property real symbolScale: 1
+    readonly property bool customFill: look === "filled" && filledColor.a > 0
     property var colors: null            // NPal (not "pal": "pal: pal" would point at itself)
     width: size; height: size
 
@@ -27,11 +30,11 @@ Item {
     readonly property string sign: signLook ? Icons.glyphOf((keys || []).concat([name])) : ""
     readonly property bool tile: shape !== ""
     readonly property string src: { const p = name !== "" ? Icons.get(name, true) : ""; return p !== "" ? p : Icons.get("application-x-executable", true) }
-    readonly property color bg: !colors ? "#333" : (look === "filled" ? colors.primary : (look === "themed" ? colors.container : (look === "mono" ? colors.cardHi
+    readonly property color bg: !colors ? "#333" : (look === "filled" ? (customFill ? filledColor : colors.primary) : (look === "themed" ? colors.container : (look === "mono" ? colors.cardHi
                                 : (active ? colors.container : (hover ? colors.cardHi : colors.card)))))
     // the sign's color: on its shape, or alone (no shape) in your theme color
     readonly property color ink2: !colors ? "#fff" : (!tile ? (look === "mono" ? colors.fg : colors.primary)
-                                 : (look === "filled" ? colors.inkPrimary : (look === "themed" ? colors.inkContainer : colors.fg)))
+                                 : (look === "filled" ? (customFill ? (filledColor.hslLightness >= 0.55 ? "#111111" : "#ffffff") : colors.inkPrimary) : (look === "themed" ? colors.inkContainer : colors.fg)))
     readonly property bool round: shape === "circle" || shape === "squircle"
 
     Blob {
@@ -52,7 +55,7 @@ Item {
     TextMetrics { id: tm; font.family: Fonts.icons; font.pixelSize: 100; text: ai.sign }
     readonly property rect ink: tm.tightBoundingRect
     readonly property real signK: ink.width > 0 && ink.height > 0
-                                  ? ai.size * (ai.tile ? 0.46 : 0.74) / Math.max(ink.width, ink.height) : 0.5
+                                  ? ai.size * (ai.tile ? 0.46 * ai.symbolScale : 0.74) / Math.max(ink.width, ink.height) : 0.5
     Item {
         visible: ai.sign !== ""
         width: Math.max(1, ai.ink.width); height: Math.max(1, ai.ink.height)
@@ -77,7 +80,7 @@ Item {
         id: pic
         visible: ai.sign === "" && ai.look === "original"
         anchors.centerIn: parent
-        width: Math.round(ai.size * (ai.tile ? (ai.signLook ? 0.58 : 0.68) : 1)); height: width
+        width: Math.round(ai.size * (ai.tile ? (ai.signLook ? 0.58 * ai.symbolScale : 0.68 * ai.symbolScale) : 1)); height: width
         source: ai.sign === "" ? ai.src : ""
         sourceSize.width: 96; sourceSize.height: 96
         asynchronous: true

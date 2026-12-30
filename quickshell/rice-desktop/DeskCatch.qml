@@ -13,7 +13,7 @@ PanelWindow {
         trackedBar = bar
         if (bar && catcher && catcher.containsMouse) bar.outsideCatcher = dc
     }
-    readonly property bool ownerScreen: bar && screen === bar.screen
+    readonly property bool ownerScreen: bar && screen && bar.screen && screen.name === bar.screen.name
     visible: !!bar && bar.sticky
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }

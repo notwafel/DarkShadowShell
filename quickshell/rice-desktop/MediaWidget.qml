@@ -93,7 +93,7 @@ Item {
             Blob { anchors.fill: parent; kind: me.player && me.player.isPlaying ? Look.shape : "circle"; color: me.pal ? me.pal.primary : "#F6F5F4"
                 scale: pm.pressed ? 0.86 : 1
                 Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-                SlowSpin { maxFps: 30; turn: 360; period: 12000; running: me.running && me.player && me.player.isPlaying } }
+                SlowSpin { maxFps: 60; turn: 360; period: 12000; running: me.running && me.player && me.player.isPlaying } }
             T {
                 anchors.centerIn: parent
                 text: me.player && me.player.isPlaying ? "" : ""

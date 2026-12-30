@@ -14,6 +14,8 @@ PanelWindow {
     screen: Mon.screen
     id: cb
     property bool open: false
+    property real dockClearance: 0
+    readonly property real bottomGap: Math.max(40, dockClearance + 18)
     property real t: 0
     Behavior on t { NumberAnimation { duration: Look.ms(cb.open ? 520 : 200); easing.type: Easing.Linear } }
     function ease(p) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 4) }
@@ -166,11 +168,11 @@ PanelWindow {
         id: card
         Frame { }      // V4.98 Minimal mode
         width: Math.min(cb.two ? 980 : 560, cb.width - 32)
-        height: Math.min(cb.height - 120, cb.two ? 640 : Math.min(620, Math.max(340, list.y + list.contentHeight + 16)))
+        height: Math.min(cb.height - cb.bottomGap - 36, cb.two ? 640 : Math.min(620, Math.max(340, list.y + list.contentHeight + 16)))
         Behavior on height { enabled: cb.t > 0.98; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         x: Math.round((cb.width - width) / 2)
         // it rises from the bottom edge with a soft landing
-        y: cb.height - height - 40 + (1 - cb.et) * 80
+        y: cb.height - height - cb.bottomGap + (1 - cb.et) * 16
         radius: Look.sq ? 0 : (30)
         color: pal.surface
         border.width: 1; border.color: pal.line

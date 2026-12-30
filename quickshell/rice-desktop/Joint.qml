@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // V9.1.7: the skin of a card that is one piece with the part of the bar it comes out of, in every style of the bar: the card
 // itself, a short neck up to its host (a pill, a notch, the whole bar) and soft inward corners wherever one is wider than the
@@ -61,22 +62,84 @@ Item {
     readonly property real bl: bend * (1 - wallL)
     readonly property real br: bend * (1 - wallR)
 
-    readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
-    Rectangle {
+    property Item paintParent: null
+    property real hostHeight: 0
+    property bool includeHost: false
+    readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall, hostBg]
+
+    component Outline: Item {
+        property real topLeftRadius: 0
+        property real topRightRadius: 0
+        property real bottomLeftRadius: 0
+        property real bottomRightRadius: 0
+    }
+    component Shoulder: Item {
+        property real r: 0
+        property int turn: 0
+        width: r; height: r
+        visible: r > 0.5
+        readonly property Item ball: Item {
+            parent: parentShoulder
+            width: parentShoulder.r * 2; height: width
+            x: parentShoulder.turn === 0 || parentShoulder.turn === 3 ? 0 : -parentShoulder.r
+            y: parentShoulder.turn < 2 ? 0 : -parentShoulder.r
+        }
+        id: parentShoulder
+    }
+    Outline {
         id: bg
-        anchors.fill: parent; color: j.fill
+        anchors.fill: parent
         topLeftRadius: j.down ? j.tl : j.bl; topRightRadius: j.down ? j.tr : j.br
         bottomLeftRadius: j.down ? j.bl : j.tl; bottomRightRadius: j.down ? j.br : j.tr
         Frame { visible: Look.sq && Look.frameIn > 0 }
     }
-    // the neck
-    Rectangle { id: neckRect; visible: j.neck > 0.01 && width > 0; color: j.fill; x: j.nl; width: Math.max(0, j.nr - j.nl); height: j.neck; y: j.down ? -height : j.height }
-    // where the card is wider: beside the neck, on the card. Where the host is wider: under the host, beside the card
-    Ear { id: leftEar; visible: j.el > 0.5; r: j.el; fill: j.fill; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
+    Outline { id: neckRect; visible: j.neck > 0.01 && width > 0; x: j.nl; width: Math.max(0, j.nr - j.nl); height: j.neck; y: j.down ? -height : j.height }
+    Shoulder { id: leftEar; r: j.el; turn: j.sl > 0 ? (j.down ? 2 : 1) : (j.down ? 1 : 2); x: (j.sl > 0 ? j.nl : 0) - r
         y: j.down ? (j.sl > 0 ? -r : -j.neck) : j.height + (j.sl > 0 ? 0 : j.neck - r) }
-    Ear { id: rightEar; visible: j.er > 0.5; r: j.er; fill: j.fill; turn: j.sr > 0 ? (j.down ? 3 : 0) : (j.down ? 0 : 3); x: j.sr > 0 ? j.nr : j.width
+    Shoulder { id: rightEar; r: j.er; turn: j.sr > 0 ? (j.down ? 3 : 0) : (j.down ? 0 : 3); x: j.sr > 0 ? j.nr : j.width
         y: j.down ? (j.sr > 0 ? -r : -j.neck) : j.height + (j.sr > 0 ? 0 : j.neck - r) }
-    // on the edge of the screen: the rounding goes on under the card
-    Ear { id: leftWall; r: j.wallL * 20; fill: j.fill; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
-    Ear { id: rightWall; r: j.wallR * 20; fill: j.fill; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
+    Shoulder { id: leftWall; r: Look.sq ? 0 : j.wallL * 20; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
+    Shoulder { id: rightWall; r: Look.sq ? 0 : j.wallR * 20; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
+    Outline {
+        id: hostBg
+        visible: j.includeHost
+        x: j.hl; y: j.down ? -height - j.neck : j.height + j.neck
+        width: j.hr - j.hl; height: j.hostHeight
+        topLeftRadius: j.down ? j.hround : j.outL; topRightRadius: j.down ? j.hround : j.outR
+        bottomLeftRadius: j.down ? j.outL : j.hround; bottomRightRadius: j.down ? j.outR : j.hround
+    }
+
+    function contour(piece) {
+        const x = piece.x, y = piece.y, r = x + piece.width, b = y + piece.height
+        if (piece.ball !== undefined) {
+            const corners = [[x, y], [r, y], [r, b], [x, b]]
+            const i = piece.turn
+            return "M" + corners[i] + " L" + corners[(i + 1) % 4] + " A"
+                + piece.r + "," + piece.r + " 0 0 0 " + corners[(i + 3) % 4] + " Z "
+        }
+        const tl = piece.topLeftRadius, tr = piece.topRightRadius
+        const bl = piece.bottomLeftRadius, br = piece.bottomRightRadius
+        return `M${x + tl},${y} H${r - tr} Q${r},${y} ${r},${y + tr}
+            V${b - br} Q${r},${b} ${r - br},${b} H${x + bl}
+            Q${x},${b} ${x},${b - bl} V${y + tl} Q${x},${y} ${x + tl},${y} Z `
+    }
+
+    // One winding fill keeps translucent shoulders from blending over the host or card a second time.
+    Shape {
+        parent: j.paintParent || j
+        x: j.paintParent ? j.at : 0
+        y: j.paintParent ? (j.down ? j.hostHeight : -j.height) : 0
+        z: j.paintParent ? -1 : 0
+        visible: j.visible && j.height > 0.01
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: j.fill
+            fillRule: ShapePath.WindingFill
+            strokeWidth: -1
+            PathSvg {
+                path: j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
+                    .map(p => j.contour(p)).join("")
+            }
+        }
+    }
 }

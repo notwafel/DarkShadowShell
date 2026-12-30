@@ -9,6 +9,7 @@ import "pour.js" as P
 // outside or a click on an entry.
 Item {
     id: tmu
+    property var ownerBar: null
     property var pal: null
     property var item: null                    // the SystemTrayItem
     property real ax: 0                        // where the icon is (centre, in the bar)
@@ -69,7 +70,10 @@ Item {
         x: { const x = (tmu.ax - tmu.x) + (tmu.width / 2 - (tmu.ax - tmu.x)) * go - width / 2; return width > tmu.width ? (tmu.width - width) / 2 : Math.max(0, Math.min(tmu.width - width, x)) }
         y: tmu.down ? 0 : tmu.height - height
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
-        Joint { id: jt; anchors.fill: parent; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
+        Joint { id: jt; anchors.fill: parent;
+            paintParent: tmu.ownerBar ? tmu.ownerBar.jointPaintParent : null
+            hostHeight: tmu.ownerBar ? tmu.ownerBar.barH : 0
+            includeHost: tmu.ownerBar && tmu.ownerBar.skinOwner(host) === jt; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
             grows: tmu.grows; roundedJoin: tmu.joinSpan > 0
             shoulderProgress: tmu.joinSpan > 0 ? P.smooth(tmu.t / 0.66) : -1
             progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
@@ -158,12 +162,22 @@ Item {
                 MIcon { visible: en.e.hasChildren; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                     size: 18; name: "chevron_right"; glyph: ""; color: tmu.pal ? tmu.pal.dim : "#aaa" }
                 MouseArea {
-                    id: em; anchors.fill: parent; hoverEnabled: true; enabled: !en.e.isSeparator && en.e.enabled
+                    id: em
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                    enabled: tmu.open && !en.e.isSeparator && en.e.enabled
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (en.e.hasChildren) { tmu.stack = tmu.stack.concat([en.e]); return }
-                        en.e.triggered()
-                        tmu.close()
+                }
+                TapHandler {
+                    enabled: em.enabled
+                    onTapped: {
+                        const entry = en.e
+                        if (entry.hasChildren) tmu.stack = tmu.stack.concat([entry])
+                        else {
+                            entry.triggered()
+                            tmu.close()
+                        }
                     }
                 }
             }

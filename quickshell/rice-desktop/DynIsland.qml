@@ -31,11 +31,11 @@ Item {
     function on(k) { return dynamic && cfg[k] !== false }
 
     readonly property bool playerWaves: playing && !ghost && on("island_audio_wave")
-        && bar && (!bar.extra || (cardShown && cardMode === "media"))
+        && bar && cardShown && cardMode === "media"
     // A playback indication follows the media player's state. No mixed output capture.
     Pulse {
         id: playerPulse
-        interval: isl.cardShown && isl.cardMode === "media" ? 50 : 66
+        interval: 16
         covered: false
         running: isl.playerWaves && isl.visible && isl.bar.shownBar && !Look.locked && !Look.flat
             && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
@@ -63,7 +63,7 @@ Item {
     readonly property bool big: cardWant !== ""
     function show(what, ms) {
         if (bar && bar.joinedVisible) return
-        if (flash !== what && what !== "ws") bump.restart()
+        if (flash !== what && !["volume", "mic", "bright", "ws"].includes(what)) bump.restart()
         flash = what; flashT.interval = ms; flashT.restart()
     }
     // something new in the island: it gives a small squeeze, like a drop landing
@@ -104,12 +104,12 @@ Item {
     Timer { running: true; interval: 2500; onTriggered: isl.ready = true }
     readonly property real vol: bar ? bar.vol : 0
     readonly property bool muted: bar ? bar.muted : false
-    onVolChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
-    onMutedChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
-    onMicVolChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume") && source && !source.isSink) show("mic", 1600)
-    onMicMutedChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume")) show("mic", 1600)
+    onVolChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
+    onMutedChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
+    onMicVolChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume") && source && !source.isSink) show("mic", 1600)
+    onMicMutedChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("mic", 1600)
     // V8.20: the brightness keys (Bright.qml)
-    Connections { target: Bright; function onKeyed() { if (isl.ready && !isl.ghost && Vol.look === "pill" && isl.on("island_volume")) isl.show("bright", 1600) } }
+    Connections { target: Bright; function onKeyed() { if (isl.ready && !isl.ghost && isl.bar && isl.bar.notificationTarget && Vol.look === "pill" && isl.on("island_volume")) isl.show("bright", 1600) } }
     // the charger: plugged in or out (UPower's "on battery", which also works when a laptop holds its battery
     // below full and so never says "charging")
     readonly property bool plugged: bar ? bar.plugged : false
@@ -293,7 +293,7 @@ Item {
         topLeftRadius: isl.down ? radius : oL; topRightRadius: isl.down ? radius : oR
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
-        color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
+        color: isl.flatRest || (isl.bar && isl.bar.skinOwner(isl)) ? "transparent" : isl.fill
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -397,7 +397,7 @@ Item {
                     visible: !mic || !isl.micMuted
                     width: parent.width - isl.bh - 48; height: 18; anchors.verticalCenter: parent.verticalCenter
                     value: mic ? isl.micVol : isl.muted ? 0 : Math.min(1, isl.vol); moving: false; seekable: true
-                    externalPhase: isl.playerWaves && (mic ? !isl.micMuted : !isl.muted) ? isl.wavePhase : 0
+                    externalPhase: 0
                     color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                     onMoved: function(v) { if (mic) { isl.source.audio.volume = v; isl.show("mic", 1600) } else { Vol.set(isl.bar.sink, v); isl.show("volume", 1600) } }
                 }
@@ -423,7 +423,7 @@ Item {
                     SunMark { anchors.centerIn: parent; width: Math.round(parent.width * 0.68); height: width; v: brFace.shown; color: isl.pal ? isl.pal.inkPrimary : "black" } }
                 WavyLine {
                     width: parent.width - isl.bh - 48; height: 18; anchors.verticalCenter: parent.verticalCenter
-                    value: brFace.shown; moving: true; seekable: true
+                    value: brFace.shown; moving: false; seekable: true
                     color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                     onMoved: function(v) { Bright.put(v * 100); isl.show("bright", 1600) }
                 }
@@ -612,6 +612,9 @@ Item {
             y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
+                paintParent: isl.bar ? isl.bar.jointPaintParent : null
+                hostHeight: isl.bh
+                includeHost: isl.bar && isl.bar.skinOwner(host) === jt
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 roundedJoin: card.joinSpan > 0
@@ -771,8 +774,7 @@ Item {
                 id: bb
                 width: 3.5; radius: Look.sq ? 0 : (2); anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
-                height: isl.playerWaves ? Math.round(4 + (eq.h - 4) * playerPulse.lv(index))
-                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
+                height: Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
             }
         }
     }

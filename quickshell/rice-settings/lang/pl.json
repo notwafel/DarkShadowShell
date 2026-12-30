@@ -1,4 +1,11 @@
 {
+ "Pick the shape used across the shell": "Wybierz wspólny kształt powłoki",
+ "Shape library": "Biblioteka kształtów",
+ "Click one to make it yours.": "Kliknij, aby wybrać kształt.",
+ "YOUR SHAPE": "TWÓJ KSZTAŁT",
+ "Reset shapes": "Przywróć kształty",
+ "Shell highlights and the lock screen use this shape. ": "Powłoka i ekran blokady używają tego kształtu. ",
+ "How smooth the moving parts of the widgets are (turning shapes, the visualizer). Screen: follow the display, up to 90 FPS": "Płynność animacji widgetów. Ekran dopasowuje animację do odświeżania, do 90 FPS.",
  "  ·  size ": "  ·  rozmiar ",
  " (in the background)": " (w tle)",
  " Hz": " Hz",

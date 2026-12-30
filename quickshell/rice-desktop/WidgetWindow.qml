@@ -232,7 +232,7 @@ PanelWindow {
         visible: w.fk > 0 && !w.occluded
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
-        layer.enabled: !w.rectClip && exposureMask.item !== null
+        layer.enabled: w.contentActive && !w.rectClip && exposureMask.item !== null
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             maskEnabled: true
@@ -245,7 +245,7 @@ PanelWindow {
         // glass, from the wallpaper itself
         readonly property bool ownGlass: Wm.mango && !w.full && !w.passive && Look.blur && !Look.flat && Look.wallPath !== "" && w.bw > 0 && w.bh > 0 && w.bgv * Look.widgetAlpha > 0.05
         Loader {
-            active: holder.ownGlass && !w.occluded
+            active: holder.ownGlass && w.contentActive
             z: -2; width: holder.width; height: holder.height
             sourceComponent: Item {
                 readonly property real sk: 480 / Math.max(1, w.bw)

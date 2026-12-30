@@ -37,6 +37,7 @@ Scope {
         return windowRects.some(win => win[0] <= r + 10 && win[0] + win[2] >= x - 10
             && win[1] <= b + 10 && win[1] + win[3] >= y - 10)
     }
+    readonly property real bottomClearance: on && !vert ? thick + (style === "full" ? 0 : 10) : 0
     readonly property bool reveal: on && (!autoHide || (smartHide && !windowNear) || pinned
         || hovering || apps.open || edit.open || editing)
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),
@@ -56,10 +57,14 @@ Scope {
     // (the whole edge); the icon size, the room between apps and a shape each app sits on
     readonly property string style: dc.style === "pills" || dc.style === "full" ? dc.style : "floating"
     // the shape every app sits on: Edit mode > Icons (V4.89), else the dock's own (V4.87)
+    readonly property color filledColor: ic && /^#[0-9a-f]{6}$/i.test(ic.fill || "") ? Qt.color(ic.fill) : "transparent"
+    readonly property real symbolScale: Math.max(0.7, Math.min(1.25, Number(ic.symbolSize || 100) / 100))
     readonly property string shape: {
         const s = ic && ic.shape !== undefined ? ic.shape : "auto"
         if (s !== "auto") return s === "none" ? "" : s
-        return dc.iconShape || (style === "pills" ? "squircle" : "")
+        if (dc.iconShape) return dc.iconShape
+        if (style === "pills") return "squircle"
+        return ["themed", "filled", "mono"].includes(look) ? Look.shape : ""
     }
     readonly property int icon: Math.max(24, Math.min(64, dc.iconSize || 34))     // app icon size
     // V4.89: the shape takes the icon's own room (it made the dock bigger before; now the picture sits inside it)
@@ -73,7 +78,7 @@ Scope {
     property real t: 0
     onRevealChanged: if (slide) {
         slide.to = reveal ? 1 : 0
-        slide.duration = Look.ms(reveal ? (dc.showMs ?? 140) : (dc.hideMs ?? 300))
+        slide.duration = Look.ms(reveal ? (dc.showMs ?? 210) : (dc.hideMs ?? 450))
         slide.start()
     }
     Component.onCompleted: if (reveal && !slide.running) t = 1
@@ -96,7 +101,7 @@ Scope {
     }
     // it only hides when the pointer is really off the dock (a stray "exited" while the dock grows or while an icon
     // is clicked made it hide and come back over and over)
-    Timer { id: hideTimer; interval: dock.smartHide ? 120 : 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
+    Timer { id: hideTimer; interval: dock.smartHide ? 80 : 700; onTriggered: if (!dockMouse.containsMouse && !dock.overPanelItems && !apps.overPanel) dock.hovering = false }
     onWindowNearChanged: if (smartHide && windowNear && dockMouse && !dockMouse.containsMouse && !overPanelItems)
         hovering = false
     // V5.01: the pointer on the dock's own card, its apps and modules included. A module or an icon with its own
@@ -109,7 +114,10 @@ Scope {
     function setKey(k, v) {
         const n = JSON.parse(JSON.stringify(dc))
         // the modules come as a list ("clock,battery" or "none" for desktop-set)
-        n[k] = k === "mods" ? (v === "none" ? [] : String(v).split(",")) : v
+        if (k === "behavior") {
+            n.smartHide = v === "near"
+            n.hover = v !== "always"
+        } else n[k] = k === "mods" ? (v === "none" ? [] : String(v).split(",")) : v
         dc = n                                                           // at once; desktop.json says the same a moment later
         Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" dock \"$1\" \"$2\"", "_", k, String(v === "" ? "none" : v)])
     }
@@ -299,12 +307,12 @@ Scope {
     PanelWindow {
         screen: Mon.screen
         id: strip
-        visible: dock.on && dock.autoHide && !dock.reveal && dock.t < 0.05
+        visible: dock.on && dock.autoHide && !dock.reveal
         color: "transparent"
         anchors { bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
         readonly property int depth: dock.smartHide ? 20 : 3
-        implicitWidth: dock.vert ? depth : Math.max(200, panel.width)
-        implicitHeight: dock.vert ? Math.max(200, panel.height) : depth
+        implicitWidth: dock.vert ? depth : Math.max(200, panel.width + (dock.smartHide ? 40 : 0))
+        implicitHeight: dock.vert ? Math.max(200, panel.height + (dock.smartHide ? 40 : 0)) : depth
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-dock-edge"
@@ -538,6 +546,8 @@ Scope {
                             keys: [modelData.key, modelData.eid, modelData.ename, modelData.tkey]
                             look: dock.look
                             shape: dock.shape
+                            filledColor: dock.filledColor
+                            symbolScale: dock.symbolScale
                             colors: pal
                             hover: appM.containsMouse && dock.mag === 0
                             pressed: appM.pressed

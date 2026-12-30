@@ -166,13 +166,13 @@ Item {
         SliderRow {
             label: I18n.t("Show duration")
             unit: " ms"; from: 60; to: 1000; step: 10
-            value: Number(page.dv("showMs", 140))
+            value: Number(page.dv("showMs", 210))
             onCommitted: function(v) { page.ctl.dset("dock", "showMs", Math.round(v)) }
         }
         SliderRow {
             label: I18n.t("Hide duration")
             unit: " ms"; from: 60; to: 1000; step: 10
-            value: Number(page.dv("hideMs", 300))
+            value: Number(page.dv("hideMs", 450))
             onCommitted: function(v) { page.ctl.dset("dock", "hideMs", Math.round(v)) }
         }
         ToggleRow {

@@ -12,6 +12,8 @@ Item {
     Timer { interval: 60000; running: mw.running; repeat: true; onTriggered: { mw.now = new Date(); mw.off = 0 } }
     onRunningChanged: if (running) now = new Date()
     readonly property date shown: new Date(now.getFullYear(), now.getMonth() + off, 1)
+    readonly property int rows: Math.ceil((lead + new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate()) / 7)
+    readonly property int wantH: 82 + 35 * rows + 18
     readonly property int lead: (shown.getDay() + 6) % 7
     readonly property color fg: pal ? pal.fg : "white"
     readonly property color acc: pal ? pal.primary : "#9ec9bd"
@@ -31,7 +33,7 @@ Item {
     Grid {
         x: 16; y: 82; columns: 7
         Repeater {
-            model: 42
+            model: mw.rows * 7
             delegate: Item {
                 id: dc
                 required property int index

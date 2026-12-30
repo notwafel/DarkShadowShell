@@ -39,9 +39,9 @@ Item {
             width: parent.width - 26; height: width
             kind: "cookie"
             source: Player.art
-            empty: pw.pal ? pw.pal.chip : "#2a2c30"
+            empty: pw.pal ? Qt.alpha(pw.pal.chip, Look.blur && !Look.flat ? 0.28 : 0.5) : "#402a2c30"
             fallbackColor: pw.pal ? pw.pal.fg3 : "#8a8a8f"
-            SlowSpin { maxFps: 30; turn: 360; period: 24000; running: pw.running && Player.playing }
+            SlowSpin { maxFps: 60; turn: 360; period: 24000; running: pw.running && Player.playing }
         }
     }
     T {

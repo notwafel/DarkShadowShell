@@ -47,3 +47,20 @@ HOME="$t/home" "$root/bin/desktop-set" dock showMs 40 >/dev/null
 HOME="$t/home" "$root/bin/desktop-set" dock hideMs 320 >/dev/null
 HOME="$t/home" "$root/bin/desktop-set" state | python3 -c   'import json, sys; d = json.load(sys.stdin)["dock"]; assert d["smartHide"] and d["hover"] and d["showMs"] == 60 and d["hideMs"] == 320'
 ok "the window-aware mode and independent timings persist"
+HOME="$t/home" "$root/bin/desktop-set" dock behavior near >/dev/null
+HOME="$t/home" "$root/bin/desktop-set" dock behavior always >/dev/null
+HOME="$t/home" "$root/bin/desktop-set" state | python3 -c 'import json, sys; d = json.load(sys.stdin)["dock"]; assert not d["smartHide"] and not d["hover"]' || bad "the saved config did not match"
+ok "the editor switches the two dock flags in one save"
+
+printf '%s\n' '{"dock":{"showMs":140,"hideMs":300}}' >"$t/home/.config/rice/desktop.json"
+HOME="$t/home" "$root/bin/desktop-set" migrate
+HOME="$t/home" "$root/bin/desktop-set" state | python3 -c 'import json, sys; d = json.load(sys.stdin)["dock"]; assert (d["showMs"], d["hideMs"]) == (210, 450)' || bad "the saved config did not match"
+HOME="$t/home" "$root/bin/desktop-set" dock hideMs 380 >/dev/null
+HOME="$t/home" "$root/bin/desktop-set" migrate
+HOME="$t/home" "$root/bin/desktop-set" state | python3 -c 'import json, sys; assert json.load(sys.stdin)["dock"]["hideMs"] == 380' || bad "the saved config did not match"
+ok "the update stretches the prior defaults and keeps custom dock timing"
+
+HOME="$t/home" "$root/bin/desktop-set" icons fill '#3456AB'
+HOME="$t/home" "$root/bin/desktop-set" icons symbolSize 115
+HOME="$t/home" "$root/bin/desktop-set" state | python3 -c 'import json, sys; i = json.load(sys.stdin)["icons"]; assert i["fill"] == "#3456AB" and i["symbolSize"] == 115' || bad "the saved config did not match"
+ok "the filled icon color and shape symbol size persist"

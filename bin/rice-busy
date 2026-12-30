@@ -301,8 +301,8 @@ def main():
                 # including tiled windows that still report floating=false.
                 recent = now - last_move < 0.25
                 if track_rects and (has_coverage or recent) and next_poll is None:
-                    idle_interval = 1 / 30 if clients_direct else 0.09
-                    move_interval = 1 / 60 if clients_direct else 1 / 30
+                    idle_interval = 1 / 60 if clients_direct else 1 / 30
+                    move_interval = 1 / 90 if clients_direct else 1 / 45
                     next_poll = now + (move_interval if recent else idle_interval)
                 deadline = min(checks + ([next_poll] if next_poll is not None else []), default=now + 30)
                 s.settimeout(max(0.001, deadline - now))

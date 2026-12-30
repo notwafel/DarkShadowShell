@@ -1352,7 +1352,7 @@ reimagined_cleanup() {
       [ -d "$HOME/.config/$x" ] && mkdir -p "$BK/.config" && rm -rf "$BK/.config/$x" && mv "$HOME/.config/$x" "$BK/.config/$x"
     done
   fi
-  for x in Services Colors Components Shapes Account Presets Explore Vibe Profiles ScreenTime Equalizer BarStyles BarLayout Security Infinite System Idle; do
+  for x in Services Colors Components Account Presets Explore Vibe Profiles ScreenTime Equalizer BarStyles BarLayout Security Infinite System Idle; do
     rm -f "$HOME/.config/quickshell/rice-settings/${x}Page.qml"
   done
   for x in I18nData StarField PresetPreview PresetScene LiquidWave PassField WavyRing ShapeImage AutostartPage NcMini PanelMock PopupMock ZoneCard; do rm -f "$HOME/.config/quickshell/rice-settings/$x.qml"; done

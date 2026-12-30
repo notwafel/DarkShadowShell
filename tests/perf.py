@@ -44,12 +44,12 @@ for file in ("BarPop.qml", "DynIsland.qml"):
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
 ok("playerWaves: playing" in island and "readonly property bool playing: Player.playing" in island
-   and "id: playerPulse" in island and "externalPhase: isl.playerWaves" in island
+   and "&& bar && cardShown && cardMode" in island and "id: playerPulse" in island and "externalPhase: isl.playerWaves" in island
    and "IslandAudio" not in island and "CavaFeed" not in island and "CavaUser" not in island,
    "island waves follow MPRIS and share a clock without capturing the output mix")
 widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
-   and "layer.enabled: !w.rectClip" in widget,
+   and "layer.enabled: w.contentActive && !w.rectClip" in widget,
    "a widget's first exposed strip draws with a rectangular clip")
 ok("0.985 + 0.015 * soft" in m3 and "compactMotion ? 1 : m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")
@@ -74,6 +74,10 @@ ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
+ok("ShapePath.WindingFill" in joint and "j.includeHost" in joint and "skinOwner(host)" in read("BarPop.qml"),
+   "the host and shoulder geometry share one translucent fill")
+ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
+   "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")
 ok("sh.radius + spread" in shadow,
    "the bar shadow follows the rounded painted edges")
@@ -104,7 +108,6 @@ ok("NiriBlur { win: win; items: [card] }" in dm, "niri blurs behind the desktop 
 for f, need in [
     ("ClockWidget.qml", "running: ck.secs && ck.visible && !Look.covered"),
     ("Bar.qml", "running: bc.seconds === true && bar.visible && !Look.covered && !Look.locked"),
-    ("Bar.qml", "!Look.calm && !Look.covered && !Look.locked"),
     ("Snowfall.qml", "sf.visible && !Fest.calm && !Look.covered"),
     ("Sky.qml", "width > 0 && !Look.covered"),
     ("AtomMark.qml", "!Look.covered && !Look.calm"),

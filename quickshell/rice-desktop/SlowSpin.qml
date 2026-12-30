@@ -1,7 +1,6 @@
 import QtQuick
 
-// A slow, endless turn for a decorative shape (the parent), at the widgets' frame rate (Look.fps: 30, 60, 120, or
-// 0 = every frame of the screen).
+// A slow, endless turn for a decorative shape (the parent), at the widgets' frame rate (Look.fps: 60 or 90, with 0 following the screen).
 // A RotationAnimator redraws the shape on every frame of the screen (144 times a second on a 144 Hz screen) for a
 // turn that takes 30 seconds; the compositor then redraws and blurs that part of the desktop just as often. On
 // laptops with integrated graphics many of them together made the whole desktop slow. This looks the same.
@@ -24,13 +23,24 @@ Item {
         running: sp.running && sp.parent !== null && !Look.editHost && sp.fps > 0 && !Look.sq && !Look.calm
         onTriggered: sp.parent.rotation = (sp.parent.rotation + sp.turn * interval / sp.period) % 360
     }
-    // as fast as the screen: an animator turns it on every frame the screen shows
-    RotationAnimator {
+    readonly property bool screenMotion: running && parent !== null && !Look.editHost && fps === 0 && !Look.sq && !Look.calm
+    onScreenMotionChanged: {
+        if (!spin) return
+        if (screenMotion) startScreenTurn()
+        else spin.stop()
+    }
+    function startScreenTurn() {
+        spin.from = parent.rotation
+        spin.to = spin.from + turn
+        spin.start()
+    }
+    Component.onCompleted: if (screenMotion && !spin.running) startScreenTurn()
+    // The screen mode samples Qt ticks with the same cap as the panel transitions.
+    SampledMotion {
+        id: spin
         target: sp.parent
-        from: sp.parent ? sp.parent.rotation : 0
-        to: (sp.parent ? sp.parent.rotation : 0) + sp.turn
         duration: sp.period
-        loops: Animation.Infinite
-        running: sp.running && sp.parent !== null && !Look.editHost && sp.fps === 0 && !Look.sq
+        property: "rotation"
+        onFinished: if (sp.screenMotion) start()
     }
 }

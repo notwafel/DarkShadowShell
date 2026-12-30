@@ -15,6 +15,7 @@ import "pour.js" as P
 // It closes with Esc, a click outside or the same module again.
 Item {
     id: pop
+    property var ownerBar: null
     property var pal: null
     property string kind: ""
     property real ax: 0
@@ -199,7 +200,10 @@ Item {
             border.width: 1; border.color: pop.edge
             Frame { visible: Look.sq && Look.frameIn > 0 }
         }
-        Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
+        Joint { id: jt; anchors.fill: parent;
+            paintParent: pop.ownerBar ? pop.ownerBar.jointPaintParent : null
+            hostHeight: pop.ownerBar ? pop.ownerBar.barH : 0
+            includeHost: pop.ownerBar && pop.ownerBar.skinOwner(host) === jt; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop

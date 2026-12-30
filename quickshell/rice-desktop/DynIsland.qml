@@ -361,7 +361,8 @@ Item {
                 }
                 PlaybackMark {
                     id: idleMark
-                    bars: 6; barWidth: 2; spacing: 2
+                    bars: 5; barWidth: 2; spacing: 3
+                    interpolateBands: true
                     visible: Player.playing
                     anchors.verticalCenter: parent.verticalCenter
                     h: 14
@@ -815,6 +816,7 @@ Item {
             bars: meterWindow.meter ? meterWindow.meter.bars : 0
             barWidth: meterWindow.meter ? meterWindow.meter.barWidth : 0
             spacing: meterWindow.meter ? meterWindow.meter.spacing : 0
+            interpolateBands: meterWindow.meter ? meterWindow.meter.interpolateBands : false
             h: meterWindow.implicitHeight
             pixelStep: 2
             levels: meterWindow.visible ? isl.sampledBeatLevels : []
@@ -885,9 +887,10 @@ Item {
         property real barWidth: 3.5
         property real h: 14
         property int pixelStep: 1
+        property bool interpolateBands: false
         property var levels: []
         function levelAt(i) {
-            if (bars !== 6) return levels[i % levels.length]
+            if (!interpolateBands) return levels[i % levels.length]
             const at = i * (levels.length - 1) / (bars - 1)
             const low = Math.floor(at), high = Math.ceil(at)
             return levels[low] + (levels[high] - levels[low]) * (at - low)
@@ -903,7 +906,7 @@ Item {
                 required property int index
                 height: eq.levels.length === 4
                     ? eq.pixelStep * Math.round((4 + (eq.h - 4) * eq.levelAt(index) / 10) / eq.pixelStep)
-                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56, 0.46][index]))
+                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
             }
         }
     }

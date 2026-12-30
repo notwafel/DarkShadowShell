@@ -213,7 +213,7 @@ PanelWindow {
     readonly property bool unifiedCards: on && joinSpan > 0
     readonly property real fullH: barH + gap * 2 + 460
     implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
-    readonly property Item jointPaintParent: unifiedCards ? body : null
+    readonly property real slideOffset: barSlide.y
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
     readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
     Item {
@@ -757,14 +757,6 @@ PanelWindow {
     }
     // A card uses the same fill as the surface its Joint attaches to.
     function fillOf(h) { return h && h.pillFill !== undefined ? h.pillFill : skin }
-    function selectedJoint(h) {
-        if (!unifiedCards || !h || h === whole) return null
-        return [barPop.joint, trayMenu.joint, isl.joint].find(j => j && j.visible && j.height > 0.01 && j.host === h) || null
-    }
-    function skinOwner(h) {
-        const joint = selectedJoint(h)
-        return joint && joint.paintParent && joint.includeHost ? joint : null
-    }
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {
         if (!c || c.host !== h || c.k <= 0) return r
@@ -969,7 +961,7 @@ PanelWindow {
         width: Math.max(0, row.width - sp) + (soft && any && !onlyIsland ? (bar.goo ? 12 : 28) : 0)
         height: bar.barH
         radius: Look.sq ? 0 : (height / 2)
-        color: soft && !onlyIsland && !bar.skinOwner(zone) ? pillFill : "transparent"
+        color: soft && !onlyIsland ? pillFill : "transparent"
         Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.hostJoined(zone) }      // V4.98 Minimal mode
         Row {
             id: row
@@ -1016,7 +1008,7 @@ PanelWindow {
                         size: Look.shadowSize * 0.5
                         cutouts: bar.shadowCutsAt(slot.hx, 0, width, height, extent)
                     }
-                    Rectangle { id: pbg; visible: slot.pill && !bar.skinOwner(slot); anchors.centerIn: parent; width: slot.full; height: bar.barH
+                    Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
                         radius: Look.sq ? 0 : (height / 2); color: bar.bg
                         readonly property real oL: slot.pill ? bar.outOf(slot, false) : radius
                         readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
@@ -1066,6 +1058,7 @@ PanelWindow {
         Behavior on opacity { enabled: !styAnim.running; NumberAnimation { duration: 240 } }
         transform: [Scale { origin.x: body.width / 2; origin.y: bar.atBottom ? body.height : 0; xScale: 1 - 0.035 * bar.swap; yScale: 1 - 0.2 * bar.swap },
                     Translate { y: (bar.atBottom ? 8 : -8) * bar.swap }, Translate {
+            id: barSlide
             y: !bar.on && !bar.ghostOnly ? (bar.atBottom ? 12 : -12) : (bar.shownBar ? 0 : (bar.atBottom ? 1 : -1) * (bar.barH + bar.gap * 2 + 4))
             Behavior on y { NumberAnimation { duration: 360; easing.type: bar.shownBar ? Easing.OutBack : Easing.InCubic; easing.overshoot: 0.8 } }
         }]

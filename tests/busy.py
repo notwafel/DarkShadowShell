@@ -108,7 +108,7 @@ try:
     window["at"] = [450, 200]
     time.sleep(0.45)
     check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300]], "dockRects": []}, "a drag updates coverage without Hyprland events")
-    # Change while an event's 60 ms and 250 ms follow-up checks are queued.
+    # Change while an event's follow-up checks are queued.
     # Neither follow-up should hold faster geometry samples back.
     window["floating"] = False
     say("changefloatingmode>>1,0")
@@ -140,6 +140,13 @@ try:
     window["at"] = [1900, 700]
     time.sleep(0.25)
     check(updates[-1]["dockRects"] == [[-20, 700, 400, 300]], "a window straddling outputs reaches the dock in its own coordinates")
+    say("closewindow>>1")
+    time.sleep(0.10)
+    check(updates[-1]["rects"] == [] and updates[-1]["dockRects"] == [],
+          "a close event clears coverage before the client snapshot catches up")
+    say("openwindow>>1,1,test,Test")
+    time.sleep(0.10)
+    check(updates[-1]["dockRects"] == [[-20, 700, 400, 300]], "an open event can reuse the same address")
 finally:
     rects.kill()
     rects.wait()
@@ -147,6 +154,12 @@ finally:
 ld = importlib.machinery.SourceFileLoader("rice_busy", ROOT + "/bin/rice-busy")
 mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("rice_busy", ld))
 ld.exec_module(mod)
+monitor = {"name": "DP-1", "activeWorkspace": {"id": 1}, "width": 1920, "height": 1080}
+edge = dict(window, at=[0, 1], size=[1920, 1078], floating=False)
+check(mod.coverage("DP-1", [monitor], [edge])[2] == [[0, 0, 1920, 1080]],
+      "a rounding gap at a tiled output edge does not leak a widget pixel")
+check(mod.coverage("DP-1", [monitor], [dict(edge, floating=True)])[2] == [[0, 1, 1920, 1078]],
+      "a floating window still reveals one pixel at the output edge")
 s = mod.Niri()
 s.take({"WorkspacesChanged": {"workspaces": [{"id": 1, "idx": 1, "output": "A", "is_active": True, "is_focused": True},
                                              {"id": 2, "idx": 2, "output": "A", "is_active": False, "is_focused": False}]}})

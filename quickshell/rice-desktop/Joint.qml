@@ -62,10 +62,7 @@ Item {
     readonly property real bl: bend * (1 - wallL)
     readonly property real br: bend * (1 - wallR)
 
-    property Item paintParent: null
-    property real hostHeight: 0
-    property bool includeHost: false
-    readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall, hostBg]
+    readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
 
     component Outline: Item {
         property real topLeftRadius: 0
@@ -100,14 +97,6 @@ Item {
         y: j.down ? (j.sr > 0 ? -r : -j.neck) : j.height + (j.sr > 0 ? 0 : j.neck - r) }
     Shoulder { id: leftWall; r: Look.sq ? 0 : j.wallL * 20; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
     Shoulder { id: rightWall; r: Look.sq ? 0 : j.wallR * 20; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
-    Outline {
-        id: hostBg
-        visible: j.includeHost
-        x: j.hl; y: j.down ? -height - j.neck : j.height + j.neck
-        width: j.hr - j.hl; height: j.hostHeight
-        topLeftRadius: j.down ? j.hround : j.outL; topRightRadius: j.down ? j.hround : j.outR
-        bottomLeftRadius: j.down ? j.outL : j.hround; bottomRightRadius: j.down ? j.outR : j.hround
-    }
 
     function contour(piece) {
         const x = piece.x, y = piece.y, r = x + piece.width, b = y + piece.height
@@ -124,12 +113,8 @@ Item {
             Q${x},${b} ${x},${b - bl} V${y + tl} Q${x},${y} ${x + tl},${y} Z `
     }
 
-    // One winding fill keeps translucent shoulders from blending over the host or card a second time.
+    // Paint the card and its shoulders together, using the same fill as the bar.
     Shape {
-        parent: j.paintParent || j
-        x: j.paintParent ? j.at : 0
-        y: j.paintParent ? (j.down ? j.hostHeight : -j.height) : 0
-        z: j.paintParent ? -1 : 0
         visible: j.visible && j.height > 0.01
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -137,7 +122,7 @@ Item {
             fillRule: ShapePath.WindingFill
             strokeWidth: -1
             PathSvg {
-                path: j.skin.filter(p => (p === hostBg ? j.includeHost : p.visible) && p.width > 0.01 && p.height > 0.01)
+                path: j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
                     .map(p => j.contour(p)).join("")
             }
         }

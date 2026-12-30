@@ -30,10 +30,11 @@ Item {
     readonly property bool dynamic: cfg.island_dynamic !== false
     function on(k) { return dynamic && cfg[k] !== false }
 
-    readonly property bool playerBeat: playing && !ghost && on("island_audio_wave")
-        && big && cardMode === "media" && card.t >= 0.99
+    readonly property bool waveVisible: playing && !ghost && on("island_audio_wave")
         && visible && bar && bar.shownBar && !Look.calm && !Look.locked && !Look.flat
         && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+    readonly property bool idleBeat: waveVisible && !bar.extra && faceNow === "idle" && !cardShown && !bar.cardOpen
+    readonly property bool playerBeat: waveVisible && big && cardMode === "media" && card.t >= 0.99
     Instantiator {
         model: isl.playerBeat ? 1 : 0
         delegate: QtObject {
@@ -293,7 +294,7 @@ Item {
         topLeftRadius: isl.down ? radius : oL; topRightRadius: isl.down ? radius : oR
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
-        color: isl.flatRest || (isl.bar && isl.bar.skinOwner(isl)) ? "transparent" : isl.fill
+        color: isl.flatRest ? "transparent" : isl.fill
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -345,7 +346,13 @@ Item {
                     Text { anchors.verticalCenter: parent.verticalCenter; text: isl.wTemp.replace(/[CF]$/, ""); color: isl.pal ? isl.pal.dim : "#aaa"
                         font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
                 }
-                PlaybackMark { visible: Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14 }
+                PlaybackMark {
+                    id: idleMark
+                    visible: Player.playing
+                    anchors.verticalCenter: parent.verticalCenter
+                    h: 14
+                    opacity: beatWindow.visible ? 0 : 1
+                }
                 // V9.6.1: the last hour of the year
                 Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : height / 2; color: isl.pal ? isl.pal.container : "#333"
                     Row { id: nyR; anchors.centerIn: parent; spacing: 5
@@ -612,9 +619,6 @@ Item {
             y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
-                paintParent: isl.bar ? isl.bar.jointPaintParent : null
-                hostHeight: isl.bh
-                includeHost: isl.bar && isl.bar.selectedJoint(jt.host) === jt
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 roundedJoin: card.joinSpan > 0
@@ -734,6 +738,37 @@ Item {
             }
               }
             }
+        }
+    }
+
+    // Draw the playback indicator on its own small surface so the blurred bar stays idle.
+    PanelWindow {
+        id: beatWindow
+        screen: isl.bar ? isl.bar.screen : null
+        visible: isl.idleBeat && fIdle.opacity >= 0.99
+            && isl.squeeze === 0 && isl.bar.swap === 0 && Math.abs(isl.bar.slideOffset) < 0.5
+        color: "transparent"
+        anchors { left: true; top: isl.down; bottom: !isl.down }
+        readonly property point mark: {
+            if (!visible || !isl.bar) return Qt.point(0, 0)
+            const x = isl.bar.gap + isl.x + fIdle.x + idleRow.x + idleMark.x
+            const y = isl.y + fIdle.y + idleRow.y + idleMark.y
+            const fromEdge = isl.down ? y : isl.bar.barH - y - idleMark.h
+            return Qt.point(Math.round(x), Math.round(isl.bar.gap + fromEdge))
+        }
+        margins { left: beatWindow.mark.x; top: isl.down ? beatWindow.mark.y : 0; bottom: isl.down ? 0 : beatWindow.mark.y }
+        implicitWidth: Math.ceil(idleMark.width)
+        implicitHeight: idleMark.h
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "rice-island-beat"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        Pulse { id: playbackPulse; running: beatWindow.visible; interval: 42; covered: false }
+        PlaybackMark {
+            h: 14
+            levels: beatWindow.visible
+                ? [0, 1, 2, 3].map(i => Math.round(2 + 8 * playbackPulse.lv(i))) : []
         }
     }
 

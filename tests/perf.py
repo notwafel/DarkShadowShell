@@ -43,17 +43,17 @@ for file in ("BarPop.qml", "DynIsland.qml"):
     ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
-ok("playerBeat: playing" in island and 'big && cardMode === "media" && card.t >= 0.99' in island
+ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.t >= 0.99' in island
    and "model: isl.playerBeat ? 1 : 0" in island and "users > 0 && Player.playing" in read("IslandBeat.qml")
-   and "rice-island-beat" not in island and "playerPulse" not in island,
-   "only the open media card starts the beat helper and the bar has no playback animation")
+   and 'WlrLayershell.namespace: "rice-island-beat"' in island and "running: beatWindow.visible" in island,
+   "only the open media card starts the beat helper and the idle indicator has its own surface")
 ok("running: mc.running && mc.open && mc.loading" in read("MusicCardWidget.qml"),
    "the desktop lyric spinner only runs while the lyrics are open")
 widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,
    "a widget's first exposed strip draws with a rectangular clip")
-ok("0.985 + 0.015 * soft" in m3 and "compactMotion ? 1 : m3.soft" in m3,
+ok("compactMotion ? Item.Center" in m3 and "compactMotion ? 1 : m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")
 desktop = read("shell.qml")
 ok(all("running: " + name + ".contentActive" in desktop for name in ("mediaWin", "musicWin", "playerWin", "vizWin", "termWin"))
@@ -76,8 +76,8 @@ ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
-ok("ShapePath.WindingFill" in joint and "j.includeHost" in joint and "selectedJoint(jt.host)" in read("BarPop.qml"),
-   "the host and shoulder geometry share one translucent fill")
+ok("ShapePath.WindingFill" in joint and "j.contour(p)" in joint and 'color: isl.flatRest ? "transparent" : isl.fill' in island,
+   "the shoulders share the card fill while the island keeps its background")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")

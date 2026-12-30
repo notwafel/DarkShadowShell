@@ -108,7 +108,19 @@ def coverage(mon_name, mons, clients=None):
         try:
             x, y = c["at"]
             w, h = c["size"]
-            boxes.append([x - rect[0], y - rect[1], w, h])
+            x, y = x - rect[0], y - rect[1]
+            _, _, screen_w, screen_h = rect
+            if c.get("fullscreen") == 2 and ws in ids:
+                boxes.append([0, 0, screen_w, screen_h])
+                continue
+            right, bottom = x + w, y + h
+            # Account for rounding at output edges without swallowing the reveal behind floating windows.
+            if not floats:
+                x = 0 if 0 < x <= 1 else x
+                y = 0 if 0 < y <= 1 else y
+                right = screen_w if 0 < screen_w - right <= 1 else right
+                bottom = screen_h if 0 < screen_h - bottom <= 1 else bottom
+            boxes.append([x, y, right - x, bottom - y])
         except (KeyError, TypeError, ValueError):
             continue
     return tiled, floating, boxes
@@ -246,36 +258,42 @@ def main():
     last = None
     track_rects = "--rects" in sys.argv
     dock_mon = sys.argv[sys.argv.index("--dock") + 1] if "--dock" in sys.argv[:-1] else ""
-    moving = False
     has_coverage = False
     last_move = float("-inf")
     last_boxes = None
     monitors, monitors_at = None, 0
+    closing = {}
+    sampled_at = None
     # With a fixed output, focus alone cannot change which windows cover it.
     events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
     def say(rects_only=False):
-        nonlocal last, moving, has_coverage, last_move, last_boxes, monitors, monitors_at
+        nonlocal last, has_coverage, last_move, last_boxes, monitors, monitors_at, sampled_at
         now = time.monotonic()
+        sampled_at = now
         if not rects_only or not monitors or now - monitors_at >= 0.8:
             monitors, monitors_at = hypr("monitors"), now
         clients = hypr("clients")
         if clients is None:
             return
+        if closing:
+            # The close event can arrive before the window disappears from the clients snapshot.
+            present = {c.get("address", "").removeprefix("0x") for c in clients}
+            for addr in tuple(closing):
+                if addr not in present or now - closing[addr] > 1:
+                    del closing[addr]
+            clients = [c for c in clients if c.get("address", "").removeprefix("0x") not in closing]
         state = coverage(mon, monitors, clients)
         if state is None:
             return
-        tiled, floating, boxes = state
-        was_moving = moving
-        moving = track_rects and floating
+        tiled, _, boxes = state
         if track_rects:
             report = {"busy": tiled, "rects": boxes}
             if dock_mon and dock_mon != mon:
-                _, dock_floating, report["dockRects"] = coverage(dock_mon, monitors, clients)
-                moving = moving or dock_floating
+                _, _, report["dockRects"] = coverage(dock_mon, monitors, clients)
             geometry = (boxes, report.get("dockRects"))
             has_coverage = any(geometry)
-            if (moving and not was_moving) or (last_boxes is not None and geometry != last_boxes):
+            if geometry != last_boxes:
                 last_move = now
             last_boxes = geometry
             value = json.dumps(report, separators=(",", ":"))
@@ -290,6 +308,7 @@ def main():
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.connect(sock_path())
+            closing.clear()
             buf = b""
             # V8.60: the answer comes at once, and again a little later, when Hyprland has finished the change. Before, it
             # waited for a moment without any event: a browser that keeps changing its title held the widgets up
@@ -303,7 +322,7 @@ def main():
                 if track_rects and (has_coverage or recent) and next_poll is None:
                     idle_interval = 1 / 60 if clients_direct else 1 / 30
                     move_interval = 1 / 90 if clients_direct else 1 / 45
-                    next_poll = now + (move_interval if recent else idle_interval)
+                    next_poll = sampled_at + (move_interval if recent else idle_interval)
                 deadline = min(checks + ([next_poll] if next_poll is not None else []), default=now + 30)
                 s.settimeout(max(0.001, deadline - now))
                 event = False
@@ -316,11 +335,18 @@ def main():
                         break
                     lines = (buf + data).split(b"\n")
                     buf = lines.pop()
+                    for line in lines:
+                        kind, _, args = line.partition(b">>")
+                        if kind == b"closewindow" and args:
+                            closing[args.decode("ascii", errors="ignore").removeprefix("0x")] = now
+                        elif kind == b"openwindow":
+                            addr = args.split(b",", 1)[0].decode("ascii", errors="ignore").removeprefix("0x")
+                            closing.pop(addr, None)
                     event = any(line.startswith(events) for line in lines)
 
                 now = time.monotonic()
                 if event:
-                    checks = [now + 0.06, now + 0.25]
+                    checks = [now + 0.016, now + 0.06, now + 0.15]
                 if event or now >= deadline:
                     refresh_monitors = event or any(check <= now for check in checks) or next_poll is None
                     checks = [check for check in checks if check > now]

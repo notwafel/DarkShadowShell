@@ -48,7 +48,7 @@ Item {
         target: ln
         function onOpenChanged() {
             tA.stop()
-            const ms = m3.compactMotion ? (ln.open ? 410 : 280)
+            const ms = m3.compactMotion ? (ln.open ? 300 : 200)
                 : ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)
             m3.run(ln.open ? 1 : 0, Look.ms(ms))
         }
@@ -65,7 +65,7 @@ Item {
         return !compactMotion && !hug && !side ? 2 * Math.min(1, Look.give) * Math.sin(2 * Math.PI * p) * Math.pow(1 - p, 2) : 0
     }
 
-    readonly property real growScale: compactMotion ? 0.985 + 0.015 * soft
+    readonly property real growScale: compactMotion ? 0.97 + 0.03 * soft
         : 0.96 + 0.04 * P.back(t, Math.min(0.55, 0.4 * Look.give))
 
     Item {
@@ -77,11 +77,8 @@ Item {
         visible: m3.t > 0
         opacity: m3.compactMotion ? 1 : m3.soft
         scale: m3.hug || m3.side ? 1 : m3.growScale
-        transform: Translate {
-            x: m3.shake
-            y: m3.compactMotion ? (m3.up ? 5 : -5) * (1 - m3.soft) : 0
-        }
-        transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
+        transform: Translate { x: m3.shake }
+        transformOrigin: m3.compactMotion ? Item.Center : ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
         readonly property var skin: [bg, earL, earR]        // (NiriBlur.qml)
         Rectangle {
             id: bg

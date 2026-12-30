@@ -201,9 +201,7 @@ Item {
             Frame { visible: Look.sq && Look.frameIn > 0 }
         }
         Joint { id: jt; anchors.fill: parent;
-            paintParent: pop.ownerBar ? pop.ownerBar.jointPaintParent : null
-            hostHeight: pop.ownerBar ? pop.ownerBar.barH : 0
-            includeHost: pop.ownerBar && pop.ownerBar.selectedJoint(jt.host) === jt; visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
+            visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop

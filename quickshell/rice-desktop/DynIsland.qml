@@ -661,16 +661,16 @@ Item {
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
             readonly property real center: isl.x + mid
-            // Give the shoulders a few frames before the panel expands.
-            readonly property real panelT: isl.cardMode === "panel" ? Math.max(t * 0.4, P.clamp((t - 0.08) / 0.92)) : t
             readonly property var islandBox: joinSpan <= 0 ? null
-                : P.islandBox(panelT, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
+                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
                               center, part, P.joinInset(jt.host, t, joinSpan))
-            width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
-            height: !islandBox ? Math.max(0, chA * kh)
-                : isl.cardMode === "panel" ? Math.max(Math.min(1, islandBox.height),
-                    chA * P.islandHeight((t - 0.18) / 0.82)) : islandBox.height
-            x: islandBox ? islandBox.x - isl.x : leftFor(width)
+            height: islandBox ? islandBox.height : Math.max(0, chA * kh)
+            // While the panel is shallow, leave enough depth to draw its shoulders.
+            width: !islandBox ? Math.min(isl.areaW, Math.max(20, cwA * kw))
+                : isl.cardMode === "panel" && jt.host
+                    ? Math.min(islandBox.width, jt.host.hw + height * Math.max(2, (cwA - jt.host.hw) / Math.max(1, chA)))
+                    : islandBox.width
+            x: islandBox ? Math.max(0, Math.min(isl.areaW - width, islandBox.x + (islandBox.width - width) / 2)) - isl.x : leftFor(width)
             y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
@@ -679,7 +679,7 @@ Item {
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
                 roundedJoin: card.joinSpan > 0
                 stitchShoulders: true
-                hostBlend: isl.cardMode === "panel" ? P.islandWidth(card.t * 1.2, 0) : 1
+                fitShoulders: isl.cardMode === "panel"
                 revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }

@@ -115,8 +115,9 @@ ok("isl.togglePanel(k)" in bar and "embeddedInto: panelPage" in island
    and "t: card.t" in island and "parent: pop.embeddedInto || reveal.viewportItem" in bar_pop
    and "if (embeddedInto) return" in bar_pop,
    "center pages reveal inside the actual player card without a second panel animation")
-ok('hostBlend: isl.cardMode === "panel" ? P.islandWidth(card.t * 1.2, 0)' in island
-   and "restCorner = base * (1 - hostBlend)" in joint
+ok('fitShoulders: isl.cardMode === "panel"' in island
+   and "jt.host.hw + height * Math.max" in island
+   and "1 + d / base" in joint
    and "Math.max(rise, restCorner)" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
 ok("cardPath: merged ? joinedPath(true)" in joint

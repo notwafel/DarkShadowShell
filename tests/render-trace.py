@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Wayland layer tracing only counts rendered submissions on the correct surface."""
+from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
 import importlib.machinery
 import importlib.util
 from pathlib import Path
@@ -63,3 +66,13 @@ assert trace.status() == "tracked layers idle (0 commits)"
 trace.take('[12:34:56.123460] TID#987 {Default Queue} -> wl_surface#26.destroy()')
 assert trace.status() == "no active rice-* layers"
 print("render-trace: wall-clock timestamps, thread identifiers, terminal colors and startup status")
+
+meter = ("rice-island-beat", "30", "8", ("22", "14"), None)
+frames = Counter({bar: 6, meter: 90})
+result = StringIO()
+with redirect_stdout(result):
+    module.report(module.time.monotonic() - 1, frames, Counter(), sort_by="area")
+lines = result.getvalue().splitlines()
+assert "rice-bar" in lines[0] and "surface-Mpx/s=" in lines[0], lines
+assert "rice-island-beat" in lines[1], lines
+print("render-trace: sort large layer submissions ahead of tiny frequent meters")

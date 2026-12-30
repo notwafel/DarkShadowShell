@@ -40,7 +40,7 @@ ok("implicitHeight: unifiedCards ? fullH" in bar and "parent: bar.mergeCards" no
    "an island can use the full surface without moving it into a new window on open")
 for file in ("BarPop.qml", "DynIsland.qml"):
     s = read(file)
-    ok("CardReveal {" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
+    ok("CardReveal {" in s and "joinSpan > 0 ? 1 :" in s and "P.islandBox(" in s,
        file + " reveals its full-size content inside the growing island")
 reveal = read("CardReveal.qml")
 ok("path: reveal.glass.cardPath" in reveal and "clip: true" in reveal
@@ -111,7 +111,7 @@ ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
 ok("ShapePath.WindingFill" in joint and "path: j.merged ? j.joinedPath()" in joint
    and "parent: j.merged ? j.paintRoot : j" in joint and "bar.hostPainted(zone)" in bar,
    "one continuous contour replaces the ordinary host fill while an island panel is open")
-ok("island.handOff(mediaLayer)" in bar_pop and "pop.mediaPose.width" in bar_pop
+ok("island.handOff(mediaLayer)" in bar_pop and "P.morphBox(mediaPose, islandBox, blend)" in bar_pop
    and "parent: isl.mediaHost || hold" in island,
    "clicking the center island reuses the visible player on the resizing panel")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
@@ -146,6 +146,12 @@ ok("else nb.real.poke()" not in read("NiriBlur.qml"), "niri leaves stable blur r
 ok("editRequested(output)" in dm and 'root.startEditing("", output)' in desktop
    and "root ? root.editScreen" in read("EditorWindow.qml"),
    "the desktop context menu edits the output that received the click")
+editor = read("EditorWindow.qml")
+ok("tall: ph > pw" in editor and "width: ed.pw; height: ed.ph" in editor
+   and "root.sw" not in editor and "root.sh" not in editor,
+   "portrait preview, dragging and resize use the edited output's logical dimensions")
+ok(reveal.count("layer.textureSize: reveal.textureSize") == 2 and "width * dpr / 64" in reveal,
+   "the panel content and outline reuse render textures as the surface grows")
 
 # V9.8.1: what keeps redrawing at idle: the clock's seconds dot only while the widget is seen, the bar's seconds and
 # song title, the snow and the sky stop behind windows and on the lock screen, the atom also holds still in a calm

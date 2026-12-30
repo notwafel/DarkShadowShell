@@ -35,11 +35,9 @@ Item {
         && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
     readonly property bool idleBeat: waveVisible && !bar.extra && faceNow === "idle"
     readonly property bool playerBeat: waveVisible && big && cardMode === "media" && card.t >= 0.99
-    readonly property bool mediaPulse: waveVisible && cardShown && cardMode === "media"
-        && (!playerBeat || IslandBeat.levels.length !== 4)
-    readonly property var pulseLevels: [0, 1, 2, 3].map(i => Math.round(2 + 8 * playbackPulse.lv(i)))
+    readonly property bool meterVisible: beatWindow.visible || expandedBeatWindow.visible
     Instantiator {
-        model: beatWindow.visible || isl.playerBeat ? 1 : 0
+        model: isl.meterVisible ? 1 : 0
         delegate: QtObject {
             Component.onCompleted: IslandBeat.users++
             Component.onDestruction: IslandBeat.users = Math.max(0, IslandBeat.users - 1)
@@ -694,12 +692,14 @@ Item {
 
             // ---------- the player ----------
             Loader {
+                id: media
                 active: isl.cardShown && isl.cardMode === "media"
                 asynchronous: card.joinSpan > 0
                 x: Math.round((hold.width - width) / 2)
                 y: isl.down ? 0 : hold.height - height
                 sourceComponent: Face {
                     name: "media"; inCard: true; width: 470; height: 184
+                    readonly property alias meter: mediaMark
                     ShapeImage {
                         x: 16; y: 16; width: 78; height: 78
                         kind: Look.shape; source: Player.art
@@ -714,10 +714,10 @@ Item {
                         Text { width: parent.width; elide: Text.ElideRight; text: Player.has ? Player.artist : Tr.t("Start some music"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
                     }
                     PlaybackMark {
+                        id: mediaMark
                         x: parent.width - 58; y: 22; h: 22; bars: 5
                         visible: Player.playing
-                        levels: !visible || !isl.waveVisible ? []
-                            : isl.mediaPulse ? isl.pulseLevels : IslandBeat.levels
+                        opacity: expandedBeatWindow.visible ? 0 : 1
                     }
                     Text { visible: Player.has; x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
                     WavyLine {
@@ -757,49 +757,69 @@ Item {
         }
     }
 
-    // Draw the playback indicator on its own small surface so the blurred bar stays idle.
-    PanelWindow {
+    // Publish one sample for both meters, so they can be composited together.
+    property var sampledBeatLevels: []
+    onMeterVisibleChanged: {
+        sampleBeat.stop()
+        sampledBeatLevels = meterVisible ? IslandBeat.levels : []
+    }
+    Connections {
+        target: isl.meterVisible ? IslandBeat : null
+        function onLevelsChanged() { if (!sampleBeat.running) sampleBeat.start() }
+    }
+    Timer {
+        id: sampleBeat
+        interval: 42
+        onTriggered: isl.sampledBeatLevels = IslandBeat.levels
+    }
+
+    // Draw the playback indicators on tiny surfaces and leave the blurred bar idle.
+    BeatSurface {
         id: beatWindow
-        screen: isl.bar ? isl.bar.screen : null
         visible: isl.idleBeat && fIdle.opacity >= 0.99
             && isl.squeeze === 0 && isl.bar.swap === 0 && Math.abs(isl.bar.slideOffset) < 0.5
+        meter: idleMark
+        barX: isl.x + fIdle.x + idleRow.x + idleMark.x
+        barY: isl.y + fIdle.y + idleRow.y + idleMark.y
+        WlrLayershell.namespace: "rice-island-beat"
+    }
+    BeatSurface {
+        id: expandedBeatWindow
+        meter: media.item ? media.item.meter : null
+        visible: isl.playerBeat && meter !== null && media.item.opacity >= 0.99
+            && isl.bar.swap === 0 && Math.abs(isl.bar.slideOffset) < 0.5
+        barX: meter ? isl.x + card.x + hold.x + media.x + media.item.x + meter.x : 0
+        barY: meter ? isl.y + card.y + hold.y + media.y + media.item.y + meter.y : 0
+        WlrLayershell.namespace: "rice-island-player-beat"
+    }
+
+    component BeatSurface: PanelWindow {
+        id: meterWindow
+        property Item meter: null
+        property real barX: 0
+        property real barY: 0
+        screen: isl.bar ? isl.bar.screen : null
         color: "transparent"
         anchors { left: true; top: isl.down; bottom: !isl.down }
-        readonly property point mark: {
-            if (!visible || !isl.bar) return Qt.point(0, 0)
-            const x = isl.bar.gap + isl.x + fIdle.x + idleRow.x + idleMark.x
-            const y = isl.y + fIdle.y + idleRow.y + idleMark.y
-            const fromEdge = isl.down ? y : isl.bar.barH - y - idleMark.h
-            return Qt.point(Math.round(x), Math.round(isl.bar.gap + fromEdge))
-        }
-        margins { left: beatWindow.mark.x; top: isl.down ? beatWindow.mark.y : 0; bottom: isl.down ? 0 : beatWindow.mark.y }
-        implicitWidth: Math.ceil(idleMark.width)
-        implicitHeight: idleMark.h
+        readonly property real sideMargin: visible ? Math.round(isl.bar.gap + barX) : 0
+        readonly property real edgeMargin: visible
+            ? Math.round(isl.bar.gap + (isl.down ? barY : isl.bh - barY - implicitHeight)) : 0
+        margins { left: meterWindow.sideMargin; top: isl.down ? meterWindow.edgeMargin : 0; bottom: isl.down ? 0 : meterWindow.edgeMargin }
+        implicitWidth: meter ? Math.ceil(meter.width) : 0
+        implicitHeight: meter ? meter.height : 0
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "rice-island-beat"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
-        property var sampledLevels: []
-        onVisibleChanged: {
-            sampleBeat.stop()
-            sampledLevels = visible ? IslandBeat.levels : []
-        }
-        Connections {
-            target: beatWindow.visible ? IslandBeat : null
-            function onLevelsChanged() { if (!sampleBeat.running) sampleBeat.start() }
-        }
-        Timer {
-            id: sampleBeat
-            interval: 42
-            onTriggered: beatWindow.sampledLevels = IslandBeat.levels
-        }
         PlaybackMark {
-            bars: idleMark.bars; barWidth: idleMark.barWidth; spacing: idleMark.spacing
-            h: idleMark.h; levels: beatWindow.sampledLevels
+            bars: meterWindow.meter ? meterWindow.meter.bars : 0
+            barWidth: meterWindow.meter ? meterWindow.meter.barWidth : 0
+            spacing: meterWindow.meter ? meterWindow.meter.spacing : 0
+            h: meterWindow.implicitHeight
+            pixelStep: 2
+            levels: meterWindow.visible ? isl.sampledBeatLevels : []
         }
     }
-    Pulse { id: playbackPulse; running: isl.mediaPulse; interval: 42; covered: false }
 
     // Only the countdown surface submits new buffers while the notification stays open.
     PanelWindow {
@@ -864,6 +884,7 @@ Item {
         property int bars: 4
         property real barWidth: 3.5
         property real h: 14
+        property int pixelStep: 1
         property var levels: []
         function levelAt(i) {
             if (bars !== 6) return levels[i % levels.length]
@@ -881,7 +902,7 @@ Item {
                 color: isl.pal ? isl.pal.primary : "white"
                 required property int index
                 height: eq.levels.length === 4
-                    ? Math.round(4 + (eq.h - 4) * eq.levelAt(index) / 10)
+                    ? eq.pixelStep * Math.round((4 + (eq.h - 4) * eq.levelAt(index) / 10) / eq.pixelStep)
                     : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56, 0.46][index]))
             }
         }

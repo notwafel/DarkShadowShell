@@ -44,10 +44,13 @@ for file in ("BarPop.qml", "DynIsland.qml"):
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
 ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.t >= 0.99' in island
-   and "model: beatWindow.visible || isl.playerBeat ? 1 : 0" in island and "users > 0 && Player.playing" in read("IslandBeat.qml")
-   and 'WlrLayershell.namespace: "rice-island-beat"' in island and "onTriggered: beatWindow.sampledLevels = IslandBeat.levels" in island
+   and "model: isl.meterVisible ? 1 : 0" in island and "users > 0 && Player.playing" in read("IslandBeat.qml")
+   and 'WlrLayershell.namespace: "rice-island-beat"' in island
+   and 'WlrLayershell.namespace: "rice-island-player-beat"' in island
+   and "onTriggered: isl.sampledBeatLevels = IslandBeat.levels" in island and "pixelStep: 2" in island
+   and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
-   "compact playback samples the same beat helper on its own surface")
+   "both playback meters share sampled levels and draw on their own small surfaces")
 ok('(pinned || hoverOpen) && !ghost' in island and 'isl.hovering && !isl.bar.cardOpen' in island
    and 'revealRounding: isl.cardMode === "media" ? 1 - P.smooth(card.t) : 0' in island,
    "the player can reveal when idle, with rounded corners throughout the transition")

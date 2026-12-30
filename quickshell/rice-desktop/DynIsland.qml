@@ -39,14 +39,14 @@ Item {
         && (!playerBeat || IslandBeat.levels.length !== 4)
     readonly property var pulseLevels: [0, 1, 2, 3].map(i => Math.round(2 + 8 * playbackPulse.lv(i)))
     Instantiator {
-        model: isl.playerBeat ? 1 : 0
+        model: beatWindow.visible || isl.playerBeat ? 1 : 0
         delegate: QtObject {
             Component.onCompleted: IslandBeat.users++
             Component.onDestruction: IslandBeat.users = Math.max(0, IslandBeat.users - 1)
         }
     }
 
-    Instantiator { model: isl.visible && isl.cardShown && isl.cardMode === "media" && !Look.locked ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
+    Instantiator { model: isl.visible && isl.cardShown && isl.cardMode === "media" && Player.has && !Look.locked ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     readonly property var source: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [isl.source] }
     readonly property bool micMuted: source && source.audio ? source.audio.muted : false
@@ -66,7 +66,7 @@ Item {
     }
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
     readonly property string cardWant: note ? "notif"
-        : ((pinned || hoverOpen) && Player.has && !ghost && !(bar && bar.cardOpen) ? "media" : "")
+        : ((pinned || hoverOpen) && !ghost && !(bar && bar.cardOpen) ? "media" : "")
     readonly property bool big: cardWant !== ""
     function show(what, ms) {
         if (bar && bar.joinedVisible) return
@@ -266,7 +266,7 @@ Item {
         if (hovering) { closeT.stop(); pinT.stop(); if (on("island_hover") && !big && !ghost && !bar.cardOpen) openT.restart() }
         else { openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
     }
-    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = Player.has && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
+    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = isl.on("island_hover") && isl.hovering && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
     Timer { id: closeT; interval: 450; onTriggered: isl.hoverOpen = false }
     // a card of the bar comes out while the pointer still rests on the island: the player goes in first, or it would
     // show again under the card (issue #101)
@@ -275,7 +275,7 @@ Item {
         function onCardOpenChanged() {
             if (isl.bar.cardOpen) {
                 isl.hoverOpen = false; openT.stop()
-            } else if (isl.on("island_hover") && Player.has && !isl.pinned && isl.hovering) {
+            } else if (isl.on("island_hover") && !isl.pinned && isl.hovering) {
                 openT.restart()
             }
         }
@@ -637,6 +637,7 @@ Item {
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 roundedJoin: card.joinSpan > 0
+                revealRounding: isl.cardMode === "media" ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
@@ -709,7 +710,7 @@ Item {
                             font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2 }
                         Text { width: parent.width; elide: Text.ElideRight; text: Player.title; color: isl.pal ? isl.pal.fg : "white"
                             font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.DemiBold }
-                        Text { width: parent.width; elide: Text.ElideRight; text: Player.artist; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
+                        Text { width: parent.width; elide: Text.ElideRight; text: Player.has ? Player.artist : Tr.t("Start some music"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
                     }
                     PlaybackMark {
                         x: parent.width - 58; y: 22; h: 22; bars: 5
@@ -717,16 +718,18 @@ Item {
                         levels: !visible || !isl.waveVisible ? []
                             : isl.mediaPulse ? isl.pulseLevels : IslandBeat.levels
                     }
-                    Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
+                    Text { visible: Player.has; x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
                     WavyLine {
+                        visible: Player.has
                         x: 56; y: 105; width: parent.width - 112; height: 22
                         value: Player.frac; moving: false; seekable: true
                         color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                         onMoved: function(v) { Player.seekTo(v) }
                     }
-                    Text { x: parent.width - 52; y: 110; width: 38; horizontalAlignment: Text.AlignRight
+                    Text { visible: Player.has; x: parent.width - 52; y: 110; width: 38; horizontalAlignment: Text.AlignRight
                         text: Player.length > 0 ? "-" + Player.clock(Player.length - Player.pos) : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
                     Row {
+                        visible: Player.has
                         anchors.horizontalCenter: parent.horizontalCenter; y: 134
                         spacing: 22
                         Btn { icon: "skip_previous"; onHit: Player.prev() }
@@ -776,9 +779,23 @@ Item {
         WlrLayershell.namespace: "rice-island-beat"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
-        PlaybackMark { h: 14; levels: beatWindow.visible ? isl.pulseLevels : [] }
+        property var sampledLevels: []
+        onVisibleChanged: {
+            sampleBeat.stop()
+            sampledLevels = visible ? IslandBeat.levels : []
+        }
+        Connections {
+            target: beatWindow.visible ? IslandBeat : null
+            function onLevelsChanged() { if (!sampleBeat.running) sampleBeat.start() }
+        }
+        Timer {
+            id: sampleBeat
+            interval: 42
+            onTriggered: beatWindow.sampledLevels = IslandBeat.levels
+        }
+        PlaybackMark { h: 14; levels: beatWindow.sampledLevels }
     }
-    Pulse { id: playbackPulse; running: beatWindow.visible || isl.mediaPulse; interval: 42; covered: false }
+    Pulse { id: playbackPulse; running: isl.mediaPulse; interval: 42; covered: false }
 
     // Only the countdown surface submits new buffers while the notification stays open.
     PanelWindow {

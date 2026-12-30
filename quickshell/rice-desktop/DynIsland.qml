@@ -661,8 +661,10 @@ Item {
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
             readonly property real center: isl.x + mid
+            // Give the shoulders a few frames before the panel expands.
+            readonly property real panelT: isl.cardMode === "panel" ? Math.max(t * 0.4, P.clamp((t - 0.08) / 0.92)) : t
             readonly property var islandBox: joinSpan <= 0 ? null
-                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
+                : P.islandBox(panelT, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
                               center, part, P.joinInset(jt.host, t, joinSpan))
             width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
             height: islandBox ? islandBox.height : Math.max(0, chA * kh)

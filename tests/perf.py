@@ -114,6 +114,9 @@ ok("ShapePath.WindingFill" in joint and "path: j.merged ? j.joinedPath()" in joi
 ok("island.handOff(mediaLayer)" in bar_pop and "P.morphBox(mediaPose, islandBox, blend)" in bar_pop
    and "parent: isl.mediaHost || hold" in island,
    "clicking the center island reuses the visible player on the resizing panel")
+ok("cardPath: merged ? joinedPath(true)" in joint
+   and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, rise]" in joint,
+   "one continuous curve joins each side and supplies the same edge to the content clip")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")

@@ -1,36 +1,33 @@
 {
- "version": "9.8.2",
+ "version": "9.8.6",
  "slides": [
   {
-   "kind": "New features",
+   "kind": "Fixes",
    "art": "scroll",
-   "title": "Your wallpaper stays",
-   "body": "After a restart you see the wallpaper you chose. A new one at every login comes only when you turn it on.",
+   "title": "The screenshot editor",
+   "body": "Arrows end in a sharp point, and Copy closes the editor",
    "points": [
-    "Settings, Wallpaper: A different wallpaper at every login"
+    "Ctrl+C copies"
    ],
-   "page": 54
+   "page": 17
   },
   {
    "kind": "Fixes",
    "art": "scroll",
-   "title": "Two screens, and one on its side",
-   "body": "The launcher opens where you are working, and Settings and Edit mode fit on a screen that is turned.",
-   "points": [
-    "A click next to the launcher closes it there too",
-    "Recording takes the screen you are on"
-   ],
-   "page": 28
+   "title": "The boot animation says what is wrong",
+   "body": "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it",
+   "points": [],
+   "page": 66
   },
   {
    "kind": "New features",
    "art": "scroll",
-   "title": "We are on Discord",
-   "body": "Ask for help, show your desktop, say what you miss. There is a website now, too.",
+   "title": "More boot animations",
+   "body": "Night, Aurora, Bloom, Morph, Galaxy and Drops: six new pictures for the start of your computer, in your colors. The disk password works in each of them",
    "points": [
-    "Settings, About: Website and Discord"
+    "Every letter of the disk password shows"
    ],
-   "page": 17
+   "page": 66
   }
  ]
 }

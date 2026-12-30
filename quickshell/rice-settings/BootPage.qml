@@ -26,22 +26,30 @@ Item {
     readonly property var looks: [
         { k: "atom", n: "Atom", d: "The atom of the shell. With an encrypted disk every letter of the password is one more electron" },
         { k: "orbit", n: "Orbit", d: "Three planets round a sun, in your colors" },
+        { k: "night", n: "Night", d: "The moon comes up behind the mountains while the computer starts. Every letter of the password is a star" },
+        { k: "aurora", n: "Aurora", d: "Northern lights in your colors over a quiet land" },
+        { k: "bloom", n: "Bloom", d: "A flower that opens while the computer starts" },
+        { k: "morph", n: "Morph", d: "One soft shape turns into the next, as in Material 3" },
+        { k: "galaxy", n: "Galaxy", d: "Two arms of stars turn round a bright middle" },
+        { k: "drops", n: "Drops", d: "Drops on still water. Every letter of the password is one more" },
         { k: "own", n: "Your own", d: "A picture, a GIF or a short video" }]
-    readonly property string shape: style === "atom" || style === "orbit" || style === "own" ? style : "other"
+    readonly property string shape: looks.some(function(l) { return l.k === page.style }) ? style : "other"
 
     // putting it in, taking it out: with your password. What it says is kept in ~/.cache/rice/boot/log
     Process { id: run
-        stdout: SplitParser { onRead: function(l) { l = l.trim(); if (l === "") return; page.line = l; if (/^(DONE|HAND|STOP )/.test(l)) page.end = l } }
+        stdout: SplitParser { onRead: function(l) { l = l.trim(); if (l === "") return; page.line = l; if (/^(DONE|HAND|STOP )/.test(l)) page.end = l; else if (l.indexOf("WHY ") === 0) page.why = l.slice(4) } }
         onExited: function(code) {
             page.bad = code !== 0
-            page.said = page.end.indexOf("STOP ") === 0 ? I18n.t(page.end.slice(5)) : code !== 0 ? I18n.t("It did not work. Nothing was left half done: ~/.cache/rice/boot/log")
+            page.said = page.end.indexOf("STOP ") === 0 ? I18n.t(page.end.slice(5)) + (page.why !== "" ? ":  " + page.why : "") : code !== 0 ? I18n.t("It did not work. Nothing was left half done: ~/.cache/rice/boot/log")
                       : page.end === "HAND" ? I18n.t("It is in. One thing is left for you: add  quiet splash  to the kernel options of your boot loader") : page.off ? I18n.t("Everything is as it was before") : I18n.t("Done. You see it the next time you start the computer")
             if (code === 0) page.fresh = false
             Sfx.play(code === 0 ? "success" : "error"); page.again()
         } }
     property string end: ""
+    property bool took: false
+    property string why: ""                        // what the program that builds it said itself
     property bool off: false
-    function go(a) { end = ""; line = ""; said = ""; off = a[0] === "off"; run.command = [bin].concat(a); run.running = true }
+    function go(a) { end = ""; why = ""; took = false; line = ""; said = ""; off = a[0] === "off"; run.command = [bin].concat(a); run.running = true }
     // your own
     Process { id: ow; property string f: ""; command: [page.bin, "own", f]; stderr: StdioCollector { id: oe }
         onExited: function(code) { if (code !== 0) { page.bad = true; page.said = oe.text.trim() } else { page.said = ""; page.fresh = true; page.stamp++; page.known = false } page.again() } }
@@ -84,6 +92,8 @@ Item {
                 Flow { width: parent.width; spacing: 8; visible: page.known && !page.busy
                     Btn { visible: page.st.why === "" && !page.same && (page.style !== "own" || page.st.drawn > 0); primary: true; sym: "download_done"; text: page.st.on ? I18n.t("Use this one") : I18n.t("Put it in"); onClicked: page.go(["on", page.style]) }
                     Btn { visible: page.st.why === "" && page.same && page.shape !== "other" && page.shape !== "own"; sym: "sync"; text: I18n.t("Update colors"); onClicked: page.go(["on", page.style]) }
+                    Btn { visible: page.bad && page.said !== ""; sym: page.took ? "check" : "content_copy"; text: page.took ? I18n.t("Copied. Paste it where you ask for help") : I18n.t("Copy the log")
+                        onClicked: { page.took = true; Quickshell.execDetached(["bash", "-c", "wl-copy < ~/.cache/rice/boot/log"]) } }
                     Btn { visible: page.st.on; variant: "text"; sym: "undo"; text: I18n.t("Take it out"); onClicked: page.go(["off"]) }
                 }
             }
@@ -144,6 +154,7 @@ Item {
     // the plan comes in English, with the names of files in it
     function words(s) {
         const l = [[/^Install: (.*)$/, "Install: %1"], [/^Put the theme into (.*)$/, "Put the theme into %1"], [/^Add plymouth to HOOKS in (.*)$/, "Add plymouth to HOOKS in %1"],
+                   [/^Add the hook itself, your Plymouth has none for mkinitcpio: (.*)$/, "Add the hook itself, your Plymouth has none for mkinitcpio: %1"],
                    [/^Build this system's early boot picture again \((.*)\), first in a temporary place$/, "Build this system's early boot picture again (%1), first in a temporary place"],
                    [/^Add "quiet splash" for this system's own kernels \((.*?)\): (.*)$/, "Add \"quiet splash\" for this system's own kernels (%1): %2"]]
         for (const x of l) { const m = x[0].exec(s); if (m) return I18n.t(x[1], m[1], m[2]) }

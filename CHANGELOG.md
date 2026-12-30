@@ -1,10 +1,30 @@
 # Changelog
 
-## V9.8.3: safer updates and smoother desktop panels
-- **Updates preserve local files.** Cleanup only removes unchanged files previously installed by the shell. Removed files are backed up.
-- **Hyprland blur defaults are lighter to render.** Custom blur values are kept, and `user.lua` takes precedence over the generated profile.
-- **Island panels reveal with rounded corners.** Playback bars respond to relative audio levels, and notification reveals use fewer frames. The dock's window-aware reveal strip is 8 px wide.
-- **The Shapes picker is available in Settings.** The default shape stays the same.
+## V9.8.7: desktop editing and panel polish
+- **Updates preserve local settings.** The Shapes picker, dock timings, bar layouts and local Hyprland add-ons keep their saved values.
+- **Dock icons scale without changing the icon texture size.** Island panels reveal their content at its measured size with rounded corners, and playback bars react more gently.
+- **Hyprland blur defaults use a lighter profile.** Custom blur values are kept, and `user.lua` takes precedence.
+
+## V9.8.6: the screenshot editor, and a boot animation that says what is wrong
+- **Screenshot editor:** the arrow ends in a sharp point. The round end of its line used to stand out in front of it.
+- **Screenshot editor:** Copy closes the editor, and **Ctrl+C** does the same.
+- **Boot animation:** when it cannot be built, Settings shows the real reason, and **Copy the log** puts everything on the clipboard for whoever helps you (`~/.cache/rice/boot/log`).
+- **Boot animation:** a leftover preset of a kernel that you removed no longer stops it (mkinitcpio reports an error for it every time), and neither do errors that were there before.
+
+## V9.8.5: the clipboard pastes at once
+- **Fixed: a paste from the clipboard history (SUPER + V) came four seconds late.** The shell waited for `wl-copy`, which stays in the background on purpose. Now the text is in your chat or in Obsidian at once. The same for copying the words of a picture.
+
+## V9.8.4: more boot animations, and Gentoo
+- **Six new boot animations** (Settings > Lock & login > Boot animation), all in your colors: **Night** (the moon comes up behind the mountains while the system starts), **Aurora** (northern lights), **Bloom** (a flower that opens), **Morph** (one soft shape turns into the next, as in Material 3), **Galaxy** and **Drops**. The password of an encrypted disk works in each of them and every letter shows: as a star, a ball or a drop.
+- **Fixed: the boot animation on Gentoo with mkinitcpio.** It stopped at "Hook 'plymouth' cannot be found": that hook comes with Arch's package, Gentoo's Plymouth has none.
+  - The shell brings a hook of its own (`/etc/initcpio`), for HOOKS with udev and with systemd. "Take it out" removes it again.
+  - mkinitcpio without presets: it finds the initramfs of each of your kernels in /boot and builds only those that mkinitcpio made.
+  - Errors that your mkinitcpio reports anyway (a module that your own kernel does not have) no longer stop it. A new error does, and Settings shows it.
+  - It says beforehand when /boot is not mounted, when OpenRC lacks its part of Plymouth, or when Plymouth was built without systemd.
+
+## V9.8.3: the shell speaks Russian
+- **The whole shell speaks Russian:** Settings, the bar and its cards, the launcher, widgets, the lock screen, Edit mode, the weather and the welcome tour. It was about 300 texts, now it is about 3600. Settings > Sound & language > Languages. Found a word that sounds wrong? Tell us on [Discord](https://discord.gg/S3Ss9s99r) or open an issue.
+- **Оболочка теперь полностью на русском языке:** Настройки > Звук и язык. Нашли неудачный перевод? Напишите нам.
 
 ## V9.8.2: what you reported
 - **Your wallpaper stays after a restart.** The shell used to put on a different one at every login by itself. Now it does that only when you turn it on: Settings > Wallpaper > **A different wallpaper at every login**. (It is off for everyone after this update. You liked it? Turn it on again there.)

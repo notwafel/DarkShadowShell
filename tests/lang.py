@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """V9.8.0: the language you pick stays: an update does not rewrite it from the old settings, English chosen in
 Settings stays English even when the system speaks Polish, and the TUI passes the language you pick to install.sh."""
+import glob
 import json
+import re
 import os
 import subprocess
 import sys
@@ -89,4 +91,23 @@ EOF
        "old desktop paths still open the same files")
     ok((root / "Documents/existing.txt").read_text() == "collision" and (root / "Dokumenty/local.txt").read_text() == "local",
        "a target collision preserves both directories")
+src = ""
+for d in ("rice-settings", "rice-desktop", "rice-welcome", "rice-lock", "rice-taskview", "hyprquickpaper"):
+    for f in glob.glob(ROOT + "/quickshell/" + d + "/**/*.qml", recursive=True) + glob.glob(ROOT + "/quickshell/" + d + "/*.json"):
+        src += open(f, errors="ignore").read()
+src = src.replace('\\"', '"')
+wrong = []
+for f in sorted(glob.glob(ROOT + "/quickshell/*/lang/*.json")):
+    t = json.load(open(f))
+    for k, v in t.items():
+        if not isinstance(v, str) or not v.strip() or sorted(re.findall(r"%\d", k)) != sorted(re.findall(r"%\d", v)) \
+                or re.findall(r"<[^>]+>", k) != re.findall(r"<[^>]+>", v):
+            wrong.append((os.path.relpath(f, ROOT), k))
+ok(not wrong, "every text keeps its %1 and its tags", wrong[:5])
+for d in ("rice-settings", "rice-desktop", "rice-welcome"):
+    p = ROOT + "/quickshell/" + d + "/lang/"
+    pl, ru = json.load(open(p + "pl.json")), json.load(open(p + "ru.json"))
+    used = [k for k in pl if k in src]
+    gone = [k for k in used if k not in ru]
+    ok(len(gone) <= len(used) * 0.03, "%s speaks Russian (%d texts)" % (d, len(used)), gone[:8])
 print("1..%d" % n)

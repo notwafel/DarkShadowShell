@@ -50,7 +50,7 @@ rice-lock set away orbit            # the picture while you are away: also shape
 rice-lock set away_after 3          # minutes, 0 = none; it has to be sooner than the lock
 rice-lock away try shapes           # see it now
 rice-boot plan                      # the boot animation (Plymouth): what it would change here, nothing is done
-rice-boot on atom                   # atom, orbit, own or theme:NAME; rice-boot off takes everything back
+rice-boot on atom                   # atom, orbit, night, aurora, bloom, morph, galaxy, drops, own or theme:NAME; rice-boot off takes everything back
 rice-boot own ~/Downloads/logo.gif  # your own picture, GIF, video or theme folder, then: rice-boot on own
 desktop-set wset term cmd btop      # what the Terminal widget runs ("" = your shell); desktop-set widget term on
 rice-sddm clock horizon             # the login screen: depth, atom, orbit, horizon, poster ...

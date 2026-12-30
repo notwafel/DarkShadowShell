@@ -76,6 +76,26 @@ with tempfile.TemporaryDirectory() as state:
     ok(not walls.video_source(video), "a still image with the old video extension does not start mpvpaper")
 
 
+with tempfile.TemporaryDirectory() as home:
+    conf = os.path.join(home, ".config", "rice", "wallpapers.json")
+    os.makedirs(os.path.dirname(conf))
+    env = dict(os.environ, HOME=home)
+
+    def wall_cli(*args):
+        return subprocess.check_output(["python3", TOOL, *args], env=env, text=True)
+
+    ok(json.loads(wall_cli("state"))["login_random"] is False, "a fresh install keeps the previous wallpaper at login")
+    with open(conf, "w") as file:
+        json.dump({"login_random": True, "transition": {"style": "fade"}}, file)
+    old = json.loads(wall_cli("state"))
+    ok(old["login_random"] is False and old["transition"]["style"] == "fade",
+       "an update disables the old default shuffle and keeps other wallpaper settings")
+    wall_cli("login-random", "on")
+    ok(json.loads(wall_cli("state"))["login_random"] is True, "shuffle is still available as an opt-in")
+    wall_cli("login-random", "off")
+    ok(json.loads(wall_cli("state"))["login_random"] is False, "the login setting persists when re-enabled")
+
+
 H = tempfile.mkdtemp()
 W = H + "/Pictures/Wallpapers"
 os.makedirs(W)

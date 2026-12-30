@@ -460,7 +460,7 @@
 [53, "Animation speed", "", "Lower is faster", "row"],
 [54, "Wallpapers from the shell", "", "", "row"],
 [54, "Wallpaper picker", "", "SUPER + W and All in the desktop menu open it", "row"],
-[54, "A different wallpaper at every login", "", "A random picture from your folders each time you log in, with its colors (not while a live wallpaper is on)", "row"],
+[54, "Keep the wallpaper at login", "", "Use your last wallpaper. Turn off to pick a random picture when you sign in.", "row"],
 [55, "Feel", "", "Expressive springs a little, Standard glides", "row"],
 [55, "Speed", "", "Scales every spring and duration in Settings", "row"],
 [55, "Bounce", "", "0 takes the overshoot out of every spring; 2 makes it twice as playful", "row"],

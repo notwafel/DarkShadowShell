@@ -74,8 +74,8 @@ Item {
         if (open && (later ? later[0] : kind) === k) { close(); return }
         const sharedSwitch = k === "control" || kind === "control"
             || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
-        if (open && (t > 0.25 || sharedSwitch)) {
-            const nextHost = hostOf ? hostOf(x) : null
+        const nextHost = hostOf ? hostOf(x) : null
+        if (open && (t > 0.25 || sharedSwitch || (joinSpan > 0 && nextHost && nextHost === host))) {
             if (!sharedSwitch && (Math.abs(x - ax) > areaW * 0.4 || nextHost !== host)) {
                 later = [k, x, fromW]; tAnim.stop(); turn(false); folding = true; fold.start(); return
             }
@@ -85,6 +85,7 @@ Item {
             next.kind = k; next.put(dir)
             leaf = next; kind = k; ax = x
             was.slide(-dir); next.slide(0)
+            revealWhenReady()
             return
         }
         start(k, x)
@@ -214,7 +215,7 @@ Item {
     readonly property real w: Math.max(20, width * kw)
     readonly property real h: Math.max(0, height * kh)
     readonly property var islandBox: joinSpan <= 0 ? null
-        : P.islandBox(t, width, height, areaW, x + cx, x + width / 2, part, P.joinInset(host, t, joinSpan))
+        : P.islandBox(t, width, height, areaW, x + cx, x + width / 2, part, P.joinInset(host, t, joinSpan), host ? host.hw : 0)
     Item {
         id: shape
         visible: pop.embeddedInto === null

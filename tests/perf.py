@@ -91,7 +91,7 @@ ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
 tm = read("TrayMenu.qml")
 ok("P.islandWidth" in tm and "P.islandHeight" in tm and "Joint { id: jt" in tm,
    "the tray uses the same island motion as other cards")
-ok("clip: tmu.joinSpan > 0" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
+ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")
 bar_pop = read("BarPop.qml")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
@@ -102,7 +102,7 @@ ok("P.islandPart(width, host.hw, originW)" in bar_pop
 ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "next.some((value, i) => value !== target[i])" in island,
    "sharp audio changes settle progressively on the existing rendering cadence")
-ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan > 0 ? P.smooth" in tm,
+ok("ListView {" in tm and "menuHeight" in tm and "P.islandBox(t, width, height, areaW" in tm and "CardReveal {" in tm,
    "tray rows are virtualized and the shoulders animate with the width")
 
 joint = read("Joint.qml")
@@ -115,13 +115,13 @@ ok("isl.togglePanel(k)" in bar and "embeddedInto: panelPage" in island
    and "t: card.t" in island and "parent: pop.embeddedInto || reveal.viewportItem" in bar_pop
    and "if (embeddedInto) return" in bar_pop,
    "center pages reveal inside the actual player card without a second panel animation")
-ok('fitShoulders: isl.cardMode === "panel"' in island
-   and "jt.host.hw + height * Math.max" in island
+ok("hostWidth + depth * Math.max" in read("pour.js")
+   and "P.islandBox" in island and "P.islandBox" in bar_pop
    and "1 + d / base" in joint
    and "Math.max(rise, restCorner)" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
 ok("cardPath: merged ? joinedPath(true)" in joint
-   and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, rise]" in joint,
+   and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")

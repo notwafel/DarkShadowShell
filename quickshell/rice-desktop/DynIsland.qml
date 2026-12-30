@@ -675,7 +675,7 @@ Item {
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
                 roundedJoin: card.joinSpan > 0
                 stitchShoulders: true
-                hostBlend: isl.cardMode === "panel" ? P.islandWidth(card.t, 0) : 1
+                hostBlend: isl.cardMode === "panel" ? P.islandWidth(card.t * 1.2, 0) : 1
                 revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }

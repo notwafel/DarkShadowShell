@@ -30,28 +30,17 @@ Item {
     readonly property bool dynamic: cfg.island_dynamic !== false
     function on(k) { return dynamic && cfg[k] !== false }
 
-    readonly property bool playerWaves: playing && !ghost && on("island_audio_wave")
-        && bar && cardShown && cardMode === "media"
-    readonly property bool drawBeat: playing && !ghost && on("island_audio_wave") && visible
-        && bar && bar.shownBar && !Look.calm && !Look.locked && !Look.flat
+    readonly property bool playerBeat: playing && !ghost && on("island_audio_wave")
+        && big && cardMode === "media" && card.t >= 0.99
+        && visible && bar && bar.shownBar && !Look.calm && !Look.locked && !Look.flat
         && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
-    readonly property bool idleBeat: drawBeat && !bar.extra && faceNow === "idle" && !cardShown && !bar.cardOpen
     Instantiator {
-        model: (isl.idleBeat || (isl.drawBeat && isl.playerWaves)) ? 1 : 0
+        model: isl.playerBeat ? 1 : 0
         delegate: QtObject {
             Component.onCompleted: IslandBeat.users++
             Component.onDestruction: IslandBeat.users = Math.max(0, IslandBeat.users - 1)
         }
     }
-    // The seek wave has its own phase while the player card is visible.
-    Pulse {
-        id: playerPulse
-        interval: 40
-        covered: false
-        running: isl.playerWaves && isl.visible && isl.bar.shownBar && !Look.locked && !Look.flat
-            && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
-    }
-    readonly property real wavePhase: playerPulse.t * 2 * Math.PI / 1.6
 
     Instantiator { model: isl.visible && isl.cardShown && isl.cardMode === "media" && !Look.locked ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     readonly property var source: Pipewire.defaultAudioSource
@@ -356,13 +345,7 @@ Item {
                     Text { anchors.verticalCenter: parent.verticalCenter; text: isl.wTemp.replace(/[CF]$/, ""); color: isl.pal ? isl.pal.dim : "#aaa"
                         font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
                 }
-                PlaybackMark {
-                    id: idleMark
-                    visible: Player.playing
-                    anchors.verticalCenter: parent.verticalCenter
-                    h: 14
-                    opacity: beatWindow.visible ? 0 : 1
-                }
+                PlaybackMark { visible: Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14 }
                 // V9.6.1: the last hour of the year
                 Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : height / 2; color: isl.pal ? isl.pal.container : "#333"
                     Row { id: nyR; anchors.centerIn: parent; spacing: 5
@@ -716,13 +699,12 @@ Item {
                     PlaybackMark {
                         x: parent.width - 58; y: 22; h: 22; bars: 5
                         visible: Player.playing
-                        levels: visible && isl.drawBeat && isl.playerWaves ? IslandBeat.levels : []
+                        levels: visible && isl.playerBeat ? IslandBeat.levels : []
                     }
                     Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
                     WavyLine {
                         x: 56; y: 105; width: parent.width - 112; height: 22
                         value: Player.frac; moving: false; seekable: true
-                        externalPhase: isl.playerWaves ? isl.wavePhase : 0
                         color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                         onMoved: function(v) { Player.seekTo(v) }
                     }
@@ -753,32 +735,6 @@ Item {
               }
             }
         }
-    }
-
-    // A tiny surface changes with the beat; the blurred bar and its input mask stay idle.
-    PanelWindow {
-        id: beatWindow
-        screen: isl.bar ? isl.bar.screen : null
-        visible: isl.idleBeat && IslandBeat.ready && fIdle.opacity >= 0.99
-            && isl.squeeze === 0 && isl.bar.swap === 0 && Math.abs(isl.bar.slideOffset) < 0.5
-        color: "transparent"
-        anchors { left: true; top: isl.down; bottom: !isl.down }
-        readonly property point mark: {
-            if (!visible || !isl.bar) return Qt.point(0, 0)
-            const x = isl.bar.gap + isl.x + fIdle.x + idleRow.x + idleMark.x
-            const y = isl.y + fIdle.y + idleRow.y + idleMark.y
-            const fromEdge = isl.down ? y : isl.bar.barH - y - idleMark.h
-            return Qt.point(Math.round(x), Math.round(isl.bar.gap + fromEdge))
-        }
-        margins { left: beatWindow.mark.x; top: isl.down ? beatWindow.mark.y : 0; bottom: isl.down ? 0 : beatWindow.mark.y }
-        implicitWidth: Math.ceil(idleMark.width)
-        implicitHeight: idleMark.h
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "rice-island-beat"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        mask: Region {}
-        PlaybackMark { levels: beatWindow.visible ? IslandBeat.levels : []; h: 14 }
     }
 
     // one face of the island: it shows when its mode is on, after the shape has begun to grow

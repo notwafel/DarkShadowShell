@@ -178,12 +178,13 @@ Item {
     }
 
     component Empty: Column {
+        id: empty
         property string icon: ""
         property alias text: et.text
         property bool busy: false
         anchors.centerIn: parent; spacing: 12
         Item { anchors.horizontalCenter: parent.horizontalCenter; width: 74; height: 74
-            Blob { anchors.fill: parent; kind: Look.shape; color: mp.bp.cont; SlowSpin { turn: 360; period: parent.parent.parent.busy ? 2400 : 40000; running: mp.on } }
+            Blob { anchors.fill: parent; kind: Look.shape; color: mp.bp.cont; SlowSpin { turn: 360; period: empty.busy ? 2400 : 40000; running: empty.visible && mp.on } }
             MIcon { anchors.centerIn: parent; size: 30; name: parent.parent.icon; glyph: ""; color: mp.bp.inkCont } }
         Text { id: et; anchors.horizontalCenter: parent.horizontalCenter; color: mp.bp.dim; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
     }

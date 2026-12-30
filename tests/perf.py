@@ -43,13 +43,12 @@ for file in ("BarPop.qml", "DynIsland.qml"):
     ok("clip: true" in s and "joinSpan > 0 ? 1 :" in s and "P.islandWidth" in s and "P.islandHeight" in s,
        file + " reveals its full-size content inside the growing island")
 island = read("DynIsland.qml")
-ok("playerWaves: playing" in island and "readonly property bool playing: Player.playing" in island
-   and "&& bar && cardShown && cardMode" in island and "id: playerPulse" in island and "externalPhase: isl.playerWaves" in island
-   and "IslandAudio" not in island and "CavaFeed" not in island and "CavaUser" not in island,
-   "island waves follow MPRIS and share a clock without capturing the output mix")
-ok('namespace: "rice-island-beat"' in island and "implicitWidth: Math.ceil(idleMark.width)" in island
-   and "opacity: beatWindow.visible ? 0 : 1" in island and "mask: Region {}" in island,
-   "the idle playback bars repaint a tiny input-transparent surface")
+ok("playerBeat: playing" in island and 'big && cardMode === "media" && card.t >= 0.99' in island
+   and "model: isl.playerBeat ? 1 : 0" in island and "users > 0 && Player.playing" in read("IslandBeat.qml")
+   and "rice-island-beat" not in island and "playerPulse" not in island,
+   "only the open media card starts the beat helper and the bar has no playback animation")
+ok("running: mc.running && mc.open && mc.loading" in read("MusicCardWidget.qml"),
+   "the desktop lyric spinner only runs while the lyrics are open")
 widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,

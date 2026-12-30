@@ -825,6 +825,7 @@ ShellRoot {
     }
     Bar {
         id: mainBar
+        gameCard: gameP.item && gameP.item.joined && (gameP.item.pre || gameP.item.showing) ? gameP.item : null
         nf: notifs
         notificationTarget: screen && screen.name === root.notificationOutput
         onStickyChanged: root.trackBarCard(mainBar)
@@ -910,7 +911,7 @@ ShellRoot {
     // V9.00: numbers and keys over your games (Settings > Gaming); two small files are watched, nothing else while off
     Hud { }
     LazyPanel { id: gameP; name: "gamebar-open"; keep: 20000; GamePanel { bar: root.barRef; gb: root.cfg.gamebar ? root.cfg.gamebar : ({}) } }
-    Catch { on: gameP.item !== null && gameP.item.pre; dim: gameP.item && !gameP.item.hug ? 0.28 : 0; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
+    Catch { on: gameP.item !== null && gameP.item.pre && !gameP.item.joined; dim: gameP.item && !gameP.item.hug ? 0.28 : 0; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
     Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode }
     property var controlRequest: null
     function startControlRequest() {
@@ -930,7 +931,7 @@ ShellRoot {
         keep: 30000
         retain: !!item && item.busy
         onItemChanged: root.startControlRequest()
-        ControlCenter { nf: notifs }
+        ControlCenter { nf: notifs; shortcutBar: root.barRef }
     }
     Catch { on: ccP.item !== null && ccP.item.pre && !ccP.item.attached; dim: ccP.item && ccP.item.edit ? 0.45 : 0; hole: ccP.item ? Qt.rect(ccP.item.sw - ccP.item.implicitWidth, 0, ccP.item.implicitWidth, 9999) : Qt.rect(0, 0, 0, 0); onHit: ccP.item.away() }
 

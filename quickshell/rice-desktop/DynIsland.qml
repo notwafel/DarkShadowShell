@@ -57,7 +57,10 @@ Item {
     property bool pinned: false                // the player, opened from the info card
     property var note: null                    // the notification it shows
     property var said: ({ app: "", icon: "", sum: "", body: "" })      // what it says, also while the card goes
-    onNoteChanged: if (note) said = { app: String(note.appName || ""), icon: String(note.appIcon || ""), sum: String(note.summary || ""), body: String(note.body || "").replace(/<[^>]*>/g, "") }
+    onNoteChanged: {
+        if (note) said = { app: String(note.appName || ""), icon: String(note.appIcon || ""), sum: String(note.summary || ""), body: String(note.body || "").replace(/<[^>]*>/g, "") }
+        else noteRun.stop()
+    }
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
     readonly property string cardWant: note ? "notif"
         : ((pinned || hoverOpen) && Player.has && !ghost && !(bar && bar.cardOpen) ? "media" : "")
@@ -128,7 +131,7 @@ Item {
                 return
             }
             isl.note = n
-            noteRun.stop(); isl.noteLeft = 1; noteRun.duration = isl.noteLife; noteRun.start()
+            isl.noteLeft = 1; noteRun.last = Date.now(); noteRun.restart()
         }
     }
     // rice-dashboard open / island: the card of the bar
@@ -147,8 +150,17 @@ Item {
     // it stays while the wave runs out; pointing at it holds the wave
     readonly property int noteLife: nf ? Math.max(3, nf.timeout) * 1000 : 5000
     property real noteLeft: 1
-    SampledMotion { id: noteRun; target: isl; property: "noteLeft"; to: 0; paused: running && isl.hovering }
-    onNoteLeftChanged: if (noteLeft <= 0.001 && note) note = null
+    Timer {
+        id: noteRun
+        interval: 42; repeat: true
+        property double last: 0
+        onTriggered: {
+            const now = Date.now()
+            if (!isl.hovering) isl.noteLeft = Math.max(0, isl.noteLeft - (now - last) / isl.noteLife)
+            last = now
+            if (isl.noteLeft === 0) isl.note = null
+        }
+    }
 
 
     // ---------- the weather beside the time (rice-weather, at most every half hour) ----------
@@ -638,6 +650,7 @@ Item {
 
             // ---------- a notification ----------
             Loader {
+                id: notice
                 active: isl.cardShown && isl.cardMode === "notif"
                 asynchronous: card.joinSpan > 0
                 x: Math.round((hold.width - width) / 2)
@@ -647,8 +660,7 @@ Item {
                     Item {
                         id: nIc
                         x: 16; y: 16; width: 46; height: 46
-                        Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333"
-                            SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" && !Look.locked } }
+                        Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333" }
                         Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
                             source: isl.said.icon !== "" ? (isl.said.icon.indexOf("/") === 0 ? "file://" + isl.said.icon : Icons.get(isl.said.icon, true)) : Icons.get((isl.said.app || "dialog-information").toLowerCase(), true)
                             visible: status === Image.Ready }
@@ -663,10 +675,10 @@ Item {
                         Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
                             text: isl.said.body; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
                     }
-                    // how long it stays, as a wave that runs out
-                    WavyLine { x: 74; y: parent.height - 22; width: parent.width - 74 - 20; height: 14
-                        value: isl.noteLeft; handle: false; moving: true; thick: 3
-                        color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444" }
+                    Rectangle {
+                        x: 74; y: parent.height - 17; width: parent.width - 94; height: 4
+                        radius: height / 2; color: isl.pal ? isl.pal.track : "#444"
+                    }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
                     Rectangle {
@@ -769,6 +781,35 @@ Item {
             h: 14
             levels: beatWindow.visible
                 ? [0, 1, 2, 3].map(i => Math.round(2 + 8 * playbackPulse.lv(i))) : []
+        }
+    }
+
+    // Only the countdown surface submits new buffers while the notification stays open.
+    PanelWindow {
+        id: noteMeter
+        screen: isl.bar ? isl.bar.screen : null
+        visible: !!isl.bar && isl.visible && isl.bar.shownBar && !Look.locked
+            && notice.item !== null && isl.cardMode === "notif" && card.t >= 0.99
+        color: "transparent"
+        anchors { left: true; top: isl.down; bottom: !isl.down }
+        readonly property point mark: {
+            if (!visible || !notice.item) return Qt.point(0, 0)
+            const x = isl.bar.gap + isl.x + card.x + hold.x + notice.x + notice.item.x + 74
+            const y = isl.y + card.y + hold.y + notice.y + notice.item.y + notice.item.height - 17
+            return Qt.point(Math.round(x), Math.round(isl.bar.gap + (isl.down ? y : isl.bh - y - 4)))
+        }
+        margins { left: noteMeter.mark.x; top: isl.down ? noteMeter.mark.y : 0; bottom: isl.down ? 0 : noteMeter.mark.y }
+        implicitWidth: 346
+        implicitHeight: 4
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "rice-island-countdown"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        Rectangle {
+            width: Math.round(noteMeter.implicitWidth * isl.noteLeft)
+            height: 4; radius: height / 2
+            color: isl.pal ? isl.pal.primary : "white"
         }
     }
 

@@ -9,7 +9,8 @@ Item {
     id: g
     property var cc: null                      // the control center: colors, data, what a switch does
     property bool edit: false
-    property int cols: 4
+    property int savedCols: 0
+    readonly property int cols: savedCols || (cc && cc.attached && width >= 480 ? 6 : 4)
     readonly property real gap: 10
     readonly property real cw: (width - (cols - 1) * gap) / cols
     readonly property real ch: 70
@@ -43,11 +44,11 @@ Item {
         path: Quickshell.env("HOME") + "/.config/rice/tiles.json"
         watchChanges: true; printErrors: false
         onFileChanged: reload()
-        onLoaded: { if (g.held !== "") return; try { const j = JSON.parse(text()); g.cols = Math.max(3, Math.min(6, j.cols || 4)); g.tiles = g.clean(j.tiles) } catch (e) { } }
+        onLoaded: { if (g.held !== "") return; try { const j = JSON.parse(text()); g.savedCols = j.cols ? Math.max(3, Math.min(6, j.cols)) : 0; g.tiles = g.clean(j.tiles) } catch (e) { } }
     }
-    function save() { file.setText(JSON.stringify({ cols: cols, tiles: tiles }) + "\n") }
-    function reset() { cols = 4; tiles = stock; save() }
-    function setCols(n) { cols = Math.max(3, Math.min(6, n)); tiles = clean(tiles); save() }
+    function save() { file.setText(JSON.stringify({ cols: savedCols || cols, tiles: tiles }) + "\n") }
+    function reset() { savedCols = 0; tiles = stock; save() }
+    function setCols(n) { savedCols = Math.max(3, Math.min(6, n)); tiles = clean(tiles); save() }
     function add(k) { tiles = tiles.concat([[k].concat(clean([[k].concat(defs[k][2])])[0].slice(1))]); save() }
     function drop(k) { tiles = tiles.filter(function(t) { return t[0] !== k }); save() }
     readonly property var spare: Object.keys(defs).filter(function(k) { return !tiles.some(function(t) { return t[0] === k }) })

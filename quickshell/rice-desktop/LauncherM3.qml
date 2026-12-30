@@ -28,8 +28,8 @@ Item {
     readonly property real cw: side ? Math.max(460, Math.min(580, w0 - 100)) : (spot ? Math.max(560, Math.min(1000, w0 + 60)) : Math.max(680, Math.min(1120, w0 + 140)))
     readonly property int headH: 84
     readonly property int footH: 40
-    readonly property real spotH: listV.count > 0 ? Math.min(Math.max(6, ln.nlines) * 58 + 40, listV.contentHeight + 6) : (home ? 0 : 130)
-    readonly property real bodyMax: side ? (ln.screen ? ln.screen.height : 1080) - 2 * ln.padY - headH - footH : Math.max(6, ln.nlines) * 58 + 40
+    readonly property real spotH: listV.count > 0 ? Math.min(ln.nlines * 58 + 28, listV.contentHeight + 6) : (home ? 0 : 130)
+    readonly property real bodyMax: side ? (ln.screen ? ln.screen.height : 1080) - 2 * ln.padY - headH - footH : ln.nlines * 58 + 28
     readonly property real bodyH: spot ? spotH : bodyMax
     readonly property real fullMax: headH + bodyMax + footH
     property real bodyShown: bodyH

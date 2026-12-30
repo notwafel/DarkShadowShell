@@ -13,9 +13,9 @@ PanelWindow {
     screen: Mon.screen
     id: cc
     readonly property var panelRoot: cc       // (for the grid, whose own property has the same name)
+    property var shortcutBar: null
     property var nf: null                      // Notifs.qml
     property var attachBar: null
-    property real origin: 0
     readonly property bool attached: attachBar !== null
     readonly property var attachedCard: attached ? attachBar.controlCard : null
     readonly property Item hostedPage: attachedCard ? attachedCard.controlLeaf : null
@@ -23,18 +23,14 @@ PanelWindow {
     readonly property rect shelfRect: Qt.rect(side.x, side.y, side.visible ? side.width : 0, side.height)
 
     function toggleFrom(bar, x) {
-        if (attached && attachBar === bar) {
-            origin = x
-            bar.toggleControlCard(x)
-            syncCard()
-            return
+        if (open && (!attached || attachBar === bar)) { hide(); return }
+        if (attached) {
+            hide()
+            releaseBar()
         }
-        if (pre) { hide(); return }
-        if (attached) releaseBar()
         const full = ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
-        if (!attached && t <= 0.01 && bar.unifiedCards && bar.hostAt(x) && !full) {
+        if (bar && bar.unifiedCards && bar.hostAt(x) && !full) {
             attachBar = bar
-            origin = x
             bar.controlCenter = cc
             bar.toggleControlCard(x)
             syncCard()
@@ -97,7 +93,6 @@ PanelWindow {
     property bool pre: false
     function show() {
         if (pre) return
-        if (attached) { attachBar.toggleControlCard(origin); return }
         pre = true
         Qt.callLater(function() { if (cc.pre) cc.open = true })
     }
@@ -210,8 +205,9 @@ PanelWindow {
         name: "cc-open"; fresh: true
         onFired: function(o) {
             const w = o.split(" ")[1] || "toggle"
-            if (w === "edit") { cc.show(); cc.edit = true; return }
-            if (w === "open" || (w !== "close" && !cc.pre)) cc.show(); else cc.hide()
+            if (w === "close" || (w === "toggle" && cc.open)) { cc.hide(); return }
+            if (!cc.open) cc.toggleFrom(cc.shortcutBar, cc.shortcutBar ? cc.shortcutBar.controlOrigin : 0)
+            if (w === "edit") cc.edit = true
         }
     }
 

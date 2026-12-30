@@ -53,6 +53,15 @@ widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,
    "a widget's first exposed strip draws with a rectangular clip")
+ok("ln.nlines * 58 + 28" in m3 and "Math.max(6, ln.nlines)" not in m3,
+   "Spotlight respects row counts below six")
+ok('WlrLayershell.namespace: "rice-island-countdown"' in island
+   and "width: Math.round(noteMeter.implicitWidth * isl.noteLeft)" in island,
+   "notification countdown updates its own small surface")
+pour = read("Pour.qml")
+ok("parent: pw.joined ? pw.bar.cardRoot" in pour and "joined ? P.islandWidth(t, startW)" in pour
+   and "Region { item: hitGame }" in bar,
+   "the game panel uses the bar surface, island motion and input region when joined")
 ok("compactMotion ? Item.Center" in m3 and "compactMotion ? 1 : m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")
 desktop = read("shell.qml")
@@ -89,6 +98,8 @@ cc = read("ControlCenter.qml")
 ok("parent: cc.hostedPage || viewport" in cc and 'k === "control" || kind === "control"' in read("BarPop.qml"),
    "the bell shares the card geometry and slides its page when switching to another menu")
 
+ok("cc.toggleFrom(cc.shortcutBar" in read("ControlCenter.qml") and "Math.min(580, areaW - 16)" in read("BarPop.qml"),
+   "the Control Center shortcut opens the same wider card as the bell")
 ok("notificationTarget" in read("DynIsland.qml") and "centerCardOpen" in read("DynIsland.qml")
    and "Hyprland.focusedMonitor" in desktop and "Look.hush(" not in read("Notifs.qml"),
    "notifications use one output and do not pause other panels")

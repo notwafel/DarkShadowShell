@@ -75,8 +75,9 @@ Item {
                 Item {
                     required property int index
                     readonly property var cut: sh.maskedCuts[index]
-                    x: cut ? cut.x + sh.extent : 0; y: cut ? cut.y + sh.extent : 0
-                    width: cut ? cut.w : 0; height: cut ? cut.h : 0
+                    readonly property real bleed: 1
+                    x: cut ? cut.x + sh.extent - bleed : 0; y: cut ? cut.y + sh.extent - bleed : 0
+                    width: cut ? cut.w + 2 * bleed : 0; height: cut ? cut.h + 2 * bleed : 0
                     Rectangle {
                         anchors.fill: parent
                         visible: !!parent.cut && parent.cut.turn === undefined

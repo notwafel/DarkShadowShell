@@ -17,20 +17,27 @@ streams = [
     {"index": 10, "properties": {"application.process.id": "100", "media.role": "music"}},
     {"index": 20, "properties": {"application.process.id": "101", "media.role": "communication"}},
     {"index": 21, "properties": {"application.process.id": "500", "media.role": "music"}},
+    {"index": 23, "mute": True, "properties": {"application.process.id": "100"}},
 ]
 with patch.object(module, "belongs_to", side_effect=lambda pid, owner: pid in (owner, owner + 1)):
-    assert module.pick_stream(streams, 100) == 10
-    assert module.pick_stream(streams, 999) is None
-    assert module.pick_stream(streams + [{"index": 22, "properties": {"application.process.id": "101"}}], 100) is None
+    assert module.player_streams(streams, 100) == [10]
+    assert module.player_streams(streams, 999) == []
+    assert module.player_streams(streams + [{"index": 22, "properties": {"application.process.id": "101"}}], 100) == [10, 22]
 
 meter = module.Meter()
 silent = [0] * (module.BLOCK_BYTES // 2)
-assert meter.frame(silent) == (0, 0, 0, 0)
+assert meter.frame(silent, 0) == (0, 0, 0, 0)
 bass = [round(14000 * math.sin(2 * math.pi * 90 * i / module.RATE)) for i in range(len(silent))]
-levels = meter.frame(bass)
+levels = meter.frame(bass, 1)
 assert levels[0] > levels[2], levels
-assert all(meter.frame(silent)[0] < levels[0] for _ in range(3))
+assert all(meter.frame(silent, 0)[0] < levels[0] for _ in range(3))
 for _ in range(20):
-    levels = meter.frame(silent)
+    levels = meter.frame(silent, 0)
 assert levels == (0, 0, 0, 0), levels
-print("island beat: only unambiguous player streams, bass response and decay to silence")
+quiet, loud = module.Meter(), module.Meter()
+quiet.frame([sample // 4 for sample in bass], 2)
+loud.frame(bass, 2)
+assert module.loudest([quiet, loud], 2) == loud.bars
+assert module.loudest([loud, quiet], 2) == loud.bars
+assert module.loudest([quiet, loud], 2.2) == module.SILENT
+print("island beat: loudest player stream, stale samples, bass response and silence")

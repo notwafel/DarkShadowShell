@@ -137,7 +137,7 @@ Item {
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
         const rise = Math.min(16 * hostBlend, Math.abs(d) / 2, hostHeight - base)
-        const panelRise = Math.min(rise, height - farRadius)
+        const panelRise = Math.min(d < 0 ? Math.min(16, -d / 2) : rise, height - farRadius)
         const restCorner = base * (1 - hostBlend)
         const mid = (hostX + panelX) / 2
         let points

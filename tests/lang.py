@@ -110,4 +110,9 @@ for d in ("rice-settings", "rice-desktop", "rice-welcome"):
     used = [k for k in pl if k in src]
     gone = [k for k in used if k not in ru]
     ok(len(gone) <= len(used) * 0.03, "%s speaks Russian (%d texts)" % (d, len(used)), gone[:8])
+desk = Path(ROOT) / "quickshell/rice-desktop"
+spanish = json.loads((desk / "lang/es.json").read_text())
+dock_menu = (desk / "DockEdit.qml").read_text()
+dock_labels = set(re.findall(r'Tr\.t\("([^"]+)"\)', dock_menu))
+ok(dock_labels <= spanish.keys(), "the dock menu has Spanish labels", sorted(dock_labels - spanish.keys()))
 print("1..%d" % n)

@@ -9,7 +9,7 @@ import QtQuick.Effects
 // screen: the same for its clock, the music and your name (InspectLock.qml). Dock: the screen comes back to its full size,
 // so you see the real dock change. Cancel puts everything back as it was, Done keeps it.
 PanelWindow {
-    screen: Mon.widgetScreen
+    screen: root ? root.editScreen : Mon.widgetScreen
     id: ed
     property var root
     property string sel: ""
@@ -43,8 +43,8 @@ PanelWindow {
     // the picture was tiny, and the buttons under it began outside of the screen
     readonly property bool tall: width < 1000 && height > width
     readonly property int sideW: tall ? Math.min(width - 56, 460) : 360
-    readonly property real pw: Math.max(1, root ? root.sw : 1920)
-    readonly property real ph: Math.max(1, root ? root.sh : 1080)
+    readonly property real pw: Math.max(1, screen ? screen.width : 1920)
+    readonly property real ph: Math.max(1, screen ? screen.height : 1080)
     readonly property real k1: tall ? Math.min((width - 56) / pw, (height - 184) * 0.52 / ph) : Math.min((width - sideW - 28 * 3) / pw, (height - 84 - 100) / ph)
     readonly property real sideX: tall && mode !== "dock" ? Math.round((width - sideW) / 2) : width - sideW - 28
     readonly property real sideY: tall && mode !== "dock" ? Math.round(84 + ph * k1 + 18) : 84
@@ -70,9 +70,10 @@ PanelWindow {
         leave()
     }
     // the bar as it looks now (it lies under this window)
+    readonly property string desktopWallpaper: (screen ? Walls.of(screen.name) : "") || (root ? root.wallpaper : "")
     readonly property string barPic: Quickshell.env("HOME") + "/.cache/rice/edit-bar.ppm"
     readonly property var barRef: root ? root.barRef : null
-    readonly property bool barShown: !!barRef && barRef.on && !barRef.hideOn
+    readonly property bool barShown: !!barRef && barRef.screen === screen && barRef.on && !barRef.hideOn
     readonly property int barPart: barShown ? barRef.barH + barRef.gap * 2 + (barRef.flow ? barRef.flowR : 0) : 0
     Process {
         id: shotP
@@ -120,7 +121,7 @@ PanelWindow {
             if (!w || !Depth.on) return
             // as big as it is now, smaller only when it would not fit beside the person
             const o = []; for (let i = 0; i < 4; i++) o.push({ x: i * 0.26, y: 0.17, w: 0.21, h: 0.83 })
-            const s = Depth.place(w.dispW / root.sw, w.dispH / root.sh, root.cfg.clock && root.cfg.clock.stack === true ? [{ x: 0, y: 0.1, w: 1, h: 0.42 }, { x: 0, y: 0.56, w: 1, h: 0.42 }] : o, root.sw, root.sh)
+            const s = Depth.place(w.dispW / pw, w.dispH / ph, root.cfg.clock && root.cfg.clock.stack === true ? [{ x: 0, y: 0.1, w: 1, h: 0.42 }, { x: 0, y: 0.56, w: 1, h: 0.42 }] : o, pw, ph)
             w.sc = Math.max(0.4, w.sc * s.f); w.px = Math.round(s.x * root.sw - w.dispW / 2); w.py = Math.round(s.y * root.sh - w.dispH / 2)
             root.saveGeom("clock"); return
         }
@@ -178,7 +179,7 @@ PanelWindow {
         Image {
             id: wallImg
             anchors.fill: parent; visible: ed.solid
-            source: ed.root && ed.root.wallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.root.wallpaper) ? "file://" + ed.root.wallpaper : ""
+            source: ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.desktopWallpaper) ? "file://" + ed.desktopWallpaper : ""
             sourceSize.width: ed.root ? ed.root.sw : 1920; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
         Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
@@ -413,7 +414,7 @@ PanelWindow {
     function snapTo(v, size, hi, c, cs, stand) {
         let best = null, d = 9
         function tryAt(nv, line, a, b) { const k = Math.abs(nv - v); if (k < d) { d = k; best = { v: nv, line: line, a: a, b: b } } }
-        const far = stand ? root.sh : root.sw
+        const far = stand ? ph : pw
         tryAt(0, null); tryAt(hi - size, null); tryAt((hi - size) / 2, hi / 2, 0, far)
         for (const o of others) {
             const p = stand ? o.x : o.y, s = stand ? o.w : o.h, q = stand ? o.y : o.x, qs = stand ? o.h : o.w

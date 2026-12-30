@@ -21,8 +21,8 @@ PanelWindow {
     property bool free: false     // free width and height (visualizer) instead of scaling
     property int defW: 600
     property int defH: 160
-    property int bw: 1920
-    property int bh: 1080
+    property int bw: screen ? screen.width : 1920
+    property int bh: screen ? screen.height : 1080
     property bool active: true
     property bool draggable: true    // kept for old configs; moving is done in the widget editor
     property bool passive: false  // never takes clicks (visualizer)
@@ -36,7 +36,8 @@ PanelWindow {
         return Desk.spread * Math.max(0, Math.min(1, 0.72 * far + 0.28 * (upright ? cx : cy)))
     }
     property real born: 1
-    readonly property real wp: editing ? 1 : Math.max(0, Math.min(born, (Desk.t - wait) / Desk.each))
+    readonly property bool secondaryOnTold: Wm.told && screen !== Mon.widgetScreen
+    readonly property real wp: editing ? 1 : secondaryOnTold ? (Wm.busyOn(screen ? screen.name : "") ? 0 : born) : Math.max(0, Math.min(born, (Desk.t - wait) / Desk.each))
     readonly property real fk: Desk.soft(wp / 0.45)       // seen early on its way, so the glass behind it does not pop up late
     readonly property real gone: 1 - Desk.ease(wp)        // the way that is left
     // the clock behind something in your wallpaper: it stays in its place (what stands in front must not move), its
@@ -127,7 +128,7 @@ PanelWindow {
     }
 
     readonly property var exposed: editing || Look.locked || ts <= 0 ? null
-        : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts)
+        : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts, Desk.outputRects[screen ? screen.name : ""] || [])
     readonly property bool occluded: exposed !== null && exposed.length === 0
     // Most reveals are a single strip. Use a scene-graph clip for that first pixel;
     // a texture mask is only needed when the exposed area has several pieces.

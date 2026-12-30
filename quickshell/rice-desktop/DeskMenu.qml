@@ -8,6 +8,7 @@ import QtQuick
 // rice-deskmenu (the "deskmenu-open" file) opens it in the middle of the screen, e.g. from a key.
 Scope {
     id: dm
+    signal editRequested(var screen)
     property bool editing: false              // the widget editor is on: the desktop is busy, no menu
     property var holes: []                  // the windows of the widgets
     property string wallpaper: ""           // V9.2.1: how bright it is, is measured in the catcher's window (below)
@@ -63,12 +64,17 @@ Scope {
     // Hyprland: the menu's blur and "no layer animation" rules (desktop-set writes them; once, if they are missing)
     Component.onCompleted: if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
         Quickshell.execDetached(["bash", "-c", "grep -q rice-deskmenu \"$HOME/.config/hypr/rice-dock.lua\" 2>/dev/null || \"$HOME/.local/bin/desktop-set\" dock-blur"])
-    function run(c) { Quickshell.execDetached(["bash", "-c", c]); close() }
+    function activate(index) {
+        const row = rows[index]
+        if (row[0] === "edit") editRequested(output)
+        else if (row[2]) Quickshell.execDetached(["bash", "-c", row[2]])
+        close()
+    }
 
     // ---------- what it shows: [icon, name, what it does], "" = a gap ----------
     property int hot: -1                      // the row under the pointer
     readonly property var rows: [
-        ["edit", "Edit the desktop", "\"$HOME/.local/bin/desktop-set\" edit on"],
+        ["edit", "Edit the desktop"],
         ["wallpaper", "Change the wallpaper", "\"$HOME/.local/bin/rice-dashboard\" wallpaper"],
         ["shuffle", "Next wallpaper", "\"$HOME/.local/bin/rice-walls\" next"],
         [""],
@@ -97,7 +103,6 @@ Scope {
             id: desktop
             required property var modelData
             screen: modelData
-            readonly property bool widgetOutput: modelData === Mon.widgetScreen
             readonly property bool clearOutput: modelData === Mon.widgetScreen ? Desk.shown : !Wm.taken(modelData.name)
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
@@ -111,8 +116,18 @@ Scope {
             // Christmas: it snows on the empty desktop, under the widgets, and stops while windows cover it (Fest.qml)
             Loader {
                 anchors.fill: parent
-                active: desktop.modelData === Mon.screen && Fest.snow !== "" && !Look.flat && Walls.sky !== "snow"      // (never two snowfalls)
-                sourceComponent: Snowfall { opacity: desktop.clearOutput && !Fest.calm ? 1 : 0; visible: opacity > 0.01; running: desktop.clearOutput; Behavior on opacity { NumberAnimation { duration: 500 } } }
+                active: desktop.modelData === Mon.screen && Fest.snow !== "" && !Fest.calm
+                    && !Look.flat && !Look.locked && Walls.sky !== "snow"
+                sourceComponent: Snowfall {
+                    exposed: {
+                        if (Wm.told && Wm.taken(desktop.modelData.name)) return []
+                        const windows = Desk.outputRects[desktop.modelData.name] || []
+                        const cards = dm.holes.filter(w => w.screen === desktop.modelData && w.contentActive
+                            && w.fk > 0.95 && w.bgv > 0.05 && w.blurCards && w.blurCards.length > 0)
+                            .map(w => [w.px, w.py, w.dispW, w.dispH])
+                        return Desk.visibleParts(0, 0, width, height, 1, windows.concat(cards))
+                    }
+                }
             }
             // V9.5.0: rain, snow, shooting stars ... over the wallpaper (Settings > Wallpaper). Off: nothing of it is loaded
             Loader {
@@ -130,13 +145,13 @@ Scope {
             }
             // how bright the wallpaper is in each part of the screen, so every widget can pick dark or light text. V9.2.1: it had a
             // window of 2 x 2 pixels for itself, and every window costs a drawing thread and a graphics context of its own
-            Loader { active: desktop.widgetOutput && Look.adapt
+            Loader { active: desktop.modelData === Mon.widgetScreen && Look.adapt
                 sourceComponent: LumGrid { path: dm.wallpaper; sw: desktop.modelData.width; sh: desktop.modelData.height } }
             mask: Region { item: deskAll; regions: holes.list }
             Instantiator {
                 id: holes
                 property var list: []
-                model: desktop.widgetOutput ? dm.holes : []
+                model: dm.holes.filter(w => w.screen === desktop.modelData)
                 delegate: Region {
                     required property var modelData
                     readonly property bool widgetVisible: modelData.visible && modelData.fk > 0.05 && !modelData.editing
@@ -191,7 +206,7 @@ Scope {
             function step(d) { let i = dm.hot; do { i = (i + d + dm.rows.length) % dm.rows.length } while (dm.rows[i][0] === ""); dm.hot = i }
             Keys.onDownPressed: step(1)
             Keys.onUpPressed: { if (dm.hot < 0) dm.hot = 0; step(-1) }
-            Keys.onReturnPressed: if (dm.hot >= 0) dm.run(dm.rows[dm.hot][2]) }
+            Keys.onReturnPressed: if (dm.hot >= 0) dm.activate(dm.hot) }
 
         Shadow { x: card.x; y: card.y; width: card.width; height: card.height; radius: Look.sq ? 0 : (card.radius); opacity: card.opacity
             on: Look.shadows && Look.shadowPanels; size: Look.shadowSize; strength: Look.shadowStrength }
@@ -255,7 +270,7 @@ Scope {
                     function at(y) { for (let i = 0; i < dm.rows.length; i++) { const a = dm.rowY(i), h = dm.rows[i][0] === "" ? dm.gapH : dm.rowH; if (y >= a && y < a + h) return dm.rows[i][0] === "" ? dm.hot : i } return -1 }
                     onPositionChanged: function(m) { dm.hot = at(m.y) }
                     onExited: dm.hot = -1
-                    onClicked: function(m) { const i = at(m.y); if (i >= 0 && dm.rows[i][0] !== "") { Sfx.play("click"); dm.run(dm.rows[i][2]) } }
+                    onClicked: function(m) { const i = at(m.y); if (i >= 0 && dm.rows[i][0] !== "") { Sfx.play("click"); dm.activate(i) } }
                 }
             }
         }

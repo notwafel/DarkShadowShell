@@ -22,7 +22,7 @@ WIDGETS = ["media", "resources", "visualizer", "battery", "focus", "date", "sky"
 MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "player", "lyrics": "player"}
 FAMILY = {"sky": ("sky", "forecast"), "player": ("media", "music", "player")}
 # what the widget editor stores per widget (Settings > Desktop > Edit widgets, or SUPER+ALT+W)
-GEOM = ("x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
+GEOM = ("output", "x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
         "stack", "tall", "lift", "tint", "depth", "cities", "day", "title", "photo", "every", "cmd", "px")
 # the visualizer's bars (Edit mode > Visualizer)
 VIZ = {"bars": ["16", "32", "48", "64"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
@@ -167,6 +167,8 @@ def load():
 
 def clean_geom(wid, k, v):
     try:
+        if k == "output":
+            return v if isinstance(v, str) and v.isprintable() and 0 < len(v) <= 128 else None
         if k in ("x", "y"):
             return int(max(0, float(v)))
         if k in ("w", "h"):
@@ -361,9 +363,21 @@ def main(a):
         save(c)
         return
     if cmd == "widget":
-        if len(a) < 4 or a[2] not in WIDGETS:
-            die("widget: " + "|".join(WIDGETS) + " on|off")
-        c["widgets"][a[2]]["enabled"] = tobool(a[3])
+        if len(a) < 4:
+            die("widget ID on|off [OUTPUT [X Y]]")
+        widget = target(c, a[2])
+        widget["enabled"] = tobool(a[3])
+        if len(a) > 4:
+            output = clean_geom(a[2], "output", a[4])
+            if output is None:
+                widget.pop("output", None)
+            else:
+                widget["output"] = output
+        if len(a) > 6:
+            for k, v in zip(("x", "y"), a[5:7]):
+                value = clean_geom(a[2], k, v)
+                if value is not None:
+                    widget[k] = value
     elif cmd == "term-fav":
         # term-fav add|del COMMAND: your own commands in the list of the Terminal widget
         v = "".join(ch for ch in (a[3] if len(a) > 3 else "") if ch.isprintable()).strip()[:300]

@@ -257,6 +257,7 @@ def main():
         return mango_main(mon)
     last = None
     track_rects = "--rects" in sys.argv
+    all_outputs = "--all-outputs" in sys.argv
     dock_mon = sys.argv[sys.argv.index("--dock") + 1] if "--dock" in sys.argv[:-1] else ""
     has_coverage = False
     last_move = float("-inf")
@@ -291,7 +292,12 @@ def main():
             report = {"busy": tiled, "rects": boxes}
             if dock_mon and dock_mon != mon:
                 _, _, report["dockRects"] = coverage(dock_mon, monitors, clients)
-            geometry = (boxes, report.get("dockRects"))
+            if all_outputs:
+                names = [m["name"] for m in monitors if m.get("name")]
+                report["outputs"] = {name: boxes if name == mon else
+                                     report["dockRects"] if name == dock_mon and "dockRects" in report else
+                                     coverage(name, monitors, clients)[2] for name in names}
+            geometry = tuple(report["outputs"].values()) if all_outputs else (boxes, report.get("dockRects"))
             has_coverage = any(geometry)
             if geometry != last_boxes:
                 last_move = now

@@ -81,3 +81,14 @@ HOME="$t/home" "$root/bin/desktop-set" icons fill '#3456AB'
 HOME="$t/home" "$root/bin/desktop-set" icons symbolSize 115
 HOME="$t/home" "$root/bin/desktop-set" state | python3 -c 'import json, sys; i = json.load(sys.stdin)["icons"]; assert i["fill"] == "#3456AB" and i["symbolSize"] == 115' || bad "the saved config did not match"
 ok "the filled icon color and shape symbol size persist"
+
+HOME="$t/home" "$root/bin/desktop-set" widget month on DP-2 500 320
+HOME="$t/home" "$root/bin/desktop-set" widget clock on HDMI-A-1
+HOME="$t/home" "$root/bin/desktop-set" state | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["clock"]["output"] == "HDMI-A-1"
+w = d["widgets"]["month"]
+assert w["enabled"] and w["output"] == "DP-2" and (w["x"], w["y"]) == (500, 320)
+' || bad "the desktop editor could not assign widgets to individual outputs"
+ok "widgets remember the monitor and coordinates saved by the editor"

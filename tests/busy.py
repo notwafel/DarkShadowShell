@@ -98,16 +98,18 @@ check(max(g[0] - w[0] for g, w in zip(got, want)) < 0.1, "and right away")
 
 ws["now"] = 1
 window.update(floating=True, size=[400, 300])
-rects = subprocess.Popen([sys.executable, ROOT + "/bin/rice-busy", "DP-1", "--rects", "--dock", "HDMI-A-1"],
+rects = subprocess.Popen([sys.executable, ROOT + "/bin/rice-busy", "DP-1", "--rects", "--all-outputs", "--dock", "HDMI-A-1"],
                          stdout=subprocess.PIPE, text=True, env=env)
 try:
     updates = []
     threading.Thread(target=lambda: [updates.append(json.loads(line)) for line in rects.stdout], daemon=True).start()
     time.sleep(0.35)
-    check(updates == [{"busy": False, "rects": [[10, 50, 400, 300]], "dockRects": []}], "floating windows report individual widget coverage")
+    check(len(updates) == 1 and not updates[0]["busy"] and updates[0]["rects"] == [[10, 50, 400, 300]]
+          and updates[0]["dockRects"] == [], "floating windows report individual widget coverage")
     window["at"] = [450, 200]
     time.sleep(0.45)
-    check(updates[-1] == {"busy": False, "rects": [[450, 200, 400, 300]], "dockRects": []}, "a drag updates coverage without Hyprland events")
+    check(not updates[-1]["busy"] and updates[-1]["rects"] == [[450, 200, 400, 300]] and updates[-1]["dockRects"] == [],
+          "a drag updates coverage without Hyprland events")
     # Change while an event's follow-up checks are queued.
     # Neither follow-up should hold faster geometry samples back.
     window["floating"] = False
@@ -147,6 +149,8 @@ try:
     say("openwindow>>1,1,test,Test")
     time.sleep(0.10)
     check(updates[-1]["dockRects"] == [[-20, 700, 400, 300]], "an open event can reuse the same address")
+    check(updates[-1]["outputs"] == {"DP-1": updates[-1]["rects"], "HDMI-A-1": updates[-1]["dockRects"]},
+          "one geometry sample includes local coordinates for every output")
 finally:
     rects.kill()
     rects.wait()

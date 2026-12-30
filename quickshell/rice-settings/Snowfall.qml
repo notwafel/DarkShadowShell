@@ -8,23 +8,39 @@ Item {
     property bool thick: Fest.snow === "full"
     property real strong: 1
     property real speed: 1
-    clip: true
+    property var exposed: null
+    readonly property var panes: exposed === null ? [Qt.rect(0, 0, width, height)] : exposed
+    readonly property var layers: thick
+        ? [[2, 400, 460, 34, 5, 0.8], [2, 330, 380, 47, 8, 0.85], [1, 480, 540, 62, 11, 0.9], [1, 390, 440, 80, 14, 0.95], [0, 560, 620, 98, 19, 1]]
+        : [[2, 400, 460, 17, 5, 0.75], [1, 480, 540, 29, 11, 0.85], [0, 560, 620, 46, 19, 0.95]]
+    function tileStart(offset, period) { return offset - Math.ceil(offset / period) * period }
     property real t: 40
-    Timer { interval: Fest.beat; repeat: true; running: sf.running && sf.visible && !Fest.calm; onTriggered: sf.t += interval / 1000 * sf.speed }
+    Timer { interval: Fest.beat; repeat: true; running: sf.running && sf.visible && sf.panes.length > 0 && !Fest.calm; onTriggered: sf.t += interval / 1000 * sf.speed }
     Repeater {
-        model: sf.thick ? [[2, 400, 460, 34, 5, 0.8], [2, 330, 380, 47, 8, 0.85], [1, 480, 540, 62, 11, 0.9], [1, 390, 440, 80, 14, 0.95], [0, 560, 620, 98, 19, 1]]
-            : [[2, 400, 460, 17, 5, 0.75], [1, 480, 540, 29, 11, 0.85], [0, 560, 620, 46, 19, 0.95]]
-        delegate: Image {
-            required property var modelData
+        model: sf.panes.length
+        delegate: Item {
+            id: pane
             required property int index
-            readonly property real tw: modelData[1]
-            readonly property real th: modelData[2]
-            visible: sf.thick || index < 2 || sf.width > 700
-            x: -tw + (modelData[4] * Math.sin(sf.t * 0.42 + index * 2) + tw * 10 + index * 130) % tw
-            y: -th + (sf.t * modelData[3]) % th
-            width: Math.ceil(sf.width / tw + 2) * tw; height: Math.ceil(sf.height / th + 2) * th
-            source: Fest.art("fall-" + modelData[0] + ".svg"); sourceSize: Qt.size(tw, th)
-            fillMode: Image.Tile; opacity: sf.strong * modelData[5] * (sf.thick ? 1 : 0.8)
+            readonly property rect modelData: sf.panes[index] || Qt.rect(0, 0, 0, 0)
+            x: modelData.x; y: modelData.y
+            width: modelData.width; height: modelData.height
+            clip: true
+            Repeater {
+                model: sf.layers
+                delegate: Image {
+                    required property var modelData
+                    required property int index
+                    readonly property real tw: modelData[1]
+                    readonly property real th: modelData[2]
+                    visible: sf.thick || index < 2 || sf.width > 700
+                    x: sf.tileStart(modelData[4] * Math.sin(sf.t * 0.42 + index * 2) + index * 130 - pane.x, tw)
+                    y: sf.tileStart(sf.t * modelData[3] - pane.y, th)
+                    width: Math.ceil(pane.width / tw + 1) * tw
+                    height: Math.ceil(pane.height / th + 1) * th
+                    source: Fest.art("fall-" + modelData[0] + ".svg"); sourceSize: Qt.size(tw, th)
+                    fillMode: Image.Tile; opacity: sf.strong * modelData[5] * (sf.thick ? 1 : 0.8)
+                }
+            }
         }
     }
 }

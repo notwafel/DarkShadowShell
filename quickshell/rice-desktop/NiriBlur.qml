@@ -54,14 +54,16 @@ Item {
             if (it && it.visible && it.width > 0.5 && it.height > 0.5) {
                 k = 1
                 for (let p = it; p; p = p.parent) { if (p !== it || it.blurRadius === undefined) a *= p.opacity; if (!fixed) k *= p.scale }
-                if (a < 0.05 || (it.color !== undefined && it.color.a < 0.04)) k = 0
+                if (a < 0.05 || (it.color !== undefined && it.color.a < 0.04 && it.blurThrough !== true)) k = 0
             }
             if (k <= 0) { real.put(i, null, null, 0, 0, 0, 0); now += "-"; continue }
             if (it.ball !== undefined) real.put(i, it, it.ball, 0, 0, 0, 0)
             else if (it.topLeftRadius !== undefined && !Look.sq) {
                 const m = Math.min(it.width, it.height) / 2
                 const c = function(v) { return Math.round(Math.max(0, Math.min(m * 2, v)) * k) }
-                real.put(i, it, null, c(it.topLeftRadius), c(it.topRightRadius), c(it.bottomLeftRadius), c(it.bottomRightRadius))
+                const corners = [c(it.topLeftRadius), c(it.topRightRadius), c(it.bottomLeftRadius), c(it.bottomRightRadius)]
+                real.put(i, it, null, ...corners)
+                now += corners.join(",") + ":"
             } else {
                 const r = Look.sq ? 0 : Math.round(Math.min(it.width / 2, it.height / 2, parts[i][1]) * k)
                 real.put(i, it, null, r, r, r, r)
@@ -87,7 +89,7 @@ Item {
         id: follow
         property int togo: 0
         running: false
-        onTriggered: { if (nb.look()) togo = Math.max(togo, 12); else nb.real.poke(); if (--togo <= 0) running = false }
+        onTriggered: { if (nb.look()) togo = Math.max(togo, 12); if (--togo <= 0) running = false }
     }
     function chase(n) { if (!real) return; follow.togo = Math.max(follow.togo, n); follow.running = true }
     onPartsChanged: Qt.callLater(look)

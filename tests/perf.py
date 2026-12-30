@@ -59,7 +59,7 @@ ok("0.985 + 0.015 * soft" in m3 and "compactMotion ? 1 : m3.soft" in m3,
 desktop = read("shell.qml")
 ok(all("running: " + name + ".contentActive" in desktop for name in ("mediaWin", "musicWin", "playerWin", "vizWin", "termWin"))
    and "fk > 0 && !occluded && !Look.locked" in read("WidgetWindow.qml")
-   and "moving: me.running && Player.playing" in read("MediaWidget.qml"),
+   and "moving: false" in read("MediaWidget.qml"),
    "covered media widgets suspend playback animations even when their surfaces stay mapped")
 viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
@@ -77,7 +77,7 @@ ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
-ok("ShapePath.WindingFill" in joint and "j.includeHost" in joint and "skinOwner(host)" in read("BarPop.qml"),
+ok("ShapePath.WindingFill" in joint and "j.includeHost" in joint and "selectedJoint(jt.host)" in read("BarPop.qml"),
    "the host and shoulder geometry share one translucent fill")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")

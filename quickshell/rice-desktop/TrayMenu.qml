@@ -73,7 +73,7 @@ Item {
         Joint { id: jt; anchors.fill: parent;
             paintParent: tmu.ownerBar ? tmu.ownerBar.jointPaintParent : null
             hostHeight: tmu.ownerBar ? tmu.ownerBar.barH : 0
-            includeHost: tmu.ownerBar && tmu.ownerBar.skinOwner(host) === jt; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
+            includeHost: tmu.ownerBar && tmu.ownerBar.selectedJoint(jt.host) === jt; fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
             grows: tmu.grows; roundedJoin: tmu.joinSpan > 0
             shoulderProgress: tmu.joinSpan > 0 ? P.smooth(tmu.t / 0.66) : -1
             progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }

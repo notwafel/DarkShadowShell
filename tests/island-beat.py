@@ -22,6 +22,9 @@ streams = [
 with patch.object(module, "belongs_to", side_effect=lambda pid, owner: pid in (owner, owner + 1)):
     assert module.player_streams(streams, 100) == [10]
     assert module.player_streams(streams, 999) == []
+    browser = {"index": 24, "properties": {"application.process.id": "501", "application.id": "org.mozilla.firefox"}}
+    assert module.player_streams(streams + [browser], 999, "org.mozilla.firefox.desktop") == [24]
+    assert module.player_streams(streams + [browser], 100, "org.mozilla.firefox") == [10]
     assert module.player_streams(streams + [{"index": 22, "properties": {"application.process.id": "101"}}], 100) == [10, 22]
 
 meter = module.Meter()

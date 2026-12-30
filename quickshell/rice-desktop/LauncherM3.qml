@@ -48,7 +48,7 @@ Item {
         target: ln
         function onOpenChanged() {
             tA.stop()
-            const ms = m3.compactMotion ? (ln.open ? 270 : 216)
+            const ms = m3.compactMotion ? (ln.open ? 410 : 280)
                 : ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)
             m3.run(ln.open ? 1 : 0, Look.ms(ms))
         }

@@ -758,9 +758,13 @@ PanelWindow {
     }
     // A card uses the same fill as the surface its Joint attaches to.
     function fillOf(h) { return h && h.pillFill !== undefined ? h.pillFill : skin }
-    function skinOwner(h) {
+    function selectedJoint(h) {
         if (!unifiedCards || !h || h === whole) return null
         return [barPop.joint, trayMenu.joint, isl.joint].find(j => j && j.visible && j.height > 0.01 && j.host === h) || null
+    }
+    function skinOwner(h) {
+        const joint = selectedJoint(h)
+        return joint && joint.paintParent && joint.includeHost ? joint : null
     }
     // how round a host may still be at the side its card comes out of (right: its right corner)
     function open1(c, h, right, r) {

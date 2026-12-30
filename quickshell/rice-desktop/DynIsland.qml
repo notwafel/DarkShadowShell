@@ -46,7 +46,7 @@ Item {
     // The seek wave has its own phase while the player card is visible.
     Pulse {
         id: playerPulse
-        interval: 16
+        interval: 40
         covered: false
         running: isl.playerWaves && isl.visible && isl.bar.shownBar && !Look.locked && !Look.flat
             && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
@@ -631,7 +631,7 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 paintParent: isl.bar ? isl.bar.jointPaintParent : null
                 hostHeight: isl.bh
-                includeHost: isl.bar && isl.bar.skinOwner(host) === jt
+                includeHost: isl.bar && isl.bar.selectedJoint(jt.host) === jt
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 roundedJoin: card.joinSpan > 0

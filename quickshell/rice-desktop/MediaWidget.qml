@@ -25,6 +25,7 @@ Item {
         height: parent.height
         cornerRadius: 26
         fallback: ""
+        fallbackBackground: "transparent"
         source: me.player && me.player.trackArtUrl ? me.player.trackArtUrl : ""
     }
 
@@ -53,13 +54,24 @@ Item {
         }
     }
 
+    // Register the empty cover as a blur region even when the card itself is transparent.
+    Card {
+        anchors.fill: art
+        k: 0
+        border.width: 0
+        radius: art.cornerRadius
+        visible: art.emptyTile.visible
+        color: Look.blur && !Look.flat ? "#45323747" : "#6b323747"
+        z: -1
+    }
+
     // how far the song is, as a wave you can drag
     WavyLine {
         anchors.left: art.right; anchors.leftMargin: 14
         anchors.right: ctrls.left; anchors.rightMargin: 10
         anchors.verticalCenter: ctrls.verticalCenter; height: 18
         visible: Player.has && Player.length > 0
-        value: Player.frac; moving: me.running && Player.playing; seekable: true
+        value: Player.frac; moving: false; seekable: true
         color: me.pal ? me.pal.primary : "#9ec9bd"; track: me.pal ? me.pal.track : Qt.rgba(1, 1, 1, 0.14)
         onMoved: function(v) { Player.seekTo(v) }
     }
@@ -92,8 +104,7 @@ Item {
             opacity: me.player ? 1 : 0.35
             Blob { anchors.fill: parent; kind: me.player && me.player.isPlaying ? Look.shape : "circle"; color: me.pal ? me.pal.primary : "#F6F5F4"
                 scale: pm.pressed ? 0.86 : 1
-                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-                SlowSpin { maxFps: 60; turn: 360; period: 12000; running: me.running && me.player && me.player.isPlaying } }
+                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } } }
             T {
                 anchors.centerIn: parent
                 text: me.player && me.player.isPlaying ? "" : ""

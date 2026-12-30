@@ -197,6 +197,7 @@ Scope {
     readonly property real extraSum: { let s = 0; for (let i = 0; i < mf.length; i++) s += mf[i]; return s * cell * mag * hovK }
     function magnifyAt(p) {
         if (mag <= 0) return
+        if (px === p && mf.length === items.length) return
         px = p
         magnifyFrame.running = true
     }
@@ -216,10 +217,10 @@ Scope {
         }
     }
     function updateMagnification() {
-        if (mag <= 0 || !panelItem) return
+        if (mag <= 0 || !panelItem || !appsBlock) return
         const n = items.length
         // where the apps start in the row (whatever is before them does not grow), and the line before them
-        const lead = (appsBlock ? (vert ? appsBlock.y : appsBlock.x) : 0) + (layout.indexOf("apps") > 0 && style !== "pills" ? 1 + gap : 0)
+        const lead = (vert ? appsBlock.y : appsBlock.x) + (layout.indexOf("apps") > 0 && style !== "pills" ? 1 + gap : 0)
         // the dock grows to both sides: the pointer is taken back to where it would be on the dock at rest
         const lr = vert ? list.height : list.width
         const l0 = lr - extraSum
@@ -311,8 +312,8 @@ Scope {
         color: "transparent"
         anchors { bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
         readonly property int depth: dock.smartHide ? 20 : 3
-        implicitWidth: dock.vert ? depth : Math.max(200, panel.width + (dock.smartHide ? 40 : 0))
-        implicitHeight: dock.vert ? Math.max(200, panel.height + (dock.smartHide ? 40 : 0)) : depth
+        implicitWidth: dock.vert ? depth : Math.max(200, dockWin.restWidth + (dock.smartHide ? 40 : 0))
+        implicitHeight: dock.vert ? Math.max(200, dockWin.restHeight + (dock.smartHide ? 40 : 0)) : depth
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-dock-edge"
@@ -342,11 +343,17 @@ Scope {
         // do (it changed with every move of the pointer before it had that room)
         readonly property real popOut: dock.mag > 0 ? Math.ceil(dock.tile * dock.mag) + 8 : 0
         readonly property real grow: dock.mag > 0 ? Math.ceil(2.2 * dock.cell * dock.mag) : 0
-        implicitWidth: dock.style === "full" ? (dock.vert ? panel.width + popOut : 0) : (dock.vert ? panel.width + 18 + popOut : panel.width - dock.extraSum + 24 + grow)
-        implicitHeight: dock.style === "full" ? (dock.vert ? 0 : panel.height + popOut) : (dock.vert ? panel.height - dock.extraSum + 24 + grow : panel.height + 18 + popOut)
-        // only the dock itself takes clicks then (not the room around it for the growing apps)
-        mask: dock.mag > 0 ? magRegion : null
-        Region { id: magRegion; item: panel }
+        readonly property real restWidth: dock.vert ? dock.thick : Math.max(1, list.implicitWidth - dock.extraSum + 20)
+        readonly property real restHeight: dock.vert ? Math.max(1, list.implicitHeight - dock.extraSum + 20) : dock.thick
+        implicitWidth: dock.style === "full" ? (dock.vert ? panel.width + popOut : 0) : (dock.vert ? panel.width + 18 + popOut : restWidth + 24 + grow)
+        implicitHeight: dock.style === "full" ? (dock.vert ? 0 : panel.height + popOut) : (dock.vert ? restHeight + 24 + grow : panel.height + 18 + popOut)
+        // Keep the edge-to-dock corridor interactive throughout the reveal.
+        mask: Region {
+            x: dock.vert ? 0 : Math.max(0, Math.floor(panel.x))
+            y: dock.vert ? Math.max(0, Math.floor(panel.y)) : 0
+            width: dock.vert ? dockWin.width : Math.ceil(panel.width)
+            height: dock.vert ? Math.ceil(panel.height) : dockWin.height
+        }
         exclusionMode: dock.reserve ? ExclusionMode.Normal : ExclusionMode.Ignore
         // the panel's width across and its 10 px from the edge
         exclusiveZone: dock.reserve ? dock.thick + (dock.style === "full" ? 0 : 10) : 0
@@ -365,11 +372,20 @@ Scope {
             onEntered: { hideTimer.stop(); if (dock.reveal) dock.hovering = true }
             onPositionChanged: function(m) {
                 hideTimer.stop(); dock.hovering = true
-                const q = mapToItem(panel, m.x, m.y)
-                dock.over = q.x >= 0 && q.y >= 0 && q.x <= panel.width && q.y <= panel.height
-                dock.magnifyAt(dock.vert ? m.y : m.x)
             }
-            onExited: { dock.over = dock.overPanelItems; if (dock.autoHide && !edit.open) hideTimer.restart() }
+            onExited: if (dock.autoHide && !edit.open) hideTimer.restart()
+        }
+
+        HoverHandler {
+            id: dockPointer
+            blocking: false
+            enabled: dock.mag > 0 && dock.reveal && dock.t > 0.8
+            function track() { dock.magnifyAt(dock.vert ? point.position.y : point.position.x) }
+            onPointChanged: if (hovered) track()
+            onHoveredChanged: {
+                dock.over = hovered
+                if (hovered) track()
+            }
         }
 
         Rectangle {
@@ -379,12 +395,9 @@ Scope {
                 id: panelHover
                 onHoveredChanged: {
                     dock.overPanelItems = hovered
-                    dock.over = hovered
                     if (hovered) { hideTimer.stop(); if (dock.reveal) dock.hovering = true }
                     else if (dock.autoHide && !edit.open && !dockMouse.containsMouse) hideTimer.restart()
                 }
-                // the magnifying follows the pointer over the icons and modules too
-                onPointChanged: if (hovered && dock.mag > 0) { const q = panel.mapToItem(dockMouse, point.position.x, point.position.y); dock.magnifyAt(dock.vert ? q.y : q.x) }
             }
             Component.onCompleted: dock.panelItem = panel
             Loader { z: 6; width: parent.width; active: Fest.caps && !panel.bare && !Look.sq && !dock.vert; sourceComponent: SnowCap { r: panel.radius; size: 0.76 } }
@@ -529,7 +542,6 @@ Scope {
                         // magnified: it takes more room along the dock and its icon grows out of the dock's far side
                         readonly property real k0: dock.mag * dock.hovK * (index < dock.mf.length ? dock.mf[index] : 0)
                         property real k: k0
-                        Behavior on k { NumberAnimation { duration: 110; easing.type: Easing.OutQuad } }
                         readonly property real len: dock.cell * (1 + k)
                         width: dock.vert ? dock.thick - 12 : len
                         height: dock.vert ? len : dock.thick - 12
@@ -568,7 +580,9 @@ Scope {
                         }
                         MouseArea {
                             id: appM
-                            anchors.fill: parent
+                            x: Math.min(0, ico.x); y: Math.min(0, ico.y)
+                            width: Math.max(app.width, ico.x + ico.width) - x
+                            height: Math.max(app.height, ico.y + ico.height) - y
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.RightButton

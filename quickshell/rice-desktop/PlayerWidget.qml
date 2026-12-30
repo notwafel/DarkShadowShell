@@ -30,7 +30,7 @@ Item {
         WavyArc {
             anchors.fill: parent
             value: Player.frac
-            moving: Player.playing && pw.running
+            moving: false
             color: pw.pal ? pw.pal.primary : "#9ec9bd"
             track: pw.pal ? pw.pal.track : Qt.rgba(1, 1, 1, 0.14)
         }
@@ -41,7 +41,7 @@ Item {
             source: Player.art
             empty: pw.pal ? Qt.alpha(pw.pal.chip, Look.blur && !Look.flat ? 0.28 : 0.5) : "#402a2c30"
             fallbackColor: pw.pal ? pw.pal.fg3 : "#8a8a8f"
-            SlowSpin { maxFps: 60; turn: 360; period: 24000; running: pw.running && Player.playing }
+
         }
     }
     T {
@@ -58,7 +58,7 @@ Item {
         anchors.top: tt.bottom; anchors.topMargin: 10
         x: 20; width: parent.width - 40; height: 20
         value: Player.frac
-        moving: Player.playing && pw.running
+        moving: false
         seekable: true
         color: pw.pal ? pw.pal.primary : "#9ec9bd"
         track: pw.pal ? pw.pal.track : Qt.rgba(1, 1, 1, 0.14)

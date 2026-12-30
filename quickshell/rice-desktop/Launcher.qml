@@ -11,7 +11,7 @@ import QtQuick
 // files in your home show after three letters ("/" in front: only files), anything else can be searched on the web. The apps you open most come first.
 // V5.03: ":" in front finds emoji (":fire", ":heart", ":kot"): Enter copies it and pastes it where you were typing.
 PanelWindow {
-    screen: Mon.screen
+    screen: ln.bar && ln.bar.screen ? ln.bar.screen : Mon.screen
     id: ln
     property bool open: false
     onOpenChanged: if (!open) { ctx = null; qs = false }

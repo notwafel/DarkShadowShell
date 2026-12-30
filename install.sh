@@ -1179,9 +1179,9 @@ write_gpu() {
   driver_major="$(cut -d. -f1 /sys/module/nvidia/version 2>/dev/null || true)"
   if [ "$nv" = 1 ] && { [ "$other" = 0 ] || [ "$nvscreen" = 1 ]; }; then
     mkdir -p "$HOME/.config/hypr"
-    local cursor_mode=2
+    local cursor_mode=0
     case "$driver_major" in
-      ''|*[!0-9]*) ;;
+      ''|*[!0-9]*) cursor_mode=2 ;;
       *) [ "$driver_major" -lt 555 ] && cursor_mode=1 ;;
     esac
     cat >"$f" <<LUA

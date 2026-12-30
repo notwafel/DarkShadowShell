@@ -15,7 +15,7 @@ PanelWindow {
     id: cb
     property bool open: false
     property real dockClearance: 0
-    readonly property real bottomGap: Math.max(40, dockClearance + 18)
+    readonly property real bottomGap: Math.max(40, dockClearance + 26)
     property real t: 0
     Behavior on t { NumberAnimation { duration: Look.ms(cb.open ? 520 : 200); easing.type: Easing.Linear } }
     function ease(p) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 4) }
@@ -96,13 +96,28 @@ PanelWindow {
     property int cur: 0
     onShownChanged: if (cur >= shown.length) cur = Math.max(0, shown.length - 1)
 
+    property var pendingCopy: null
+    property int focusChecks: 0
+    Timer {
+        interval: 25
+        repeat: true
+        running: cb.pendingCopy !== null && !cb.open
+        onTriggered: {
+            const window = cb.contentItem.Window.window
+            if (window && window.active && ++cb.focusChecks < 16) return
+            const args = cb.pendingCopy
+            cb.pendingCopy = null
+            cb.run(args)
+        }
+    }
+
     function pick(i) {
         const e = shown[i]
         if (!e) return
         Sfx.play("click")
+        focusChecks = 0
+        pendingCopy = e.kind === "pin" ? ["copy-text", e.text] : ["copy", String(e.id)]
         open = false
-        if (e.kind === "pin") run(["copy-text", e.text])
-        else run(["copy", String(e.id)])
     }
     function remove(i) {
         const e = shown[i]
@@ -161,6 +176,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-clipboard"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: Region { width: cb.open ? cb.width : 0; height: cb.height }
     MouseArea { anchors.fill: parent; onClicked: cb.open = false }
 
     Shadow { anchors.fill: card; radius: Look.sq ? 0 : (card.radius); opacity: card.opacity; scale: card.scale; on: Look.shadows && Look.shadowPanels }

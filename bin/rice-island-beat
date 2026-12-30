@@ -37,8 +37,10 @@ def belongs_to(pid, owner):
     return False
 
 
-def player_streams(streams, owner):
-    matches = []
+def player_streams(streams, owner, desktop_entry=""):
+    exact = []
+    same_app = []
+    desktop_entry = desktop_entry.casefold().removesuffix(".desktop")
     for stream in streams:
         props = stream.get("properties") or {}
         role = str(props.get("media.role", "")).lower()
@@ -46,8 +48,14 @@ def player_streams(streams, owner):
             continue
         pid = str(props.get("application.process.id", ""))
         if pid.isdigit() and belongs_to(int(pid), owner):
-            matches.append(stream["index"])
-    return matches
+            exact.append(stream["index"])
+        elif desktop_entry and desktop_entry in (
+            str(props.get("application.id", "")).casefold().removesuffix(".desktop"),
+            str(props.get("application.process.binary", "")).casefold(),
+        ):
+            same_app.append(stream["index"])
+    # Sandboxed browsers may publish MPRIS and PipeWire from separate processes.
+    return exact or same_app
 
 
 class Meter:
@@ -86,7 +94,7 @@ def loudest(meters, now):
     return winner.bars if winner else SILENT
 
 
-def read_streams(owner):
+def read_streams(owner, desktop_entry):
     with selectors.DefaultSelector() as selector:
         captures = {}
 
@@ -102,7 +110,7 @@ def read_streams(owner):
                 process.wait()
 
         def refresh():
-            indices = player_streams(command_json("pactl", "-f", "json", "list", "sink-inputs"), owner)
+            indices = player_streams(command_json("pactl", "-f", "json", "list", "sink-inputs"), owner, desktop_entry)
             for index in captures.keys() - set(indices):
                 stop_capture(index)
             for index in indices:
@@ -166,7 +174,13 @@ def main(service):
         pid = command_json("busctl", "--user", "--json=short", "call", "org.freedesktop.DBus",
                            "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", service)
         owner = int(pid[0] if isinstance(pid, list) else pid)
-        read_streams(owner)
+        try:
+            desktop = command_json("busctl", "--user", "--json=short", "get-property", service,
+                                   "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "DesktopEntry")
+            desktop = desktop[0] if isinstance(desktop, list) and desktop else desktop
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            desktop = ""
+        read_streams(owner, desktop if isinstance(desktop, str) else "")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         return
 

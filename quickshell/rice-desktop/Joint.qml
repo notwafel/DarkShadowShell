@@ -137,7 +137,7 @@ Item {
             fillRule: ShapePath.WindingFill
             strokeWidth: -1
             PathSvg {
-                path: j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
+                path: j.skin.filter(p => (p === hostBg ? j.includeHost : p.visible) && p.width > 0.01 && p.height > 0.01)
                     .map(p => j.contour(p)).join("")
             }
         }

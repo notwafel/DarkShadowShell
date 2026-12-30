@@ -62,12 +62,15 @@ Item {
     x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
     readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
+    readonly property var islandBox: joinSpan <= 0 || !host ? null
+        : P.islandBox(t, width, height, areaW, host.hx + host.hw / 2, x + width / 2,
+                      part, P.joinInset(host, t, joinSpan), host.hw)
     Item {
         id: shape
-        width: tmu.w; height: tmu.h
+        width: tmu.islandBox ? tmu.islandBox.width : tmu.w; height: tmu.h
         // under its icon at first, and never over the menu's own edges
         readonly property real go: Math.max(0, Math.min(1, (tmu.kw - tmu.part) / (1 - tmu.part)))
-        x: { const x = (tmu.ax - tmu.x) + (tmu.width / 2 - (tmu.ax - tmu.x)) * go - width / 2; return width > tmu.width ? (tmu.width - width) / 2 : Math.max(0, Math.min(tmu.width - width, x)) }
+        x: { if (tmu.islandBox) return tmu.islandBox.x - tmu.x; const x = (tmu.ax - tmu.x) + (tmu.width / 2 - (tmu.ax - tmu.x)) * go - width / 2; return width > tmu.width ? (tmu.width - width) / 2 : Math.max(0, Math.min(tmu.width - width, x)) }
         y: tmu.down ? 0 : tmu.height - height
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
         Joint { id: jt; anchors.fill: parent;
@@ -78,9 +81,9 @@ Item {
             shoulderProgress: tmu.joinSpan > 0 ? P.smooth(tmu.t / 0.66) : -1
             progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
-        Item {
-            anchors.fill: parent
-            clip: tmu.joinSpan > 0
+        CardReveal {
+            glass: jt
+            rounding: tmu.joinSpan > 0 && tmu.t < 0.999 && !Look.sq
             Item {
                 id: hold
                 x: tmu.joinSpan > 0 ? -shape.x : (shape.width - width) / 2

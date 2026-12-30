@@ -116,7 +116,7 @@ Scope {
             // Christmas: it snows on the empty desktop, under the widgets, and stops while windows cover it (Fest.qml)
             Loader {
                 anchors.fill: parent
-                active: desktop.modelData === Mon.screen && Fest.snow !== "" && !Fest.calm
+                active: Fest.snow !== "" && !Fest.calm
                     && !Look.flat && !Look.locked && Walls.sky !== "snow"
                 sourceComponent: Snowfall {
                     exposed: {

@@ -71,7 +71,7 @@ Item {
     readonly property real bl: bend * (1 - wallL)
     readonly property real br: bend * (1 - wallR)
 
-    readonly property string cardPath: contour(bg)
+    readonly property string cardPath: merged ? joinedPath(true) : contour(bg)
     readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
 
     component Outline: Item {
@@ -132,21 +132,27 @@ Item {
     function sweep(d) { return Math.min(22, Math.abs(d) * 0.55, height / 2, hostHeight / 2) }
     function panelCorner(d) { return d > 0 ? Math.min(bend, d - sweep(d)) : 0 }
 
-    function edge(hostX, panelX, out, farRadius) {
+    function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
-        const shoulder = sweep(d)
-        const round = d >= 0 ? panelCorner(d) : Math.min(base, -d - shoulder)
-        const points = [
-            [hostX - out * base, -hostHeight],
-            [hostX, -hostHeight, hostX, -hostHeight + base]
-        ]
-        if (d >= 0) {
-            points.push([hostX, -shoulder], [hostX, 0, hostX + out * shoulder, 0],
-                        [panelX - out * round, 0], [panelX, 0, panelX, round])
+        const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
+        const rise = Math.min(16 * hostBlend, Math.abs(d) / 2, hostHeight - base)
+        const panelRise = Math.min(rise, height - farRadius)
+        const restCorner = base * (1 - hostBlend)
+        const mid = (hostX + panelX) / 2
+        let points
+        // Both half-curves have the same tangent across the join. The panel clip
+        // uses the exact lower half when the glass extends in from the host.
+        if (cardOnly) {
+            points = d > 0 ? [[mid, 0], [panelX, 0, panelX, panelRise]] : [[panelX, 0]]
         } else {
-            points.push([hostX, -round], [hostX, 0, hostX - out * round, 0],
-                        [panelX + out * shoulder, 0], [panelX, 0, panelX, shoulder])
+            points = [
+                [hostX - out * base, -hostHeight],
+                [hostX, -hostHeight, hostX, -hostHeight + base],
+                [hostX, -Math.max(rise, restCorner)],
+                [hostX, 0, mid, 0],
+                [panelX, 0, panelX, panelRise]
+            ]
         }
         points.push([panelX, height - farRadius],
                     [panelX, height, panelX - out * farRadius, height])
@@ -154,9 +160,9 @@ Item {
     }
 
     // One closed contour for both pieces of glass. Trace the left edge in reverse.
-    function joinedPath() {
-        const right = edge(hr, width, 1, br)
-        const left = edge(hl, 0, -1, bl)
+    function joinedPath(cardOnly = false) {
+        const right = edge(hr, width, 1, br, cardOnly)
+        const left = edge(hl, 0, -1, bl, cardOnly)
         function point(x, y) { return x + "," + (down ? y : height - y) }
         function end(p) { return point(p[p.length - 2], p[p.length - 1]) }
         function control(p) { return p.length === 4 ? "Q" + point(p[0], p[1]) + " " : "L" }

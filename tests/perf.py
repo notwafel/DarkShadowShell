@@ -91,18 +91,18 @@ ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
 tm = read("TrayMenu.qml")
 ok("P.islandWidth" in tm and "P.islandHeight" in tm and "Joint { id: jt" in tm,
    "the tray uses the same island motion as other cards")
-ok("clip: tmu.joinSpan > 0" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
+ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")
 bar_pop = read("BarPop.qml")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
    and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop
-   and "joinSpan > 0 && !leaf.ready" in bar_pop
-   and "lf.clippedReveal && lf.open" in read("CardLeaf.qml"),
+   and "joinSpan === 0 || leaf.ready" in bar_pop
+   and "lf.open && (lf.clippedReveal || lf.pop.embeddedInto)" in read("CardLeaf.qml"),
    "bar panels start from the host and load their contents before the reveal")
 ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "next.some((value, i) => value !== target[i])" in island,
    "sharp audio changes settle progressively on the existing rendering cadence")
-ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan > 0 ? P.smooth" in tm,
+ok("ListView {" in tm and "menuHeight" in tm and "P.islandBox(t, width, height, areaW" in tm and "CardReveal {" in tm,
    "tray rows are virtualized and the shoulders animate with the width")
 
 joint = read("Joint.qml")
@@ -111,9 +111,21 @@ ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
 ok("ShapePath.WindingFill" in joint and "path: j.merged ? j.joinedPath()" in joint
    and "parent: j.merged ? j.paintRoot : j" in joint and "bar.hostPainted(zone)" in bar,
    "one continuous contour replaces the ordinary host fill while an island panel is open")
-ok("island.handOff(mediaLayer)" in bar_pop and "P.morphBox(mediaPose, islandBox, blend)" in bar_pop
-   and "parent: isl.mediaHost || hold" in island,
-   "clicking the center island reuses the visible player on the resizing panel")
+ok("isl.togglePanel(k)" in bar and "embeddedInto: panelPage" in island
+   and "t: card.t" in island and "parent: pop.embeddedInto || reveal.viewportItem" in bar_pop
+   and "if (embeddedInto) return" in bar_pop,
+   "center pages reveal inside the actual player card without a second panel animation")
+ok("hostWidth + depth * Math.max" in read("pour.js")
+   and "P.islandBox" in island and "P.islandBox" in bar_pop
+   and "1 + d / base" in joint
+   and "Math.max(rise, restCorner)" in joint,
+   "the center island retains its resting corners until the panel shoulders grow")
+ok("cardPath: merged ? joinedPath(true)" in joint
+   and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
+   "one continuous curve joins each side and supplies the same edge to the content clip")
+ok("bar.coveredLights(modelData, height - 5)" in bar
+   and "joint.host === h && joint.visible" in bar and 'if (Fest.lights === "" && flash !== what' in island,
+   "holiday lights stay on the host edge and fade with actual panel coverage")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")
@@ -150,6 +162,11 @@ editor = read("EditorWindow.qml")
 ok("tall: ph > pw" in editor and "width: ed.pw; height: ed.ph" in editor
    and "root.sw" not in editor and "root.sh" not in editor,
    "portrait preview, dragging and resize use the edited output's logical dimensions")
+ok('tall && mode === "desktop" ? ph - 194 - portraitPanelH' in editor
+   and '64 + portraitPanelH + 22' in editor and "maxH: ed.sideHeight" in editor,
+   "portrait desktop editing leaves a bounded controls area above a larger preview")
+ok('active: Fest.snow !== "" && !Fest.calm' in dm and "Desk.outputRects[desktop.modelData.name]" in dm,
+   "desktop snowfall is enabled and clipped separately on each display")
 ok(reveal.count("layer.textureSize: reveal.textureSize") == 2 and "width * dpr / 64" in reveal,
    "the panel content and outline reuse render textures as the surface grows")
 

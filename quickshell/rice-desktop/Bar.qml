@@ -99,7 +99,7 @@ PanelWindow {
     signal toggleControl(real x)
     readonly property bool cardOpen: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || pourer !== null || popNext !== null
     readonly property bool centerCardOpen: ((barPop.t > 0.01 || barPop.open) && barPop.host === islHost)
-        || (isl.cardShown && isl.cardMode === "media")
+        || (isl.cardShown && (isl.cardMode === "media" || isl.cardMode === "panel"))
     property bool notificationTarget: !extra
     readonly property bool islandNotifs: hasIsland && bc.island_dynamic !== false && bc.island_notifs !== false
     readonly property bool islandVolume: hasIsland && bc.island_dynamic !== false && bc.island_volume !== false
@@ -221,6 +221,7 @@ PanelWindow {
     readonly property real fullH: barH + gap * 2 + Math.max(460, reservedGameRoom)
     implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
     readonly property real slideOffset: barSlide.y
+    readonly property var panelPalette: cp
     readonly property Item islandGlass: unifiedCards ? joinedGlass : null
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
     readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
@@ -729,20 +730,21 @@ PanelWindow {
     // ---------- Weather, System, Date: small modules that open a card under them (BarPop.qml) ----------
     readonly property var wx: BarSvc.wx
     // every 30 minutes, as before; the process itself is shared (BarSvc.qml) and refuses to run twice
-    Timer { interval: 1800000; running: (bar.on || bar.ghostOnly) && (bar.hasMod("weather") || barPop.open); repeat: true; triggeredOnStart: true; onTriggered: BarSvc.refreshWx() }
+    Timer { interval: 1800000; running: (bar.on || bar.ghostOnly) && (bar.hasMod("weather") || isl.panelKind === "weather" || barPop.open); repeat: true; triggeredOnStart: true; onTriggered: BarSvc.refreshWx() }
     // one rice-stats for the whole shell (Stats.qml)
     readonly property var st: Stats.st
-    StatsHold { on: (bar.on || bar.ghostOnly) && (bar.hasMod("sysmon") || (barPop.open && barPop.kind === "system")) }
+    StatsHold { on: (bar.on || bar.ghostOnly) && (bar.hasMod("sysmon") || isl.panelKind === "system" || (barPop.open && barPop.kind === "system")) }
     // a side bar (VBar.qml) opens these cards too: "TIME KIND [X [TAB]]" in ~/.cache/rice/barpop-open
     Trigger { name: bar.extra ? "" : "barpop-open"; onFired: function(o) { const p = o.trim().split(" "); if (!bar.takesCards) { bar.askCard(p[1] || "calendar", p[3] !== undefined ? parseFloat(p[3]) : -1); return } if (p[3] !== undefined) barPop.setTab(p[1], parseInt(p[3]) || 0); barPop.toggle(p[1] || "calendar", p[2] !== undefined ? parseFloat(p[2]) : 200) } }
     property var popNext: null
-    readonly property bool waitingForIslandPage: barPop.pendingIsland !== null
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
-        if (it === isl && unifiedCards && isl.canHandOff && (!barPop.open || waitingForIslandPage)) {
-            barPop.fromW = w
-            barPop.pendingIsland = isl
-            barPop.toggle(k, x)
+        if (it === isl && unifiedCards) {
+            popNext = null
+            barPop.close()
+            trayMenu.close()
+            if (bar.gameCard) bar.gameCard.hide()
+            isl.togglePanel(k)
             return
         }
         if (isl.cardShown) { popNext = [k, x, w]; isl.closeCards(); isl.note = null; return }
@@ -793,6 +795,12 @@ PanelWindow {
         return r
     }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
+    function coveredLights(h, depth) {
+        let covered = 0
+        for (const joint of [pourer, isl.joint, barPop.joint, trayMenu.joint])
+            if (joint && joint.host === h && joint.visible) covered = Math.max(covered, joint.height)
+        return Math.min(1, covered / depth)
+    }
     // Geometry is in the body's coordinates. Sample the painted skin rather than the
     // input region, which deliberately stays at the menu's full size during its animation.
     function addShadowCuts(cuts, joint, x, y) {
@@ -1207,8 +1215,8 @@ PanelWindow {
                         visible: modelData.visible && modelData.width > 70 && opacity > 0.01
                         up: bar.atBottom
                         x: (whole ? 0 : modelData.x) + pad; width: Math.max(1, modelData.width - 2 * pad); y: bar.atBottom ? 5 - height : bar.barH - 5
-                        // a card hangs there
-                        opacity: bar.roots ? 1 : 1 - bar.heldBy(modelData)
+                        // Keep the lights pinned to the host as the panel covers them.
+                        opacity: bar.roots ? 1 : 1 - bar.coveredLights(modelData, height - 5)
                     }
                 }
             }
@@ -1249,7 +1257,7 @@ PanelWindow {
             y: down ? bar.barH : -height
             z: 41
             // one card at a time: the island's card folds away when one of these opens, and the other way round
-            onOpenChanged: if (open) { if (bar.gameCard) bar.gameCard.hide(); trayMenu.close(); if (!bar.waitingForIslandPage && !barPop.mediaPose) isl.closeCards(); isl.note = null }
+            onOpenChanged: if (open) { if (bar.gameCard) bar.gameCard.hide(); trayMenu.close(); isl.closeCards(); isl.note = null }
         }
         TrayMenu {
             id: trayMenu

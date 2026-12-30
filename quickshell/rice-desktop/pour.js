@@ -17,19 +17,14 @@ function islandPart(width, hostWidth, sourceWidth) {
 function islandWidth(t, part) { return part + (1 - part) * smooth(t / 0.66) }
 function islandHeight(t) { return smooth(t) }
 // The player and joined bar cards use the same path from the host to their resting rectangle.
-function islandBox(t, width, height, area, startCenter, targetCenter, part, inset) {
-    const w = Math.min(area, Math.max(20, width * islandWidth(t, part) - 2 * inset))
+function islandBox(t, width, height, area, startCenter, targetCenter, part, inset, hostWidth = 0) {
+    const depth = height * islandHeight(t)
+    const limit = hostWidth > 0 ? hostWidth + depth * Math.max(2, (width - hostWidth) / Math.max(1, height)) : area
+    const w = Math.min(area, limit, Math.max(20, width * islandWidth(t, part) - 2 * inset))
     const center = startCenter + (targetCenter - startCenter) * smooth(t / 0.66)
-    return { x: Math.max(0, Math.min(area - w, center - w / 2)), width: w, height: height * islandHeight(t) }
+    return { x: Math.max(0, Math.min(area - w, center - w / 2)), width: w, height: depth }
 }
 
-function morphBox(from, to, t) {
-    return {
-        x: from.x + (to.x - from.x) * t,
-        width: from.width + (to.width - from.width) * t,
-        height: from.height + (to.height - from.height) * t
-    }
-}
 function back(x, s) { const p = clamp(x) - 1; return 1 + (s + 1) * p * p * p + s * p * p }
 // the height: quickly out, with a little give; on the way back slowly off and then into the bar
 function high(t, out, give) { return out ? back(t / 0.88, give) : 1 - Math.pow(1 - clamp(t), 2.2) }

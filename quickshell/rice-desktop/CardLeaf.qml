@@ -54,7 +54,7 @@ Item {
         id: ld
         x: lf.pop.pad; y: lf.pop.pad + lf.headH; width: parent.width - 2 * lf.pop.pad
         // kept while the card folds away; nothing runs once it is closed
-        active: (lf.pop.visible || (lf.clippedReveal && lf.open)) && lf.kind !== "" && lf.kind !== "control"
+        active: (lf.pop.visible || (lf.open && (lf.clippedReveal || lf.pop.embeddedInto))) && lf.kind !== "" && lf.kind !== "control"
         asynchronous: lf.clippedReveal
         sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower })[lf.kind] || null
     }

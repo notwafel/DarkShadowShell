@@ -778,7 +778,21 @@ Item {
     Timer {
         id: sampleBeat
         interval: 42
-        onTriggered: isl.sampledBeatLevels = IslandBeat.levels
+        onTriggered: {
+            const target = IslandBeat.levels
+            const current = isl.sampledBeatLevels
+            if (target.length !== current.length) {
+                isl.sampledBeatLevels = target
+                return
+            }
+            // Ease sharp changes without adding frames or repaints to the glass.
+            const next = target.map((value, i) => {
+                const delta = value - current[i]
+                return Math.abs(delta) < 0.25 ? value : current[i] + delta * (delta > 0 ? 0.42 : 0.27)
+            })
+            isl.sampledBeatLevels = next
+            if (next.some((value, i) => value !== target[i])) sampleBeat.restart()
+        }
     }
 
     // Draw the playback indicators on tiny surfaces and leave the blurred bar idle.

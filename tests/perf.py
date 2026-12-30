@@ -54,7 +54,7 @@ ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.
    and "model: isl.meterVisible ? 1 : 0" in island and "users > 0 && Player.playing" in read("IslandBeat.qml")
    and 'WlrLayershell.namespace: "rice-island-beat"' in island
    and 'WlrLayershell.namespace: "rice-island-player-beat"' in island
-   and "onTriggered: isl.sampledBeatLevels = IslandBeat.levels" in island and "pixelStep: 2" in island
+   and "const target = IslandBeat.levels" in island and "pixelStep: 2" in island
    and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "both playback meters share sampled levels and draw on their own small surfaces")
@@ -93,8 +93,15 @@ ok("P.islandWidth" in tm and "P.islandHeight" in tm and "Joint { id: jt" in tm,
    "the tray uses the same island motion as other cards")
 ok("clip: tmu.joinSpan > 0" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")
-ok("P.islandPart(width, host.hw, originW)" in read("BarPop.qml"),
-   "wide groups leave room for their menus to grow sideways")
+bar_pop = read("BarPop.qml")
+ok("P.islandPart(width, host.hw, originW)" in bar_pop
+   and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop
+   and "joinSpan === 0 || leaf.ready" in bar_pop
+   and "lf.clippedReveal && lf.open" in read("CardLeaf.qml"),
+   "bar panels start from the host and load their contents before the reveal")
+ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
+   and "next.some((value, i) => value !== target[i])" in island,
+   "sharp audio changes settle progressively on the existing rendering cadence")
 ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan > 0 ? P.smooth" in tm,
    "tray rows are virtualized and the shoulders animate with the width")
 

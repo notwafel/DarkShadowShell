@@ -95,7 +95,10 @@ Item {
         leaf.put(0); leaf.kind = k; kind = k
         host = hostOf ? hostOf(x) : null
         moving = false; ax = x; moving = true
-        if (open) { tAnim.stop(); folding = false; t = 0; tAnim.to = 1; tAnim.duration = Look.ms(480); tAnim.start() } else open = true
+        if (open) {
+            tAnim.stop(); folding = false; t = 0
+            revealWhenReady()
+        } else open = true
     }
     function close() { later = null; fold.stop(); open = false; folding = false }
     SampledMotion {
@@ -122,10 +125,25 @@ Item {
     function turn(out) {
         if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
     }
-    onOpenChanged: {
+    function animateReveal(out) {
         tAnim.stop()
-        turn(open)
-        tAnim.to = open ? 1 : 0; tAnim.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tAnim.start()
+        if (!out && t === 0) return
+        turn(out)
+        tAnim.to = out ? 1 : 0
+        tAnim.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(280) * t)
+        tAnim.start()
+    }
+    function revealWhenReady() {
+        if (open && t === 0 && !tAnim.running && (joinSpan === 0 || leaf.ready))
+            animateReveal(true)
+    }
+    onOpenChanged: {
+        if (!open || t > 0) animateReveal(open)
+        else revealWhenReady()
+    }
+    Connections {
+        target: pop.leaf
+        function onReadyChanged() { pop.revealWhenReady() }
     }
     SampledMotion { id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear }
     visible: t > 0.01
@@ -133,7 +151,8 @@ Item {
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
     property bool folding: false
     readonly property bool pours: open && !folding
-    readonly property real originW: host && host.mods && host.mods.length > 1 ? fromW : host ? host.hw : fromW
+    readonly property bool startsAtHost: joinSpan > 0 && !!host && host.hw < width
+    readonly property real originW: host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
     readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
     readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
@@ -146,7 +165,7 @@ Item {
     width: cardW(kind)
     Behavior on width { enabled: pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     height: leaf.want
-    Behavior on height { enabled: pop.t > (pop.joinSpan > 0 ? 0.01 : 0.5); NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on height { enabled: pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     // near a side of the screen a card of the Flow bar goes right to it (a narrow arch was left between its corner and
     // the bar's): that side has no corner of its own, and the screen's rounding goes on under the card
     property bool moving: true
@@ -179,7 +198,7 @@ Item {
     function gb(v) { return v === undefined ? "?" : (v >= 100 ? Math.round(v) : Number(v).toFixed(1)) }
 
     property real edgeAt: NaN                   // beside a side bar: it grows out of here (within the card)
-    readonly property real cx: isNaN(edgeAt) ? gx - x : edgeAt
+    readonly property real cx: startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
     readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
     Item {

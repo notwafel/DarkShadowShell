@@ -194,7 +194,7 @@ Scope {
     readonly property real range: 2.6 * cell
     property var mf: []                     // how much each app grows (0 .. 1)
     function magnifyAt(p) {
-        if (px === p) return
+        if (Math.abs(px - p) < 1) return
         px = p
         magnifyFrame.running = true
     }
@@ -564,7 +564,10 @@ Scope {
                             readonly property real s: dock.tile * (1 + app.k)
                             x: dock.edge === "left" ? (app.width - dock.tile) / 2 + 2 : (dock.edge === "right" ? (app.width + dock.tile) / 2 - s - 2 : (app.width - s) / 2)
                             y: dock.vert ? (app.height - s) / 2 : (app.height + dock.tile) / 2 - s - 2
-                            size: s
+                            // Keep the icon texture and its internal animations at the base size.
+                            size: dock.tile
+                            scale: 1 + app.k
+                            transformOrigin: Item.TopLeft
                             name: modelData.eid ? modelData.icon : (modelData.tkey || modelData.key || "")
                             keys: [modelData.key, modelData.eid, modelData.ename, modelData.tkey]
                             look: dock.look
@@ -592,8 +595,8 @@ Scope {
                         MouseArea {
                             id: appM
                             x: Math.min(0, ico.x); y: Math.min(0, ico.y)
-                            width: Math.max(app.width, ico.x + ico.width) - x
-                            height: Math.max(app.height, ico.y + ico.height) - y
+                            width: Math.max(app.width, ico.x + ico.s) - x
+                            height: Math.max(app.height, ico.y + ico.s) - y
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.RightButton

@@ -70,6 +70,13 @@ else
   bad "magnification feeds changes to the layout back into the pointer mapping"
 fi
 
+if grep -q 'size: dock.tile' "$dock" && grep -q 'scale: 1 + app.k' "$dock" &&
+   grep -q 'ico.x + ico.s' "$dock" && grep -q 'ico.y + ico.s' "$dock"; then
+  ok "magnification transforms the fixed-size icon and keeps the larger click target"
+else
+  bad "magnification resizes the icon texture or loses part of the click target"
+fi
+
 HOME="$t/home" "$root/bin/desktop-set" icons fill '#3456AB'
 HOME="$t/home" "$root/bin/desktop-set" icons symbolSize 115
 HOME="$t/home" "$root/bin/desktop-set" state | python3 -c 'import json, sys; i = json.load(sys.stdin)["icons"]; assert i["fill"] == "#3456AB" and i["symbolSize"] == 115' || bad "the saved config did not match"

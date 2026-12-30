@@ -217,6 +217,7 @@
 [16, "Keep blur & transparency", "While you play", "Off: everything is solid while you play (faster)", "row"],
 [16, "Keep animations", "While you play", "Windows and workspaces still animate", "row"],
 [16, "Keep shadows", "While you play", "Shadows under windows", "row"],
+[16, "Keep live wallpaper", "While you play", "Keep video wallpapers playing in Gaming Mode", "row"],
 [16, "Keep gaps", "While you play", "Space between windows and around the screen", "row"],
 [16, "Do Not Disturb", "While you play", "No notification popups while gaming mode is on", "row"],
 [16, "Game bar: transparency & blur", "", "The panel over your game (Super + G). Gaming mode makes it solid.", "section"],

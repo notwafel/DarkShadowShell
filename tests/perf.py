@@ -58,7 +58,7 @@ ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.
    and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "both playback meters share sampled levels and draw on their own small surfaces")
-ok('(pinned || hoverOpen) && !ghost' in island and 'isl.hovering && !isl.bar.cardOpen' in island
+ok('(pinned || hoverOpen) && !(bar && bar.cardOpen)' in island and 'isl.hovering && !isl.bar.cardOpen' in island
    and '1 - P.smooth(card.t)' in island and 'rounding: card.joinSpan > 0 && card.t < 0.999' in island,
    "the player can reveal when idle, with rounded corners throughout the transition")
 ok("running: mc.running && mc.open && mc.loading" in read("MusicCardWidget.qml"),
@@ -96,7 +96,7 @@ ok("clip: tmu.joinSpan > 0" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and
 bar_pop = read("BarPop.qml")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
    and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop
-   and "joinSpan === 0 || leaf.ready" in bar_pop
+   and "joinSpan > 0 && !leaf.ready" in bar_pop
    and "lf.clippedReveal && lf.open" in read("CardLeaf.qml"),
    "bar panels start from the host and load their contents before the reveal")
 ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
@@ -108,8 +108,12 @@ ok("ListView {" in tm and "menuHeight" in tm and "shoulderProgress: tmu.joinSpan
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
-ok("ShapePath.WindingFill" in joint and "j.contour(p)" in joint and 'color: isl.flatRest ? "transparent" : isl.fill' in island,
-   "the shoulders share the card fill while the island keeps its background")
+ok("ShapePath.WindingFill" in joint and "path: j.merged ? j.joinedPath()" in joint
+   and "parent: j.merged ? j.paintRoot : j" in joint and "bar.hostPainted(zone)" in bar,
+   "one continuous contour replaces the ordinary host fill while an island panel is open")
+ok("island.handOff(mediaLayer)" in bar_pop and "pop.mediaPose.width" in bar_pop
+   and "parent: isl.mediaHost || hold" in island,
+   "clicking the center island reuses the visible player on the resizing panel")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")
@@ -138,13 +142,18 @@ ok(card is not None, "the desktop menu has its card")
 ok(re.search(r'NPal \{ id: pal; theme: "shell"; alpha: Look\.panel; cardAlpha: Look\.tiles \}', dm) is not None and
    "color: pal.surface" in card.group(0), "the desktop menu card is the see-through panel surface")
 ok("NiriBlur { win: win; items: [card] }" in dm, "niri blurs behind the desktop menu card")
+ok("else nb.real.poke()" not in read("NiriBlur.qml"), "niri leaves stable blur regions alone on follow-up frames")
+ok("editRequested(output)" in dm and 'root.startEditing("", output)' in desktop
+   and "root ? root.editScreen" in read("EditorWindow.qml"),
+   "the desktop context menu edits the output that received the click")
 
 # V9.8.1: what keeps redrawing at idle: the clock's seconds dot only while the widget is seen, the bar's seconds and
 # song title, the snow and the sky stop behind windows and on the lock screen, the atom also holds still in a calm
 for f, need in [
     ("ClockWidget.qml", "running: ck.secs && ck.visible && !Look.covered"),
     ("Bar.qml", "running: bc.seconds === true && bar.visible && !Look.covered && !Look.locked"),
-    ("DeskMenu.qml", "running: desktop.clearOutput"),
+    ("DeskMenu.qml", "Desk.visibleParts(0, 0, width, height, 1, windows.concat(cards))"),
+    ("Snowfall.qml", "sf.panes.length > 0 && !Fest.calm"),
     ("AtomMark.qml", "!Look.covered && !Look.calm"),
     ("shell.qml", 'Binding { target: Look; property: "locked"; value: root.locked }'),
 ]:

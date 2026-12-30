@@ -4,6 +4,10 @@
 - **Updates preserve local settings.** The Shapes picker, dock timings, bar layouts and local Hyprland add-ons keep their saved values.
 - **Dock icons scale without changing the icon texture size.** Island panels reveal their content at its measured size with rounded corners, and playback bars react more gently.
 - **Hyprland blur defaults use a lighter profile.** Custom blur values are kept, and `user.lua` takes precedence.
+- **The desktop editor follows the right-clicked monitor.** Widgets remember their own output and can be placed across monitors (#105).
+- **Island glass draws as one outline.** The player can give way to the clicked panel without first collapsing.
+- **Wallpaper effects rest when covered.** Holiday snowfall uses exposed strips on Hyprland. Gaming mode stops the shell’s video wallpaper players by default and resumes them afterward.
+- **The dock menu and editor have Spanish labels** (#49).
 
 ## V9.8.6: the screenshot editor, and a boot animation that says what is wrong
 - **Screenshot editor:** the arrow ends in a sharp point. The round end of its line used to stand out in front of it.

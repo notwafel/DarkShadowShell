@@ -23,6 +23,7 @@ Item {
     property real revealRounding: 0
     property bool stitchShoulders: false
     property real shoulderProgress: -1
+    property real maxShoulderRise: 16
     property bool grows: false                 // the host opens as wide as the card (a notch)
 
     // it takes hold while the first bit comes out
@@ -135,7 +136,7 @@ Item {
     function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
-        const rise = Math.min(16, Math.abs(d) / 2, height - farRadius, hostHeight - base)
+        const rise = Math.min(maxShoulderRise, Math.abs(d) / 2, height - farRadius, hostHeight - base)
         const mid = (hostX + panelX) / 2
         let points
         // Both half-curves have the same tangent across the join. The panel clip

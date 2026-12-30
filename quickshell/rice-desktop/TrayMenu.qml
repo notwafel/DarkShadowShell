@@ -47,7 +47,7 @@ Item {
     }
     visible: t > 0.01
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
-    readonly property real part: joinSpan > 0 && host ? Math.min(28, host.hw) / width
+    readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, 28)
         : Math.min(0.97, Math.max(28 / width, 0.38 + 0.62 * Look.broad))
     readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, open, give)
     readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, open, give, part)
@@ -63,7 +63,7 @@ Item {
     readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
     readonly property var islandBox: joinSpan <= 0 || !host ? null
-        : P.islandBox(t, width, height, areaW, ax, x + width / 2,
+        : P.islandBox(t, width, height, areaW, host.hx + host.hw / 2, x + width / 2,
                       part, P.joinInset(host, t, joinSpan), host.hw)
     Item {
         id: shape

@@ -16,6 +16,7 @@ Item {
     property real wallR: 0
     property real r: 28
     property bool roundedJoin: false
+    property real revealRounding: 0
     property real shoulderProgress: -1
     property bool grows: false                 // the host opens as wide as the card (a notch)
 
@@ -46,7 +47,10 @@ Item {
     readonly property real er: Look.sq ? 0 : ear(sr) * shoulder * (1 - wallR)
     readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
-    function mine(s, e) { return s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e)) }
+    function mine(s, e) {
+        const joinedRadius = s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e))
+        return Math.max(joinedRadius, bend * revealRounding - e)
+    }
     function rest(s, e) {
         const free = Math.min(hround, Math.max(0, -s - e - (roundedJoin ? 1 : 0)))
         const covered = Math.max(0, Math.min(1, s / Math.max(1, hround)))

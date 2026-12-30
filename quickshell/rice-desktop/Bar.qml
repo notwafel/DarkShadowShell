@@ -618,7 +618,7 @@ PanelWindow {
                             if (m.button === Qt.RightButton || modelData.onlyMenu) {
                                 const p = ti.mapToItem(body, ti.width / 2, 0)
                                 if (trayMenu.open && trayMenu.item === modelData) trayMenu.close()
-                                else { barPop.close(); trayMenu.show(modelData, p.x - (ti.index === 0 ? 6 : 0)) }
+                                else { barPop.close(); trayMenu.show(modelData, p.x, ti.index === 0) }
                             } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
                             else modelData.activate()
                         }
@@ -806,6 +806,14 @@ PanelWindow {
     // input region, which deliberately stays at the menu's full size during its animation.
     function addShadowCuts(cuts, joint, x, y) {
         if (!joint || joint.height <= 0.01) return
+        if (joint.merged) {
+            const left = Math.min(0, joint.hl)
+            const top = joint.down ? -joint.hostHeight : 0
+            cuts.push({ x: x + left, y: y + top,
+                w: Math.max(joint.width, joint.hr) - left, h: joint.height + joint.hostHeight,
+                path: joint.joinedPath(), dx: -left, dy: -top })
+            return
+        }
         for (const piece of joint.skin) {
             if (!piece.visible || piece.width <= 0.01 || piece.height <= 0.01) continue
             const r = { x: x + piece.x, y: y + piece.y, w: piece.width, h: piece.height }
@@ -834,7 +842,7 @@ PanelWindow {
         const cuts = []
         for (const r of shadowCuts) {
             if (x + w + spread <= r.x || r.x + r.w <= x - spread || y + h + spread <= r.y || r.y + r.h <= y - spread) continue
-            cuts.push({ x: r.x - x, y: r.y - y, w: r.w, h: r.h, turn: r.turn, tl: r.tl, tr: r.tr, bl: r.bl, br: r.br })
+            cuts.push({ x: r.x - x, y: r.y - y, w: r.w, h: r.h, path: r.path, dx: r.dx, dy: r.dy, turn: r.turn, tl: r.tl, tr: r.tr, bl: r.bl, br: r.br })
         }
         return cuts
     }

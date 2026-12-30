@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 
 // A soft shadow under one of the shell's own parts (Settings > Desktop > Windows > Shell shadows): a few
 // rounded layers that fade out, cheap to draw. Put it before the thing it belongs to, with the same geometry.
@@ -80,12 +81,26 @@ Item {
                     width: cut ? cut.w + 2 * bleed : 0; height: cut ? cut.h + 2 * bleed : 0
                     Rectangle {
                         anchors.fill: parent
-                        visible: !!parent.cut && parent.cut.turn === undefined
+                        visible: !!parent.cut && !parent.cut.path && parent.cut.turn === undefined
                         color: "white"
                         topLeftRadius: parent.cut ? parent.cut.tl || 0 : 0
                         topRightRadius: parent.cut ? parent.cut.tr || 0 : 0
                         bottomLeftRadius: parent.cut ? parent.cut.bl || 0 : 0
                         bottomRightRadius: parent.cut ? parent.cut.br || 0 : 0
+                    }
+                    Loader {
+                        id: exactCut
+                        readonly property var cut: parent.cut
+                        active: !!cut && !!cut.path
+                        x: active ? parent.bleed + cut.dx : 0
+                        y: active ? parent.bleed + cut.dy : 0
+                        sourceComponent: Shape {
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                fillColor: "white"; strokeWidth: -1
+                                PathSvg { path: exactCut.cut ? exactCut.cut.path : "" }
+                            }
+                        }
                     }
                     Ear {
                         r: parent.cut && parent.cut.turn !== undefined ? parent.width : 0

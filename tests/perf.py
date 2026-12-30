@@ -90,13 +90,13 @@ ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
 ok("P.islandPart(width, host.hw, host.hw)" in tm
-   and "x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))" in tm
+   and "Math.min(ax - width / 2 - 6, host.hx - 6)" in tm
    and "areaW, x + width / 2, x + width / 2" in tm and "Joint { id: jt" in tm,
    "the tray expands around the final position under the selected icon")
 ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")
 ok("open && item !== it && t > 0.01" in tm and "Behavior on x" in tm
-   and "opacity: tmu.pageProgress" in tm and "ti.index === 0 ? 6 : 0" in bar,
+   and "opacity: tmu.pageProgress" in tm and "trayMenu.show(modelData, p.x, ti.index === 0)" in bar,
    "switching tray apps moves and resizes the open panel, with a left inset for the first icon")
 bar_pop = read("BarPop.qml")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
@@ -137,6 +137,8 @@ ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" n
 shadow = read("Shadow.qml")
 ok("sh.radius + spread" in shadow,
    "the bar shadow follows the rounded painted edges")
+ok("path: joint.joinedPath()" in bar and "path: exactCut.cut ?" in shadow,
+   "joined shoulder shadows use the same path as the painted glass")
 ok("glass !== null" in shadow and "].concat(cutouts)" in shadow,
    "joined glass keeps shadow away from the host and panel interiors")
 cc = read("ControlCenter.qml")

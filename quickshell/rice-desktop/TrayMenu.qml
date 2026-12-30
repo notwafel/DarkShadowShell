@@ -13,6 +13,7 @@ Item {
     property var pal: null
     property var item: null                    // the SystemTrayItem
     property real ax: 0                        // where the icon is (centre, in the bar)
+    property bool firstIcon: false
     property bool down: true                   // opens below the bar
     property real areaW: 1920
     property bool open: false
@@ -26,10 +27,10 @@ Item {
     readonly property alias surface: shape
     property real pageProgress: 1
     property int pageDirection: 1
-    function show(it, x) {
+    function show(it, x, first) {
         const switching = open && item !== it && t > 0.01
         pageDirection = x >= ax ? 1 : -1
-        item = it; ax = x; stack = []; open = true
+        item = it; ax = x; firstIcon = first; stack = []; open = true
         pageMotion.stop()
         if (switching) pageMotion.start()
         else pageProgress = 1
@@ -73,7 +74,9 @@ Item {
         enabled: tmu.open && tmu.t > 0.01
         NumberAnimation { duration: Look.ms(180); easing.type: Easing.OutCubic }
     }
-    x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
+    readonly property real menuLeft: firstIcon && joinSpan > 0 && host
+        ? Math.min(ax - width / 2 - 6, host.hx - 6) : ax - width / 2
+    x: Math.max(8, Math.min(areaW - width - 8, menuLeft))
     Behavior on x {
         enabled: tmu.open && tmu.t > 0.01
         NumberAnimation { duration: Look.ms(240); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }

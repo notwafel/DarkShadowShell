@@ -8,6 +8,7 @@ import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 
 // The DarkShadow bar: the bar of this shell, made in Quickshell (Settings > Bar).
 // Styles: flow (V8.10: one calm bar along the whole edge with round corners under its ends), floating (the same bar, a
@@ -795,12 +796,6 @@ PanelWindow {
         return r
     }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
-    function coveredLights(h, depth) {
-        let covered = 0
-        for (const joint of [pourer, isl.joint, barPop.joint, trayMenu.joint])
-            if (joint && joint.host === h && joint.visible) covered = Math.max(covered, joint.height)
-        return Math.min(1, covered / depth)
-    }
     // Geometry is in the body's coordinates. Sample the painted skin rather than the
     // input region, which deliberately stays at the menu's full size during its animation.
     function addShadowCuts(cuts, joint, x, y) {
@@ -1209,14 +1204,42 @@ PanelWindow {
                 Repeater {
                     model: bar.flow || bar.card ? [body] : bar.notch ? [nl.block, nc.block, nr.block] : [zl, zc.onlyIsland ? isl : zc, zr]
                     delegate: FairyLights {
+                        id: lights
                         required property var modelData
                         readonly property bool whole: modelData === body
                         readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        visible: modelData.visible && modelData.width > 70 && opacity > 0.01
+                        visible: modelData.visible && modelData.width > 70
                         up: bar.atBottom
                         x: (whole ? 0 : modelData.x) + pad; width: Math.max(1, modelData.width - 2 * pad); y: bar.atBottom ? 5 - height : bar.barH - 5
-                        // Keep the lights pinned to the host as the panel covers them.
-                        opacity: bar.roots ? 1 : 1 - bar.coveredLights(modelData, height - 5)
+                        readonly property var covers: [isl.joint, barPop.joint, trayMenu.joint]
+                            .filter(joint => joint && joint.merged && (whole || joint.host === modelData))
+                        layer.enabled: covers.length > 0 && GraphicsInfo.api !== GraphicsInfo.Software
+                        layer.effect: MultiEffect {
+                            autoPaddingEnabled: false
+                            maskEnabled: true
+                            maskInverted: true
+                            maskSource: lightMask
+                        }
+                        Item {
+                            id: lightMask
+                            anchors.fill: parent
+                            visible: false
+                            layer.enabled: lights.layer.enabled
+                            Repeater {
+                                model: lights.covers
+                                delegate: Shape {
+                                    required property var modelData
+                                    x: modelData.at - lights.x
+                                    y: bar.atBottom ? lights.height + lights.y + modelData.height : bar.barH - lights.y
+                                    transform: Scale { yScale: bar.atBottom ? -1 : 1 }
+                                    preferredRendererType: Shape.CurveRenderer
+                                    ShapePath {
+                                        fillColor: "white"; strokeWidth: -1
+                                        PathSvg { path: modelData.joinedPath() }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -123,9 +123,9 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
 ok("cardPath: merged ? joinedPath(true)" in joint
    and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
-ok("bar.coveredLights(modelData, height - 5)" in bar
-   and "joint.host === h && joint.visible" in bar and 'if (Fest.lights === "" && flash !== what' in island,
-   "holiday lights stay on the host edge and fade with actual panel coverage")
+ok("maskInverted: true" in bar and "path: modelData.joinedPath()" in bar
+   and "joint.host === modelData" in bar and "areaW, ax, x + width / 2" in tm,
+   "tray opens at the icon and the bar masks only the covered holiday lights")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")

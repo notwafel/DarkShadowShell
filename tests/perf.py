@@ -47,6 +47,9 @@ ok("playerWaves: playing" in island and "readonly property bool playing: Player.
    and "&& bar && cardShown && cardMode" in island and "id: playerPulse" in island and "externalPhase: isl.playerWaves" in island
    and "IslandAudio" not in island and "CavaFeed" not in island and "CavaUser" not in island,
    "island waves follow MPRIS and share a clock without capturing the output mix")
+ok('namespace: "rice-island-beat"' in island and "implicitWidth: Math.ceil(idleMark.width)" in island
+   and "opacity: beatWindow.visible ? 0 : 1" in island and "mask: Region {}" in island,
+   "the idle playback bars repaint a tiny input-transparent surface")
 widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,

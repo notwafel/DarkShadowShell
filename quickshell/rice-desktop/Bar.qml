@@ -213,6 +213,7 @@ PanelWindow {
     readonly property bool unifiedCards: on && joinSpan > 0
     readonly property real fullH: barH + gap * 2 + 460
     implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
+    readonly property real slideOffset: barSlide.y
     readonly property Item jointPaintParent: unifiedCards ? body : null
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
     readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
@@ -1062,6 +1063,7 @@ PanelWindow {
         Behavior on opacity { enabled: !styAnim.running; NumberAnimation { duration: 240 } }
         transform: [Scale { origin.x: body.width / 2; origin.y: bar.atBottom ? body.height : 0; xScale: 1 - 0.035 * bar.swap; yScale: 1 - 0.2 * bar.swap },
                     Translate { y: (bar.atBottom ? 8 : -8) * bar.swap }, Translate {
+            id: barSlide
             y: !bar.on && !bar.ghostOnly ? (bar.atBottom ? 12 : -12) : (bar.shownBar ? 0 : (bar.atBottom ? 1 : -1) * (bar.barH + bar.gap * 2 + 4))
             Behavior on y { NumberAnimation { duration: 360; easing.type: bar.shownBar ? Easing.OutBack : Easing.InCubic; easing.overshoot: 0.8 } }
         }]

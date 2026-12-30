@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Read one MPRIS player's playback stream and emit four level meters."""
+from array import array
+import json
+import math
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+
+
+RATE = 12000
+BLOCK_BYTES = RATE // 60 * 2
+
+
+def command_json(*command):
+    result = subprocess.run(command, capture_output=True, text=True, timeout=2, check=True)
+    return json.loads(result.stdout)["data"] if command[0] == "busctl" else json.loads(result.stdout)
+
+
+def belongs_to(pid, owner):
+    while pid > 1:
+        if pid == owner:
+            return True
+        try:
+            # The command name may contain spaces and parentheses.
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+    return False
+
+
+def pick_stream(streams, owner):
+    matches = []
+    for stream in streams:
+        props = stream.get("properties") or {}
+        if stream.get("corked") or str(props.get("media.role", "")).lower() in ("phone", "communication", "event", "notification"):
+            continue
+        pid = str(props.get("application.process.id", ""))
+        if pid.isdigit() and belongs_to(int(pid), owner):
+            matches.append(stream["index"])
+    # A browser can have two independent streams; an ambiguous match is better left alone.
+    return matches[0] if len(matches) == 1 else None
+
+
+class Meter:
+    def __init__(self):
+        self.low = self.mid = 0.0
+        self.levels = [0.0] * 4
+
+    def frame(self, samples):
+        bass = middle = treble = 0.0
+        low, mid = self.low, self.mid
+        for sample in samples:
+            low += 0.06 * (sample - low)
+            mid += 0.27 * (sample - mid)
+            bass += low * low
+            middle += (mid - low) ** 2
+            treble += (sample - mid) ** 2
+        self.low, self.mid = low, mid
+        meters = (bass, bass * 0.35 + middle, middle * 0.35 + treble, middle * 0.7 + treble * 0.6)
+        for i, power in enumerate(meters):
+            rms = math.sqrt(power / len(samples)) / 32768
+            value = min(1.0, math.sqrt(max(0.0, rms - 0.002) * 4))
+            self.levels[i] = max(value, self.levels[i] * 0.78)
+        return tuple(round(v * 10) for v in self.levels)
+
+
+def main(service):
+    if not re.fullmatch(r"org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+", service):
+        return
+    if not all(shutil.which(exe) for exe in ("busctl", "pactl", "parec")):
+        return
+    try:
+        pid = command_json("busctl", "--user", "--json=short", "call", "org.freedesktop.DBus",
+                           "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", service)
+        owner = int(pid[0] if isinstance(pid, list) else pid)
+        index = pick_stream(command_json("pactl", "-f", "json", "list", "sink-inputs"), owner)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return
+    if index is None:
+        return
+
+    # Limit capture to the selected playback stream and forbid reconnecting to a default source.
+    with subprocess.Popen(["parec", "--raw", f"--monitor-stream={index}",
+                           "--property=node.dont-fallback=true", "--property=node.dont-reconnect=true",
+                           "--format=s16le", "--channels=1",
+                           f"--rate={RATE}", "--latency-msec=20"], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as capture:
+        meter = Meter()
+        previous = None
+        try:
+            while raw := capture.stdout.read(BLOCK_BYTES):
+                samples = array("h", raw[:len(raw) & ~1])
+                if not samples:
+                    continue
+                if sys.byteorder != "little":
+                    samples.byteswap()
+                levels = meter.frame(samples)
+                if levels != previous:
+                    print(*levels, flush=True)
+                    previous = levels
+        finally:
+            capture.terminate()
+
+
+def stop(signum, frame):
+    raise SystemExit(0)
+
+
+if __name__ == "__main__" and len(sys.argv) == 2:
+    signal.signal(signal.SIGTERM, stop)
+    try:
+        main(sys.argv[1])
+    except (BrokenPipeError, OSError):
+        pass

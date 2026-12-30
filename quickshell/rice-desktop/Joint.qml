@@ -64,8 +64,8 @@ Item {
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
     readonly property real open: grows ? (reach < 0 ? k : Math.max(0, Math.min(1, reach))) : 0
-    readonly property real tl: mine(sl, el)
-    readonly property real tr: mine(sr, er)
+    readonly property real tl: merged ? panelCorner(sl) : mine(sl, el)
+    readonly property real tr: merged ? panelCorner(sr) : mine(sr, er)
     readonly property real nl: Math.max(0, hl)
     readonly property real nr: Math.min(width, hr)
     readonly property real bl: bend * (1 - wallL)
@@ -129,11 +129,14 @@ Item {
             Q${x},${b} ${x},${b - bl} V${y + tl} Q${x},${y} ${x + tl},${y} Z `
     }
 
+    function sweep(d) { return Math.min(22, Math.abs(d) * 0.55, height / 2, hostHeight / 2) }
+    function panelCorner(d) { return d > 0 ? Math.min(bend, d - sweep(d)) : 0 }
+
     function edge(hostX, panelX, out, farRadius) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
-        const shoulder = Math.min(20, Math.abs(d) * 0.55, height / 3, hostHeight / 2)
-        const round = Math.min(d > 0 ? bend : base, Math.abs(d) - shoulder)
+        const shoulder = sweep(d)
+        const round = d >= 0 ? panelCorner(d) : Math.min(base, -d - shoulder)
         const points = [
             [hostX - out * base, -hostHeight],
             [hostX, -hostHeight, hostX, -hostHeight + base]

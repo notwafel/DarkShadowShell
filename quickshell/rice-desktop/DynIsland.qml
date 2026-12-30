@@ -654,12 +654,16 @@ Item {
             readonly property real part: Math.min(0.97, startW / Math.max(1, cwA))
             readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
-            width: Math.min(isl.areaW, Math.max(20, cwA * kw - 2 * P.joinInset(jt.host, t, joinSpan)))
-            height: Math.max(0, chA * kh)
-            // the middle of the part of the bar the island sits in, and always on the screen
+            // The chosen island slot sets the final center. Start from the host that actually paints the glass.
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
-            x: leftFor(width)
+            readonly property real center: isl.x + mid
+            readonly property var islandBox: joinSpan <= 0 ? null
+                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
+                              center, part, P.joinInset(jt.host, t, joinSpan))
+            width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
+            height: islandBox ? islandBox.height : Math.max(0, chA * kh)
+            x: islandBox ? islandBox.x - isl.x : leftFor(width)
             y: isl.down ? isl.bh : -height
             // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x

@@ -8,6 +8,10 @@ Item {
     default property alias content: viewport.data
     required property Joint glass
     property bool rounding: false
+    // Keep the layer allocations stable across small changes in the animated rectangle.
+    readonly property real dpr: Math.max(1, Screen.devicePixelRatio || 1)
+    readonly property size textureSize: Qt.size(Math.max(64, Math.ceil(width * dpr / 64) * 64),
+                                                Math.max(64, Math.ceil(height * dpr / 64) * 64))
 
     data: [
         // Mask the foreground with the same outline as the glass during the reveal.
@@ -16,6 +20,8 @@ Item {
             anchors.fill: parent
             visible: false
             layer.enabled: viewport.layer.enabled
+            layer.textureSize: reveal.textureSize
+            layer.smooth: true
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 fillColor: "white"
@@ -29,6 +35,8 @@ Item {
             clip: true
             layer.enabled: reveal.rounding && reveal.visible && width > 0 && height > 0
                 && GraphicsInfo.api !== GraphicsInfo.Software
+            layer.textureSize: reveal.textureSize
+            layer.smooth: true
             layer.effect: MultiEffect {
                 autoPaddingEnabled: false
                 maskEnabled: true

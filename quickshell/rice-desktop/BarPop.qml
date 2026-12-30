@@ -227,15 +227,21 @@ Item {
 
     property real edgeAt: NaN                   // beside a side bar: it grows out of here (within the card)
     readonly property real cx: startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
-    readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
+    readonly property real w: Math.max(20, width * kw)
     readonly property real h: Math.max(0, height * kh)
+    readonly property var islandBox: joinSpan <= 0 ? null
+        : P.islandBox(t, width, height, areaW, x + cx, x + width / 2, part, P.joinInset(host, t, joinSpan))
+    readonly property var shownBox: mediaPose && islandBox ? P.morphBox(mediaPose, islandBox, blend) : islandBox
     Item {
         id: shape
-        width: pop.mediaPose ? pop.mediaPose.width + (pop.w - pop.mediaPose.width) * pop.blend : pop.w
-        height: pop.mediaPose ? pop.mediaPose.height + (pop.h - pop.mediaPose.height) * pop.blend : pop.h
-        // under its module at first, and never over the card's own edges
+        width: pop.shownBox ? pop.shownBox.width : pop.w
+        height: pop.shownBox ? pop.shownBox.height : pop.h
         readonly property real go: Math.max(0, Math.min(1, (pop.kw - pop.part) / (1 - pop.part)))
-        x: { if (pop.mediaPose) return (pop.mediaPose.x - pop.x) * (1 - pop.blend); const x = pop.cx + (pop.width / 2 - pop.cx) * go - width / 2; return width > pop.width ? (pop.width - width) / 2 : Math.max(0, Math.min(pop.width - width, x)) }
+        x: {
+            if (pop.shownBox) return pop.shownBox.x - pop.x
+            const left = pop.cx + (pop.width / 2 - pop.cx) * go - width / 2
+            return width > pop.width ? (pop.width - width) / 2 : Math.max(0, Math.min(pop.width - width, left))
+        }
         y: pop.down ? 0 : pop.height - height
         opacity: pop.hug ? 1 : Math.min(1, pop.t * 5)
         Shadow { anchors.fill: bg; radius: bg.radius; on: !pop.hug && Look.shadows && Look.shadowPanels; size: Look.shadowSize * 0.8; strength: Look.shadowStrength * pop.k1 }

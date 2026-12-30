@@ -221,6 +221,7 @@ PanelWindow {
     readonly property real fullH: barH + gap * 2 + Math.max(460, reservedGameRoom)
     implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
     readonly property real slideOffset: barSlide.y
+    readonly property Item islandGlass: unifiedCards ? joinedGlass : null
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
     readonly property Item cardKeys: unifiedCards ? joinedKeys : keyCatch
     Item {
@@ -734,10 +735,16 @@ PanelWindow {
     StatsHold { on: (bar.on || bar.ghostOnly) && (bar.hasMod("sysmon") || (barPop.open && barPop.kind === "system")) }
     // a side bar (VBar.qml) opens these cards too: "TIME KIND [X [TAB]]" in ~/.cache/rice/barpop-open
     Trigger { name: bar.extra ? "" : "barpop-open"; onFired: function(o) { const p = o.trim().split(" "); if (!bar.takesCards) { bar.askCard(p[1] || "calendar", p[3] !== undefined ? parseFloat(p[3]) : -1); return } if (p[3] !== undefined) barPop.setTab(p[1], parseInt(p[3]) || 0); barPop.toggle(p[1] || "calendar", p[2] !== undefined ? parseFloat(p[2]) : 200) } }
-    // V9.4.0: the player that hangs from the island goes back in first, then the card comes out: never one over the other
     property var popNext: null
+    readonly property bool waitingForIslandPage: barPop.pendingIsland !== null
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
+        if (it === isl && unifiedCards && isl.canHandOff && (!barPop.open || waitingForIslandPage)) {
+            barPop.fromW = w
+            barPop.pendingIsland = isl
+            barPop.toggle(k, x)
+            return
+        }
         if (isl.cardShown) { popNext = [k, x, w]; isl.closeCards(); isl.note = null; return }
         barPop.fromW = w; barPop.toggle(k, x)
     }
@@ -824,6 +831,10 @@ PanelWindow {
     }
     // A host drops its outline while it shares an edge with a card.
     readonly property bool joinedVisible: cardOpen || isl.cardShown
+    function hostPainted(h) {
+        return [barPop ? barPop.joint : null, trayMenu ? trayMenu.joint : null, isl ? isl.joint : null, pourer ? pourer.joint : null]
+            .some(joint => joint && joint.merged && joint.host === h)
+    }
     function hostJoined(h) {
         return h && ((barPop.host === h && (barPop.open || barPop.t > 0))
             || (trayMenu.host === h && (trayMenu.open || trayMenu.t > 0))
@@ -978,7 +989,8 @@ PanelWindow {
         width: Math.max(0, row.width - sp) + (soft && any && !onlyIsland ? (bar.goo ? 12 : 28) : 0)
         height: bar.barH
         radius: Look.sq ? 0 : (height / 2)
-        color: soft && !onlyIsland ? pillFill : "transparent"
+        readonly property bool blurThrough: bar.hostPainted(zone)
+        color: soft && !onlyIsland && !blurThrough ? pillFill : "transparent"
         Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.hostJoined(zone) }      // V4.98 Minimal mode
         Row {
             id: row
@@ -1026,7 +1038,8 @@ PanelWindow {
                         cutouts: bar.shadowCutsAt(slot.hx, 0, width, height, extent)
                     }
                     Rectangle { id: pbg; visible: slot.pill; anchors.centerIn: parent; width: slot.full; height: bar.barH
-                        radius: Look.sq ? 0 : (height / 2); color: bar.bg
+                        radius: Look.sq ? 0 : (height / 2); color: blurThrough ? "transparent" : bar.bg
+                        readonly property bool blurThrough: bar.hostPainted(slot)
                         readonly property real oL: slot.pill ? bar.outOf(slot, false) : radius
                         readonly property real oR: slot.pill ? bar.outOf(slot, true) : radius
                         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
@@ -1096,6 +1109,8 @@ PanelWindow {
                 cutouts: bar.shadowCutsAt(x, y, width, height, extent)
             }
         }
+
+        Item { id: joinedGlass; anchors.fill: parent }
 
         // flow / floating: one background behind everything
         Rectangle {
@@ -1203,9 +1218,11 @@ PanelWindow {
             anchors.fill: parent; opacity: bar.barK
             sourceComponent: Item {
                 Repeater {
-                    model: bar.card ? [body] : [zl, zc.onlyIsland ? isl : zc, zr]
+                    model: bar.card ? [body] : [zl, zc, zr].map(zone => zone.onlyIsland ? isl : zone)
                     delegate: SnowCap { required property var modelData; size: 0.72; r: bar.card ? 18 : bar.barH / 2
-                        opacity: modelData.visible ? 1 : 0; x: modelData === body ? 0 : modelData.x; width: modelData.width }
+                        opacity: modelData.visible ? 1 : 0
+                        ridge: modelData === body ? 0 : modelData.y + (modelData === isl ? isl.snowTop : 0)
+                        x: modelData === body ? 0 : modelData.x; width: modelData.width }
                 }
             }
         }
@@ -1232,7 +1249,7 @@ PanelWindow {
             y: down ? bar.barH : -height
             z: 41
             // one card at a time: the island's card folds away when one of these opens, and the other way round
-            onOpenChanged: if (open) { if (bar.gameCard) bar.gameCard.hide(); trayMenu.close(); isl.closeCards(); isl.note = null }
+            onOpenChanged: if (open) { if (bar.gameCard) bar.gameCard.hide(); trayMenu.close(); if (!bar.waitingForIslandPage && !barPop.mediaPose) isl.closeCards(); isl.note = null }
         }
         TrayMenu {
             id: trayMenu

@@ -72,6 +72,8 @@ Item {
         // (Joint of the original V9.1.7: no from/throat here; a card grows out of its host, the menu out of its icon)
         Joint { id: jt; anchors.fill: parent;
             fill: tmu.fill; down: tmu.down; host: tmu.host; at: tmu.x + shape.x
+            paintRoot: tmu.ownerBar ? tmu.ownerBar.islandGlass : null
+            hostHeight: tmu.ownerBar ? tmu.ownerBar.barH : 0
             grows: tmu.grows; roundedJoin: tmu.joinSpan > 0
             shoulderProgress: tmu.joinSpan > 0 ? P.smooth(tmu.t / 0.66) : -1
             progress: P.clamp(tmu.t / (tmu.joinSpan || 0.6)) }

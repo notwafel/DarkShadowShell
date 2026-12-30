@@ -64,7 +64,7 @@ Item {
     }
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
     readonly property string cardWant: note ? "notif"
-        : ((pinned || hoverOpen) && !ghost && !(bar && bar.cardOpen) ? "media" : "")
+        : (!ghost && !mediaHost && ((bar && bar.waitingForIslandPage) || ((pinned || hoverOpen) && !(bar && bar.cardOpen))) ? "media" : "")
     readonly property bool big: cardWant !== ""
     function show(what, ms) {
         if (bar && bar.joinedVisible) return
@@ -73,6 +73,7 @@ Item {
     }
     // something new in the island: it gives a small squeeze, like a drop landing
     property real squeeze: 0
+    readonly property real snowTop: bh * 0.045 * squeeze * (1 - held)
     SequentialAnimation {
         id: bump
         NumberAnimation { target: isl; property: "squeeze"; to: 1; duration: 110; easing.type: Easing.OutQuad }
@@ -90,6 +91,12 @@ Item {
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
     readonly property bool sticky: cardWant === "media" && pinned
     function closeCards() { pinned = false; hoverOpen = false }
+    property Item mediaHost: null
+    readonly property bool canHandOff: cardMode === "media" && card.t > 0.01 && media.status === Loader.Ready
+    function handOff(target) {
+        mediaHost = target
+        closeCards()
+    }
     // Another window taking the focus closes the opened card. Opening the card takes the keyboard, so the window
     // that had it (Settings, a browser) lets it go: that is not "another window" and must not close the card again
     // (it did: with any window open the card closed as soon as it opened).
@@ -307,7 +314,8 @@ Item {
         topLeftRadius: isl.down ? radius : oL; topRightRadius: isl.down ? radius : oR
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
-        color: isl.flatRest ? "transparent" : isl.fill
+        readonly property bool blurThrough: !isl.flatRest && isl.bar && isl.bar.hostPainted(isl)
+        color: isl.flatRest || blurThrough ? "transparent" : isl.fill
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -340,14 +348,29 @@ Item {
                 ShapeImage { visible: Player.playing; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
                     kind: Look.shape; source: Player.art; empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
                 }
-                // the date (as the bar's Date module) and the time in a pill in your key color
-                Text { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
-                    text: isl.bar ? Tr.loc.dayName(isl.bar.now.getDay(), Locale.ShortFormat) + ", " + isl.bar.two(isl.bar.now.getDate()) + "/" + isl.bar.two(isl.bar.now.getMonth() + 1) : ""
-                    color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
-                Rectangle { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
-                    width: tp.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : (height / 2); color: isl.pal ? isl.pal.primary : "#8f8"
-                    Text { id: tp; anchors.centerIn: parent; text: isl.bar ? isl.bar.timeText : ""; color: isl.pal ? isl.pal.inkPrimary : "black"
-                        font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold } }
+                Rectangle {
+                    visible: isl.showDate
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: dateRow.implicitWidth + 18
+                    height: isl.bh - 14
+                    radius: Look.sq ? 0 : height / 2
+                    color: Qt.alpha(isl.pal ? isl.pal.fg : "white", 0.12)
+
+                    Row {
+                        id: dateRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        MIcon { anchors.verticalCenter: parent.verticalCenter; name: "calendar_today"; glyph: ""; size: 12; color: isl.pal ? isl.pal.dim : "#ccc" }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? Tr.loc.dayName(isl.bar.now.getDay(), Locale.ShortFormat) : ""
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 3; height: width; radius: width / 2; color: isl.pal ? isl.pal.dim : "#aaa" }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.two(isl.bar.now.getDate()) + "/" + isl.bar.two(isl.bar.now.getMonth() + 1) : ""
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 11; color: isl.pal ? isl.pal.dim : "#aaa"; opacity: 0.6 }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText : ""
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
+                }
                 Text { visible: !isl.showDate; anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText : ""
                     color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                 Row {
@@ -609,6 +632,7 @@ Item {
             readonly property bool out: isl.big
             readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
             onOutChanged: {
+                if (isl.mediaHost) { tA.stop(); t = 0; return }
                 if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
                 const enter = isl.cardMode === "notif" ? 280 : 480
                 const leave = isl.bar && isl.bar.popNext !== null ? 145 : isl.cardMode === "notif" ? 180 : 280
@@ -641,6 +665,7 @@ Item {
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
+                paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
                 roundedJoin: card.joinSpan > 0
                 stitchShoulders: true
                 revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
@@ -701,10 +726,11 @@ Item {
             // ---------- the player ----------
             Loader {
                 id: media
-                active: isl.cardShown && isl.cardMode === "media"
+                parent: isl.mediaHost || hold
+                active: isl.mediaHost !== null || (isl.cardShown && isl.cardMode === "media")
                 asynchronous: card.joinSpan > 0
-                x: Math.round((hold.width - width) / 2)
-                y: isl.down ? 0 : hold.height - height
+                x: Math.round((parent.width - width) / 2)
+                y: isl.down ? 0 : parent.height - height
                 sourceComponent: Face {
                     name: "media"; inCard: true; width: 470; height: 184
                     readonly property alias meter: mediaMark
@@ -879,7 +905,7 @@ Item {
         id: fc
         property string name: ""
         property bool inCard: false
-        readonly property bool act: inCard ? (isl.cardMode === name && (card.joinSpan > 0 ? isl.cardShown : isl.big)) : isl.faceNow === name
+        readonly property bool act: inCard ? ((name === "media" && isl.mediaHost !== null) || (isl.cardMode === name && (card.joinSpan > 0 ? isl.cardShown : isl.big))) : isl.faceNow === name
         x: Math.round((parent.width - width) / 2)
         y: isl.down ? 0 : Math.round(parent.height - height)
         // The small pill faces wait until their text fits. The card viewport reveals its face.

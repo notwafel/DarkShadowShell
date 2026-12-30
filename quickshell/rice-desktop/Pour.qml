@@ -134,6 +134,8 @@ PanelWindow {
             fill: pw.hostFill
             host: pw.hug ? pw.host : null
             at: shape.screenX - (pw.bar ? pw.bar.gap : 0)
+            paintRoot: pw.joined ? pw.bar.islandGlass : null
+            hostHeight: pw.joined ? pw.bar.barH : 0
             down: !pw.up
             grows: pw.hug && pw.bar.notch
             roundedJoin: pw.joinSpan > 0

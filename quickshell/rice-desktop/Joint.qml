@@ -7,6 +7,10 @@ import QtQuick.Shapes
 // be) and, a notch, `reach` (how far it opens for the card). BarPop.qml and DynIsland.qml use it.
 Item {
     id: j
+    property Item paintRoot: null
+    property real hostHeight: 0
+    readonly property bool merged: visible && !!paintRoot && !!host && roundedJoin && !Look.sq
+        && hostHeight > 0 && height > 0.5 && hr > 0 && hl < width
     property color fill: "#141414"
     property bool down: true
     property var host: null                    // { hx, hw, hr }: where it is in the bar, how wide, how round
@@ -125,8 +129,46 @@ Item {
             Q${x},${b} ${x},${b - bl} V${y + tl} Q${x},${y} ${x + tl},${y} Z `
     }
 
+    function edge(hostX, panelX, out, farRadius) {
+        const d = (panelX - hostX) * out
+        const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
+        const shoulder = Math.min(20, Math.abs(d) * 0.55, height / 3, hostHeight / 2)
+        const round = Math.min(d > 0 ? bend : base, Math.abs(d) - shoulder)
+        const points = [
+            [hostX - out * base, -hostHeight],
+            [hostX, -hostHeight, hostX, -hostHeight + base]
+        ]
+        if (d >= 0) {
+            points.push([hostX, -shoulder], [hostX, 0, hostX + out * shoulder, 0],
+                        [panelX - out * round, 0], [panelX, 0, panelX, round])
+        } else {
+            points.push([hostX, -round], [hostX, 0, hostX - out * round, 0],
+                        [panelX + out * shoulder, 0], [panelX, 0, panelX, shoulder])
+        }
+        points.push([panelX, height - farRadius],
+                    [panelX, height, panelX - out * farRadius, height])
+        return points
+    }
+
+    // One closed contour for both pieces of glass. Trace the left edge in reverse.
+    function joinedPath() {
+        const right = edge(hr, width, 1, br)
+        const left = edge(hl, 0, -1, bl)
+        function point(x, y) { return x + "," + (down ? y : height - y) }
+        function end(p) { return point(p[p.length - 2], p[p.length - 1]) }
+        function control(p) { return p.length === 4 ? "Q" + point(p[0], p[1]) + " " : "L" }
+        let path = "M" + end(left[0]) + " L" + end(right[0])
+        for (let i = 1; i < right.length; i++) path += " " + control(right[i]) + end(right[i])
+        path += " L" + end(left[left.length - 1])
+        for (let i = left.length - 1; i > 0; i--) path += " " + control(left[i]) + end(left[i - 1])
+        return path + " Z"
+    }
+
     // Paint the card and its shoulders together, using the same fill as the bar.
     Shape {
+        parent: j.merged ? j.paintRoot : j
+        x: j.merged ? j.at : 0
+        y: j.merged ? (j.down ? j.hostHeight : -j.height) : 0
         visible: j.visible && j.height > 0.01
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -134,7 +176,7 @@ Item {
             fillRule: ShapePath.WindingFill
             strokeWidth: -1
             PathSvg {
-                path: j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
+                path: j.merged ? j.joinedPath() : j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
                     .map(p => p === bg ? j.cardPath : j.contour(p)).join("")
             }
         }

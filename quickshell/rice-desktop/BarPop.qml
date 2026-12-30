@@ -100,7 +100,19 @@ Item {
             revealWhenReady()
         } else open = true
     }
-    function close() { later = null; fold.stop(); open = false; folding = false }
+    function close() { pendingIsland = null; later = null; fold.stop(); open = false; folding = false }
+    property var pendingIsland: null
+    property var mediaPose: null
+    property real blend: 1
+    function finishHandoff() {
+        if (mediaPose) mediaPose.island.mediaHost = null
+        mediaPose = null
+    }
+    SampledMotion {
+        id: switchPage; target: pop; property: "blend"; to: 1
+        duration: Look.ms(280); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph
+        onFinished: pop.finishHandoff()
+    }
     SampledMotion {
         id: fold
         target: pop
@@ -134,10 +146,26 @@ Item {
         tAnim.start()
     }
     function revealWhenReady() {
-        if (open && t === 0 && !tAnim.running && (joinSpan === 0 || leaf.ready))
+        if (!open || t !== 0 || tAnim.running || (joinSpan > 0 && !leaf.ready)) return
+        const island = pendingIsland
+        if (island && island.canHandOff) {
+            const card = island.cardItem
+            mediaPose = { island, x: island.x + card.x, width: card.width, height: card.height }
+            blend = 0
+            island.handOff(mediaLayer)
+            pendingIsland = null
+            t = 1
+            switchPage.start()
+        } else {
+            pendingIsland = null
             animateReveal(true)
+        }
     }
     onOpenChanged: {
+        if (!open) {
+            switchPage.stop()
+            finishHandoff()
+        }
         if (!open || t > 0) animateReveal(open)
         else revealWhenReady()
     }
@@ -203,10 +231,11 @@ Item {
     readonly property real h: Math.max(0, height * kh)
     Item {
         id: shape
-        width: pop.w; height: pop.h
+        width: pop.mediaPose ? pop.mediaPose.width + (pop.w - pop.mediaPose.width) * pop.blend : pop.w
+        height: pop.mediaPose ? pop.mediaPose.height + (pop.h - pop.mediaPose.height) * pop.blend : pop.h
         // under its module at first, and never over the card's own edges
         readonly property real go: Math.max(0, Math.min(1, (pop.kw - pop.part) / (1 - pop.part)))
-        x: { const x = pop.cx + (pop.width / 2 - pop.cx) * go - width / 2; return width > pop.width ? (pop.width - width) / 2 : Math.max(0, Math.min(pop.width - width, x)) }
+        x: { if (pop.mediaPose) return (pop.mediaPose.x - pop.x) * (1 - pop.blend); const x = pop.cx + (pop.width / 2 - pop.cx) * go - width / 2; return width > pop.width ? (pop.width - width) / 2 : Math.max(0, Math.min(pop.width - width, x)) }
         y: pop.down ? 0 : pop.height - height
         opacity: pop.hug ? 1 : Math.min(1, pop.t * 5)
         Shadow { anchors.fill: bg; radius: bg.radius; on: !pop.hug && Look.shadows && Look.shadowPanels; size: Look.shadowSize * 0.8; strength: Look.shadowStrength * pop.k1 }
@@ -220,6 +249,7 @@ Item {
             Frame { visible: Look.sq && Look.frameIn > 0 }
         }
         Joint { id: jt; anchors.fill: parent;
+            paintRoot: pop.ownerBar ? pop.ownerBar.islandGlass : null; hostHeight: pop.barH
             visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
@@ -228,15 +258,21 @@ Item {
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {
             glass: jt
-            rounding: pop.hug && pop.joinSpan > 0 && pop.t < 0.999 && !Look.sq
+            rounding: pop.hug && pop.joinSpan > 0 && (pop.t < 0.999 || pop.mediaPose !== null) && !Look.sq
             // For an island, reveal the page in its final position at natural size.
             // Only the growing viewport changes. Other bar styles keep their existing motion.
+            Item {
+                id: mediaLayer
+                anchors.fill: parent
+                opacity: pop.mediaPose ? 1 - pop.blend : 0
+                enabled: false
+            }
             Item {
                 id: content
                 x: pop.joinSpan > 0 ? -shape.x : (shape.width - width) / 2
                 y: pop.down ? 0 : shape.height - height
                 width: pop.width; height: pop.height
-                opacity: pop.joinSpan > 0 ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
+                opacity: pop.joinSpan > 0 ? pop.blend : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
                 scale: pop.joinSpan > 0 ? 1 : pop.fit
                 transformOrigin: pop.down ? Item.Top : Item.Bottom
                 CardLeaf { id: la; pop: pop }

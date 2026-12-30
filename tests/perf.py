@@ -95,6 +95,9 @@ ok("P.islandPart(width, host.hw, host.hw)" in tm
    "the tray expands around the final position under the selected icon")
 ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
    "tray rows stay at their final size and position as the viewport reveals them")
+ok("open && item !== it && t > 0.01" in tm and "Behavior on x" in tm
+   and "opacity: tmu.pageProgress" in tm and "ti.index === 0 ? 6 : 0" in bar,
+   "switching tray apps moves and resizes the open panel, with a left inset for the first icon")
 bar_pop = read("BarPop.qml")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
    and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop

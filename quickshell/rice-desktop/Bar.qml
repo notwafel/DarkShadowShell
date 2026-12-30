@@ -594,6 +594,7 @@ PanelWindow {
                     id: ti
                     width: bar.traySize; height: bar.barH
                     required property var modelData
+                    required property int index
                     readonly property string wantedIcon: bar.shownBar ? Icons.src(modelData.icon) : ""
                     Component.onCompleted: trayIcon.source = wantedIcon
                     // Coalesce bursts from status icons before they repaint the bar.
@@ -617,7 +618,7 @@ PanelWindow {
                             if (m.button === Qt.RightButton || modelData.onlyMenu) {
                                 const p = ti.mapToItem(body, ti.width / 2, 0)
                                 if (trayMenu.open && trayMenu.item === modelData) trayMenu.close()
-                                else { barPop.close(); trayMenu.show(modelData, p.x) }
+                                else { barPop.close(); trayMenu.show(modelData, p.x - (ti.index === 0 ? 6 : 0)) }
                             } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
                             else modelData.activate()
                         }

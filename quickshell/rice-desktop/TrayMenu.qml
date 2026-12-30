@@ -24,7 +24,21 @@ Item {
     property real joinSpan: 0
     readonly property alias joint: jt
     readonly property alias surface: shape
-    function show(it, x) { item = it; ax = x; stack = []; open = true }
+    property real pageProgress: 1
+    property int pageDirection: 1
+    function show(it, x) {
+        const switching = open && item !== it && t > 0.01
+        pageDirection = x >= ax ? 1 : -1
+        item = it; ax = x; stack = []; open = true
+        pageMotion.stop()
+        if (switching) pageMotion.start()
+        else pageProgress = 1
+    }
+    NumberAnimation {
+        id: pageMotion
+        target: tmu; property: "pageProgress"; from: 0; to: 1
+        duration: Look.ms(240); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph
+    }
     function close() { open = false }
 
     // the menu it shows: the app's menu, or the submenu you went into
@@ -56,10 +70,14 @@ Item {
     width: 264
     height: Math.min(col.implicitHeight + 16, maxH)
     Behavior on height {
-        enabled: tmu.joinSpan > 0 && tmu.t > 0.01
+        enabled: tmu.open && tmu.t > 0.01
         NumberAnimation { duration: Look.ms(180); easing.type: Easing.OutCubic }
     }
     x: Math.max(8, Math.min(areaW - width - 8, ax - width / 2))
+    Behavior on x {
+        enabled: tmu.open && tmu.t > 0.01
+        NumberAnimation { duration: Look.ms(240); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+    }
     readonly property real w: Math.max(20, width * kw - 2 * P.joinInset(host, t, joinSpan))
     readonly property real h: Math.max(0, height * kh)
     readonly property var islandBox: joinSpan <= 0 || !host ? null
@@ -94,7 +112,8 @@ Item {
                 transformOrigin: tmu.down ? Item.Top : Item.Bottom
     Column {
         id: col
-        x: 8; y: 8; width: tmu.width - 16
+        x: 8 + 14 * tmu.pageDirection * (1 - tmu.pageProgress); y: 8; width: tmu.width - 16
+        opacity: tmu.pageProgress
         spacing: 2
         // the app: its icon in your shape and its name; in a submenu, the way back
         Item {

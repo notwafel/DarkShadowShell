@@ -41,11 +41,13 @@ PanelWindow {
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
     // V9.8.2 (#105): a narrow screen (one that stands on its side): the picture above, the panel below it. Beside each other
     // the picture was tiny, and the buttons under it began outside of the screen
-    readonly property bool tall: width < 1000 && height > width
-    readonly property int sideW: tall ? Math.min(width - 56, 460) : 360
-    readonly property real pw: Math.max(1, screen ? screen.width : 1920)
-    readonly property real ph: Math.max(1, screen ? screen.height : 1080)
-    readonly property real k1: tall ? Math.min((width - 56) / pw, (height - 184) * 0.52 / ph) : Math.min((width - sideW - 28 * 3) / pw, (height - 84 - 100) / ph)
+    readonly property bool tall: ph > pw
+    readonly property int sideW: tall ? Math.max(1, Math.min(pw - 56, 460)) : Math.min(360, Math.max(1, pw - 112))
+    readonly property real pw: Math.max(1, width > 1 ? width : screen ? screen.width : 1920)
+    readonly property real ph: Math.max(1, height > 1 ? height : screen ? screen.height : 1080)
+    readonly property real previewW: Math.max(1, pw - (tall ? 56 : sideW + 84))
+    readonly property real previewH: Math.max(1, (ph - 184) * (tall ? 0.52 : 1))
+    readonly property real k1: Math.min(1, previewW / pw, previewH / ph)
     readonly property real sideX: tall && mode !== "dock" ? Math.round((width - sideW) / 2) : width - sideW - 28
     readonly property real sideY: tall && mode !== "dock" ? Math.round(84 + ph * k1 + 18) : 84
     readonly property real sideEnd: tall ? 92 : 28               // (the buttons at the bottom stay free)
@@ -77,11 +79,11 @@ PanelWindow {
     readonly property int barPart: barShown ? barRef.barH + barRef.gap * 2 + (barRef.flow ? barRef.flowR : 0) : 0
     Process {
         id: shotP
-        running: true
+        running: ed.barShown
         command: ["bash", "-c", "grim -l 1 -t ppm -o \"$1\" \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "_", ed.screen ? ed.screen.name : "", ed.barPic]
         onExited: { barImg.source = ""; barImg.source = "file://" + ed.barPic; readyT.restart() }
     }
-    Timer { id: readyT; interval: 60; onTriggered: if (wallImg.status === Image.Loading) restart(); else ed.ready = true }
+    Timer { id: readyT; interval: 60; running: !ed.barShown; onTriggered: if (wallImg.status === Image.Loading) restart(); else ed.ready = true }
     Timer { interval: 1500; running: true; onTriggered: ed.ready = true }
 
     // ---------- the lock screen ----------
@@ -122,7 +124,7 @@ PanelWindow {
             // as big as it is now, smaller only when it would not fit beside the person
             const o = []; for (let i = 0; i < 4; i++) o.push({ x: i * 0.26, y: 0.17, w: 0.21, h: 0.83 })
             const s = Depth.place(w.dispW / pw, w.dispH / ph, root.cfg.clock && root.cfg.clock.stack === true ? [{ x: 0, y: 0.1, w: 1, h: 0.42 }, { x: 0, y: 0.56, w: 1, h: 0.42 }] : o, pw, ph)
-            w.sc = Math.max(0.4, w.sc * s.f); w.px = Math.round(s.x * root.sw - w.dispW / 2); w.py = Math.round(s.y * root.sh - w.dispH / 2)
+            w.sc = Math.max(0.4, w.sc * s.f); w.px = Math.round(s.x * ed.pw - w.dispW / 2); w.py = Math.round(s.y * ed.ph - w.dispH / 2)
             root.saveGeom("clock"); return
         }
         if (k === "style") { root.setStyle("clock", v); return }
@@ -130,7 +132,7 @@ PanelWindow {
             if (!w) return
             const cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2
             w.dragging = live; w.sc = v
-            w.px = Math.max(0, Math.min(root.sw - w.dispW, cx - w.dispW / 2)); w.py = Math.max(0, Math.min(root.sh - w.dispH, cy - w.dispH / 2))
+            w.px = Math.max(0, Math.min(ed.pw - w.dispW, cx - w.dispW / 2)); w.py = Math.max(0, Math.min(ed.ph - w.dispH, cy - w.dispH / 2))
             if (!live) root.saveGeom("clock")
             return
         }
@@ -174,13 +176,13 @@ PanelWindow {
         Blob { x: -width * 0.3; y: parent.height - height * 0.6; width: parent.height * 1.1; height: width; kind: Look.shape; color: pal.container; opacity: 0.25 * ed.pv; visible: !Look.sq } }
     Item {
         id: stage
-        x: ed.ox; y: ed.oy; width: ed.root ? ed.root.sw : ed.width; height: ed.root ? ed.root.sh : ed.height
+        x: ed.ox; y: ed.oy; width: ed.pw; height: ed.ph
         transformOrigin: Item.TopLeft; scale: ed.k
         Image {
             id: wallImg
             anchors.fill: parent; visible: ed.solid
             source: ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.desktopWallpaper) ? "file://" + ed.desktopWallpaper : ""
-            sourceSize.width: ed.root ? ed.root.sw : 1920; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
+            sourceSize.width: Math.min(1920, ed.pw); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
         Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
@@ -286,8 +288,8 @@ PanelWindow {
                             let nx, ny
                             if (m.modifiers & Qt.AltModifier) {
                                 ed.gv = null; ed.gh = null
-                                nx = Math.max(0, Math.min(ed.root.sw - W, rx)); ny = Math.max(0, Math.min(ed.root.sh - H, ry))
-                            } else { nx = ed.snapTo(rx, W, ed.root.sw, ry, H, true); ny = ed.snapTo(ry, H, ed.root.sh, nx, W, false) }
+                                nx = Math.max(0, Math.min(ed.pw - W, rx)); ny = Math.max(0, Math.min(ed.ph - H, ry))
+                            } else { nx = ed.snapTo(rx, W, ed.pw, ry, H, true); ny = ed.snapTo(ry, H, ed.ph, nx, W, false) }
                             fr.w.px = nx
                             fr.w.py = ny
                         }
@@ -343,7 +345,7 @@ PanelWindow {
                                     if (!pressed) return
                                     const w = fr.w, h = parent.h
                                     const g = mapToItem(stage, m.x, m.y)
-                                    const SW = ed.root.sw, SH = ed.root.sh
+                                    const SW = ed.pw, SH = ed.ph
                                     if (parent.grip) {
                                         // the other edge stays; the date over the digits keeps its size
                                         const top = h === "t", d = how.rest * w.sc
@@ -485,8 +487,8 @@ PanelWindow {
     function nudge(dx, dy) {
         const w = selWin
         if (!w) return
-        w.px = Math.max(0, Math.min(root.sw - w.dispW, w.px + dx))
-        w.py = Math.max(0, Math.min(root.sh - w.dispH, w.py + dy))
+        w.px = Math.max(0, Math.min(ed.pw - w.dispW, w.px + dx))
+        w.py = Math.max(0, Math.min(ed.ph - w.dispH, w.py + dy))
         book.saveGeom(sel)
     }
 
@@ -544,10 +546,10 @@ PanelWindow {
                 tip: ed.selFlat ? Tr.t("Full width") : Tr.t("Actual size")
                 onClicked: {
                     const w = ed.selWin
-                    if (ed.selFlat) { w.px = 0; w.fw = ed.root.sw }
-                    else if (ed.selInfo.term) { w.fw = w.defW; w.fh = w.defH; w.px = Math.max(0, Math.min(ed.root.sw - w.fw, w.px)); w.py = Math.max(0, Math.min(ed.root.sh - w.fh, w.py)) }
+                    if (ed.selFlat) { w.px = 0; w.fw = ed.pw }
+                    else if (ed.selInfo.term) { w.fw = w.defW; w.fh = w.defH; w.px = Math.max(0, Math.min(ed.pw - w.fw, w.px)); w.py = Math.max(0, Math.min(ed.ph - w.fh, w.py)) }
                     else { const cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2; w.sc = 1
-                           w.px = Math.max(0, Math.min(ed.root.sw - w.cw, cx - w.cw / 2)); w.py = Math.max(0, Math.min(ed.root.sh - w.ch, cy - w.ch / 2)) }
+                           w.px = Math.max(0, Math.min(ed.pw - w.cw, cx - w.cw / 2)); w.py = Math.max(0, Math.min(ed.ph - w.ch, cy - w.ch / 2)) }
                     ed.book.saveGeom(ed.sel)
                 }
             }
@@ -558,7 +560,7 @@ PanelWindow {
                 onClicked: {
                     const w = ed.selWin
                     if (ed.selFlat) { w.flp = !w.flp; ed.book.wset(ed.sel, "flip", w.flp ? "on" : "off") }
-                    else { w.px = Math.round((ed.root.sw - w.dispW) / 2); w.py = Math.round((ed.root.sh - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
+                    else { w.px = Math.round((ed.pw - w.dispW) / 2); w.py = Math.round((ed.ph - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
                 }
             }
             EdIcon { icon: ""; tip: Tr.t("Reset"); onClicked: ed.book.resetWidget(ed.sel) }

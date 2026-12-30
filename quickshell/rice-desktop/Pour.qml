@@ -36,6 +36,7 @@ PanelWindow {
             hostCenter = hug ? host.hx + host.hw / 2 + bar.gap : screenW / 2
         }
         if (hug) bar.closeCards()
+        if (joined) bar.reservedGameRoom = Math.max(bar.reservedGameRoom, room, cardH)
         pre = true
         Qt.callLater(function() {
             if (!pw.pre) return

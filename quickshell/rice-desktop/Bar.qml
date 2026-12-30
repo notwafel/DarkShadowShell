@@ -216,7 +216,9 @@ PanelWindow {
     // blur against each other at the joint, leaving a line even with the shadows off.
     readonly property bool unifiedCards: on && joinSpan > 0
     property var gameCard: null
-    readonly property real fullH: barH + gap * 2 + Math.max(460, gameCard ? Math.max(gameCard.room, gameCard.cardH) : 0)
+    // Keep the layer size after the first game panel so closing cannot flash a new buffer.
+    property real reservedGameRoom: 0
+    readonly property real fullH: barH + gap * 2 + Math.max(460, reservedGameRoom)
     implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64
     readonly property real slideOffset: barSlide.y
     readonly property Item cardRoot: unifiedCards ? joinedCards : holder
@@ -1237,7 +1239,7 @@ PanelWindow {
             down: !bar.atBottom
             areaW: body.width
             ownerBar: bar
-            maxH: Math.max(200, bar.fullH - bar.barH - bar.gap * 2 - 16)
+            maxH: 444
             y: down ? bar.barH : -height
             z: 40
             // grows out of the bar: its host is the part the tray icon is in (ax is the icon's centre)

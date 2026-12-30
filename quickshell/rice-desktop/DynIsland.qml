@@ -33,8 +33,11 @@ Item {
     readonly property bool waveVisible: playing && !ghost && on("island_audio_wave")
         && visible && bar && bar.shownBar && !Look.calm && !Look.locked && !Look.flat
         && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
-    readonly property bool idleBeat: waveVisible && !bar.extra && faceNow === "idle" && !cardShown && !bar.cardOpen
+    readonly property bool idleBeat: waveVisible && !bar.extra && faceNow === "idle"
     readonly property bool playerBeat: waveVisible && big && cardMode === "media" && card.t >= 0.99
+    readonly property bool mediaPulse: waveVisible && cardShown && cardMode === "media"
+        && (!playerBeat || IslandBeat.levels.length !== 4)
+    readonly property var pulseLevels: [0, 1, 2, 3].map(i => Math.round(2 + 8 * playbackPulse.lv(i)))
     Instantiator {
         model: isl.playerBeat ? 1 : 0
         delegate: QtObject {
@@ -675,10 +678,6 @@ Item {
                         Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
                             text: isl.said.body; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
                     }
-                    Rectangle {
-                        x: 74; y: parent.height - 17; width: parent.width - 94; height: 4
-                        radius: height / 2; color: isl.pal ? isl.pal.track : "#444"
-                    }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
                     Rectangle {
@@ -715,7 +714,8 @@ Item {
                     PlaybackMark {
                         x: parent.width - 58; y: 22; h: 22; bars: 5
                         visible: Player.playing
-                        levels: visible && isl.playerBeat ? IslandBeat.levels : []
+                        levels: !visible || !isl.waveVisible ? []
+                            : isl.mediaPulse ? isl.pulseLevels : IslandBeat.levels
                     }
                     Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
                     WavyLine {
@@ -776,13 +776,9 @@ Item {
         WlrLayershell.namespace: "rice-island-beat"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
-        Pulse { id: playbackPulse; running: beatWindow.visible; interval: 42; covered: false }
-        PlaybackMark {
-            h: 14
-            levels: beatWindow.visible
-                ? [0, 1, 2, 3].map(i => Math.round(2 + 8 * playbackPulse.lv(i))) : []
-        }
+        PlaybackMark { h: 14; levels: beatWindow.visible ? isl.pulseLevels : [] }
     }
+    Pulse { id: playbackPulse; running: beatWindow.visible || isl.mediaPulse; interval: 42; covered: false }
 
     // Only the countdown surface submits new buffers while the notification stays open.
     PanelWindow {
@@ -795,21 +791,22 @@ Item {
         readonly property point mark: {
             if (!visible || !notice.item) return Qt.point(0, 0)
             const x = isl.bar.gap + isl.x + card.x + hold.x + notice.x + notice.item.x + 74
-            const y = isl.y + card.y + hold.y + notice.y + notice.item.y + notice.item.height - 17
-            return Qt.point(Math.round(x), Math.round(isl.bar.gap + (isl.down ? y : isl.bh - y - 4)))
+            const y = isl.y + card.y + hold.y + notice.y + notice.item.y + notice.item.height - 22
+            return Qt.point(Math.round(x), Math.round(isl.bar.gap + (isl.down ? y : isl.bh - y - implicitHeight)))
         }
         margins { left: noteMeter.mark.x; top: isl.down ? noteMeter.mark.y : 0; bottom: isl.down ? 0 : noteMeter.mark.y }
         implicitWidth: 346
-        implicitHeight: 4
+        implicitHeight: 14
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-island-countdown"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
-        Rectangle {
-            width: Math.round(noteMeter.implicitWidth * isl.noteLeft)
-            height: 4; radius: height / 2
-            color: isl.pal ? isl.pal.primary : "white"
+        WavyLine {
+            anchors.fill: parent
+            value: isl.noteLeft; handle: false; moving: false; thick: 3
+            externalPhase: (noteRun.last % 1600) / 1600 * Math.PI * 2
+            color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
         }
     }
 

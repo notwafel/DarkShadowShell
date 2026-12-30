@@ -45,7 +45,8 @@ for file in ("BarPop.qml", "DynIsland.qml"):
 island = read("DynIsland.qml")
 ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.t >= 0.99' in island
    and "model: isl.playerBeat ? 1 : 0" in island and "users > 0 && Player.playing" in read("IslandBeat.qml")
-   and 'WlrLayershell.namespace: "rice-island-beat"' in island and "running: beatWindow.visible" in island,
+   and 'WlrLayershell.namespace: "rice-island-beat"' in island and "running: beatWindow.visible || isl.mediaPulse" in island
+   and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "only the open media card starts the beat helper and the idle indicator has its own surface")
 ok("running: mc.running && mc.open && mc.loading" in read("MusicCardWidget.qml"),
    "the desktop lyric spinner only runs while the lyrics are open")
@@ -56,11 +57,13 @@ ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
 ok("ln.nlines * 58 + 28" in m3 and "Math.max(6, ln.nlines)" not in m3,
    "Spotlight respects row counts below six")
 ok('WlrLayershell.namespace: "rice-island-countdown"' in island
-   and "width: Math.round(noteMeter.implicitWidth * isl.noteLeft)" in island,
+   and "value: isl.noteLeft; handle: false; moving: false; thick: 3" in island
+   and "externalPhase: (noteRun.last % 1600)" in island,
    "notification countdown updates its own small surface")
 pour = read("Pour.qml")
 ok("parent: pw.joined ? pw.bar.cardRoot" in pour and "joined ? P.islandWidth(t, startW)" in pour
-   and "Region { item: hitGame }" in bar,
+   and "Region { item: hitGame }" in bar and "Math.max(460, reservedGameRoom)" in bar
+   and "if (joined) bar.reservedGameRoom = Math.max" in pour,
    "the game panel uses the bar surface, island motion and input region when joined")
 ok("compactMotion ? Item.Center" in m3 and "compactMotion ? 1 : m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")

@@ -15,7 +15,7 @@ import time
 
 
 RATE = 12000
-FPS = 30
+FPS = 75
 BLOCK_BYTES = RATE // FPS * 2
 SILENT = (0, 0, 0, 0)
 
@@ -75,7 +75,7 @@ class Meter:
         for i, power in enumerate(meters):
             rms = math.sqrt(power / len(samples)) / 32768
             value = min(1.0, math.sqrt(max(0.0, rms - 0.002) * 4))
-            self.levels[i] = max(value, self.levels[i] * 0.62)
+            self.levels[i] = max(value, self.levels[i] * 0.83)
         self.bars = tuple(round(v * 10) for v in self.levels)
         return self.bars
 
@@ -112,7 +112,7 @@ def read_streams(owner):
                 process = subprocess.Popen(
                     ["parec", "--raw", f"--monitor-stream={index}",
                      "--property=node.dont-fallback=true", "--property=node.dont-reconnect=true",
-                     "--format=s16le", "--channels=1", f"--rate={RATE}", "--latency-msec=32"],
+                     "--format=s16le", "--channels=1", f"--rate={RATE}", "--latency-msec=16"],
                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 )
                 captures[index] = (process, bytearray(), Meter())

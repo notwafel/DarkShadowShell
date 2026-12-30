@@ -63,8 +63,12 @@ Item {
         else noteRun.stop()
     }
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
-    readonly property string cardWant: note ? "notif"
-        : (!ghost && !mediaHost && ((bar && bar.waitingForIslandPage) || ((pinned || hoverOpen) && !(bar && bar.cardOpen))) ? "media" : "")
+    property string panelKind: ""
+    readonly property string cardWant: panelKind !== "" && islandPage.item
+        && ((cardMode === "panel" && card.t > 0) || (islandPage.item.pageReady && !(bar && bar.cardOpen))) ? "panel"
+        : note ? "notif"
+        : (!ghost && ((panelKind !== "" && cardMode === "media" && card.t > 0)
+            || ((pinned || hoverOpen) && !(bar && bar.cardOpen))) ? "media" : "")
     readonly property bool big: cardWant !== ""
     function show(what, ms) {
         if (bar && bar.joinedVisible) return
@@ -89,13 +93,13 @@ Item {
     // no island on the bar: only the card shows (the clock or a key asked for it), in the middle of the bar
     property bool ghost: false
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
-    readonly property bool sticky: cardWant === "media" && pinned
-    function closeCards() { pinned = false; hoverOpen = false }
-    property Item mediaHost: null
-    readonly property bool canHandOff: cardMode === "media" && card.t > 0.01 && media.status === Loader.Ready
-    function handOff(target) {
-        mediaHost = target
-        closeCards()
+    readonly property bool sticky: panelKind !== "" || (cardWant === "media" && pinned)
+    function closeCards() { pinned = false; hoverOpen = false; panelKind = "" }
+    function togglePanel(kind) {
+        if (panelKind === kind) { closeCards(); return }
+        note = null
+        panelKind = kind
+        if (islandPage.item) islandPage.item.showEmbedded(kind)
     }
     // Another window taking the focus closes the opened card. Opening the card takes the keyboard, so the window
     // that had it (Settings, a browser) lets it go: that is not "another window" and must not close the card again
@@ -241,8 +245,8 @@ Item {
     // the card: which one it shows (kept while it closes)
     property string cardMode: "media"
     onCardWantChanged: if (cardWant !== "") cardMode = cardWant
-    readonly property real cw: cardMode === "notif" ? 440 : 470
-    readonly property real ch: cardMode === "notif" ? 96 : 184
+    readonly property real cw: cardMode === "panel" && islandPage.item ? islandPage.item.width : cardMode === "notif" ? 440 : 470
+    readonly property real ch: cardMode === "panel" && islandPage.item ? islandPage.item.height : cardMode === "notif" ? 96 : 184
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
     // card. So one notification showed after the start, and none after it)
     readonly property bool cardShown: big || card.t > 0
@@ -632,7 +636,6 @@ Item {
             readonly property bool out: isl.big
             readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
             onOutChanged: {
-                if (isl.mediaHost) { tA.stop(); t = 0; return }
                 if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
                 const enter = isl.cardMode === "notif" ? 280 : 480
                 const leave = isl.bar && isl.bar.popNext !== null ? 145 : isl.cardMode === "notif" ? 180 : 280
@@ -727,11 +730,41 @@ Item {
                 }
             }
 
+            Item {
+                id: panelPage
+                anchors.fill: parent
+                opacity: isl.cardMode === "panel" ? 1 : 0
+                Behavior on opacity { enabled: card.t > 0.01; NumberAnimation { duration: Look.ms(180) } }
+                visible: opacity > 0
+            }
+            Loader {
+                id: islandPage
+                active: isl.panelKind !== "" || isl.cardMode === "panel"
+                onLoaded: if (isl.panelKind !== "") item.showEmbedded(isl.panelKind)
+                sourceComponent: BarPop {
+                    embeddedInto: panelPage
+                    t: card.t
+                    joinSpan: card.joinSpan
+                    areaW: isl.areaW
+                    down: isl.down
+                    hug: true
+                    pal: isl.bar.panelPalette
+                    hugFill: isl.fill
+                    wx: isl.bar.wx
+                    st: isl.bar.st
+                    sink: isl.bar.sink
+                    keys: isl.bar.cardKeys
+                    onEmbeddedClosed: isl.closeCards()
+                }
+            }
+
             // ---------- the player ----------
             Loader {
                 id: media
-                parent: isl.mediaHost || hold
-                active: isl.mediaHost !== null || (isl.cardShown && isl.cardMode === "media")
+                property real presentation: isl.cardMode === "media" ? 1 : 0
+                Behavior on presentation { enabled: card.t > 0.01; NumberAnimation { duration: Look.ms(180) } }
+                opacity: presentation
+                active: isl.cardShown && (isl.cardMode === "media" || presentation > 0)
                 asynchronous: card.joinSpan > 0
                 x: Math.round((parent.width - width) / 2)
                 y: isl.down ? 0 : parent.height - height
@@ -909,7 +942,7 @@ Item {
         id: fc
         property string name: ""
         property bool inCard: false
-        readonly property bool act: inCard ? ((name === "media" && isl.mediaHost !== null) || (isl.cardMode === name && (card.joinSpan > 0 ? isl.cardShown : isl.big))) : isl.faceNow === name
+        readonly property bool act: inCard ? ((name === "media" && media.presentation > 0) || (isl.cardMode === name && (card.joinSpan > 0 ? isl.cardShown : isl.big))) : isl.faceNow === name
         x: Math.round((parent.width - width) / 2)
         y: isl.down ? 0 : Math.round(parent.height - height)
         // The small pill faces wait until their text fits. The card viewport reveals its face.

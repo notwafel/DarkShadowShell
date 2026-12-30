@@ -23,13 +23,6 @@ function islandBox(t, width, height, area, startCenter, targetCenter, part, inse
     return { x: Math.max(0, Math.min(area - w, center - w / 2)), width: w, height: height * islandHeight(t) }
 }
 
-function morphBox(from, to, t) {
-    return {
-        x: from.x + (to.x - from.x) * t,
-        width: from.width + (to.width - from.width) * t,
-        height: from.height + (to.height - from.height) * t
-    }
-}
 function back(x, s) { const p = clamp(x) - 1; return 1 + (s + 1) * p * p * p + s * p * p }
 // the height: quickly out, with a little give; on the way back slowly off and then into the bar
 function high(t, out, give) { return out ? back(t / 0.88, give) : 1 - Math.pow(1 - clamp(t), 2.2) }

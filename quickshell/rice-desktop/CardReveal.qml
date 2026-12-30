@@ -5,6 +5,7 @@ import QtQuick.Shapes
 Item {
     id: reveal
     anchors.fill: parent
+    readonly property alias viewportItem: viewport
     default property alias content: viewport.data
     required property Joint glass
     property bool rounding: false

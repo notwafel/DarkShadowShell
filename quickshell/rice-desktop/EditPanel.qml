@@ -232,7 +232,7 @@ Item {
                 color: on ? pal.primary : (pm.containsMouse ? pal.cardHi : Look.veil(0.05))
                 Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
                 Behavior on color { ColorAnimation { duration: 160 } }
-                Text { id: pt; anchors.centerIn: parent; text: modelData[1]; color: parent.on ? pal.inkPrimary : pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
+                Text { id: pt; anchors.centerIn: parent; text: Tr.t(modelData[1]); color: parent.on ? pal.inkPrimary : pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pls.chosen(modelData[0]) }
             }
         }

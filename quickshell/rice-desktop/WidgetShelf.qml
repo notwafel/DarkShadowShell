@@ -138,7 +138,7 @@ Item {
         clip: true
         readonly property bool isViz: wid === "visualizer"
         // the visualizer is silent here: a picture of it
-        Row { visible: mn.isViz; anchors.centerIn: parent; spacing: mn.sty === "bars" ? 1 : ["steps", "liquid"].indexOf(mn.sty) >= 0 ? 0 : mn.sty === "hills" ? -7 : 3
+        Row { visible: mn.isViz; anchors.centerIn: parent; spacing: mn.sty === "bars" ? 1 : ["steps", "liquid"].indexOf(mn.sty) >= 0 ? 0 : mn.sty === "hills" ? -0.4 * Math.max(3, (mn.width * 0.86 - 45) / 15) : 3
             Repeater { model: mn.isViz ? 15 : 0
                 Rectangle { width: Math.max(3, (mn.width * 0.86 - 45) / 15); height: Math.max(width, mn.height * 0.75 * (0.25 + 0.75 * Math.abs(Math.sin(index * 1.3) * Math.cos(index * 0.55)))); anchors.bottom: mn.sty === "pills" ? undefined : parent.bottom
                     anchors.verticalCenter: mn.sty === "pills" ? parent.verticalCenter : undefined

@@ -806,10 +806,11 @@ PanelWindow {
     Loader {
         id: shelfV
         anchors.fill: parent; z: 25
-        readonly property bool want: (ed.shelf || ed.sh > 0.001) && (ed.pv > 0.7 || (item !== null && ed.pv > 0.01))
+        readonly property bool want: (ed.shelf || ed.sh > 0.001) && (ed.pv > 0.7 || (kept && ed.pv > 0.01))
+        property bool kept: false
         property real come: 0
         NumberAnimation { id: comeA; target: shelfV; property: "come"; from: 0; to: 1; duration: Look.ms(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
-        onWantChanged: if (want) { if (source == "") setSource("WidgetShelf.qml", { ed: ed, pal: ed.epal }) } else source = ""
+        onWantChanged: if (want) { kept = true; if (source == "") setSource("WidgetShelf.qml", { ed: ed, pal: ed.epal }) } else { kept = false; source = "" }
         onLoaded: { item.t = Qt.binding(function() { return ed.sh * ed.ui * shelfV.come }); comeA.restart(); item.focusIn() }
         function focusIn() { if (item) item.focusIn() }
     }

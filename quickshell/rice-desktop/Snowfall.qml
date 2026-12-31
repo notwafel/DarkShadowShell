@@ -15,6 +15,11 @@ Item {
         : [[2, 400, 460, 17, 5, 0.75], [1, 480, 540, 29, 11, 0.85], [0, 560, 620, 46, 19, 0.95]]
     function tileStart(offset, period) { return offset - Math.ceil(offset / period) * period }
     property real t: 40
+    opacity: sf.panes.length > 0 ? 1 : 0
+    Behavior on opacity {
+        enabled: sf.exposed !== null && sf.panes.length > 0
+        NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
+    }
     Timer { interval: Fest.beat; repeat: true; running: sf.running && sf.visible && sf.panes.length > 0 && !Fest.calm; onTriggered: sf.t += interval / 1000 * sf.speed }
     Repeater {
         model: sf.panes.length

@@ -139,7 +139,7 @@ Item {
         const rise = Math.min(16 * hostBlend, Math.abs(d) / 2, hostHeight - base)
         const panelRise = Math.min(d < 0 ? Math.min(16, -d / 2) : rise, height - farRadius)
         const restCorner = base * (1 - hostBlend)
-        const mid = (hostX + panelX) / 2
+        const mid = d < 0 ? hostX - out * Math.min(base, -d / 2) : (hostX + panelX) / 2
         let points
         // Both half-curves have the same tangent across the join. The panel clip
         // uses the exact lower half when the glass extends in from the host.
@@ -150,9 +150,11 @@ Item {
                 [hostX - out * base, -hostHeight],
                 [hostX, -hostHeight, hostX, -hostHeight + base],
                 [hostX, -Math.max(rise, restCorner)],
-                [hostX, 0, mid, 0],
-                [panelX, 0, panelX, panelRise]
+                [hostX, 0, mid, 0]
             ]
+            if (d < 0 && out * (mid - panelX) > panelRise)
+                points.push([panelX + out * panelRise, 0])
+            points.push([panelX, 0, panelX, panelRise])
         }
         points.push([panelX, height - farRadius],
                     [panelX, height, panelX - out * farRadius, height])

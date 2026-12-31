@@ -65,7 +65,7 @@ Item {
         return !compactMotion && !hug && !side ? 2 * Math.min(1, Look.give) * Math.sin(2 * Math.PI * p) * Math.pow(1 - p, 2) : 0
     }
 
-    readonly property real growScale: compactMotion ? 0.97 + 0.03 * soft
+    readonly property real growScale: compactMotion ? 0.94 + 0.06 * soft
         : 0.96 + 0.04 * P.back(t, Math.min(0.55, 0.4 * Look.give))
 
     Item {
@@ -75,7 +75,7 @@ Item {
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
         visible: m3.t > 0
-        opacity: m3.compactMotion ? 1 : m3.soft
+        opacity: m3.soft
         scale: m3.hug || m3.side ? 1 : m3.growScale
         transform: Translate { x: m3.shake }
         transformOrigin: m3.compactMotion ? Item.Center : ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center

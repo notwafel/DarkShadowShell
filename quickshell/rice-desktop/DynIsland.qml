@@ -654,7 +654,8 @@ Item {
             // The card grows from the island's edge with the same motion as the other bar cards.
             readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, out, give)
             readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
-            readonly property real part: Math.min(0.97, startW / Math.max(1, cwA))
+            readonly property real part: joinSpan > 0 && jt.host ? P.islandPart(cwA, jt.host.hw, startW)
+                : Math.min(0.97, startW / Math.max(1, cwA))
             readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
             // The chosen island slot sets the final center. Start from the host that actually paints the glass.

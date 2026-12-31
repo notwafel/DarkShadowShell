@@ -1226,6 +1226,7 @@ PanelWindow {
                         x: (whole ? 0 : modelData.x) + pad; width: Math.max(1, modelData.width - 2 * pad); y: bar.atBottom ? 5 - height : bar.barH - 5
                         // Keep the lights pinned to the host as the panel covers them.
                         opacity: bar.roots ? 1 : 1 - bar.coveredLights(modelData, height - 5)
+                        Behavior on opacity { NumberAnimation { duration: Look.ms(140); easing.type: Easing.OutCubic } }
                     }
                 }
             }

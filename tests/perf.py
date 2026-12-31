@@ -78,7 +78,7 @@ ok("parent: pw.joined ? pw.bar.cardRoot" in pour and "joined ? P.islandWidth(t, 
    and "Region { item: hitGame }" in bar and "Math.max(460, reservedGameRoom)" in bar
    and "if (joined) bar.reservedGameRoom = Math.max" in pour and "CardReveal {" in pour,
    "the game panel uses the bar surface, island motion and input region when joined")
-ok("compactMotion ? Item.Center" in m3 and "compactMotion ? 1 : m3.soft" in m3,
+ok("compactMotion ? Item.Center" in m3 and "opacity: m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")
 desktop = read("shell.qml")
 ok(all("running: " + name + ".contentActive" in desktop for name in ("mediaWin", "musicWin", "playerWin", "vizWin", "termWin"))
@@ -170,11 +170,15 @@ editor = read("EditorWindow.qml")
 ok("tall: ph > pw" in editor and "width: ed.pw; height: ed.ph" in editor
    and "root.sw" not in editor and "root.sh" not in editor,
    "portrait preview, dragging and resize use the edited output's logical dimensions")
-ok('tall && mode === "desktop" ? ph - 194 - portraitPanelH' in editor
-   and '64 + portraitPanelH + 22' in editor and "maxH: ed.sideHeight" in editor,
-   "portrait desktop editing leaves a bounded controls area above a larger preview")
+ok('tall && mode === "desktop" ? ph - 214 - portraitPanelH' in editor
+   and 'ph - sideEnd - portraitPanelH' in editor and "maxH: ed.sideHeight" in editor,
+   "portrait desktop editing keeps the controls below a bounded preview")
 ok('active: Fest.snow !== "" && !Fest.calm' in dm and "Desk.outputRects[desktop.modelData.name]" in dm,
    "desktop snowfall is enabled and clipped separately on each display")
+ok("Behavior on opacity" in read("Snowfall.qml") and "sf.exposed !== null && sf.panes.length > 0" in read("Snowfall.qml"),
+   "desktop snowfall fades back in after full occlusion")
+ok("out * (mid - panelX) > panelRise" in joint,
+   "an inset island shoulder preserves the outer cap and rounds into the panel")
 ok(reveal.count("layer.textureSize: reveal.textureSize") == 2 and "width * dpr / 64" in reveal,
    "the panel content and outline reuse render textures as the surface grows")
 

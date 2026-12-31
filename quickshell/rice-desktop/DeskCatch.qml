@@ -7,7 +7,13 @@ import QtQuick
 PanelWindow {
     id: dc
     property var bar: null
-    screen: bar ? bar.screen : null
+    property var trackedBar: null
+    onBarChanged: {
+        if (trackedBar && trackedBar.outsideCatcher === dc) trackedBar.outsideCatcher = null
+        trackedBar = bar
+        if (bar && catcher && catcher.containsMouse) bar.outsideCatcher = dc
+    }
+    readonly property bool ownerScreen: bar && screen && bar.screen && screen.name === bar.screen.name
     visible: !!bar && bar.sticky
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -16,14 +22,24 @@ PanelWindow {
     WlrLayershell.namespace: "rice-island-catch"
     readonly property real off: bar && bar.atBottom ? height - bar.height : 0
     component Hole: Item { property Item of: null; x: of ? of.x : 0; y: of ? of.y + dc.off : 0; width: of ? of.width : 0; height: of ? of.height : 0 }
-    Hole { id: h0; of: dc.bar ? dc.bar.holes[0] : null }
-    Hole { id: h1; of: dc.bar ? dc.bar.holes[1] : null }
-    Hole { id: h2; of: dc.bar ? dc.bar.holes[2] : null }
-    Hole { id: h3; of: dc.bar ? dc.bar.holes[3] : null }
-    Hole { id: h4; of: dc.bar ? dc.bar.holes[4] : null }
+    Hole { id: h0; of: dc.ownerScreen ? dc.bar.holes[0] : null }
+    Hole { id: h1; of: dc.ownerScreen ? dc.bar.holes[1] : null }
+    Hole { id: h2; of: dc.ownerScreen ? dc.bar.holes[2] : null }
+    Hole { id: h3; of: dc.ownerScreen ? dc.bar.holes[3] : null }
+    Hole { id: h4; of: dc.ownerScreen ? dc.bar.holes[4] : null }
+    Hole { id: h5; of: dc.ownerScreen ? dc.bar.holes[5] : null }
     Item { id: all; anchors.fill: parent }
     mask: Region { item: all
         Region { item: h0; intersection: Intersection.Subtract } Region { item: h1; intersection: Intersection.Subtract } Region { item: h2; intersection: Intersection.Subtract }
-        Region { item: h3; intersection: Intersection.Subtract } Region { item: h4; intersection: Intersection.Subtract } }
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: dc.bar.closeCards() }
+        Region { item: h3; intersection: Intersection.Subtract } Region { item: h4; intersection: Intersection.Subtract }
+        Region { item: h5; intersection: Intersection.Subtract } }
+    MouseArea {
+        id: catcher
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        onEntered: if (dc.bar) dc.bar.outsideCatcher = dc
+        onExited: if (dc.bar && dc.bar.outsideCatcher === dc) dc.bar.outsideCatcher = null
+        onPressed: if (dc.bar) dc.bar.dismissCards()
+    }
 }

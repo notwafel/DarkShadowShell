@@ -13,7 +13,7 @@ import QtQuick.Shapes
 Item {
     id: logo
     property real size: 140
-    property bool running: visible && !Look.covered
+    property bool running: visible && !Look.covered && !Look.calm
     property bool intro: false
     property bool extras: true
     // hot: the light part of the nucleus and the electrons, warm: the orbits, cool: the other part, glowColor: the light

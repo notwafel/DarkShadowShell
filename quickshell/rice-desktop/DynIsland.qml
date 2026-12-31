@@ -30,7 +30,21 @@ Item {
     readonly property bool dynamic: cfg.island_dynamic !== false
     function on(k) { return dynamic && cfg[k] !== false }
 
-    Instantiator { model: isl.visible && isl.big ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
+    readonly property bool waveVisible: playing && !ghost && on("island_audio_wave")
+        && visible && bar && bar.shownBar && !Look.calm && !Look.locked && !Look.flat
+        && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+    readonly property bool idleBeat: waveVisible && !bar.extra && faceNow === "idle"
+    readonly property bool playerBeat: waveVisible && big && cardMode === "media" && card.t >= 0.99
+    readonly property bool meterVisible: beatWindow.visible || expandedBeatWindow.visible
+    Instantiator {
+        model: isl.meterVisible ? 1 : 0
+        delegate: QtObject {
+            Component.onCompleted: IslandBeat.users++
+            Component.onDestruction: IslandBeat.users = Math.max(0, IslandBeat.users - 1)
+        }
+    }
+
+    Instantiator { model: isl.visible && isl.cardShown && isl.cardMode === "media" && Player.has && !Look.locked ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     readonly property var source: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [isl.source] }
     readonly property bool micMuted: source && source.audio ? source.audio.muted : false
@@ -44,25 +58,49 @@ Item {
     property bool pinned: false                // the player, opened from the info card
     property var note: null                    // the notification it shows
     property var said: ({ app: "", icon: "", sum: "", body: "" })      // what it says, also while the card goes
-    onNoteChanged: if (note) said = { app: String(note.appName || ""), icon: String(note.appIcon || ""), sum: String(note.summary || ""), body: String(note.body || "").replace(/<[^>]*>/g, "") }
+    onNoteChanged: {
+        if (note) said = { app: String(note.appName || ""), icon: String(note.appIcon || ""), sum: String(note.summary || ""), body: String(note.body || "").replace(/<[^>]*>/g, "") }
+        else noteRun.stop()
+    }
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
-    readonly property string cardWant: note ? "notif"
-        : ((pinned || hoverOpen) && Player.has && !ghost && !(bar && bar.cardOpen) ? "media" : "")
+    property string panelKind: ""
+    readonly property string cardWant: panelKind !== "" && islandPage.item
+        && ((cardMode === "panel" && card.t > 0) || (islandPage.item.pageReady && !(bar && bar.cardOpen))) ? "panel"
+        : note ? "notif"
+        : (!ghost && ((panelKind !== "" && cardMode === "media" && card.t > 0)
+            || ((pinned || hoverOpen) && !(bar && bar.cardOpen))) ? "media" : "")
     readonly property bool big: cardWant !== ""
-    function show(what, ms) { if (flash !== what && what !== "ws") bump.restart(); flash = what; flashT.interval = ms; flashT.restart() }
+    function show(what, ms) {
+        if (bar && bar.joinedVisible) return
+        if (Fest.lights === "" && flash !== what && !["volume", "mic", "bright", "ws"].includes(what)) bump.restart()
+        flash = what; flashT.interval = ms; flashT.restart()
+    }
     // something new in the island: it gives a small squeeze, like a drop landing
     property real squeeze: 0
+    readonly property real snowTop: bh * 0.045 * squeeze * (1 - held)
     SequentialAnimation {
         id: bump
         NumberAnimation { target: isl; property: "squeeze"; to: 1; duration: 110; easing.type: Easing.OutQuad }
         NumberAnimation { target: isl; property: "squeeze"; to: 0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
     }
-    Timer { id: flashT; onTriggered: isl.flash = "" }
+    Timer { id: flashT; onTriggered: if (!isl.bar || !isl.bar.joinedVisible) isl.flash = "" }
+    Connections {
+        target: isl.bar
+        function onJoinedVisibleChanged() {
+            if (!isl.bar.joinedVisible && isl.flash !== "") flashT.restart()
+        }
+    }
     // no island on the bar: only the card shows (the clock or a key asked for it), in the middle of the bar
     property bool ghost: false
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
-    readonly property bool sticky: big && pinned
-    function closeCards() { pinned = false; hoverOpen = false }
+    readonly property bool sticky: panelKind !== "" || (cardWant === "media" && pinned)
+    function closeCards() { pinned = false; hoverOpen = false; panelKind = "" }
+    function togglePanel(kind) {
+        if (panelKind === kind) { closeCards(); return }
+        note = null
+        panelKind = kind
+        if (islandPage.item) islandPage.item.showEmbedded(kind)
+    }
     // Another window taking the focus closes the opened card. Opening the card takes the keyboard, so the window
     // that had it (Settings, a browser) lets it go: that is not "another window" and must not close the card again
     // (it did: with any window open the card closed as soon as it opened).
@@ -82,12 +120,12 @@ Item {
     Timer { running: true; interval: 2500; onTriggered: isl.ready = true }
     readonly property real vol: bar ? bar.vol : 0
     readonly property bool muted: bar ? bar.muted : false
-    onVolChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
-    onMutedChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
-    onMicVolChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume") && source && !source.isSink) show("mic", 1600)
-    onMicMutedChanged: if (ready && !ghost && Vol.look === "pill" && on("island_volume")) show("mic", 1600)
+    onVolChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
+    onMutedChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
+    onMicVolChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume") && source && !source.isSink) show("mic", 1600)
+    onMicMutedChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("mic", 1600)
     // V8.20: the brightness keys (Bright.qml)
-    Connections { target: Bright; function onKeyed() { if (isl.ready && !isl.ghost && Vol.look === "pill" && isl.on("island_volume")) isl.show("bright", 1600) } }
+    Connections { target: Bright; function onKeyed() { if (isl.ready && !isl.ghost && isl.bar && isl.bar.notificationTarget && Vol.look === "pill" && isl.on("island_volume")) isl.show("bright", 1600) } }
     // the charger: plugged in or out (UPower's "on battery", which also works when a laptop holds its battery
     // below full and so never says "charging")
     readonly property bool plugged: bar ? bar.plugged : false
@@ -98,9 +136,14 @@ Item {
         target: isl.nf
         ignoreUnknownSignals: true
         function onShowed(n) {
-            if (isl.ghost || !isl.on("island_notifs") || (isl.bar && isl.bar.cardHangs)) return
+            if (isl.ghost || !isl.bar || !isl.bar.islandNotifs || !isl.bar.notificationTarget || n.urgency === 2) return
+            if (isl.bar.centerCardOpen || isl.sticky) {
+                isl.noteDot = true
+                dotT.restart()
+                return
+            }
             isl.note = n
-            noteRun.stop(); isl.noteLeft = 1; noteRun.duration = isl.noteLife; noteRun.start()
+            isl.noteLeft = 1; noteRun.last = Date.now(); noteRun.restart()
         }
     }
     // rice-dashboard open / island: the card of the bar
@@ -113,11 +156,23 @@ Item {
             isl.bar.openCard(({ system: "system", weather: "weather", music: "music" })[p[1]] || "calendar")
         }
     }
+    property bool noteDot: false
+    Timer { id: dotT; interval: 3800; onTriggered: isl.noteDot = false }
+
     // it stays while the wave runs out; pointing at it holds the wave
     readonly property int noteLife: nf ? Math.max(3, nf.timeout) * 1000 : 5000
     property real noteLeft: 1
-    NumberAnimation { id: noteRun; target: isl; property: "noteLeft"; to: 0; paused: running && isl.hovering }
-    onNoteLeftChanged: if (noteLeft <= 0.001 && note) note = null
+    Timer {
+        id: noteRun
+        interval: 42; repeat: true
+        property double last: 0
+        onTriggered: {
+            const now = Date.now()
+            if (!isl.hovering) isl.noteLeft = Math.max(0, isl.noteLeft - (now - last) / isl.noteLife)
+            last = now
+            if (isl.noteLeft === 0) isl.note = null
+        }
+    }
 
 
     // ---------- the weather beside the time (rice-weather, at most every half hour) ----------
@@ -164,29 +219,37 @@ Item {
     property string faceNow: pillMode
     onPillModeChanged: { faceNow = ""; swapT.restart() }
     Timer { id: swapT; interval: 90; onTriggered: isl.faceNow = isl.pillMode }
+    // the surface of the panels (the control center, the clipboard, the desktop menu): the island, its card and every
+    // piece joined to the bar use the same see-through glass as the cards of the bar (BarPop.qml: hugFill)
     property color fill: pal ? pal.surface : "#141414"
     property bool flatRest: false
     property real areaW: 1920                    // how wide the bar is (the card stays inside it)
-    property var cardHost: null                  // the part of the bar the card comes out of (Bar.qml: hostAt)
     readonly property alias joint: jt
     readonly property alias shell: bg            // (NiriBlur.qml)
     // V6.01: the middle of the bar part the island sits in (in the bar's coordinates; -1 = the island's own
     // middle). With more modules beside the island the card is centred on that part, so it lines up with it
     property real partMid: -1
+    readonly property var zone: part
     // its width in the bar
-    readonly property real restW: ghost ? 0 : tw
+    property real heldW: 0
+    Binding {
+        target: isl; property: "heldW"; value: isl.tw
+        when: !isl.bar || !isl.bar.joinedVisible
+        restoreMode: Binding.RestoreNone
+    }
+    readonly property real restW: ghost ? 0 : heldW > 0 ? heldW : tw
     width: Math.round(restW); height: bh
     // a calm change of width: the modules beside it and the notch move with it, so no bounce here
     Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
 
     // the card: which one it shows (kept while it closes)
     property string cardMode: "media"
-    onCardWantChanged: { Look.hush(520); if (cardWant !== "") cardMode = cardWant }
-    readonly property real cw: cardMode === "notif" ? 440 : 470
-    readonly property real ch: cardMode === "notif" ? 96 : 184
+    onCardWantChanged: if (cardWant !== "") cardMode = cardWant
+    readonly property real cw: cardMode === "panel" && islandPage.item ? islandPage.item.width : cardMode === "notif" ? 440 : 470
+    readonly property real ch: cardMode === "panel" && islandPage.item ? islandPage.item.height : cardMode === "notif" ? 96 : 184
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
     // card. So one notification showed after the start, and none after it)
-    readonly property bool cardShown: big || card.t > 0.01
+    readonly property bool cardShown: big || card.t > 0
     readonly property real cardT: card.t
     readonly property Item cardItem: card
     // the part of the screen it takes (the bar lets the pointer through everywhere else)
@@ -194,16 +257,38 @@ Item {
     readonly property real uy: cardShown ? Math.min(0, card.y) : 0
     readonly property real uw: (cardShown ? Math.max(width, card.x + card.width) : width) - ux
     readonly property real uh: (cardShown ? Math.max(height, card.y + card.height) : height) - uy
+    // the whole card at rest, in the bar's coordinates (the bar puts the blur there: the blur stays still while the card
+    // pours out and folds back, instead of stretching after the shape every frame)
+    readonly property bool cardLive: big || card.t > 0.01
+    // (the card at rest, from the middle of its part of the bar: the same place as card's own x/y with no neck)
+    readonly property var cardRect: QtObject {
+        readonly property real width: isl.cardLive ? isl.cw : 0
+        readonly property real height: isl.ch
+        readonly property real x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - isl.cw, (isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x) - isl.cw / 2))
+        readonly property real y: isl.down ? isl.bh : -isl.ch
+    }
 
     // pointing at it: opens the player; cards close a moment after the pointer leaves (opened ones wait longer)
     readonly property bool hovering: hov.hovered || hovC.hovered
     HoverHandler { id: hov }
     onHoveringChanged: {
-        if (hovering) { closeT.stop(); pinT.stop(); if (on("island_hover") && !big && !ghost) openT.restart() }
+        if (hovering) { closeT.stop(); pinT.stop(); if (on("island_hover") && !big && !ghost && !bar.cardOpen) openT.restart() }
         else { openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
     }
-    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = Player.has && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
+    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = isl.on("island_hover") && isl.hovering && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
     Timer { id: closeT; interval: 450; onTriggered: isl.hoverOpen = false }
+    // a card of the bar comes out while the pointer still rests on the island: the player goes in first, or it would
+    // show again under the card (issue #101)
+    Connections {
+        target: isl.bar
+        function onCardOpenChanged() {
+            if (isl.bar.cardOpen) {
+                isl.hoverOpen = false; openT.stop()
+            } else if (isl.on("island_hover") && !isl.pinned && isl.hovering) {
+                openT.restart()
+            }
+        }
+    }
     Timer { id: pinT; interval: Math.max(2, isl.cfg.island_close || 4) * 1000; onTriggered: isl.pinned = false }
     // the player closes by itself when nothing plays any more
     onPlayingChanged: if (!playing && !hovering) { pinT.restart(); closeT.restart() }
@@ -212,10 +297,19 @@ Item {
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
-    Shadow { opacity: 1 - isl.held; anchors.fill: bg; radius: Look.sq ? 0 : (bg.radius); on: Look.shadows && Look.shadowBar && !isl.flatRest && !isl.ghost; size: Look.shadowSize * 0.5; strength: Look.shadowStrength }
+    Shadow {
+        anchors.fill: bg
+        radius: bg.radius
+        glass: bg
+        offsetY: 0
+        on: (isl.bar ? isl.bar.shadowOn : Look.shadows && Look.shadowBar) && !isl.flatRest && !isl.ghost
+        size: Look.shadowSize * 0.5
+        cutouts: isl.bar ? isl.bar.shadowCutsAt(isl.x, isl.y, width, height, extent) : []
+    }
     Rectangle {
         id: bg
         anchors.fill: parent
+        // Draw the island and its card edge to edge so their translucent surfaces never overlap.
         visible: !isl.ghost
         transform: Scale { origin.x: bg.width / 2; origin.y: bg.height / 2; xScale: 1 + 0.035 * isl.squeeze * (1 - isl.held); yScale: 1 - 0.09 * isl.squeeze * (1 - isl.held) }
         radius: Look.sq ? 0 : (height / 2)
@@ -224,7 +318,8 @@ Item {
         topLeftRadius: isl.down ? radius : oL; topRightRadius: isl.down ? radius : oR
         bottomLeftRadius: isl.down ? oL : radius; bottomRightRadius: isl.down ? oR : radius
         // inside the notch or a pill with modules it has no color of its own (no darker band)
-        color: isl.flatRest ? Qt.rgba(isl.fill.r, isl.fill.g, isl.fill.b, 0) : isl.fill
+        readonly property bool blurThrough: !isl.flatRest && isl.bar && isl.bar.hostPainted(isl)
+        color: isl.flatRest || blurThrough ? "transparent" : isl.fill
         clip: true
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -233,6 +328,17 @@ Item {
             // (V9.1.7: the cards that pour out of the bar in every style; before, the Flow bar alone had them)
             onClicked: function(m) { Sfx.play("click"); isl.bar.popAt(isl, m.button === Qt.RightButton ? "system" : isl.clickKind) }
             onWheel: function(e) { Vol.nudge(isl.bar.sink, Look.notches(e) * 0.04) }
+        }
+
+        Rectangle {
+            anchors.top: parent.top; anchors.right: parent.right
+            anchors.topMargin: 7; anchors.rightMargin: 9
+            width: 5; height: 5; radius: width / 2
+            color: isl.pal ? isl.pal.primary : "white"
+            opacity: isl.noteDot ? 0.9 : 0
+            visible: opacity > 0
+            z: 8
+            Behavior on opacity { NumberAnimation { duration: 180 } }
         }
 
         // ---------- idle: the time ----------
@@ -245,15 +351,30 @@ Item {
                 spacing: 9
                 ShapeImage { visible: Player.playing; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
                     kind: Look.shape; source: Player.art; empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
-                    SlowSpin { turn: 360; period: 9000; running: Player.playing && isl.pillMode === "idle" } }
-                // the date (as the bar's Date module) and the time in a pill in your key color
-                Text { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
-                    text: isl.bar ? Tr.loc.dayName(isl.bar.now.getDay(), Locale.ShortFormat) + ", " + isl.bar.two(isl.bar.now.getDate()) + "/" + isl.bar.two(isl.bar.now.getMonth() + 1) : ""
-                    color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
-                Rectangle { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter
-                    width: tp.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : (height / 2); color: isl.pal ? isl.pal.primary : "#8f8"
-                    Text { id: tp; anchors.centerIn: parent; text: isl.bar ? isl.bar.timeText : ""; color: isl.pal ? isl.pal.inkPrimary : "black"
-                        font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold } }
+                }
+                Rectangle {
+                    visible: isl.showDate
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: dateRow.implicitWidth + 18
+                    height: isl.bh - 14
+                    radius: Look.sq ? 0 : height / 2
+                    color: Qt.alpha(isl.pal ? isl.pal.fg : "white", 0.12)
+
+                    Row {
+                        id: dateRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        MIcon { anchors.verticalCenter: parent.verticalCenter; name: "calendar_today"; glyph: ""; size: 12; color: isl.pal ? isl.pal.dim : "#ccc" }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? Tr.loc.dayName(isl.bar.now.getDay(), Locale.ShortFormat) : ""
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 3; height: width; radius: width / 2; color: isl.pal ? isl.pal.dim : "#aaa" }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.two(isl.bar.now.getDate()) + "/" + isl.bar.two(isl.bar.now.getMonth() + 1) : ""
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 11; color: isl.pal ? isl.pal.dim : "#aaa"; opacity: 0.6 }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText : ""
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    }
+                }
                 Text { visible: !isl.showDate; anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText : ""
                     color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                 Row {
@@ -265,7 +386,15 @@ Item {
                     Text { anchors.verticalCenter: parent.verticalCenter; text: isl.wTemp.replace(/[CF]$/, ""); color: isl.pal ? isl.pal.dim : "#aaa"
                         font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
                 }
-                Eq { visible: Player.playing; anchors.verticalCenter: parent.verticalCenter; h: 14; go: isl.pillMode === "idle" }
+                PlaybackMark {
+                    id: idleMark
+                    bars: 5; barWidth: 3; spacing: 1.75
+                    interpolateBands: true
+                    visible: Player.playing
+                    anchors.verticalCenter: parent.verticalCenter
+                    h: 14
+                    opacity: beatWindow.visible ? 0 : 1
+                }
                 // V9.6.1: the last hour of the year
                 Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : height / 2; color: isl.pal ? isl.pal.container : "#333"
                     Row { id: nyR; anchors.centerIn: parent; spacing: 5
@@ -316,7 +445,8 @@ Item {
                     readonly property bool mic: isl.mode === "mic"
                     visible: !mic || !isl.micMuted
                     width: parent.width - isl.bh - 48; height: 18; anchors.verticalCenter: parent.verticalCenter
-                    value: mic ? isl.micVol : isl.muted ? 0 : Math.min(1, isl.vol); moving: mic || !isl.muted; seekable: true
+                    value: mic ? isl.micVol : isl.muted ? 0 : Math.min(1, isl.vol); moving: false; seekable: true
+                    externalPhase: 0
                     color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                     onMoved: function(v) { if (mic) { isl.source.audio.volume = v; isl.show("mic", 1600) } else { Vol.set(isl.bar.sink, v); isl.show("volume", 1600) } }
                 }
@@ -342,7 +472,7 @@ Item {
                     SunMark { anchors.centerIn: parent; width: Math.round(parent.width * 0.68); height: width; v: brFace.shown; color: isl.pal ? isl.pal.inkPrimary : "black" } }
                 WavyLine {
                     width: parent.width - isl.bh - 48; height: 18; anchors.verticalCenter: parent.verticalCenter
-                    value: brFace.shown; moving: true; seekable: true
+                    value: brFace.shown; moving: false; seekable: true
                     color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
                     onMoved: function(v) { Bright.put(v * 100); isl.show("bright", 1600) }
                 }
@@ -493,134 +623,318 @@ Item {
     }
 
     // ---------- the card: the player or a notification, just beside the bar ----------
-    // (V9.1.5: in the window of the bar's cards, over the same place)
+    // The card uses its own surface, aligned to the island’s edge.
     Item {
         parent: isl.bar && isl.bar.cardRoot ? isl.bar.cardRoot : isl.parent
-        x: isl.x; y: isl.y; width: isl.width; height: isl.height; z: 30
+        x: isl.x; y: isl.y; width: isl.width; height: isl.height
         visible: isl.visible
+        z: 30
         Item {
             id: card
             // V9.1.7: it pours out of the part of the bar the island stands in, like every card of the bar (pour.js)
             property real t: 0
             readonly property bool out: isl.big
+            readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
             onOutChanged: {
-                if (t > 0.01) t = P.turn(t, out, give)
-                tA.stop(); tA.to = out ? 1 : 0; tA.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tA.start()
+                if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
+                const enter = isl.cardMode === "notif" ? 280 : 480
+                const leave = isl.bar && isl.bar.popNext !== null ? 145 : isl.cardMode === "notif" ? 180 : 280
+                tA.stop(); tA.to = out ? 1 : 0
+                tA.duration = Math.max(1, out ? Look.ms(enter) * (1 - t) : Look.ms(leave) * t)
+                tA.start()
             }
-            NumberAnimation { id: tA; target: card; property: "t"; easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
+            SampledMotion { id: tA; target: card; property: "t"; frameInterval: 1000 / (isl.cardMode === "notif" ? 60 : 90)
+                easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
             visible: t > 0.01
             readonly property real give: Math.min(1.3, 0.8 * Look.give)
             property real cwA: isl.cw
             property real chA: isl.ch
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
-            readonly property real kh: P.high(t, out, give)
-            readonly property real kw: P.wide(t, out, give, Math.min(0.97, Math.max(isl.width / cwA, 0.38 + 0.62 * Look.broad)))
+            // The card grows from the island's edge with the same motion as the other bar cards.
+            readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, out, give)
+            readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
+            readonly property real part: joinSpan > 0 && jt.host ? P.islandPart(cwA, jt.host.hw, startW)
+                : Math.min(0.97, startW / Math.max(1, cwA))
+            readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
-            width: Math.max(20, cwA * kw)
-            height: Math.max(0, chA * kh)
-            // in the middle of that part, and always on the screen
+            // The chosen island slot sets the final center. Start from the host that actually paints the glass.
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
-            x: Math.max(-isl.x, Math.min(isl.areaW - isl.x - width, mid - width / 2))
-            y: isl.down ? isl.bh + jt.neck : -height - jt.neck
-            Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; host: isl.cardHost; at: isl.x + card.x; neckH: isl.bar && isl.bar.roots ? 0 : 10; grows: !!isl.bar && isl.bar.notch }
+            function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
+            readonly property real center: isl.x + mid
+            readonly property var islandBox: joinSpan <= 0 ? null
+                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
+                              center, part, P.joinInset(jt.host, t, joinSpan), jt.host ? jt.host.hw : 0)
+            height: islandBox ? islandBox.height : Math.max(0, chA * kh)
+            width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
+            x: islandBox ? islandBox.x - isl.x : leftFor(width)
+            y: isl.down ? isl.bh : -height
+            // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
+            Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
+                grows: isl.bar ? isl.bar.cardGrows : false
+                host: isl.bar ? isl.bar.pourHostFor(isl) : null
+                paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
+                roundedJoin: card.joinSpan > 0
+                stitchShoulders: true
+                revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
+                progress: P.clamp(card.t / (card.joinSpan || 0.6))
+                wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
-            Item {
-              anchors.fill: parent; clip: true
+            CardReveal {
+              glass: jt
+              rounding: card.joinSpan > 0 && card.t < 0.999 && !Look.sq
               Item {
                 id: hold
-                x: (card.width - width) / 2; y: isl.down ? 0 : card.height - height
+                x: card.joinSpan > 0 ? card.leftFor(width) - card.x : (card.width - width) / 2
+                y: isl.down ? 0 : card.height - height
                 width: card.cwA; height: card.chA
-                opacity: P.seen(card.kw, card.kh, card.out, Look.broad); scale: card.fit
+                opacity: card.joinSpan > 0 ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
+                scale: card.joinSpan > 0 ? 1 : card.fit
                 transformOrigin: isl.down ? Item.Top : Item.Bottom
 
             // ---------- a notification ----------
-            Face {
-                name: "notif"; inCard: true; width: 440; height: 96
-                Item {
-                    id: nIc
-                    x: 16; y: 16; width: 46; height: 46
-                    Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333"
-                        SlowSpin { turn: 360; period: 24000; running: isl.big && isl.cardMode === "notif" } }
-                    Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48
-                        source: isl.said.icon !== "" ? (isl.said.icon.indexOf("/") === 0 ? "file://" + isl.said.icon : Icons.get(isl.said.icon, true)) : Icons.get((isl.said.app || "dialog-information").toLowerCase(), true)
-                        visible: status === Image.Ready }
-                    MIcon { anchors.centerIn: parent; size: 20; filled: true; name: "notifications"; glyph: ""; visible: nImg.status !== Image.Ready
-                        color: isl.pal ? isl.pal.inkContainer : "white" }
+            Loader {
+                id: notice
+                active: isl.cardShown && isl.cardMode === "notif"
+                asynchronous: card.joinSpan > 0
+                x: Math.round((hold.width - width) / 2)
+                y: isl.down ? 0 : hold.height - height
+                sourceComponent: Face {
+                    name: "notif"; inCard: true; width: 440; height: 96
+                    Item {
+                        id: nIc
+                        x: 16; y: 16; width: 46; height: 46
+                        Blob { anchors.fill: parent; kind: Look.shape; color: isl.pal ? isl.pal.container : "#333" }
+                        Image { id: nImg; anchors.centerIn: parent; width: 24; height: 24; asynchronous: true; sourceSize.width: 48; sourceSize.height: 48
+                            source: isl.said.icon !== "" ? (isl.said.icon.indexOf("/") === 0 ? "file://" + isl.said.icon : Icons.get(isl.said.icon, true)) : Icons.get((isl.said.app || "dialog-information").toLowerCase(), true)
+                            visible: status === Image.Ready }
+                        MIcon { anchors.centerIn: parent; size: 20; filled: true; name: "notifications"; glyph: ""; visible: nImg.status !== Image.Ready
+                            color: isl.pal ? isl.pal.inkContainer : "white" }
+                    }
+                    Column {
+                        x: 74; y: 14; width: parent.width - 74 - 46; spacing: 2
+                        Text { text: isl.said.app || Tr.t("Notification"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11 }
+                        Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: isl.said.sum
+                            color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
+                        Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
+                            text: isl.said.body; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
+                    Rectangle {
+                        anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : (14)
+                        color: xm.containsMouse ? (isl.pal ? isl.pal.cardHi : "#444") : "transparent"
+                        MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa" }
+                        MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { if (isl.note && isl.nf) isl.nf.dismiss(isl.note); isl.note = null } }
+                    }
                 }
-                Column {
-                    x: 74; y: 14; width: parent.width - 74 - 46; spacing: 2
-                    Text { text: isl.said.app || Tr.t("Notification"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11 }
-                    Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: isl.said.sum
-                        color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
-                        text: isl.said.body; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12 }
-                }
-                // how long it stays, as a wave that runs out
-                WavyLine { x: 74; y: parent.height - 22; width: parent.width - 74 - 20; height: 14
-                    value: isl.noteLeft; handle: false; moving: true; thick: 3
-                    color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444" }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : (14)
-                    color: xm.containsMouse ? (isl.pal ? isl.pal.cardHi : "#444") : "transparent"
-                    MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa" }
-                    MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { if (isl.note && isl.nf) isl.nf.dismiss(isl.note); isl.note = null } }
+            }
+
+            Item {
+                id: panelPage
+                anchors.fill: parent
+                opacity: isl.cardMode === "panel" ? 1 : 0
+                Behavior on opacity { enabled: card.t > 0.01; NumberAnimation { duration: Look.ms(180) } }
+                visible: opacity > 0
+            }
+            Loader {
+                id: islandPage
+                active: isl.panelKind !== "" || isl.cardMode === "panel"
+                onLoaded: if (isl.panelKind !== "") item.showEmbedded(isl.panelKind)
+                sourceComponent: BarPop {
+                    embeddedInto: panelPage
+                    t: card.t
+                    joinSpan: card.joinSpan
+                    areaW: isl.areaW
+                    down: isl.down
+                    hug: true
+                    pal: isl.bar.panelPalette
+                    hugFill: isl.fill
+                    wx: isl.bar.wx
+                    st: isl.bar.st
+                    sink: isl.bar.sink
+                    keys: isl.bar.cardKeys
+                    onEmbeddedClosed: isl.closeCards()
                 }
             }
 
             // ---------- the player ----------
-            Face {
-                name: "media"; inCard: true; width: 470; height: 184
-                ShapeImage {
-                    x: 16; y: 16; width: 78; height: 78
-                    kind: Look.shape; source: Player.art
-                    empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
-                }
-                Column {
-                    x: 110; y: 18; width: parent.width - 110 - 70; spacing: 3
-                    Text { text: (Player.p && Player.p.identity ? Player.p.identity : Tr.t("Music")).toUpperCase(); color: isl.pal ? isl.pal.primary : "#aaa"
-                        font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2 }
-                    Text { width: parent.width; elide: Text.ElideRight; text: Player.title; color: isl.pal ? isl.pal.fg : "white"
-                        font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Text { width: parent.width; elide: Text.ElideRight; text: Player.artist; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
-                }
-                // a wave that moves while it plays
-                Eq { x: parent.width - 58; y: 22; h: 22; bars: 5; go: isl.big && Player.playing && isl.cardMode === "media" }
-                Text { x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
-                WavyLine {
-                    x: 56; y: 105; width: parent.width - 112; height: 22
-                    value: Player.frac; moving: Player.playing; seekable: true
-                    color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
-                    onMoved: function(v) { Player.seekTo(v) }
-                }
-                Text { x: parent.width - 52; y: 110; width: 38; horizontalAlignment: Text.AlignRight
-                    text: Player.length > 0 ? "-" + Player.clock(Player.length - Player.pos) : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter; y: 134
-                    spacing: 22
-                    Btn { icon: "skip_previous"; onHit: Player.prev() }
-                    // play / pause: your shape while it plays, a circle while it waits; pressing squeezes it
-                    Item {
-                        width: 40; height: 40; anchors.verticalCenter: parent.verticalCenter
-                        Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: isl.pal ? isl.pal.primary : "white"
-                            scale: pm.pressed ? 0.86 : (pm.containsMouse ? 1.06 : 1)
-                            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-                            SlowSpin { turn: 360; period: 12000; running: Player.playing && isl.big && isl.cardMode === "media" } }
-                        MIcon { anchors.centerIn: parent; size: 20; filled: true; name: Player.playing ? "pause" : "play_arrow"; glyph: ""
-                            color: isl.pal ? isl.pal.inkPrimary : "black" }
-                        MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
+            Loader {
+                id: media
+                property real presentation: isl.cardMode === "media" ? 1 : 0
+                Behavior on presentation { enabled: card.t > 0.01; NumberAnimation { duration: Look.ms(180) } }
+                opacity: presentation
+                active: isl.cardShown && (isl.cardMode === "media" || presentation > 0)
+                asynchronous: card.joinSpan > 0
+                x: Math.round((parent.width - width) / 2)
+                y: isl.down ? 0 : parent.height - height
+                sourceComponent: Face {
+                    name: "media"; inCard: true; width: 470; height: 184
+                    readonly property alias meter: mediaMark
+                    ShapeImage {
+                        x: 16; y: 16; width: 78; height: 78
+                        kind: Look.shape; source: Player.art
+                        empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
                     }
-                    Btn { icon: "skip_next"; onHit: Player.next() }
+                    Column {
+                        x: 110; y: 18; width: parent.width - 110 - 70; spacing: 3
+                        Text { text: (Player.p && Player.p.identity ? Player.p.identity : Tr.t("Music")).toUpperCase(); color: isl.pal ? isl.pal.primary : "#aaa"
+                            font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2 }
+                        Text { width: parent.width; elide: Text.ElideRight; text: Player.title; color: isl.pal ? isl.pal.fg : "white"
+                            font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.DemiBold }
+                        Text { width: parent.width; elide: Text.ElideRight; text: Player.has ? Player.artist : Tr.t("Start some music"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 13 }
+                    }
+                    PlaybackMark {
+                        id: mediaMark
+                        x: parent.width - 58; y: 22; h: 22; bars: 5
+                        visible: Player.playing
+                        opacity: expandedBeatWindow.visible ? 0 : 1
+                    }
+                    Text { visible: Player.has; x: 16; y: 110; width: 38; text: Player.clock(Player.pos); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
+                    WavyLine {
+                        visible: Player.has
+                        x: 56; y: 105; width: parent.width - 112; height: 22
+                        value: Player.frac; moving: false; seekable: true
+                        color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
+                        onMoved: function(v) { Player.seekTo(v) }
+                    }
+                    Text { visible: Player.has; x: parent.width - 52; y: 110; width: 38; horizontalAlignment: Text.AlignRight
+                        text: Player.length > 0 ? "-" + Player.clock(Player.length - Player.pos) : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.numbers; font.pixelSize: 11 }
+                    Row {
+                        visible: Player.has
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 134
+                        spacing: 22
+                        Btn { icon: "skip_previous"; onHit: Player.prev() }
+                        // play / pause: your shape while it plays, a circle while it waits; pressing squeezes it
+                        Item {
+                            width: 40; height: 40; anchors.verticalCenter: parent.verticalCenter
+                            Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: isl.pal ? isl.pal.primary : "white"
+                                scale: pm.pressed ? 0.86 : (pm.containsMouse ? 1.06 : 1)
+                                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                            }
+                            MIcon { anchors.centerIn: parent; size: 20; filled: true; name: Player.playing ? "pause" : "play_arrow"; glyph: ""
+                                color: isl.pal ? isl.pal.inkPrimary : "black" }
+                            MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
+                        }
+                        Btn { icon: "skip_next"; onHit: Player.next() }
+                    }
+                    MouseArea { x: parent.width - 40; y: parent.height - 40; width: 30; height: 30; cursorShape: Qt.PointingHandCursor
+                        visible: isl.pinned; onClicked: isl.pinned = false
+                        MIcon { anchors.centerIn: parent; size: 16; name: "keyboard_arrow_up"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa"; rotation: isl.down ? 0 : 180 } }
                 }
-                MouseArea { x: parent.width - 40; y: parent.height - 40; width: 30; height: 30; cursorShape: Qt.PointingHandCursor
-                    visible: isl.pinned; onClicked: isl.pinned = false
-                    MIcon { anchors.centerIn: parent; size: 16; name: "keyboard_arrow_up"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa"; rotation: isl.down ? 0 : 180 } }
             }
               }
             }
+        }
+    }
+
+    // Publish one sample for both meters, so they can be composited together.
+    property var sampledBeatLevels: []
+    onMeterVisibleChanged: {
+        sampleBeat.stop()
+        sampledBeatLevels = meterVisible ? IslandBeat.levels : []
+    }
+    Connections {
+        target: isl.meterVisible ? IslandBeat : null
+        function onLevelsChanged() { if (!sampleBeat.running) sampleBeat.start() }
+    }
+    Timer {
+        id: sampleBeat
+        interval: 42
+        onTriggered: {
+            const target = IslandBeat.levels
+            const current = isl.sampledBeatLevels
+            if (target.length !== current.length) {
+                isl.sampledBeatLevels = target
+                return
+            }
+            // Ease sharp changes without adding frames or repaints to the glass.
+            const next = target.map((value, i) => {
+                const delta = value - current[i]
+                return Math.abs(delta) < 0.25 ? value : current[i] + delta * (delta > 0 ? 0.42 : 0.27)
+            })
+            isl.sampledBeatLevels = next
+            if (next.some((value, i) => value !== target[i])) sampleBeat.restart()
+        }
+    }
+
+    // Draw the playback indicators on tiny surfaces and leave the blurred bar idle.
+    BeatSurface {
+        id: beatWindow
+        visible: isl.idleBeat && fIdle.opacity >= 0.99
+            && isl.squeeze === 0 && isl.bar.swap === 0 && Math.abs(isl.bar.slideOffset) < 0.5
+        meter: idleMark
+        barX: isl.x + fIdle.x + idleRow.x + idleMark.x
+        barY: isl.y + fIdle.y + idleRow.y + idleMark.y
+        WlrLayershell.namespace: "rice-island-beat"
+    }
+    BeatSurface {
+        id: expandedBeatWindow
+        meter: media.item ? media.item.meter : null
+        visible: isl.playerBeat && meter !== null && media.item.opacity >= 0.99
+            && isl.bar.swap === 0 && Math.abs(isl.bar.slideOffset) < 0.5
+        barX: meter ? isl.x + card.x + hold.x + media.x + media.item.x + meter.x : 0
+        barY: meter ? isl.y + card.y + hold.y + media.y + media.item.y + meter.y : 0
+        WlrLayershell.namespace: "rice-island-player-beat"
+    }
+
+    component BeatSurface: PanelWindow {
+        id: meterWindow
+        property Item meter: null
+        property real barX: 0
+        property real barY: 0
+        screen: isl.bar ? isl.bar.screen : null
+        color: "transparent"
+        anchors { left: true; top: isl.down; bottom: !isl.down }
+        readonly property real sideMargin: visible ? Math.round(isl.bar.gap + barX) : 0
+        readonly property real edgeMargin: visible
+            ? Math.round(isl.bar.gap + (isl.down ? barY : isl.bh - barY - implicitHeight)) : 0
+        margins { left: meterWindow.sideMargin; top: isl.down ? meterWindow.edgeMargin : 0; bottom: isl.down ? 0 : meterWindow.edgeMargin }
+        implicitWidth: meter ? Math.ceil(meter.width) : 0
+        implicitHeight: meter ? meter.height : 0
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        PlaybackMark {
+            bars: meterWindow.meter ? meterWindow.meter.bars : 0
+            barWidth: meterWindow.meter ? meterWindow.meter.barWidth : 0
+            spacing: meterWindow.meter ? meterWindow.meter.spacing : 0
+            interpolateBands: meterWindow.meter ? meterWindow.meter.interpolateBands : false
+            h: meterWindow.implicitHeight
+            pixelStep: 2
+            levels: meterWindow.visible ? isl.sampledBeatLevels : []
+        }
+    }
+
+    // Only the countdown surface submits new buffers while the notification stays open.
+    PanelWindow {
+        id: noteMeter
+        screen: isl.bar ? isl.bar.screen : null
+        visible: !!isl.bar && isl.visible && isl.bar.shownBar && !Look.locked
+            && notice.item !== null && isl.cardMode === "notif" && card.t >= 0.99
+        color: "transparent"
+        anchors { left: true; top: isl.down; bottom: !isl.down }
+        readonly property point mark: {
+            if (!visible || !notice.item) return Qt.point(0, 0)
+            const x = isl.bar.gap + isl.x + card.x + hold.x + notice.x + notice.item.x + 74
+            const y = isl.y + card.y + hold.y + notice.y + notice.item.y + notice.item.height - 22
+            return Qt.point(Math.round(x), Math.round(isl.bar.gap + (isl.down ? y : isl.bh - y - implicitHeight)))
+        }
+        margins { left: noteMeter.mark.x; top: isl.down ? noteMeter.mark.y : 0; bottom: isl.down ? 0 : noteMeter.mark.y }
+        implicitWidth: 346
+        implicitHeight: 14
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "rice-island-countdown"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        WavyLine {
+            anchors.fill: parent
+            value: isl.noteLeft; handle: false; moving: false; thick: 3
+            externalPhase: (noteRun.last % 1600) / 1600 * Math.PI * 2
+            color: isl.pal ? isl.pal.primary : "white"; track: isl.pal ? isl.pal.track : "#444"
         }
     }
 
@@ -629,39 +943,55 @@ Item {
         id: fc
         property string name: ""
         property bool inCard: false
-        readonly property bool act: inCard ? (isl.big && isl.cardMode === name) : isl.faceNow === name
+        readonly property bool act: inCard ? ((name === "media" && media.presentation > 0) || (isl.cardMode === name && (card.joinSpan > 0 ? isl.cardShown : isl.big))) : isl.faceNow === name
         x: Math.round((parent.width - width) / 2)
         y: isl.down ? 0 : Math.round(parent.height - height)
-        // it comes in once the shape has (nearly) grown to it, so it is never seen cut
+        // The small pill faces wait until their text fits. The card viewport reveals its face.
         readonly property bool seen: act && (inCard || (parent.width >= width * 0.82 && parent.height >= height * 0.82))
         opacity: 0
-        scale: act ? 1 : 0.94
+        scale: act || (inCard && card.joinSpan > 0) ? 1 : 0.94
         visible: opacity > 0.01
         enabled: act
         // the old face leaves first, then the new one comes in. (Two animations: with one that read its length from `act`, the
         // old face could take the long one, and both were on top of each other)
-        onSeenChanged: { inA.stop(); outA.stop(); if (seen) inA.start(); else outA.start() }
+        onSeenChanged: {
+            inA.stop(); outA.stop()
+            if (inCard && card.joinSpan > 0) opacity = seen ? 1 : 0
+            else if (seen) inA.start()
+            else outA.start()
+        }
         Component.onCompleted: opacity = seen ? 1 : 0
         SequentialAnimation { id: inA; PauseAnimation { duration: 20 } NumberAnimation { target: fc; property: "opacity"; to: 1; duration: 190; easing.type: Easing.OutCubic } }
         NumberAnimation { id: outA; target: fc; property: "opacity"; to: 0; duration: 80 }
-        Behavior on scale { enabled: fc.inCard; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
+        Behavior on scale { enabled: fc.inCard && card.joinSpan === 0; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
     }
-    // a small equalizer: round bars in your key color that bounce while music plays
-    component Eq: Row {
+    // Pixel-quantized heights keep quiet or repeated samples from repainting.
+    component PlaybackMark: Row {
         id: eq
         property int bars: 4
+        property real barWidth: 3.5
         property real h: 14
-        property bool go: true
+        property int pixelStep: 1
+        property bool interpolateBands: false
+        property var levels: []
+        function levelAt(i) {
+            if (!interpolateBands) return levels[i % levels.length]
+            const at = i * (levels.length - 1) / (bars - 1)
+            const low = Math.floor(at), high = Math.ceil(at)
+            return levels[low] + (levels[high] - levels[low]) * (at - low)
+        }
+        height: h
         spacing: 2.5
         Repeater {
             model: eq.bars
             delegate: Rectangle {
                 id: bb
-                width: 3.5; radius: Look.sq ? 0 : (2); anchors.verticalCenter: parent.verticalCenter
+                width: eq.barWidth; radius: Look.sq ? 0 : width / 2; anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
-                property real lv: 0.3 + 0.7 * eqPulse.lv(index)
-                height: Math.max(4, eq.h * lv)
-                Pulse { id: eqPulse; running: eq.go && eq.visible }
+                required property int index
+                height: eq.levels.length === 4
+                    ? eq.pixelStep * Math.round((4 + (eq.h - 4) * eq.levelAt(index) / 10) / eq.pixelStep)
+                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
             }
         }
     }

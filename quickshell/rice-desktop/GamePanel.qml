@@ -20,8 +20,8 @@ Pour {
     // Settings > Gaming > Game bar: how see-through it is and the blur behind it (desktop.json "gamebar")
     property var gb: ({})
     readonly property bool blurOn: !Look.flat && gb.blur !== false
-    NPal { id: np; theme: "shell"; alpha: Math.max(0.2, Math.min(1, gp.gb.opacity !== undefined ? Number(gp.gb.opacity) : 0.9)); cardAlpha: Look.tiles }
-    NiriBlur { win: gp; items: [gp.card]; on: gp.blurOn }
+    NPal { id: np; theme: "shell"; alpha: Math.max(0.2, Math.min(1, gp.gb.opacity !== undefined && gp.gb.opacity !== 0.9 ? Number(gp.gb.opacity) : Look.panel)); cardAlpha: Look.tiles }
+    NiriBlur { win: gp; items: [gp.card]; on: gp.blurOn && !gp.joined }
     readonly property color primary: np.primary
     readonly property color inkPrimary: np.inkPrimary
     readonly property color container: np.container

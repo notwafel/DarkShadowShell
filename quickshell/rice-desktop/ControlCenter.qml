@@ -5,7 +5,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
 
-// The control center (the bell on the bar, SUPER + N): slides in from the right.
+// The control center grows from the bell on an island bar. Shortcuts can open the side panel.
 // V8.10: your tiles on top (CcGrid.qml: the pencil lets you move, stretch, add and remove them), your notifications below.
 // (The calendar, the weather and the system are cards of the bar now.)
 // It reads anything only while it is open.
@@ -13,7 +13,51 @@ PanelWindow {
     screen: Mon.screen
     id: cc
     readonly property var panelRoot: cc       // (for the grid, whose own property has the same name)
+    property var shortcutBar: null
     property var nf: null                      // Notifs.qml
+    property var attachBar: null
+    readonly property bool attached: attachBar !== null
+    readonly property var attachedCard: attached ? attachBar.controlCard : null
+    readonly property Item hostedPage: attachedCard ? attachedCard.controlLeaf : null
+    readonly property bool busy: pre || t > 0.01 || hostedPage !== null
+    readonly property rect shelfRect: Qt.rect(side.x, side.y, side.visible ? side.width : 0, side.height)
+
+    function toggleFrom(bar, x) {
+        if (open && (!attached || attachBar === bar)) { hide(); return }
+        if (attached) {
+            hide()
+            releaseBar()
+        }
+        const full = ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+        if (bar && bar.unifiedCards && bar.hostAt(x) && !full) {
+            attachBar = bar
+            bar.controlCenter = cc
+            bar.toggleControlCard(x)
+            syncCard()
+            return
+        }
+        show()
+    }
+    function syncCard() {
+        if (!attachedCard) return
+        const active = attachedCard.open && attachedCard.kind === "control"
+        open = active
+        pre = active
+        if (!active && !hostedPage) releaseBar()
+    }
+    function releaseBar() {
+        if (!attachBar) return
+        const previous = attachBar
+        attachBar = null
+        if (previous.controlCenter === cc) previous.controlCenter = null
+    }
+    Connections {
+        target: cc.attachedCard
+        function onOpenChanged() { Qt.callLater(cc.syncCard) }
+        function onKindChanged() { Qt.callLater(cc.syncCard) }
+        function onControlLeafChanged() { Qt.callLater(cc.syncCard) }
+    }
+    Component.onDestruction: releaseBar()
     // V5.03: the notifications in groups (one per app, the app with the newest first); the groups you opened
     property var openGroups: ({})
     readonly property var groups: {
@@ -38,13 +82,25 @@ PanelWindow {
     function ease(p) { return 1 - Math.pow(1 - p, 4) }
     readonly property real et: ease(t)
     // each part of the panel comes in a little after the one above it (i = its place, from the top)
-    function stg(i) { return ease(Math.max(0, Math.min(1, (cc.t - i * 0.035) / 0.615))) }   // i up to 11
-    onOpenChanged: { Look.hush(open ? 760 : 300); t = open ? 1 : 0; if (open) lateT.restart(); else edit = false }
-    Timer { id: lateT; interval: 420; onTriggered: cc.refresh() }     // V9.1.2: after its way in, not in the middle of it
-    // the clear sheet behind it (Catch.qml) comes first, so it lies below
+    function stg(i) { if (attached) return 1; return ease(Math.max(0, Math.min(1, (cc.t - i * 0.035) / 0.615))) }   // i up to 11
+    onOpenChanged: {
+        if (!attached) { Look.hush(open ? 760 : 300); t = open ? 1 : 0 }
+        if (open) lateT.restart()
+        else edit = false
+    }
+    Timer { id: lateT; interval: 420; onTriggered: cc.refresh() }
+    // The standalone catcher maps before the window. An attached card is driven by BarPop.
     property bool pre: false
-    function show() { if (pre) return; pre = true; Qt.callLater(function() { if (cc.pre) cc.open = true }) }
-    function hide() { pre = false; open = false }
+    function show() {
+        if (pre) return
+        pre = true
+        Qt.callLater(function() { if (cc.pre) cc.open = true })
+    }
+    function hide() {
+        if (attached && attachedCard.kind === "control") { attachedCard.close(); return }
+        pre = false
+        open = false
+    }
     onPreChanged: if (!pre && open) open = false
     function away() { if (edit) edit = false; else hide() }
     // V9.1.2: the window is as wide as the panel, not as the screen: this is the screen
@@ -149,19 +205,20 @@ PanelWindow {
         name: "cc-open"; fresh: true
         onFired: function(o) {
             const w = o.split(" ")[1] || "toggle"
-            if (w === "edit") { cc.show(); cc.edit = true; return }
-            if (w === "open" || (w !== "close" && !cc.pre)) cc.show(); else cc.hide()
+            if (w === "close" || (w === "toggle" && cc.open)) { cc.hide(); return }
+            if (!cc.open) cc.toggleFrom(cc.shortcutBar, cc.shortcutBar ? cc.shortcutBar.controlOrigin : 0)
+            if (w === "edit") cc.edit = true
         }
     }
 
     // ---------- the window ----------
-    visible: open || (t > 0.01 && !closeT.done)
+    visible: !attached && (open || (t > 0.01 && !closeT.done))
     // if the closing animation ever stalls (the compositor sent no frames for a moment), it still goes away
     Timer { id: closeT; property bool done: false; interval: 900; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
     // V9.1.3: (the timer is still "done" from the last time: the window went away and came back at the start of every close)
     Connections { target: cc; function onOpenChanged() { if (cc.open) closeT.done = false } }
     // niri: blur behind it (Hyprland blurs this layer with its own rule)
-    NiriBlur { win: cc; items: [panel] }
+    NiriBlur { win: cc; items: [sideGlass] }
     color: "transparent"
     anchors { top: true; right: true; bottom: true }
     // the panel, and room beside it for the tiles to add. Always the same size: a window that grows while you see it is squeezed
@@ -174,26 +231,55 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: cc.away() }
     Item { focus: cc.open; Keys.onEscapePressed: cc.away() }
 
-    // Christmas: snow on it (Fest.qml)
-    Loader { z: 5; x: panel.x; y: panel.y; width: panel.width; opacity: panel.opacity; active: Fest.caps && cc.visible && !Look.sq
-        transform: Scale { origin.x: panel.width; xScale: panel.scale; yScale: panel.scale }          // (no height here: the snow took it, and was a white line)
-        sourceComponent: SnowCap { r: 32 } }
-    // ---------- the panel ----------
-    Shadow { x: panel.x; y: panel.y; width: panel.width; height: panel.height; radius: Look.sq ? 0 : (panel.radius); opacity: panel.opacity; scale: panel.scale; transformOrigin: Item.TopRight
-        on: Look.shadows && Look.shadowPanels }
-    Rectangle {
-        id: panel
-        Frame { }      // V4.98 Minimal mode
-        width: 440
-        x: parent.width - width - 12 + 64 * (1 - cc.et)
+    readonly property real panelW: attached && attachedCard ? attachedCard.cardW("control") : Math.min(440, Math.max(1, width - 24))
+    readonly property real panelH: Math.max(1, attached
+        ? Math.min(436, (attachBar.screen ? attachBar.screen.height : 1080) - attachBar.pourEdge - 12)
+        : height - 70)
+    Item {
+        id: presentation
+        parent: cc.attached ? cc.attachBar.cardRoot : cc.contentItem
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        visible: cc.open || cc.t > 0.01
+        z: 50
+    }
+    Loader {
+        parent: presentation
+        z: 5; x: shape.x; y: shape.y; width: shape.width; opacity: shape.opacity
+        active: Fest.caps && cc.visible && !Look.sq
+        sourceComponent: SnowCap { r: 32 }
+    }
+    Shadow {
+        parent: presentation
+        x: shape.x; y: shape.y; width: shape.width; height: shape.height
+        radius: Look.sq ? 0 : 32
+        opacity: shape.opacity; scale: shape.scale; transformOrigin: Item.TopRight
+        on: !cc.attached && Look.shadows && Look.shadowPanels
+    }
+    Item {
+        id: shape
+        parent: presentation
+        width: cc.panelW; height: cc.panelH
+        x: cc.width - width - 12 + 64 * (1 - cc.et); y: 58
+        visible: !cc.attached
         scale: 0.94 + 0.06 * cc.et
         transformOrigin: Item.TopRight
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 58; anchors.bottomMargin: 12
-        radius: Look.sq ? 0 : (32)
-        color: cc.surface
-        border.width: 1; border.color: pal.line
         opacity: Math.min(1, cc.et * 1.5)
-        clip: true
+        Item { id: viewport; anchors.fill: parent; clip: true }
+    }
+    Item {
+        id: panel
+        parent: cc.hostedPage || viewport
+        width: cc.panelW; height: cc.panelH
+        Rectangle {
+            id: sideGlass
+            anchors.fill: parent
+            visible: !cc.attached
+            radius: Look.sq ? 0 : 32
+            color: cc.surface
+            border.width: 1; border.color: pal.line
+            Frame { }
+        }
         MouseArea { anchors.fill: parent }
 
         // header: you, and three buttons (edit, Settings, power)
@@ -236,7 +322,7 @@ PanelWindow {
             x: 6; y: head.y + head.height + 6
             width: parent.width - 12; height: parent.height - y - 16
             contentHeight: ctl.implicitHeight + 8
-            interactive: !cc.edit
+            interactive: !cc.edit || cc.attached
             boundsBehavior: Flickable.StopAtBounds
             clip: !cc.edit
 
@@ -396,13 +482,18 @@ PanelWindow {
     // ---------- editing: what else there is, how many columns ----------
     Rectangle {
         id: side
+        parent: presentation
+        z: 1
         readonly property real e: cc.edit ? 1 : 0
         property real p: e
         Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01
         opacity: p
         width: 300; height: sc.implicitHeight + 40
-        x: panel.x - width - 14 + 40 * (1 - p); y: panel.y
+        x: cc.attached ? Math.max(8, Math.min(presentation.width - width - 8,
+            cc.attachedCard.x >= width + 14 ? cc.attachedCard.x - width - 14 : cc.attachedCard.x + panel.width + 14))
+            : shape.x - width - 14 + 40 * (1 - p)
+        y: cc.attached ? (!cc.attachBar.atBottom ? cc.attachBar.barH : -Math.min(height, cc.panelH)) : shape.y
         radius: Look.sq ? 0 : 30; color: Qt.rgba(cc.surface.r, cc.surface.g, cc.surface.b, Math.max(0.96, cc.surface.a)); border.width: 1; border.color: pal.line
         Frame { }
         MouseArea { anchors.fill: parent }

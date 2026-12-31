@@ -68,7 +68,7 @@ Item {
         && ((cardMode === "panel" && card.t > 0) || (islandPage.item.pageReady && !(bar && bar.cardOpen))) ? "panel"
         : note ? "notif"
         : (!ghost && ((panelKind !== "" && cardMode === "media" && card.t > 0)
-            || ((pinned || hoverOpen) && !(bar && bar.cardOpen))) ? "media" : "")
+            || ((pinned || (hoverOpen && Player.playing)) && !(bar && bar.cardOpen))) ? "media" : "")
     readonly property bool big: cardWant !== ""
     function show(what, ms) {
         if (bar && bar.joinedVisible) return
@@ -273,10 +273,10 @@ Item {
     readonly property bool hovering: hov.hovered || hovC.hovered
     HoverHandler { id: hov }
     onHoveringChanged: {
-        if (hovering) { closeT.stop(); pinT.stop(); if (on("island_hover") && !big && !ghost && !bar.cardOpen) openT.restart() }
+        if (hovering) { closeT.stop(); pinT.stop(); if (Player.playing && on("island_hover") && !big && !ghost && !bar.cardOpen) openT.restart() }
         else { openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
     }
-    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = isl.on("island_hover") && isl.hovering && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
+    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = Player.playing && isl.on("island_hover") && isl.hovering && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
     Timer { id: closeT; interval: 450; onTriggered: isl.hoverOpen = false }
     // a card of the bar comes out while the pointer still rests on the island: the player goes in first, or it would
     // show again under the card (issue #101)

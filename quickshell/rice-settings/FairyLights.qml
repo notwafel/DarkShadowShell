@@ -93,6 +93,8 @@ Item {
                             ctx.translate(cut.x, cut.y)
                             ctx.path = cut.path
                             ctx.fill()
+                            ctx.lineWidth = 0.6
+                            ctx.stroke()
                             ctx.restore()
                         }
                     }

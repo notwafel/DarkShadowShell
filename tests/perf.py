@@ -97,9 +97,9 @@ ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.
    and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "both playback meters share sampled levels and draw on their own small surfaces")
-ok('(pinned || hoverOpen) && !(bar && bar.cardOpen)' in island and 'isl.hovering && !isl.bar.cardOpen' in island
+ok('(pinned || (hoverOpen && Player.playing)) && !(bar && bar.cardOpen)' in island and 'isl.hovering && !isl.bar.cardOpen' in island
    and '1 - P.smooth(card.t)' in island and 'rounding: card.joinSpan > 0 && card.t < 0.999' in island,
-   "the player can reveal when idle, with rounded corners throughout the transition")
+   "the player preserves rounded corners on reveal and only opens on hover during playback")
 ok("running: mc.running && mc.open && mc.loading" in read("MusicCardWidget.qml"),
    "the desktop lyric spinner only runs while the lyrics are open")
 widget = read("WidgetWindow.qml")
@@ -200,6 +200,16 @@ ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in 
    "lamps mask the panel's painted outline while the exposed bulbs and snow stay visible")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
+ok("Player.playing && isl.on" in island and "hoverOpen && Player.playing" in island,
+   "hover only opens the island player during playback")
+snow = read("SnowPile.qml")
+ok("running: sp.visible" in snow and "if (desk && !blind)" in snow
+   and "it.visible = !(to && to.wid)" in snow
+   and "sp.go && !Look.calm" not in snow and "running: !Look.calm" not in read("DeskMenu.qml"),
+   "widget accumulation tracks window occlusion and uses the desktop snowfall")
+ok('ln.visible && m3.snowRevealed' in m3 and 'if (t >= 0.8) snowRevealed = true' in m3
+   and 'busy = alive' in snow and 'if (Look.calm) return' in snow.split("busy = alive", 1)[1],
+   "launcher snow loads near the end of the reveal and desktop flakes keep moving while pile redraws wait")
 shadow = read("Shadow.qml")
 ok("sh.radius + spread" in shadow,
    "the bar shadow follows the rounded painted edges")
@@ -263,7 +273,7 @@ ok(reveal.count("layer.textureSize: reveal.textureSize") == 2 and "settledSize.w
 for f, need in [
     ("ClockWidget.qml", "running: ck.secs && ck.visible && !Look.covered"),
     ("Bar.qml", "running: bar.visible && bar.shownBar && (bar.on || bar.ghostOnly) && !Look.locked"),
-    ("DeskMenu.qml", "Desk.visibleParts(0, 0, width, height, 1, windows.concat(cards))"),
+    ("DeskMenu.qml", "Desk.visibleParts(0, 0, width, height, 1, desktop.outputRects)"),
     ("Snowfall.qml", "sf.panes.length > 0 && !Fest.calm"),
     ("AtomMark.qml", "!Look.covered && !Look.calm"),
     ("shell.qml", 'Binding { target: Look; property: "locked"; value: root.locked }'),

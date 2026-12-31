@@ -122,11 +122,7 @@ Scope {
                 sourceComponent: Snowfall {
                     exposed: {
                         if (Wm.told && Wm.taken(desktop.modelData.name)) return []
-                        const windows = desktop.outputRects
-                        const cards = dm.holes.filter(w => w.screen === desktop.modelData && w.contentActive
-                            && w.fk > 0.95 && w.bgv > 0.05 && w.blurCards && w.blurCards.length > 0)
-                            .map(w => [w.px, w.py, w.dispW, w.dispH])
-                        return Desk.visibleParts(0, 0, width, height, 1, windows.concat(cards))
+                        return Desk.visibleParts(0, 0, width, height, 1, desktop.outputRects)
                     }
                 }
             }

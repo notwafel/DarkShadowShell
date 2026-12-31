@@ -47,6 +47,16 @@ m = {x["name"]: x for x in json.loads(r.stdout or "[]")}
 ok("a screen on its side is 768 wide and 1366 high", (m["HDMI-A-1"]["width"], m["HDMI-A-1"]["height"], m["HDMI-A-1"]["ph"]) == (768, 1366, 1366))
 ok("one that is not stays as it is", (m["DP-1"]["width"], m["DP-1"]["height"]) == (1920, 1080))
 
+mons[1].update(width=2560, height=1440, transform=3, scale=1.25)
+json.dump(mons, open(t + "/mons", "w"))
+r = subprocess.run([sys.executable, ROOT + "/bin/rice-wm", "monitors"], env=env, capture_output=True, text=True)
+m = {x["name"]: x for x in json.loads(r.stdout or "[]")}
+ok("a 270-degree output reports rotated logical and pixel dimensions",
+   (m["HDMI-A-1"]["width"], m["HDMI-A-1"]["height"], m["HDMI-A-1"]["pw"], m["HDMI-A-1"]["ph"])
+   == (1152, 2048, 1440, 2560))
+mons[1].update(width=1366, height=768, transform=1, scale=1)
+json.dump(mons, open(t + "/mons", "w"))
+
 subprocess.run(["bash", ROOT + "/bin/rice-settings-size", "700", "800"], env=env, capture_output=True, timeout=60)
 ok("Settings in the middle of a screen on its side is left where it is", not os.path.exists(t + "/did"))
 wins[0]["at"] = [2200, 20]

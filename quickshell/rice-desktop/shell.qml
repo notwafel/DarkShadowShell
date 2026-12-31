@@ -821,7 +821,7 @@ ShellRoot {
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // the clipboard history (SUPER + V)
-    LazyPanel { name: "clip-open"; ClipboardPanel { } }
+    LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: dockObj.bottomClearance } }
     LazyPanel { name: "walls-open"; WallPicker { } }
     // V9.00: our own animations of a new wallpaper (made for the moment it takes)
     // V9.1.2: back from the lock screen (the file is there from the start, so the first time is noticed at once too)

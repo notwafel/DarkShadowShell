@@ -261,6 +261,14 @@ ok('active: Fest.snow !== "" && !Fest.calm' in dm and "Desk.outputRects[modelDat
    "desktop snowfall is enabled and clipped separately on each display")
 ok("Behavior on opacity" in read("Snowfall.qml") and "sf.exposed !== null && sf.panes.length > 0" in read("Snowfall.qml"),
    "desktop snowfall fades back in after full occlusion")
+fall = read("Snowfall.qml")
+ok("horizontalAlignment: Image.AlignLeft" in fall and "verticalAlignment: Image.AlignTop" in fall
+   and ", tw) - pane.x" in fall and ", th) - pane.y" in fall
+   and "width: sf.width + tw" in fall and "height: sf.height + th" in fall
+   and "model: ListModel { id: clipModel }" in fall,
+   "snow stays in output coordinates and reuses tiles as exposure changes")
+ok("visible: (Fest.onWins || Fest.onWids) && !Look.flat && !Fest.calm && !editing && !Look.locked" in snow,
+   "snow accumulation and its window watcher stop while locked")
 ok("out * (mid - panelX) > panelRise" in joint,
    "an inset island shoulder preserves the outer cap and rounds into the panel")
 ok(reveal.count("layer.textureSize: reveal.textureSize") == 2 and "settledSize.width * dpr / 64" in reveal

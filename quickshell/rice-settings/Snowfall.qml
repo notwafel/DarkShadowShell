@@ -21,14 +21,22 @@ Item {
         NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
     }
     Timer { interval: Fest.beat; repeat: true; running: sf.running && sf.visible && sf.panes.length > 0 && !Fest.calm; onTriggered: sf.t += interval / 1000 * sf.speed }
+    // Keep existing tiles when moving windows split or merge the exposed area.
+    readonly property int paneCount: panes.length
+    function syncPanes() {
+        while (clipModel.count < paneCount) clipModel.append({})
+        if (clipModel.count > paneCount) clipModel.remove(paneCount, clipModel.count - paneCount)
+    }
+    onPaneCountChanged: syncPanes()
+    Component.onCompleted: syncPanes()
     Repeater {
-        model: sf.panes.length
+        model: ListModel { id: clipModel }
         delegate: Item {
             id: pane
             required property int index
-            readonly property rect modelData: sf.panes[index] || Qt.rect(0, 0, 0, 0)
-            x: modelData.x; y: modelData.y
-            width: modelData.width; height: modelData.height
+            readonly property rect piece: sf.panes[index] || Qt.rect(0, 0, 0, 0)
+            x: piece.x; y: piece.y
+            width: piece.width; height: piece.height
             clip: true
             Repeater {
                 model: sf.layers
@@ -38,12 +46,16 @@ Item {
                     readonly property real tw: modelData[1]
                     readonly property real th: modelData[2]
                     visible: sf.thick || index < 2 || sf.width > 700
-                    x: sf.tileStart(modelData[4] * Math.sin(sf.t * 0.42 + index * 2) + index * 130 - pane.x, tw)
-                    y: sf.tileStart(sf.t * modelData[3] - pane.y, th)
-                    width: Math.ceil(pane.width / tw + 1) * tw
-                    height: Math.ceil(pane.height / th + 1) * th
+                    // Each pane clips the same field in output coordinates.
+                    x: sf.tileStart(modelData[4] * Math.sin(sf.t * 0.42 + index * 2) + index * 130, tw) - pane.x
+                    y: sf.tileStart(sf.t * modelData[3], th) - pane.y
+                    width: sf.width + tw
+                    height: sf.height + th
                     source: Fest.art("fall-" + modelData[0] + ".svg"); sourceSize: Qt.size(tw, th)
-                    fillMode: Image.Tile; opacity: sf.strong * modelData[5] * (sf.thick ? 1 : 0.8)
+                    fillMode: Image.Tile
+                    horizontalAlignment: Image.AlignLeft
+                    verticalAlignment: Image.AlignTop
+                    opacity: sf.strong * modelData[5] * (sf.thick ? 1 : 0.8)
                 }
             }
         }

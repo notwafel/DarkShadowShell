@@ -25,7 +25,7 @@ PanelWindow {
     property bool settled: true                   // false while a workspace slides in
     readonly property bool go: visible && !full && !Fest.calm && !editing
     screen: Mon.screen
-    visible: (Fest.onWins || Fest.onWids) && !Look.flat && !Fest.calm && !editing
+    visible: (Fest.onWins || Fest.onWids) && !Look.flat && !Fest.calm && !editing && !Look.locked
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore

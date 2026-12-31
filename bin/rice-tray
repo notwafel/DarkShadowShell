@@ -5,9 +5,9 @@
 import json
 import os
 import signal
+import select
 import subprocess
 import sys
-import time
 
 
 def bus(*args):
@@ -16,6 +16,13 @@ def bus(*args):
         return json.loads(r.stdout).get("data") if r.returncode == 0 and r.stdout.strip() else None
     except Exception:
         return None
+
+
+def process_id(service):
+    pid = bus("call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+              "GetConnectionUnixProcessID", "s", service)
+    pid = pid[0] if isinstance(pid, list) and pid else pid
+    return pid if type(pid) is int and pid > 1 else None
 
 
 def items():
@@ -28,9 +35,7 @@ def items():
             svc, path = (r.split("/", 1) + [""])[:2] if "/" in r else (r, "")
             svc = svc.rstrip("@")
             path = "/" + path if path else "/StatusNotifierItem"
-            pid = bus("call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-                      "GetConnectionUnixProcessID", "s", svc)
-            pid = pid[0] if isinstance(pid, list) and pid else None
+            pid = process_id(svc)
             iid = None
             for iface in ("org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"):
                 iid = bus("get-property", svc, path, iface, "Id")
@@ -49,27 +54,32 @@ def items():
 
 
 def quit(iid):
-    hit = [i for i in items() if i["pid"] and (i["id"] == iid or i["service"] == iid)]
-    if not hit:
-        sys.exit("rice-tray: no tray app with the id " + iid)
-    for i in hit:
-        pid = i["pid"]
-        if pid == os.getpid() or i["name"] in ("quickshell", "qs", ".quickshell-wra"):
-            continue
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            continue
-        for _ in range(30):
-            time.sleep(0.1)
-            if not os.path.exists("/proc/%d" % pid):
-                break
-        else:
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        print("closed " + (i["name"] or i["id"]))
+    hit = {i["pid"]: i for i in items() if i["pid"] and iid in (i["id"], i["service"])}
+    if len(hit) != 1:
+        sys.exit("rice-tray: no unique app with the id " + iid)
+    pid, entry = next(iter(hit.items()))
+    if pid == os.getpid() or entry["name"] in ("quickshell", "qs", ".quickshell-wra", "rice-trayd"):
+        sys.exit("rice-tray: the tray host cannot be closed from its own menu")
+    # Keep a process handle while waiting so the fallback cannot kill a reused PID.
+    try:
+        fd = os.pidfd_open(pid)
+    except ProcessLookupError:
+        return
+    except (AttributeError, OSError) as exc:
+        sys.exit("rice-tray: could not safely open the tray process: " + str(exc))
+    try:
+        if process_id(entry["service"]) != pid:
+            return
+        poll = select.poll()
+        poll.register(fd, select.POLLIN)
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        if not poll.poll(5000):
+            signal.pidfd_send_signal(fd, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    finally:
+        os.close(fd)
+    print("closed " + (entry["name"] or entry["id"]))
 
 
 if __name__ == "__main__":

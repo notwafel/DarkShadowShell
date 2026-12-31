@@ -14,6 +14,7 @@ Item {
     property string part: ""         // V9.2.7: a page file that is several pages (Wallpaper, Motion): which one
     // the card on top scrolls away with the page: how much room it needs, and what scrolls (PageScroll.qml)
     readonly property real head: nav ? nav.headOf(idx) : 0
+    readonly property alias pageItem: ld.item
     property var scroller: null
     onScrollerChanged: if (on && nav) nav.scroller = scroller
     default property alias content: inner.data
@@ -109,7 +110,7 @@ Item {
             function get() {
                 if (want === asked) return
                 asked = want
-                asynchronous = !slot.on
+                asynchronous = slot.home || !slot.on
                 if (want) setSource(slot.file, slot.part !== "" ? { ctl: slot.nav, part: slot.part } : { ctl: slot.nav })
                 else source = ""
             }

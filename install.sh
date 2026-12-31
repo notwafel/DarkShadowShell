@@ -55,6 +55,7 @@ Usage: ./install.sh [options]
       --skip=a,b     leave out extras: kitty fish nautilus fastfetch cava calendar pavucontrol mpvpaper
       --minimal      leave out all of those extras
       --classic      the plain installer: questions one after another instead of the full screen
+      --lang=CODE    the shell's language (en, pl, de ...), written to its settings; the TUI passes the one you pick
       --all-extras   put the extras you left out before back in
   -h, --help         this help
 U
@@ -77,7 +78,7 @@ wm_set() {
   [ "$h" = 1 ] && o="$o+hyprland"; [ "$n" = 1 ] && o="$o+niri"; [ "$m" = 1 ] && o="$o+mango"
   echo "${o#+}"
 }
-REINSTALL=0; SKIP_ARG=""; SKIP_SET=0; WM_ADD=""
+REINSTALL=0; SKIP_ARG=""; SKIP_SET=0; WM_ADD=""; LANG_ARG=""
 for a in "$@"; do
   case "$a" in
     -y|--yes) ASSUME_YES=1 ;;
@@ -101,6 +102,7 @@ for a in "$@"; do
     --minimal) SKIP_ARG="$SKIP_ARG all"; SKIP_SET=1 ;;
     --all-extras) SKIP_ARG=""; SKIP_SET=2 ;;
     --classic) CLASSIC=1 ;;
+    --lang=*) LANG_ARG="${a#--lang=}" ;;
     -h|--help) usage; exit 0 ;;
     *) fail "Unknown option: $a"; usage; exit 2 ;;
   esac
@@ -141,6 +143,8 @@ BIN="$HOME/.local/bin"
 SUDO_PID=""
 cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; show_cursor; }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # one installer at a time: two of them write the same staging files, checksums and backups.
 # A GUI update holds rice-update's lock and passes RICE_UPDATE_LOCK=1, so its child is not stopped by this one.
 if [ "$DRY_RUN" != 1 ] && [ "${RICE_UPDATE_LOCK:-0}" != 1 ]; then
@@ -194,11 +198,20 @@ SUMS="$HOME/.config/rice/installed.sums"
 KEPTF="$HOME/.cache/rice/kept-edits"
 PREV_REV=""
 sum_of() { sha256sum 2>/dev/null | cut -c1-64; }
-rec_sum() { # rec_sum DST: what is in DST now is ours
+installed_sum() {
+  [ -f "$SUMS" ] || return 0
+  RICE_INSTALLED_PATH="$1" awk 'substr($0, 67) == ENVIRON["RICE_INSTALLED_PATH"] { hash = $1 } END { print hash }' "$SUMS" 2>/dev/null
+}
+rec_sum() { # Record only files that copy_tree actually installed.
+  local hash
   [ "$DRY_RUN" = 1 ] && return 0
-  case "$1" in "$HOME"/.config/quickshell/*.qml|"$HOME"/.config/quickshell/*.js) ;; *) return 0 ;; esac
+  case "$1" in "$HOME"/*) ;; *) return 0 ;; esac
+  case "$1" in *$'\n'*) return 0 ;; esac
+  [ -f "$1" ] && [ ! -L "$1" ] || return 0
+  hash="$(sum_of <"$1")"
+  [ "${#hash}" = 64 ] || return 1
   mkdir -p "$(dirname "$SUMS")"
-  printf '%s  %s\n' "$(sum_of <"$1")" "${1#"$HOME"/}" >>"$SUMS"
+  printf '%s  %s\n' "$hash" "${1#"$HOME"/}" >>"$SUMS"
 }
 user_edited() { # user_edited SRC DST: true when you changed DST after the installer wrote it
   local src="$1" dst="$2" rel cur rec old
@@ -206,7 +219,7 @@ user_edited() { # user_edited SRC DST: true when you changed DST after the insta
   case "$dst" in "$HOME"/.config/quickshell/*.qml|"$HOME"/.config/quickshell/*.js) ;; *) return 1 ;; esac
   rel="${dst#"$HOME"/}"
   cur="$(sum_of <"$dst")"
-  rec="$(grep -F "  $rel" "$SUMS" 2>/dev/null | awk -v r="$rel" '$2 == r { s = $1 } END { print s }')"
+  rec="$(installed_sum "$rel")"
   if [ -n "$rec" ]; then [ "$cur" != "$rec" ]; return; fi
   [ -n "$PREV_REV" ] || return 1
   git -C "$ROOT" cat-file -e "$PREV_REV:${src#"$ROOT"/}" 2>/dev/null || return 1      # not in that version
@@ -217,14 +230,14 @@ still_fits() { # still_fits SRC DST NEW: the shell's own file did not change sin
   local rel rec new
   new="$(sum_of <"$3")"
   rel="${2#"$HOME"/}"
-  rec="$(grep -F "  $rel" "$SUMS" 2>/dev/null | awk -v r="$rel" '$2 == r { s = $1 } END { print s }')"
+  rec="$(installed_sum "$rel")"
   if [ -z "$rec" ] && [ -n "$PREV_REV" ]; then
     rec="$(git -C "$ROOT" show "$PREV_REV:${1#"$ROOT"/}" 2>/dev/null | sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" | sum_of)"
   fi
   [ "$rec" = "$new" ]
 }
 set_aside() { # set_aside DST: yours goes next to it, the new one takes its place
-  cp -a "$1" "$1.rice-mine"
+  cp -a "$1" "$1.rice-mine" || return 1
   mkdir -p "$(dirname "$KEPTF")"; printf '%s\n' "${1#"$HOME"/}" >>"$KEPTF"
 }
 
@@ -253,9 +266,9 @@ put() {
   [ -L "$dst" ] && rm -f "$dst"
   mkdir -p "$(dirname "$dst")"
   if grep -qI . "$src" 2>/dev/null; then
-    sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" "$src" >"$dst"
+    sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" "$src" >"$dst" || return 1
   else
-    cp -f "$src" "$dst"
+    cp -f "$src" "$dst" || return 1
   fi
   [ -x "$src" ] && chmod +x "$dst"
   return 0
@@ -274,58 +287,86 @@ bk_one() { # bk_one FILE
   mkdir -p "$BK/$(dirname "$rel")"
   cp -aL "$f" "$BK/$rel" 2>/dev/null || warn "could not back up ~/$rel"
 }
+prune_installed_tree() {
+  local src="$1" dst="$2" prefix root home_root records record path rel file parent hash
+  case "$dst" in "$HOME"/*) ;; *) return 0 ;; esac
+  [ -f "$SUMS" ] || return 0
+  prefix="${dst#"$HOME"/}/"
+  root="$(cd "$dst" && pwd -P)" || return 0
+  home_root="$(cd "$HOME" && pwd -P)" || return 0
+  [ "$root" = "$home_root/${prefix%/}" ] || return 0
+  records="$(cat "$SUMS")" || return 0
+  # The manifest is the only evidence of ownership. Walk its entries, not the user directory.
+  while IFS= read -r record; do
+    path="${record#*  }"
+    case "$path" in "$prefix"*) rel="${path#"$prefix"}" ;; *) continue ;; esac
+    case "/$rel/" in *'/../'*|*'/./'*|*'//'*|*'.rice-mine/'*) continue ;; esac
+    [ ! -e "$src/$rel" ] && [ ! -L "$src/$rel" ] || continue
+    file="$dst/$rel"
+    [ -f "$file" ] && [ ! -L "$file" ] && [ ! -e "$file.rice-mine" ] || continue
+    parent="$(cd "$(dirname "$file")" && pwd -P)" || continue
+    # A linked subdirectory can point outside the managed copy.
+    [ "$parent" = "$root/$(dirname "$rel")" ] || { [ "$parent" = "$root" ] && [ "$(dirname "$rel")" = . ]; } || continue
+    hash="$(installed_sum "$path")"
+    [ "${#hash}" = 64 ] && [ "$hash" = "$(sum_of <"$file")" ] || continue
+    mkdir -p "$BK/$(dirname "$path")" || continue
+    if [ ! -e "$BK/$path" ]; then
+      cp -a -- "$file" "$BK/$path" || continue
+    fi
+    # Forget ownership before removal so a user can reuse this path safely.
+    if ! RICE_INSTALLED_PATH="$path" awk 'substr($0, 67) != ENVIRON["RICE_INSTALLED_PATH"]' "$SUMS" >"$SUMS.tmp" ||
+       ! mv -f "$SUMS.tmp" "$SUMS"; then
+      continue
+    fi
+    if rm -f -- "$file"; then
+      mkdir -p "$(dirname "$KEPTF")"
+      printf 'removed %s\n' "$path" >>"$KEPTF.removed"
+    fi
+  done <<<"$records"
+}
+
 copy_tree() { # copy_tree SRC_DIR DST_DIR
-  local src="$1" dst="$2" f rel
-  local -a new_files=() kept_files=()
-  [ -d "$src" ] || return 0
-  # files that are new on this computer go first (a changed file may need them, and Quickshell reloads as soon as
-  # something changes), then the changed ones, and shell.qml goes last
+  local src="$1" dst="$2" f rel d stage
+  local -a kept_files=() staged=()
+  [ "$DRY_RUN" != 1 ] && [ -d "$src" ] || return 0
+  mkdir -p "$dst" || return 1
+  stage="$(mktemp -d "$dst/.rice-stage.XXXXXX")" || return 1
+  # Install new files first, stage replacements, then publish shell.qml last.
   while IFS= read -r -d '' f; do
     rel="${f#"$src"/}"
-    if [ -e "$dst/$rel" ] || [ -L "$dst/$rel" ]; then kept_files+=("$f"); else new_files+=("$f"); fi
-  done < <(find -L "$src" -type f ! -name '*.bak*' ! -name '.gitkeep' ! -name shell.qml -print0)
-  for f in "${new_files[@]}"; do put "$f" "$dst/${f#"$src"/}"; rec_sum "$dst/${f#"$src"/}"; done
-  # the changed ones are written next to their old selves first and then swapped in all at once, so a running
-  # Quickshell never reloads with half of the new files (a new Bar.qml with an old DynIsland.qml); files that
-  # did not change are not touched at all
-  local d rel2
-  local -a staged=()
-  for f in "${kept_files[@]}"; do
-    d="$dst/${f#"$src"/}"
-    if [ "$DRY_RUN" = 1 ]; then continue; fi
-    put "$f" "$d.rice-new"
-    if cmp -s "$d.rice-new" "$d"; then rm -f "$d.rice-new" "$d.rice-update"; rec_sum "$d"; continue; fi
-    if user_edited "$f" "$d"; then
-      if still_fits "$f" "$d" "$d.rice-new"; then rm -f "$d.rice-new" "$d.rice-update"; continue; fi
-      set_aside "$d"
-    fi
-    rel2="${d#"$HOME"/}"
-    if was_there "$d" && [ ! -e "$BK/$rel2" ]; then
-      mkdir -p "$BK/$(dirname "$rel2")"
-      cp -aL "$d" "$BK/$rel2" 2>/dev/null || warn "could not back up ~/$rel2 (it is replaced anyway)"
-    fi
-    [ -L "$d" ] && rm -f "$d"
-    staged+=("$d")
-  done
-  for d in "${staged[@]}"; do mv -f "$d.rice-new" "$d"; rm -f "$d.rice-update"; rec_sum "$d"; done
-  # shell.qml last, swapped in whole as well (Quickshell must never read it half written)
-  if [ -f "$src/shell.qml" ] && [ "$DRY_RUN" != 1 ]; then
-    d="$dst/shell.qml"
-    if [ -e "$d" ]; then
-      put "$src/shell.qml" "$d.rice-new"
-      if cmp -s "$d.rice-new" "$d"; then rm -f "$d.rice-new"; rec_sum "$d"
-      elif user_edited "$src/shell.qml" "$d" && still_fits "$src/shell.qml" "$d" "$d.rice-new"; then rm -f "$d.rice-new" "$d.rice-update"
-      else
-        user_edited "$src/shell.qml" "$d" && set_aside "$d"
-        rel2="${d#"$HOME"/}"
-        if was_there "$d" && [ ! -e "$BK/$rel2" ]; then mkdir -p "$BK/$(dirname "$rel2")"; cp -aL "$d" "$BK/$rel2" 2>/dev/null || warn "could not back up ~/$rel2 (it is replaced anyway)"; fi
-        [ -L "$d" ] && rm -f "$d"
-        mv -f "$d.rice-new" "$d"; rm -f "$d.rice-update"; rec_sum "$d"
-      fi
+    d="$dst/$rel"
+    if [ -e "$d" ] || [ -L "$d" ]; then
+      kept_files+=("$f")
     else
-      put "$src/shell.qml" "$d"; rec_sum "$d"
+      if ! put "$f" "$d" || ! rec_sum "$d"; then
+        rm -rf -- "$stage"
+        return 1
+      fi
     fi
-  fi
+  done < <(find -L "$src" -type f ! -name '*.bak*' ! -name '.gitkeep' ! -name shell.qml -print0)
+  [ ! -f "$src/shell.qml" ] || kept_files+=("$src/shell.qml")
+  for f in "${kept_files[@]}"; do
+    rel="${f#"$src"/}"
+    d="$dst/$rel"
+    put "$f" "$stage/$rel" || { rm -rf -- "$stage"; return 1; }
+    if cmp -s "$stage/$rel" "$d"; then continue; fi
+    if [ -f "$d" ] && user_edited "$f" "$d"; then
+      if still_fits "$f" "$d" "$stage/$rel"; then continue; fi
+      set_aside "$d" || { rm -rf -- "$stage"; return 1; }
+    fi
+    bk_one "$d"
+    staged+=("$rel")
+  done
+  for rel in "${staged[@]}"; do
+    d="$dst/$rel"
+    [ ! -L "$d" ] || rm -f -- "$d"
+    if ! mv -f -- "$stage/$rel" "$d" || ! rec_sum "$d"; then
+      rm -rf -- "$stage"
+      return 1
+    fi
+  done
+  rm -rf -- "$stage"
+  prune_installed_tree "$src" "$dst"
   return 0
 }
 missing_cmds() {
@@ -914,8 +955,9 @@ step_configs() {
   has_hypr && task "Keeping your keyboard layout" python3 "$ROOT/bin/hypr-set" kbd-remember
   for d in $(config_dirs); do
     if skip_conf "$d"; then note "$(pretty_dir "$d"): left out"; continue; fi
-    # these two are not installed by the shell: their look only comes when you have them
-    case "$d" in btop|swaync) command -v "$d" >/dev/null 2>&1 || continue ;; esac
+    # Runtime settings are seeded separately, never pruned by copy_tree.
+    # These two are not installed by the shell: their look only comes when you have them
+    case "$d" in rice) continue ;; btop|swaync) command -v "$d" >/dev/null 2>&1 || continue ;; esac
     task "$(pretty_dir "$d")  ->  ~/.config/$d" copy_tree "$ROOT/config/$d" "$HOME/.config/$d"
   done
   # your Settings for Hyprland (layout, gaps, keys ...) are written again over the file the update brought
@@ -934,7 +976,33 @@ step_configs() {
     fi
   fi
 }
-copy_lua() { local f; for f in "$ROOT"/lua/*.lua; do [ -f "$f" ] && put "$f" "$HOME/.config/hypr/$(basename "$f")"; done; return 0; }
+copy_lua() {
+  local f d rel prior current shipped
+  for f in "$ROOT"/lua/*.lua; do
+    [ -f "$f" ] || continue
+    rel=".config/hypr/${f##*/}"
+    d="$HOME/$rel"
+    if [ "$MODE" = update ] && { [ -e "$d" ] || [ -L "$d" ]; }; then
+      [ -f "$d" ] && [ ! -L "$d" ] || continue
+      current="$(sum_of <"$d")"
+      prior="$(installed_sum "$rel")"
+      if [ -z "$prior" ] && [ -n "$PREV_REV" ]; then
+        prior="$(git -C "$ROOT" show "$PREV_REV:lua/${f##*/}" 2>/dev/null |
+          sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" | sum_of)" || prior=""
+      fi
+      # Locally edited add-ons stay active. Untracked files only count as ours if
+      # they already match the shipped file.
+      shipped="$(sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" "$f" | sum_of)"
+      if [ "$current" = "$shipped" ]; then
+        [ "$prior" = "$current" ] || rec_sum "$d" || return 1
+        continue
+      fi
+      [ "$current" = "$prior" ] || continue
+    fi
+    put "$f" "$d" && rec_sum "$d" || return 1
+  done
+  return 0
+}
 
 # ------------------------------------------------------------------ your saved settings
 # settings/ holds what you chose in Settings on the computer that ran ./sync.sh:
@@ -952,6 +1020,23 @@ settings_dst() {
 }
 settings_sum() { sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" "$1" | sha256sum | cut -c1-16; }
 have_settings() { [ -n "$(find "$ROOT/settings" -type f ! -name '.gitkeep' 2>/dev/null | head -n1)" ]; }
+# V9.8.0: default settings from config/rice/*.json (desktop, look, bar ...) are put in only where the file is not there
+# yet: they are the starting point for a fresh install, never written over or removed on an update (your settings)
+default_settings() {
+  local src="$ROOT/config/rice" f rel dst
+  [ -d "$src" ] || return 0
+  mkdir -p "$HOME/.config/rice"
+  while IFS= read -r -d '' f; do
+    rel="${f#"$src"/}"; dst="$HOME/.config/rice/$rel"
+    { [ -e "$dst" ] || [ -L "$dst" ]; } && continue
+    mkdir -p "$(dirname "$dst")"
+    if grep -qI . "$f" 2>/dev/null; then
+      sed -e "s|@HOME@|$HOME|g" -e "s|@USER@|$USER|g" "$f" >"$dst"
+    else
+      cp -f "$f" "$dst"
+    fi
+  done < <(find "$src" -type f -name '*.json' ! -name '.gitkeep' -print0 2>/dev/null)
+}
 apply_settings() { # apply_settings RES: puts the saved settings in place, writes what it did to RES
   local res="$1" f rel dst new have last key
   : >"$res"
@@ -1015,6 +1100,9 @@ retire_canvas() {
 }
 
 # V8.00: turned off with their own old programs while those are still here
+# an install, or an update from before V8.50: what those versions left behind is cleaned up. A newer one has nothing of it,
+# and its files stay as they are
+with_old_parts() { [ "$MODE" != update ] || ver_newer 8.50 "${HAVE_VERSION:-2.01}"; }
 retire_first() {
   [ "$DRY_RUN" = 1 ] && return 0
   # the weekly virus scan
@@ -1036,6 +1124,7 @@ accent_home() {
     if grep -qs '@define-color accent' "$HOME/.config/waybar/colors.css"; then cp -L "$HOME/.config/waybar/colors.css" "$c"
     else cp "$ROOT/install/colors.css" "$c"; fi
   fi
+  with_old_parts || return 0
   if [ -f "$m" ] && ! grep -q 'rice/colors.css' "$m"; then
     bk_one "$m"
     put "$ROOT/config/matugen/templates/colors.css" "$HOME/.config/matugen/templates/colors.css"
@@ -1060,7 +1149,7 @@ PY
 
 step_apps() {
   local d n
-  task "Turning off what is gone" retire_first
+  with_old_parts && task "Turning off what is gone" retire_first
   task "The accent color of your wallpaper" accent_home
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"
   task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins
@@ -1068,10 +1157,13 @@ step_apps() {
   [ -f "$ROOT/assets/icon.png" ] && task "App icon  ->  ~/.local/share/rice/icon.png" put "$ROOT/assets/icon.png" "$HOME/.local/share/rice/icon.png"
   # the pinned hashes for downloads, for the scripts that fetch things after the install (rice-cursor)
   [ -f "$ROOT/install/checksums.txt" ] && task "Pinned download hashes  ->  ~/.local/share/rice/checksums.txt" put "$ROOT/install/checksums.txt" "$HOME/.local/share/rice/checksums.txt"
+  # Install the session tray before stopping the running desktop for its QML update.
+  [ -d "$ROOT/quickshell/rice-tray" ] && task "Session tray watcher" copy_tree "$ROOT/quickshell/rice-tray" "$HOME/.config/quickshell/rice-tray"
   for d in "$ROOT"/quickshell/*/; do
     [ -d "$d" ] || continue
     d="$(basename "$d")"
     case "$d" in
+      rice-tray) continue ;;
       rice-settings) n="Settings app" ;; rice-desktop) n="Desktop widgets and dock" ;;
       rice-welcome) n="Welcome screen" ;; rice-rescue) n="The window that helps when the shell does not start" ;; hyprquickpaper) n="Wallpaper picker" ;; rice-lockscreen) n="Lock screen" ;;
       rice-apps) n="Files, Photos, Music and Videos (our apps)" ;; *) n="$d" ;;
@@ -1080,17 +1172,26 @@ step_apps() {
     # reload failed: Pill is not a type"): it stops for the moment its files are copied, then starts again
     local was_on=0
     if [ "$d" = rice-desktop ] && [ "$DRY_RUN" != 1 ] && [ -x "$BIN/rice-desktop" ] && "$BIN/rice-desktop" status >/dev/null 2>&1; then
-      was_on=1; T=10 t "$BIN/rice-desktop" stop
+      was_on=1
+      T=10 t "$BIN/rice-desktop" tray
+      T=10 t "$BIN/rice-desktop" stop
+    fi
+    # A CLI update can retire the old Settings process before swapping its QML.
+    # The GUI updater keeps its progress window alive and reloads Settings after installation.
+    if [ "$d" = rice-settings ] && [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ] &&
+      [ -z "${RICE_GUI:-}" ] && [ -x "$BIN/rice-settings" ]; then
+      task "Reloading Settings for the update" t "$BIN/rice-settings" park
     fi
     task "$n  ->  ~/.config/quickshell/$d" copy_tree "$ROOT/quickshell/$d" "$HOME/.config/quickshell/$d"
     [ "$was_on" = 1 ] && T=10 t "$BIN/rice-desktop" restart
   done
-  # V3.38: the dashboard is gone (the bar's island took its place); its old files leave the config too
-  local old
-  for old in Dashboard DashAbout DashControl DashGrid DashHome DashPerf DashTasks DashWalls DCard DRing DSlide WallPreview; do
-    rm -f "$HOME/.config/quickshell/rice-desktop/$old.qml"
-  done
-  rm -f "$HOME/.config/quickshell/rice-settings/DashboardPage.qml" "$HOME/.config/quickshell/rice-settings/DashMini.qml"
+  if with_old_parts && [ "$DRY_RUN" != 1 ]; then
+    local old
+    for old in Dashboard DashAbout DashControl DashGrid DashHome DashPerf DashTasks DashWalls DCard DRing DSlide WallPreview; do
+      rm -f "$HOME/.config/quickshell/rice-desktop/$old.qml"
+    done
+    rm -f "$HOME/.config/quickshell/rice-settings/DashboardPage.qml" "$HOME/.config/quickshell/rice-settings/DashMini.qml"
+  fi
   # V4.85: our own apps in the app menu (Files, Photos, Music, Videos), their icons in the wallpaper's colors
   [ "$DRY_RUN" = 1 ] || { [ -x "$BIN/rice-app" ] && task "Files, Photos, Music and Videos in the app menu" "$BIN/rice-app" install
     # our Files is the file manager (picked, or nothing picked yet): the old one leaves the app menu
@@ -1102,12 +1203,15 @@ step_apps() {
 }
 copy_bins() { local f; for f in "$ROOT"/bin/*; do [ -f "$f" ] && put "$f" "$BIN/$(basename "$f")"; done; return 0; }
 
-# NVIDIA alone: Hyprland draws the cursor itself (a hardware cursor is often invisible there). Nothing else is set:
+# NVIDIA: keep Hyprland cursor handling automatic on current drivers. Nothing else is set:
 # V3.43 also set LIBVA_DRIVER_NAME=nvidia, __GLX_VENDOR_LIBRARY_NAME=nvidia and NVD_BACKEND=direct, and those broke
 # video in Chromium, Brave and Discord (sound but a black picture, GIFs that never play), above all on laptops
 # with Intel or AMD graphics next to the NVIDIA card. This file is written again on every update without them.
 write_gpu() {
   local f="$HOME/.config/hypr/rice-gpu.lua" gpus nv=0 other=0
+  if [ -f "$f" ] && ! grep -Eq 'written by DarkShadow.s Shell|LIBVA_DRIVER_NAME' "$f"; then
+    return 0
+  fi
   # the old file set the video variables: take them out of the session's services now (apps started by
   # Hyprland keep them until you log out once; the summary says so)
   if grep -qs 'LIBVA_DRIVER_NAME' "$f"; then
@@ -1126,17 +1230,22 @@ write_gpu() {
     drv="$(basename "$(readlink -f "/sys/class/drm/${b%%-*}/device/driver" 2>/dev/null)" 2>/dev/null)"
     case "$drv" in nvidia*) nvscreen=1 ;; esac
   done
-  # a software cursor only when NVIDIA drives a screen. A laptop with Intel or AMD graphics next to the NVIDIA
-  # card (a hybrid laptop) draws the desktop on those: a software cursor there only costs smoothness (the
-  # desktop felt like 60 Hz on a 144 Hz screen)
+  # Keep the software fallback on known legacy drivers. On current drivers, the compositor
+  # can use a cursor plane and avoid redrawing the scene just to move the pointer.
+  local driver_major
+  driver_major="$(cut -d. -f1 /sys/module/nvidia/version 2>/dev/null || true)"
   if [ "$nv" = 1 ] && { [ "$other" = 0 ] || [ "$nvscreen" = 1 ]; }; then
     mkdir -p "$HOME/.config/hypr"
-    cat >"$f" <<'LUA'
+    local cursor_mode=0
+    case "$driver_major" in
+      ''|*[!0-9]*) cursor_mode=2 ;;
+      *) [ "$driver_major" -lt 555 ] && cursor_mode=1 ;;
+    esac
+    cat >"$f" <<LUA
 -- written by DarkShadow's Shell for NVIDIA graphics (install.sh)
--- the cursor is drawn in software: with a hardware cursor it can be invisible on NVIDIA
-hl.config({ cursor = { no_hardware_cursors = true } })
+hl.config({ cursor = { no_hardware_cursors = $cursor_mode } })
 LUA
-    echo "NVIDIA drives the screen: software cursor"
+    echo "NVIDIA drives the screen: cursor mode $cursor_mode"
   elif [ "$nv" = 1 ]; then
     rm -f "$f"; echo "hybrid graphics (NVIDIA + Intel/AMD): nothing to change"
   else
@@ -1213,10 +1322,28 @@ patch_colors() {
   [ -f "$c" ] || { echo "no hyprquickpaper, skipped"; return 0; }
   python3 "$ROOT/install/patches/colors-commands.py" "$c"
 }
-fixup() { [ "$DRY_RUN" = 1 ] && return 0; RICE_BK="$BK" python3 "$ROOT/install/lib/fixup.py" >"$1"; }
+fixup() { [ "$DRY_RUN" = 1 ] && return 0; RICE_BK="$BK" python3 "$ROOT/install/lib/fixup.py" "$(with_old_parts && echo all || echo "$MODE")" >"$1"; }
 # extra cursor themes from GitHub into ~/.local/share/icons (skips the ones you have; offline is fine)
 cursor_packs() { t "$BIN/rice-cursor" get all --missing >"$1" 2>&1; }
 remember_repo() { mkdir -p "$HOME/.config/rice"; echo "$ROOT" >"$HOME/.config/rice/repo"; rm -f "$HOME/.config/rice/private-copy"; }
+# --lang=CODE: the installer's own language choice becomes the shell's (settings-app.json, Settings > System > Languages)
+remember_lang() {
+  [ -n "${LANG_ARG:-}" ] || return 0
+  case "$LANG_ARG" in [a-zA-Z]|[a-zA-Z][a-zA-Z]|[a-zA-Z][a-zA-Z]-[a-zA-Z][a-zA-Z]) ;; *) return 0 ;; esac
+  mkdir -p "$HOME/.config/rice"
+  python3 - "$HOME/.config/rice/settings-app.json" "$LANG_ARG" <<'PY' 2>/dev/null || true
+import json, os, sys
+p, code = sys.argv[1], sys.argv[2]
+try:
+    j = json.load(open(p))
+except Exception:
+    j = {}
+if j.get("lang") != code:
+    j["lang"] = code
+    open(p + ".tmp", "w").write(json.dumps(j))
+    os.replace(p + ".tmp", p)
+PY
+}
 remember_version() {
   mkdir -p "$HOME/.config/rice"
   # the one before this, for "rice-update back" (V9.2.1)
@@ -1238,6 +1365,21 @@ prune_backups() {
   done <<<"$old"
   return 0
 }
+retire_scene() {
+  [ "$DRY_RUN" = 1 ] && return 0
+  local x
+  # moving wallpapers: the still picture of the one that was on stays as your wallpaper
+  pkill -f "quickshell/rice-scene" 2>/dev/null
+  x="$(cat "$HOME/.cache/hyprquickpaper-current" 2>/dev/null)"
+  case "$x" in
+    "$HOME/.config/quickshell/rice-scene/"*)
+      if [ -f "$x" ]; then
+        mkdir -p "$HOME/Pictures/Wallpapers" && cp "$x" "$HOME/Pictures/Wallpapers/scene-${x##*/}" &&
+          T=60 t "$BIN/rice-walls" set "$HOME/Pictures/Wallpapers/scene-${x##*/}"
+      fi ;;
+  esac
+  return 0
+}
 # REIMAGINED (V8.00): what is gone goes from your computer too. Your own data stays (to-do list, notes, profiles).
 reimagined_cleanup() {
   local x
@@ -1250,18 +1392,7 @@ reimagined_cleanup() {
   [ -x "$BIN/rice-cursor" ] && t "$BIN/rice-cursor" drop-packs
   # the black hole logo in the terminal: the atom took its place
   [ -x "$BIN/rice-look" ] && grep -q '"logo": *"blackhole"' "$HOME/.config/rice/look.json" 2>/dev/null && t "$BIN/rice-look" fetch logo atom
-  # the Christmas theme is gone: DarkShadow, when it was the one in use
-  if [ -x "$BIN/rice-theme" ] && "$BIN/rice-theme" list 2>/dev/null | grep -q '"current": "christmas"'; then T=60 t "$BIN/rice-theme" apply darkshadow; fi
-  # moving wallpapers: the still picture of the one that was on stays as your wallpaper
-  pkill -f "quickshell/rice-scene" 2>/dev/null
-  x="$(cat "$HOME/.cache/hyprquickpaper-current" 2>/dev/null)"
-  case "$x" in
-    "$HOME/.config/quickshell/rice-scene/"*)
-      if [ -f "$x" ]; then
-        mkdir -p "$HOME/Pictures/Wallpapers" && cp "$x" "$HOME/Pictures/Wallpapers/scene-${x##*/}" &&
-          T=60 t "$BIN/rice-walls" set "$HOME/Pictures/Wallpapers/scene-${x##*/}"
-      fi ;;
-  esac
+  retire_scene
   rm -rf "$HOME/.config/quickshell/rice-scene"
   rm -f "$HOME/.config/rice/scene" "$HOME/.cache/rice/slideshow-last" "$HOME/.cache/rice/cava-small.conf" "$HOME/.cache/rice/cava-small.log"
   pkill -f "\.local/bin/rice-walls daemon" 2>/dev/null
@@ -1282,7 +1413,7 @@ reimagined_cleanup() {
       [ -d "$HOME/.config/$x" ] && mkdir -p "$BK/.config" && rm -rf "$BK/.config/$x" && mv "$HOME/.config/$x" "$BK/.config/$x"
     done
   fi
-  for x in Services Colors Components Shapes Account Presets Explore Vibe Profiles ScreenTime Equalizer BarStyles BarLayout Security Infinite System Idle; do
+  for x in Services Colors Components Account Presets Explore Vibe Profiles ScreenTime Equalizer BarStyles BarLayout Security Infinite System Idle; do
     rm -f "$HOME/.config/quickshell/rice-settings/${x}Page.qml"
   done
   for x in I18nData StarField PresetPreview PresetScene LiquidWave PassField WavyRing ShapeImage AutostartPage NcMini PanelMock PopupMock ZoneCard; do rm -f "$HOME/.config/quickshell/rice-settings/$x.qml"; done
@@ -1323,10 +1454,13 @@ refresh_look() {
   t "$BIN/rice-notify" apply
   command -v hyprlock >/dev/null 2>&1 && t "$BIN/rice-lock" apply
   t "$BIN/rice-rofi" apply
-  [ -x "$BIN/rice-bar" ] && t "$BIN/rice-bar" migrate
-  [ -x "$BIN/hypr-set" ] && t "$BIN/hypr-set" gaps-once      # V8.40: more room under the Flow bar, once
-  t "$BIN/rice-hotcorner" apply     # takes the old hot corner blur rule out of your Hyprland config
-  remove_old_parts
+  if with_old_parts; then
+    [ -x "$BIN/rice-bar" ] && t "$BIN/rice-bar" migrate
+    [ -x "$BIN/hypr-set" ] && t "$BIN/hypr-set" gaps-once
+    t "$BIN/rice-hotcorner" apply
+    remove_old_parts
+  fi
+  retire_scene
   [ -x "$BIN/desktop-set" ] && t "$BIN/desktop-set" dock-blur
   return 0
 }
@@ -1336,21 +1470,29 @@ step_finish() {
   task "Removing old backups (keeps the first and the newest two)" prune_backups
   task "Remembering where this copy lives (for updates)" remember_repo
   task "Version V$RICE_LABEL" remember_version
+  task "Shell language" remember_lang
+  task "Default settings (kept if you have yours)" default_settings
   case "$FAMILY" in arch|fedora|gentoo|debian|suse) true ;; *) false ;; esac && task "Power modes (power-profiles-daemon)" ensure_power_modes
   task "Window manager: $(wm_name)" remember_wm
   task "Graphics card (NVIDIA cursor)" write_gpu
-  task "Loading the shell's modules in Hyprland" wire_hypr
+  with_old_parts && task "Loading the shell's modules in Hyprland" wire_hypr
   local fx; fx="$(mktemp)"
   task "Fitting the config to this computer" fixup "$fx"
   grep -v '^nothing to fix$' "$fx" 2>/dev/null | while IFS= read -r line; do note "$line"; done
   rm -f "$fx"
   [ "${WANT[4]:-0}" = 1 ] && have_settings && step_settings
+  [ -x "$BIN/rice-region" ] && task "Session language" t "$BIN/rice-region" write-env
+  if has_hypr; then
+    bk_one "$HOME/.config/rice/hypr.json"
+    task "Hyprland blur profile" python3 "$BIN/hypr-set" blur-profile
+  fi
   if [ "$MODE" = update ]; then
     # V7.0: your Hyprland settings written again by this version (V6.x wrote touchpad tap-to-click with a name
     # Hyprland's Lua does not know: the setting did nothing and every reload showed an error)
     has_hypr && task "Your Hyprland settings" python3 "$BIN/hypr-set" regen
     # an update re-applies your settings quietly: one line instead of ten
     task "Refreshing your settings (bar, dock, blur, notifications, lock screen)" refresh_look
+    [ -x "$BIN/rice-extras" ] && task "Password prompts in the shell style" t "$BIN/rice-extras" migrate-askpass
   else
     [ -x "$BIN/desktop-set" ] && task "Desktop widgets settings" t "$BIN/desktop-set" state
     [ -x "$BIN/rice-cc" ] && task "Notifications shown by the shell (Google-style pop-ups and control center)" t "$BIN/rice-cc" migrate
@@ -1368,10 +1510,13 @@ step_finish() {
   [ -x "$BIN/rice-effects" ] && task "Blur, transparency and gaming mode" t "$BIN/rice-effects" apply --no-reload
   [ -x "$BIN/rice-minimal" ] && task "Minimal mode" t "$BIN/rice-minimal" apply --no-reload
   [ -x "$BIN/rice-fonts" ] && T=400 task "Fonts: Google Sans Flex & Code, Material Symbols, Nerd Font icons (skips what you have)" t "$BIN/rice-fonts"
-  [ -x "$BIN/font-set" ] && task "Google Sans Flex as the interface font" t "$BIN/font-set" migrate
+  if [ "$MODE" != update ] && [ -x "$BIN/font-set" ]; then
+    task "Google Sans Flex as the interface font" t "$BIN/font-set" migrate
+  fi
   [ -x "$BIN/rice-look" ] && task "Look & Feel: your shell, terminal and fastfetch" t "$BIN/rice-look" apply
   # niri: its config from your settings (after the cursor, blur and gaming mode above, which it reads)
-  if has_niri || grep -qs "generated by rice-niri" "$HOME/.config/niri/config.kdl"; then
+  if grep -qs "generated by rice-niri" "$HOME/.config/niri/config.kdl" ||
+     { has_niri && { [ "$MODE" != update ] || [ ! -e "$HOME/.config/niri/config.kdl" ]; }; }; then
     if command -v niri >/dev/null 2>&1 || [ "$DRY_RUN" = 1 ]; then
       task "niri: keys, borders, corners, animations and blur" t "$BIN/rice-niri" apply
     else
@@ -1379,7 +1524,8 @@ step_finish() {
     fi
   fi
   # MangoWM: the same
-  if has_mango || grep -qs "generated by rice-mango" "$HOME/.config/mango/config.conf"; then
+  if grep -qs "generated by rice-mango" "$HOME/.config/mango/config.conf" ||
+     { has_mango && { [ "$MODE" != update ] || [ ! -e "$HOME/.config/mango/config.conf" ]; }; }; then
     task "MangoWM: keys, borders, corners, animations and blur" t "$BIN/rice-mango" apply --force
   fi
   # the login screen (SDDM): it follows your wallpaper; a fresh install asks whether to use it
@@ -1549,7 +1695,7 @@ if [ "$MODE" = update ] && [ -d "$ROOT/.git" ] && command -v git >/dev/null 2>&1
   PREV_REV="$(git -C "$ROOT" rev-parse -q --verify "v${HAVE_VERSION:-0}^{commit}" 2>/dev/null || git -C "$ROOT" rev-parse -q --verify "v${HAVE_LABEL:-0}^{commit}" 2>/dev/null || true)"
   [ -n "$PREV_REV" ] || PREV_REV="${RICE_PREV_REV:-}"
 fi
-rm -f "$KEPTF"
+rm -f "$KEPTF" "$KEPTF.removed"
 
 if [ "$MODE" = update ]; then
   if ver_newer "$RICE_VERSION" "${HAVE_VERSION:-2.01}"; then
@@ -1560,11 +1706,11 @@ if [ "$MODE" = update ]; then
 fi
 
 if [ "$MODE" = update ]; then
-  WANT=(1 0 0 1 1)
+  WANT=(1 0 0 1 "$TAKE_SETTINGS_ARG")
   [ "$SKIP_PKGS" = 1 ] && WANT[0]=0
   # Gentoo: an update emerges only what is missing (nothing to compile when all is installed)
   case "$FAMILY" in arch|fedora|gentoo|debian|suse) ;; *) WANT[0]=0 ;; esac
-  # an update asks nothing: your configs and settings stay as they are (--use-saved-settings takes the saved ones)
+  # Import snapshots only on install or when the user requests --use-saved-settings.
   MENU_CHOICE=99
 else
 if [ -n "$HAVE_VERSION" ]; then
@@ -1699,7 +1845,11 @@ if [ "${#old_there[@]}" -gt 0 ] && [ "$DRY_RUN" != 1 ]; then
     gentoo) note "If you do not either:  sudo emerge --ask --depclean ${old_there[*]}" ;;
   esac
 fi
-
+if [ -s "$KEPTF.removed" ] && [ "$DRY_RUN" != 1 ]; then
+  note "Files of an older version that this one no longer ships were removed ($(wc -l <"$KEPTF.removed" | tr -d ' ')):"
+  sed 's/^removed //' "$KEPTF.removed" | head -10 | sed 's/^/        /'
+  [ "$(wc -l <"$KEPTF.removed")" -gt 10 ] && note "and more in the log"
+fi
 if [ -s "$KEPTF" ] && [ "$DRY_RUN" != 1 ]; then
   warn "You had changed these files, and this version changes them too. The new ones are in; yours are next to them (.rice-mine):"
   sed 's/^/        ~\//' "$KEPTF" | head -20
@@ -1760,13 +1910,13 @@ if [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ]; then
 fi
 # the welcome intro (once): night falls, the moon draws itself in, then Settings opens with a short tour.
 # After a new install it plays at the next login (Hyprland starts it), so offer a reboot.
-# After an update inside Hyprland it plays right away, if it has not been seen yet.
 intro_pending=0
 [ -x "$BIN/rice-welcome" ] && [ ! -f "$HOME/.config/rice/welcome-seen" ] && [ ! -f "$HOME/.config/rice/welcome-off" ] && intro_pending=1
 if [ "$DRY_RUN" != 1 ]; then
-  if [ "$MODE" = update ]; then
-    if [ "$intro_pending" = 1 ] && [ "$IN_HYPR$IN_NIRI$IN_MANGO" != 000 ]; then info "Starting the welcome intro..."; detach "$BIN/rice-welcome" start 1; fi
-  else
+  if [ "$MODE" = update ] && [ "$intro_pending" = 1 ]; then
+    mkdir -p "$HOME/.config/rice"
+    : >"$HOME/.config/rice/welcome-seen"
+  elif [ "$MODE" != update ]; then
     [ "$intro_pending" = 1 ] && info "The welcome intro and a short tour of Settings start when you log in."
     if [ "$ASSUME_YES" != 1 ] && [ "$IS_TTY" = 1 ] && confirm_no "Reboot now?"; then
       info "Rebooting..."

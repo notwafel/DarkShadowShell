@@ -189,6 +189,8 @@ The installer (full screen, with arrows, Enter or the mouse; `--classic` for the
 
 **Updating:** Settings > **Update Center** > Update now (the steps show live, no terminal), the update notification, or `rice-update` in a terminal. Something wrong with a new version? `rice-update back` (or Go back in the Update Center) brings the one you had before, your settings stay.
 
+Before every update your settings are saved in `~/DarkShadow-backups/before-updates/` (the last five are kept, without the wallpaper). Put one back with `rice-backup restore ~/DarkShadow-backups/before-updates/<file>.dsbackup` (Settings > System > Care lists them too). An update also removes files an older version left behind (your own changes are kept next to them as `.rice-mine`), and the default settings in `config/rice/` (wallpaper tiles and colors) are only put in where you have none yet.
+
 ## Every feature
 <details>
 <summary>Open the list</summary>
@@ -319,6 +321,7 @@ The installer (full screen, with arrows, Enter or the mouse; `--classic` for the
 | `bin/` | helper scripts installed to `~/.local/bin` |
 | `quickshell/` | Settings app (`rice-settings`) and widgets/dock (`rice-desktop`) |
 | `config/` | dotfiles installed to `~/.config` (Hyprland, kitty, ...); the niri config is written by `bin/rice-niri`, MangoWM's by `bin/rice-mango` |
+| `config/rice/` | default settings (`~/.config/rice/*.json`), put in only where the file is missing: updates never overwrite or remove them |
 | `install/` | installer UI and distro detection |
 | `lua/` | Hyprland add-ons: keybinds, widgets autostart |
 | `site/` | [the website](https://darkshadowshell.shadowww-dev.workers.dev) (only files, served by Cloudflare Workers); not part of the installation |

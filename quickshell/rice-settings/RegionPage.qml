@@ -14,16 +14,14 @@ Item {
         running: true
         stdout: StdioCollector { onStreamFinished: { try { page.rg = JSON.parse(text) } catch (e) { } } }
     }
+    Connections {
+        target: page.ctl
+        function onLanguageApplied(code) { st.running = true }
+    }
     function set(k, v) {
+        if (k === "lang") { ctl.chooseLanguage(v); return }
         const n = Object.assign({}, rg); n[k] = v; rg = n
-        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-region\" set \"$1\" \"$2\"", "_", k, v])
-        // the whole shell and the terminals speak the same language: Settings > System > Languages keeps
-        // Prefs.lang (the shell), rice-region the one Kitty reads when it starts
-        if (k === "lang") {
-            Prefs.setLang(v || "en")
-            // niri's programs read their environment from its config: it is written again to carry the new language
-            if (Wmk.told) Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-wm\" reload >/dev/null 2>&1"])
-        }
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-region", "set", k, v])
         page.ctl.status = I18n.t("Saved")
     }
     property var now: new Date()

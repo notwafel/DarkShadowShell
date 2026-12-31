@@ -183,6 +183,7 @@ Item {
         ToggleRow { label: I18n.t("Keep blur & transparency"); desc: I18n.t("Off: everything is solid while you play (faster)"); checked: page.fxOpt("keep_blur"); onToggled: function(v) { page.setOpt("keep_blur", v) } }
         ToggleRow { label: I18n.t("Keep animations"); desc: I18n.t("Windows and workspaces still animate"); checked: page.fxOpt("keep_anim"); onToggled: function(v) { page.setOpt("keep_anim", v) } }
         ToggleRow { label: I18n.t("Keep shadows"); desc: I18n.t("Shadows under windows"); checked: page.fxOpt("keep_shadows"); onToggled: function(v) { page.setOpt("keep_shadows", v) } }
+        ToggleRow { label: I18n.t("Keep live wallpaper"); desc: I18n.t("Keep video wallpapers playing in Gaming Mode"); checked: page.fxOpt("keep_wallpaper"); onToggled: function(v) { page.setOpt("keep_wallpaper", v) } }
         ToggleRow { label: I18n.t("Keep gaps"); desc: I18n.t("Space between windows and around the screen"); checked: page.fxOpt("keep_gaps"); onToggled: function(v) { page.setOpt("keep_gaps", v) } }
         ToggleRow { label: I18n.t("Do Not Disturb"); desc: I18n.t("No notification popups while gaming mode is on"); checked: page.fxOpt("dnd"); onToggled: function(v) { page.setOpt("dnd", v) } }
 

@@ -1,5 +1,6 @@
 import Quickshell
 import QtQuick
+import "pour.js" as P
 
 // One notification, in the look of the control center: the app's icon inside your shape, the app and the time,
 // the title, the text, a picture when it sent one, its buttons and a close button.
@@ -25,17 +26,19 @@ Item {
     implicitHeight: body.implicitHeight + 30
     height: implicitHeight
 
-    // in and out: t runs evenly, the card eases on its own
+    // in and out (pour.js, the same feel as every card of the shell): when it comes it slides down out of its side and
+    // grows from its top edge, a little wider every frame, instead of a piece of it just appearing and the rest scaling;
+    // when it goes it folds back up the same way
     property real t: 0
-    function ease(p) { return 1 - Math.pow(1 - p, 4) }
-    readonly property real et: ease(t)
-    Component.onCompleted: { t = 1; if (waits) lifeAnim.restart() }
-    onOutChanged: if (out) t = 0
-    Behavior on t { NumberAnimation { duration: Look.ms(nc.out ? 240 : 640); easing.type: Easing.Linear } }
-    opacity: nc.popup ? Math.min(1, et * 1.4) : 1
-    scale: nc.popup ? 0.92 + 0.08 * et : 1
-    transformOrigin: fromRight ? Item.Right : Item.Left
-    transform: Translate { x: nc.popup ? (1 - nc.et) * (nc.fromRight ? 70 : -70) : 0 }
+    // how far it is in: 0 just coming, 1 all there (pour.js: quickly, a little give; back the same way)
+    readonly property real tt: Math.max(0, Math.min(1, P.high(t, !out, Math.max(0, Look.give) * 0.8)))
+    onOutChanged: { if (out) { t = 1; tA.to = 0 } else t = 0 }
+    Component.onCompleted: { if (t <= 0) { tA.to = 1; tA.start() } }
+    NumberAnimation { id: tA; target: nc; property: "t"; easing.type: Easing.Linear; duration: Look.ms(nc.out ? 240 : 640) }
+    opacity: nc.popup ? Math.min(1, nc.tt * 1.6) : 1
+    scale: nc.popup ? 0.9 + 0.1 * nc.tt : 1
+    transformOrigin: fromRight ? Item.TopRight : Item.TopLeft
+    transform: Translate { x: nc.popup ? (nc.fromRight ? 1 : -1) * (1 - nc.tt) * 90 : 0 }
 
     // how long it stays
     readonly property int life: n && n.expireTimeout > 0 ? Math.max(3000, n.expireTimeout) : (nf ? nf.timeout * 1000 : 6000)

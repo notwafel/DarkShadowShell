@@ -46,6 +46,10 @@ Item {
     readonly property alias userItem: pill
     // the glass of the widgets (LockWidgets.qml)
     readonly property Item frost: frostImg.status === Image.Ready && !Look.flat ? frostSoft : null
+    // V9.7.2: the small soft copy of the wallpaper is read only while something shows it (Frost cards, Glass digits);
+    // a plain lock face over the sharp wallpaper reads none of it
+    property bool frostWanted: false
+    readonly property bool clockGlass: v("d_look", "line") === "glass"
     clip: true
     component Copy: Digits { layer.enabled: true; text: digits.text; look: digits.look; stack: digits.stack; size: digits.size; tall: digits.tall; draw: digits.draw }
 
@@ -62,9 +66,10 @@ Item {
         scale: 1.07 - 0.07 * f.part(0, 1) + 0.05 * f.q + 0.03 * f.gone
     }
     // V8.20: the picture again, small and soft: the glass of the cards is cut out of it (Frost.qml)
-    Image { id: frostImg; visible: false; width: 480; height: Math.round(480 * f.height / Math.max(1, f.width)); source: f.bare && f.wall !== "" ? "file://" + f.wall : wallImg.source; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: f.edit; sourceSize.width: 480 }
+    // V9.7.2: only read while something shows the glass; the edit preview shows the lock face whole (edit: true)
+    Image { id: frostImg; visible: false; width: 480; height: Math.round(480 * f.height / Math.max(1, f.width)); source: f.edit || f.frostWanted ? (f.bare && f.wall !== "" ? "file://" + f.wall : wallImg.source) : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: f.edit; sourceSize.width: 480 }
     MultiEffect { id: frostSoft; visible: false; width: frostImg.width; height: frostImg.height; source: frostImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.85; saturation: 0.25; layer.enabled: true }
-    component Glass: Frost { soft: frostSoft; ready: frostImg.status === Image.Ready; whole: f.width; tint: f.pal ? f.pal.surface : "#222222" }
+    component Glass: Frost { soft: frostSoft; ready: frostImg.status === Image.Ready; whole: f.width; tint: f.pal ? f.pal.surface : "#222222"; visible: f.edit || f.frostWanted }
     // a little darker, more so at the top and the bottom, where the words are
     Rectangle { visible: !f.bare; anchors.fill: parent; color: "black"; opacity: f.v("d_dim", 0.08) }
     Rectangle { visible: !f.bare; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: parent.height * 0.4
@@ -104,7 +109,7 @@ Item {
         }
         // V9.1.5: the Glass digits: the soft copy of the wallpaper cut out in their shape, a breath of your color, a light rim
         Loader {
-            active: digits.glass; anchors.fill: parent
+            active: digits.glass && (f.edit || f.frostWanted); anchors.fill: parent
             sourceComponent: Item {
                 id: gl
                 readonly property real s: frostSoft.width / Math.max(1, f.width)

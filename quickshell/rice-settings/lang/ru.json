@@ -1960,7 +1960,7 @@
  "Your keys on the screen": "Ваши клавиши на экране",
  "Emoji": "Эмодзи",
  "Grows out of the bar": "Вырастает из панели",
- "With the Flow bar it pours out of its middle, like the battery or the Bluetooth card": "С панелью «Поток» он вытекает из её середины, как карточка батареи или Bluetooth",
+ "The launcher grows from a Flow, Floating or Notch bar at the same screen edge": "Меню выдвигается из панели «Поток», плавающей панели или панели с вырезом у того же края экрана",
  "Edit widgets: pull its lower edge and it gets taller": "Правка виджетов: потяните за нижний край, и он станет выше",
  "Fixed": "Фиксированный",
  "Green while charging": "Зелёная при зарядке",
@@ -2627,5 +2627,14 @@
  "Arrows end in a sharp point, and Copy closes the editor": "У стрелок острый конец, а копирование закрывает редактор",
  "The boot animation says what is wrong": "Анимация запуска сообщает, что не так",
  "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it": "Если её не удаётся собрать, вы видите настоящую причину и можете скопировать журнал. Остатки удалённого ядра больше ей не мешают",
- "Ctrl+C copies": "Ctrl+C копирует"
+ "Ctrl+C copies": "Ctrl+C копирует",
+ "Keep live wallpaper": "Оставить живые обои",
+ "Keep video wallpapers playing in Gaming Mode": "Продолжать воспроизведение видеообоев в игровом режиме",
+ "Panels grow out of the bar": "Панели вырастают из бара",
+ "The player, the calendar, the tray, the game bar and the control center share one shape with the bar, and one turns into the next. The control center opens under the bell": "Плеер, календарь, трей, игровая панель и центр управления образуют с баром одну форму и плавно сменяют друг друга. Центр управления открывается под колокольчиком",
+ "Less work for the graphics card": "Меньше работы для видеокарты",
+ "What nobody sees rests, and the blur is lighter. An update keeps your settings, your files and your language": "То, чего не видно, отдыхает, а размытие стало легче. Обновление сохраняет ваши настройки, файлы и язык",
+ "Your own animation slows the start of the computer down. Put it in once more: this version loads it bit by bit": "Ваша собственная анимация замедляет запуск компьютера. Поставьте её ещё раз: эта версия загружает её по частям",
+ "A video at the start no longer slows it down": "Видео при запуске больше его не замедляет",
+ "Your own video or GIF as the boot animation is loaded bit by bit now. If you have one in, press Use this one once": "Ваше видео или GIF как анимация запуска теперь загружается по частям. Если оно уже стоит, один раз нажмите «Использовать эту»"
 }

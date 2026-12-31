@@ -4,6 +4,11 @@ import QtQuick
 //   StatsHold { on: me.running }
 Instantiator {
     property bool on: false
-    model: on ? 1 : 0
-    delegate: QtObject { Component.onCompleted: Stats.hold(); Component.onDestruction: Stats.release() }
+    property bool gpu: false
+    model: on ? [gpu] : []
+    delegate: QtObject {
+        required property bool modelData
+        Component.onCompleted: Stats.hold(modelData)
+        Component.onDestruction: Stats.release(modelData)
+    }
 }

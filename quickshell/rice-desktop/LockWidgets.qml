@@ -12,6 +12,12 @@ Item {
     property var book: null
     property real t: 1
     property bool live: true
+    // V9.7.2: a card of the Frost glass (LockFace.qml) is on the screen: the lock screen reads its small soft
+    // picture only then, not for every lock that has no cards
+    property bool glassOn: false
+    property var kids: []
+    function scan() { glassOn = live && kids.some(function(x) { return x && x.glassOn === true }) }
+    onLiveChanged: scan()
     readonly property var ids: ["visualizer", "media", "resources", "battery", "focus", "date", "sky", "player", "storage", "trio", "forecast", "music", "datepill", "week", "month", "count", "photo", "world", "net", "words", "solar", "cradle"]
     readonly property real bw: base && base[0] > 0 ? base[0] : width
     readonly property real bh: base && base[1] > 0 ? base[1] : height
@@ -24,11 +30,14 @@ Item {
             required property int index
             readonly property var wc: lw.conf && lw.conf[modelData] ? lw.conf[modelData] : ({})
             active: wc.enabled === true && lw.width > 0
+            onLoaded: { lw.kids = lw.kids.concat([item]); lw.scan() }
+            onStatusChanged: lw.scan()
             sourceComponent: LockWidget {
                 wid: ld.modelData; wc: ld.wc; book: lw.book; bw: lw.bw; bh: lw.bh; kx: lw.width / lw.bw; ky: lw.height / lw.bh
                 soft: lw.soft; softK: lw.soft ? lw.soft.width / Math.max(1, lw.width) : 0.25; running: lw.live
                 readonly property real a: 0.4 + 0.3 * Math.max(0, Math.min(1, py / Math.max(1, lw.bh)))
                 p: { const v = Math.max(0, Math.min(1, (lw.t - a) / 0.3)); return 1 - Math.pow(1 - v, 3) }
+                onGlassOnChanged: lw.scan()
             }
         }
     }

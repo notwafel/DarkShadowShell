@@ -3,6 +3,22 @@
 ## Unreleased
 - **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. It needs no input group membership, input daemon, or plugin download.
 
+## V9.8.8: a video at the start no longer slows it down
+- **Fixed: your own video or GIF as the boot animation made the start of the computer 1 to 6 seconds longer** (much more on a 4K screen at full size). Plymouth made all its pictures ready before it showed the first one, and the system waited. Now they come one at a time: measured with Plymouth's own code, 5.5 seconds became 0.06.
+- It needs much less memory while the system starts, too. **Morph** loads the same way.
+- **You have a video or GIF of your own in now?** Open Settings > Lock & login > Boot animation and press "Use this one" once: an update of the shell never touches your boot files by itself.
+
+## V9.8.7: desktop editing and panel polish
+- **Updates preserve local settings.** The Shapes picker, dock timings, bar layouts and local Hyprland add-ons keep their saved values.
+- **Dock icons scale without changing the icon texture size.** Island panels reveal their content at its measured size with rounded corners, and playback bars react more gently.
+- **Hyprland blur defaults use a lighter profile.** Custom blur values are kept, and `user.lua` takes precedence.
+- **The desktop editor follows the right-clicked monitor.** Widgets remember their own output and can be placed across monitors (#105).
+- **Island glass draws as one outline.** The player can give way to the clicked panel without first collapsing.
+- **Wallpaper effects rest when covered.** Holiday snowfall uses exposed strips on Hyprland. Gaming mode stops the shell’s video wallpaper players by default and resumes them afterward.
+- **The dock menu and editor have Spanish labels** (#49).
+- **An update from before V8.50** still clears away what those versions left behind (the old Infinite Desktop, Security, Waybar).
+- Most of this version is the work of **notwafel** (#107). Thank you!
+
 ## V9.8.6: the screenshot editor, and a boot animation that says what is wrong
 - **Screenshot editor:** the arrow ends in a sharp point. The round end of its line used to stand out in front of it.
 - **Screenshot editor:** Copy closes the editor, and **Ctrl+C** does the same.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rice-region state | set KEY VALUE | env
+"""rice-region state | set KEY VALUE | env | dirs-plan LANGUAGE
 Language and region of the shell (Settings > Sound & language > Language & region), in ~/.config/rice/region.json:
   clock 24|12     the clock on the bar, the game bar and the desktop clock
   units c|f       temperatures: weather widgets and the lock screen
@@ -7,12 +7,19 @@ Language and region of the shell (Settings > Sound & language > Language & regio
   lang  CODE      the language of the shell and of your terminals (English, Polish, ...; "" = the system's)
   kbd             the keyboard layout (Settings > System > Keyboard; shown, not set here)
 
+To also rename the standard folders, pass the approved dirs-plan moves as JSON after 'set lang CODE'.
 The language and the keyboard also reach the programs you start: rice-region env prints them as KEY=VALUE lines
 (rice-desktop start passes them on, kitty.conf reads them), and writes ~/.config/environment.d/50-darkshadows-lang.conf
 for the programs systemd starts (a program that already runs keeps the old one until it starts again)."""
+import fcntl
 import json
 import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
 import sys
+import tempfile
 
 HOME = os.path.expanduser("~")
 CFG = HOME + "/.config/rice/region.json"
@@ -22,11 +29,11 @@ KBD = HOME + "/.config/rice/kbd.json"                 # written by hypr-set kbd 
 # lang "": the system's (nothing exported); a language only when you pick one (an English default forced en_US on
 # everyone whose system speaks another language)
 DEFAULTS = {"clock": "24", "units": "c", "week": "mon", "lang": "", "kbd": ""}
-CHOICES = {"clock": ("24", "12"), "units": ("c", "f"), "week": ("mon", "sun"),
-           "lang": ("", "en", "pl", "de", "fr", "es", "pt", "it", "nl", "ru", "uk", "cs", "tr", "ja", "ko", "zh")}
+CHOICES = {"clock": ("24", "12"), "units": ("c", "f"), "week": ("mon", "sun")}
 # codes that mean the region of the language when the system has no locale for it
 REGION = {"en": "US", "pl": "PL", "de": "DE", "fr": "FR", "es": "ES", "pt": "PT", "it": "IT", "nl": "NL",
-          "ru": "RU", "uk": "UA", "cs": "CZ", "tr": "TR", "ja": "JP", "ko": "KR", "zh": "CN"}
+          "ru": "RU", "uk": "UA", "cs": "CZ", "tr": "TR", "ja": "JP", "ko": "KR", "zh": "CN",
+          "sv": "SE", "ro": "RO", "hu": "HU", "id": "ID", "vi": "VN"}
 # the keyboard layouts that language is typed on
 KBD_OF = {"pl": "pl", "de": "de", "fr": "fr", "es": "es", "pt": "pt", "it": "it", "nl": "us", "ru": "ru",
           "uk": "ua", "cs": "cz", "tr": "tr", "ja": "us", "ko": "us", "zh": "us", "en": "us", "": ""}
@@ -37,7 +44,7 @@ def load():
     try:
         j = json.load(open(CFG))
         for k in DEFAULTS:
-            if isinstance(j.get(k), str) and (k not in CHOICES or j[k] in CHOICES[k]):
+            if isinstance(j.get(k), str) and (k not in CHOICES or j[k] in CHOICES[k]) and (k != "lang" or valid_lang(j[k])):
                 c[k] = j[k]
     except Exception:
         pass
@@ -52,10 +59,12 @@ def save(c):
 
 
 def lang():
-    """the language the shell speaks: Settings > System > Languages, else this page (English: the system's)"""
+    """the language the shell speaks: Settings > System > Languages, else this page (English: the system's).
+    V9.8.0: an English picked in Settings used to fall through to the system's language (Polish), so the update put
+    the system's language back while the shell stayed English: English is a choice too, only a missing one is not"""
     try:
-        v = json.load(open(APPCFG)).get("lang", "")
-        if isinstance(v, str) and v and v != "en":
+        v = json.load(open(APPCFG)).get("lang")
+        if isinstance(v, str) and valid_lang(v):
             return v
     except Exception:
         pass
@@ -82,15 +91,35 @@ def kbd():
     return ",".join(lays)
 
 
-def have_locale(p):
-    """is this locale made on this computer (locale -a)? An unknown LANG makes programs fall back to C and complain"""
-    import subprocess
+def valid_lang(code):
+    return not code or re.fullmatch(r"[a-z]{2}(?:-[A-Z]{2})?", code) is not None
+
+
+def installed_locale(code):
+    preferred = posix(code)
     try:
-        out = subprocess.run(["locale", "-a"], capture_output=True, text=True, timeout=5).stdout
-    except Exception:
-        return True          # cannot tell: as before
-    norm = lambda x: x.lower().replace("utf-8", "utf8")
-    return norm(p) in {norm(l.strip()) for l in out.splitlines()}
+        locales = subprocess.run(["locale", "-a"], capture_output=True, text=True, timeout=5).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    def norm(value):
+        return value.lower().replace("utf-8", "utf8")
+    if any(norm(value) == norm(preferred) for value in locales):
+        return preferred
+    language = code.split("-")[0]
+    return next((value for value in locales if value.startswith(language + "_") and norm(value).endswith(".utf8")), None)
+
+
+def atomic(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+        temp = Path(out.name)
+        try:
+            out.write(text)
+            out.close()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def env_text():
@@ -98,11 +127,13 @@ def env_text():
     out = []
     l = lang()
     if l:
-        p = posix(l)
-        # LANG is a locale (pl_PL.UTF-8); LANGUAGE is the list gettext walks: the locale, the language, English
-        names = [p[:-len(".UTF-8")], l] + (["en"] if l != "en" else [])
-        # LANG only when the locale exists here (else the session's stays); LANGUAGE alone is safe either way
-        out += (['LANG="%s"' % p] if have_locale(p) else []) + ['LANGUAGE="%s"' % ":".join(names)]
+        p = installed_locale(l)
+        # English can use the built-in locale when no English locale was generated.
+        if not p and l.split("-")[0] == "en":
+            p = "C.UTF-8"
+        if p:
+            out.extend(['LANG="%s"' % p, 'LC_MESSAGES="%s"' % p])
+        out.append('LANGUAGE="%s"' % (l.replace("-", "_") + (":en" if l != "en" else "")))
     # a layout that types keys differently from the US one is poor alone (pl types 'z' as 'y'): it comes next to the US
     # layout, and the two switch with the key from Settings > Keyboard
     k = kbd()
@@ -114,15 +145,161 @@ def env_text():
 
 
 def write_env():
+    text = env_text()
+    path = Path(ENV)
+    if not path.exists() or path.read_text() != text:
+        atomic(path, text)
+    # Hyprland passes this environment to apps launched by its own keybinds.
+    language = {k: v.strip('"') for k, _, v in (line.partition("=") for line in text.splitlines())
+                if k in ("LANG", "LANGUAGE", "LC_MESSAGES")}
+    lua = Path(HOME) / ".config/hypr/rice-language.lua"
+    if language and (lua.parent.is_dir() or os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
+        body = "".join(f'hl.env({json.dumps(k)}, {json.dumps(v)})\n' for k, v in language.items())
+        if not lua.exists() or lua.read_text() != body:
+            atomic(lua, body)
+    else:
+        lua.unlink(missing_ok=True)
+    return language
+
+
+def set_language(code):
+    app = Path(APPCFG)
+    app.parent.mkdir(parents=True, exist_ok=True)
+    with open(APPCFG + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            cfg = json.loads(app.read_text())
+        except (OSError, ValueError):
+            cfg = {}
+        cfg["lang"] = code
+        atomic(app, json.dumps(cfg))
+        values = write_env()
+        env = dict(os.environ, **values)
+        commands = (["systemctl", "--user", "import-environment", *values],
+                    ["dbus-update-activation-environment", *values]) if values else ()
+        for args in commands:
+            try:
+                subprocess.run(args, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+            except (OSError, subprocess.SubprocessError):
+                pass
+    if any(os.environ.get(key) for key in ("HYPRLAND_INSTANCE_SIGNATURE", "NIRI_SOCKET", "MANGO_INSTANCE_SIGNATURE")):
+        # The app registry in a running Quickshell process still has its original locale.
+        tools = Path(HOME) / ".local/bin"
+        subprocess.Popen(["bash", "-c", '"$1/rice-wm" reload; exec "$1/rice-desktop" restart', "_", str(tools)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+
+
+XDG_ENTRY = re.compile(r'^XDG_([A-Z]+)_DIR=(.*)$')
+
+
+def xdg_entries(text):
+    for line in text.splitlines():
+        match = XDG_ENTRY.fullmatch(line)
+        if not match:
+            continue
+        try:
+            parts = shlex.split(match[2], comments=True)
+        except ValueError:
+            continue
+        if len(parts) != 1:
+            continue
+        path = parts[0]
+        if path.startswith("$HOME/"):
+            path = HOME + path[5:]
+        if path.startswith("/"):
+            yield match[1], Path(path)
+
+
+def xdg_file():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config") / "user-dirs.dirs"
+
+
+def dir_plan(code, contents):
+    root = Path(HOME)
+    plan = {"moves": [], "blocked": []}
+    if not code or not contents:
+        return plan
+    locale = installed_locale(code)
+    if not locale and code.split("-")[0] != "en":
+        return plan
+    with tempfile.TemporaryDirectory() as tmp:
+        sample = Path(tmp) / "dirs"
+        env = dict(os.environ, XDG_CONFIG_HOME=tmp, LC_ALL=locale or "C", LANGUAGE=code.replace("-", "_"))
+        subprocess.run(["xdg-user-dirs-update", "--force", "--dummy-output", str(sample)],
+                       env=env, check=True, timeout=5, capture_output=True)
+        defaults = dict(xdg_entries(sample.read_text()))
+    reserved = set()
+    for key, source in xdg_entries(contents):
+        target = defaults.get(key)
+        if not target or target == source or target.parent != root or source.parent != root:
+            continue
+        if source.is_symlink() or not source.is_dir():
+            continue
+        reverse = target.is_symlink() and target.readlink() == Path(source.name)
+        blocked = ((target.exists() or target.is_symlink()) and not reverse) or source in reserved or target in reserved
+        plan["blocked" if blocked else "moves"].append({"key": key, "from": source.name, "to": target.name})
+        if not blocked:
+            reserved.update((source, target))
+    return plan
+
+
+def read_dirs():
     try:
-        os.makedirs(os.path.dirname(ENV), exist_ok=True)
-        s = env_text()
-        if os.path.exists(ENV) and open(ENV).read() == s:
-            return
-        open(ENV + ".tmp", "w").write(s)
-        os.replace(ENV + ".tmp", ENV)
-    except OSError as e:
-        sys.stderr.write("rice-region: %s\n" % e)
+        return xdg_file().read_text()
+    except FileNotFoundError:
+        return ""
+
+
+def move_dirs(code, expected):
+    config = xdg_file()
+    root = Path(HOME)
+    with open(config.with_name("rice-user-dirs.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        original = read_dirs()
+        moves = dir_plan(code, original)["moves"]
+        if not moves or moves != expected:
+            raise ValueError("The folder plan changed. Review it again.")
+        renamed = []
+        try:
+            for move in moves:
+                source, target = root / move["from"], root / move["to"]
+                reverse = target.is_symlink()
+                if reverse:
+                    if target.readlink() != Path(source.name):
+                        raise FileExistsError(target)
+                    target.unlink()
+                try:
+                    if target.exists() or target.is_symlink() or source.is_symlink():
+                        raise FileExistsError(target)
+                    source.rename(target)
+                except OSError:
+                    if reverse:
+                        target.symlink_to(source.name)
+                    raise
+                renamed.append((source, target, reverse))
+                source.symlink_to(target.name)
+            replacements = {f'XDG_{move["key"]}_DIR': move["to"] for move in moves}
+            lines = []
+            for line in original.splitlines(keepends=True):
+                key = line.partition("=")[0]
+                if key in replacements:
+                    name = re.sub(r'([\\`"$])', r'\\\1', replacements[key])
+                    line = f'{key}="$HOME/{name}"\n'
+                lines.append(line)
+            atomic(config, "".join(lines))
+        except OSError:
+            for source, target, reverse in reversed(renamed):
+                if source.is_symlink() and source.readlink() == Path(target.name):
+                    source.unlink()
+                target.rename(source)
+                if reverse:
+                    target.symlink_to(source.name)
+            raise
+        try:
+            atomic(config.with_name("user-dirs.locale"), (installed_locale(code) or "C").split(".")[0] + "\n")
+        except OSError as e:
+            sys.stderr.write(f"rice-region: {e}\n")
 
 
 def main(a):
@@ -136,6 +313,18 @@ def main(a):
     elif len(a) >= 2 and a[1] == "write-env":
         # also at login (rice-desktop start): the file carries the language of Settings > System > Languages too
         write_env()
+    elif len(a) == 3 and a[1] == "dirs-plan" and valid_lang(a[2]):
+        try:
+            print(json.dumps(dir_plan(a[2], read_dirs())))
+        except (OSError, subprocess.SubprocessError) as e:
+            sys.exit(str(e))
+    elif len(a) in (4, 5) and a[1:3] == ["set", "lang"] and valid_lang(a[3]):
+        try:
+            if len(a) == 5:
+                move_dirs(a[3], json.loads(a[4]))
+            set_language(a[3])
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            sys.exit(str(e))
     elif len(a) == 4 and a[1] == "set":
         k, v = a[2], a[3]
         if k not in CHOICES or v not in CHOICES[k]:
@@ -150,8 +339,6 @@ def main(a):
                     os.remove(os.path.expanduser("~/.cache/rice/" + f))
                 except OSError:
                     pass
-        if k == "lang":
-            write_env()
         print("Saved: %s = %s" % (k, v))
     else:
         sys.exit(__doc__)

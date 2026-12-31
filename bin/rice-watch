@@ -56,7 +56,11 @@ def main():
                        ("rice-update", lambda m: m.watch())):
         if os.path.isfile(os.path.join(BIN, name)):
             threading.Thread(target=run, args=(name, call), daemon=True, name=name).start()
-    run("rice-busy", lambda m: m.main())      # its answers go to the shell through stdout
+    if "--no-coverage" in sys.argv:
+        # Wm.qml already owns the compositor event stream.
+        threading.Event().wait()
+    else:
+        run("rice-busy", lambda m: m.main())
 
 
 if __name__ == "__main__":

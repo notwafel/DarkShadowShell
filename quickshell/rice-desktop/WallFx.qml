@@ -77,9 +77,10 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region { }
             readonly property real dpr: Math.max(1, modelData.devicePixelRatio || 1)
-            Image { anchors.fill: parent; visible: fx.old !== ""; source: fx.old !== "" ? "file://" + fx.enc(fx.old) : ""; fillMode: Image.PreserveAspectCrop
+            Image { cache: false; anchors.fill: parent; visible: fx.old !== ""; source: fx.old !== "" ? "file://" + fx.enc(fx.old) : ""; fillMode: Image.PreserveAspectCrop
                 sourceSize.width: w.width * w.dpr; asynchronous: true }
             Image {
+                cache: false
                 id: im
                 visible: false; asynchronous: true; smooth: true
                 source: fx.file !== "" ? "file://" + fx.enc(fx.file) : ""

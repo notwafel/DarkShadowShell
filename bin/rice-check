@@ -227,14 +227,27 @@ def c_gpu(P):
 
 
 def c_temp(P):
-    best = 0
+    readings = []
     for h in glob.glob("/sys/class/hwmon/hwmon*"):
-        if rd(h + "/name") in ("k10temp", "zenpower", "coretemp", "cpu_thermal"):
-            for f in glob.glob(h + "/temp*_input"):
-                v = rd(f)
-                best = max(best, int(v) / 1000 if v.isdigit() else 0)
-    if not best:
+        driver = rd(h + "/name")
+        if driver not in ("k10temp", "zenpower", "zenpower3", "coretemp", "cpu_thermal"):
+            continue
+        for f in glob.glob(h + "/temp*_input"):
+            raw = rd(f)
+            if not raw.isdigit() or not 0 < int(raw) < 150000:
+                continue
+            label = rd(f.replace("_input", "_label")).lower()
+            if label == "tdie" or label.startswith("package id"):
+                priority = 0
+            elif label in ("tctl", "cpu") or not label:
+                priority = 1
+            else:
+                priority = 2
+            readings.append((priority, int(raw)))
+    if not readings:
         return None
+    priority = min(rank for rank, _ in readings)
+    best = max(value for rank, value in readings if rank == priority) / 1000
     return item("temp", "pc", "Heat", "bad" if best >= 95 else "warn" if best >= 85 else "ok", "The processor is at %d °C" % best)
 
 

@@ -6,27 +6,26 @@
 
 img="$1"
 [[ -f "$img" ]] || { echo "commands.sh: not a file: $img" >&2; exit 1; }
-case "${img,,}" in
-  *.mp4|*.webm|*.mkv|*.mov|*.avi|*.m4v) exec "$HOME/.local/bin/rice-walls" set "$img" ;;
+shopt -s nocasematch
+case "$img" in
+  *.mp4|*.webm|*.mkv|*.mov|*.avi|*.m4v)
+    if [ -x "$HOME/.local/bin/rice-walls" ] && "$HOME/.local/bin/rice-walls" is-live "$img"; then
+      exec "$HOME/.local/bin/rice-walls" set "$img"
+    fi ;;
 esac
+shopt -u nocasematch
 
 mkdir -p "$HOME/.cache/rice" "$HOME/.config/rice"
 log="$HOME/.cache/rice/colors.log"
 : >"$log"
 say() { echo "$(date '+%H:%M:%S') $*" >>"$log"; }
 
-# a picture: a live wallpaper that still plays stops (unless this is its own frame)
-# (mpvpaper can miss SIGTERM while it is paused, so it gets SIGKILL when it stays; NixOS names it .mpvpaper-wrapped)
-if [ -z "$RICE_LIVE" ]; then
+# A still picture replaces the main video, except when the image is its color sample.
+# The shared wallpaper helper only stops players that the shell owns.
+if [ -z "$RICE_LIVE" ] && [ -f "$HOME/.cache/rice/live-wallpaper" ]; then
   rm -f "$HOME/.cache/rice/live-wallpaper"
-  mp='^([^ ]*/)?\.?mpvpaper(-wrapped)?( |$)'
-  # (V9.5.0: not the one of a screen with a wallpaper of its own)
-  plays() { pgrep -af "$mp" 2>/dev/null | grep -v 'title=rice-own-' | cut -d' ' -f1; }
-  pids="$(plays)"
-  if [ -n "$pids" ]; then
-    kill $pids 2>/dev/null
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do pids="$(plays)"; [ -z "$pids" ] && break; sleep 0.1; done
-    [ -n "$pids" ] && { kill -9 $pids 2>/dev/null; sleep 0.2; }
+  if [ -x "$HOME/.local/bin/rice-walls" ]; then
+    "$HOME/.local/bin/rice-walls" reconcile 2>>"$log"
   fi
 fi
 

@@ -18,7 +18,7 @@ Item {
     property bool bad: false
     property string line: ""
     readonly property bool busy: run.running
-    readonly property bool same: st.on === true && (st.style || "") === style && !fresh
+    readonly property bool same: st.on === true && st.slow !== true && (st.style || "") === style && !fresh
     property bool fresh: false                     // your own was changed since it was put in
     Process { id: sp; command: [page.bin, "state"]; running: page.visible
         stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); page.st = j; if (!page.known) { page.known = true; page.style = j.style || "atom" } } catch (e) { } } } }
@@ -87,7 +87,7 @@ Item {
                 T { kind: "title"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 18; font.weight: Font.Medium
                     text: page.busy ? I18n.t("Working. This takes a minute, leave the computer on") : !page.known ? "" : page.st.why === "nixos" ? I18n.t("NixOS: it goes into configuration.nix") : page.st.on ? I18n.t("The boot animation is on") : page.st.why !== "" ? I18n.t("Not on this computer") : I18n.t("Not in yet") }
                 T { kind: "dim"; width: parent.width; wrapMode: Text.WordWrap; visible: text !== ""
-                    text: page.busy ? page.line : page.said !== "" ? page.said : page.st.why !== "" ? (page.st.why === "nixos" ? (page.st.plan || [""])[0] : I18n.t(page.st.why)) : ""
+                    text: page.busy ? page.line : page.said !== "" ? page.said : page.st.why !== "" ? (page.st.why === "nixos" ? (page.st.plan || [""])[0] : I18n.t(page.st.why)) : page.st.slow === true ? I18n.t("Your own animation slows the start of the computer down. Put it in once more: this version loads it bit by bit") : ""
                     color: !page.busy && page.said !== "" && page.bad ? M3.error : M3.inkDim }
                 Flow { width: parent.width; spacing: 8; visible: page.known && !page.busy
                     Btn { visible: page.st.why === "" && !page.same && (page.style !== "own" || page.st.drawn > 0); primary: true; sym: "download_done"; text: page.st.on ? I18n.t("Use this one") : I18n.t("Put it in"); onClicked: page.go(["on", page.style]) }

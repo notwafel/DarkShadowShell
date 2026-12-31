@@ -9,13 +9,16 @@ Item {
     property real sx: 0                   // on the screen
     property real w: 0
     property real h: 0
-    readonly property var host: bar ? bar.pourHost : null
+    property var host: bar ? bar.pourHost : null
     readonly property real at: sx - (bar ? bar.gap : 0)
     width: w; height: h
-    readonly property real k: Look.sq ? 0 : Math.max(0, Math.min(1, h / 26))
-    readonly property real reach: bar && bar.notch ? k : 0
-    readonly property real outL: host ? host.hr * (bar.notch && at <= host.hx ? 1 - k : 1) : 0
-    readonly property real outR: host ? host.hr * (bar.notch && at + w >= host.hx + host.hw ? 1 - k : 1) : 0
+    property real progress: Math.max(0, Math.min(1, h / 26))
+    property var joint: null
+    property var skin: []
+    readonly property real k: joint ? joint.k : Look.sq ? 0 : progress * progress * (3 - 2 * progress)
+    readonly property real reach: joint ? joint.open : bar && bar.notch ? k : 0
+    readonly property real outL: joint ? joint.outL : host ? host.hr * (at <= host.hx ? 1 - k : 1) : 0
+    readonly property real outR: joint ? joint.outR : host ? host.hr * (at + w >= host.hx + host.hw ? 1 - k : 1) : 0
     onOnChanged: tell()
     Component.onCompleted: tell()
     Component.onDestruction: if (bar && bar.pourer === po) bar.pourer = null

@@ -26,6 +26,13 @@ Item {
     // ---------- the password view ----------
     property bool login: false
     property real q: login ? 1 : 0
+    // V9.7.2: the soft copies of the wallpaper (the Frost glass of the cards and digits, the blurred picture of the
+    // password view) are only read while something shows them; a plain lock face over the sharp wallpaper reads none
+    property bool frostWanted: false
+    readonly property bool faceGlass: face.clockGlass
+    onQChanged: wantFrost()
+    onFaceGlassChanged: wantFrost()
+    function wantFrost() { frostWanted = q > 0 || faceGlass || (wl.item !== null && wl.item.glassOn === true) }
     Behavior on q { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     readonly property string pass: root ? root.pass : ""
     readonly property string phase: root ? root.phase : "idle"
@@ -129,6 +136,7 @@ Item {
         hasBatt: d.lv ? d.lv.hasBatt : false; battPct: d.lv ? d.lv.battPct : 1
         t: d.t
         q: d.q
+        frostWanted: d.frostWanted
         gone: d.lv ? d.lv.gone : 0
         Behavior on mx { SmoothedAnimation { velocity: -1; duration: 500 } }
         Behavior on my { SmoothedAnimation { velocity: -1; duration: 500 } }
@@ -153,10 +161,16 @@ Item {
             item.conf = Qt.binding(function() { return d.cfg.widgets || ({}) }); item.base = Qt.binding(function() { return d.cfg.wbase || [0, 0] })
             item.wall = Qt.binding(function() { return d.lv ? d.lv.v("wall", "") : "" }); item.soft = Qt.binding(function() { return face.frost })
             item.t = Qt.binding(function() { return d.t }); item.live = Qt.binding(function() { return wl.visible })
+            d.wantFrost()
         }
     }
+    Connections {
+        target: wl.item
+        function onGlassOnChanged() { d.wantFrost() }
+    }
     // the soft picture: a small copy, blurred once, that fades in over the sharp one
-    Image { id: small; anchors.fill: parent; visible: false; source: d.scene === "" && d.lv && d.lv.v("wall", "") !== "" ? "file://" + d.lv.v("wall", "") : ""
+    // V9.7.2: only read while the password view is there, not from the moment the lock screen opens
+    Image { id: small; anchors.fill: parent; visible: false; source: d.q > 0.01 && d.scene === "" && d.lv && d.lv.v("wall", "") !== "" ? "file://" + d.lv.v("wall", "") : ""
         fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; sourceSize.width: 480 }
     MultiEffect {
         anchors.fill: parent; source: small; visible: d.q > 0 && small.status === Image.Ready

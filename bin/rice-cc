@@ -93,13 +93,11 @@ def main(a):
     elif cmd == "engine" and len(a) == 3 and a[2] in ("shell", "swaync", "state"):
         engine(a[2])
     elif cmd == "migrate":
-        c = load()
-        if not c["shellOnce"]:
+        if not os.path.exists(CFG):
+            c = load()
             c["shellOnce"] = True
             save(c)
             engine("shell")
-        else:
-            save(c)         # a config that still says swaync, without swaync: the shell
     elif cmd == "dnd" and len(a) == 3 and a[2] in ("on", "off", "toggle", "state"):
         dnd(a[2])
     else:

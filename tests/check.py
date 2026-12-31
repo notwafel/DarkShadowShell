@@ -18,6 +18,28 @@ def ok(good, what):
         sys.exit(1)
 
 
+# k10temp exposes both the fan-control temperature and the physical die temperature.
+import importlib.machinery
+import importlib.util
+sys.dont_write_bytecode = True
+loader = importlib.machinery.SourceFileLoader("rice_check", ROOT + "/bin/rice-check")
+check = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+loader.exec_module(check)
+with tempfile.TemporaryDirectory() as h:
+    values = {"name": "k10temp", "temp1_label": "Tctl", "temp1_input": "49000",
+              "temp2_label": "Tdie", "temp2_input": "39000",
+              "temp3_label": "Tccd1", "temp3_input": "53000"}
+    for file, value in values.items():
+        with open(os.path.join(h, file), "w") as stream:
+            stream.write(value)
+    glob = check.glob.glob
+    check.glob.glob = lambda pattern: [h] if pattern == "/sys/class/hwmon/hwmon*" else glob(pattern)
+    try:
+        ok("39 °C" in check.c_temp(None)["text"], "CPU heat prefers the die sensor to Tctl and CCD")
+    finally:
+        check.glob.glob = glob
+
+
 with tempfile.TemporaryDirectory() as h:
     b = h + "/.local/bin"
     os.makedirs(b)

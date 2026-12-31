@@ -11,6 +11,35 @@ export XDG_DATA_DIRS
 # (matugen and the wallpaper daemon can live in ~/.local/bin, which such a session does not know either)
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 running() { "$HOME/.local/bin/rice-running" rice-desktop; }
+# The bar can reconnect to the session tray after a restart. Start its watcher first
+# and keep it outside the desktop supervisor and its stop/restart commands.
+tray_ready() {
+  [ "$(gdbus call --session --timeout 1 --dest org.freedesktop.DBus \
+    --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner \
+    org.darkshadowshell.Tray 2>/dev/null)" = "(true,)" ]
+}
+prepare_tray() {
+  local tray_dir="$HOME/.config/quickshell/rice-tray" native="$HOME/.local/bin/rice-trayd" i
+  [ -f "$tray_dir/shell.qml" ] || return 0
+  if [ -x "$native" ] && command -v gdbus >/dev/null 2>&1; then
+    tray_ready && return 0
+  else
+    native=
+  fi
+  if ! "$HOME/.local/bin/rice-running" rice-tray; then
+    mkdir -p "$C"
+    local -a start=(qs -n -p "$tray_dir")
+    [ -n "$native" ] && start=("$native" "$tray_dir")
+    setsid -f flock -n --no-fork "${XDG_RUNTIME_DIR:-$C}/darkshadow-tray.lock" \
+      "${start[@]}" >"$C/tray.log" 2>&1 </dev/null || return 0
+  fi
+  for ((i = 0; i < 10; ++i)); do
+    if [ -n "$native" ]; then tray_ready && return 0; fi
+    [ "$(timeout 0.25 qs -p "$tray_dir" ipc call tray ready 2>/dev/null)" = true ] && return 0
+    sleep 0.1
+  done
+  return 0
+}
 # the shell is not there, so neither are its notifications: a small window of its own (quickshell/rice-rescue), and
 # Hyprland's own message in case Quickshell itself is what does not work
 rescue() {
@@ -24,6 +53,11 @@ rescue() {
 }
 # a fresh login never starts in the widget editor
 [ "$1" = start ] && "$HOME/.local/bin/desktop-set" edit off >/dev/null 2>&1
+# V9.8.3: the shell runs on Hyprland, niri and MangoWM only (Wm.qml). On another compositor (e.g. driftwm, river)
+# the shell would draw a second bar over a Session it does not know: it stays off
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -z "${NIRI_SOCKET:-}" ] && [ -z "${MANGO_INSTANCE_SIGNATURE:-}" ] \
+   && [ "${RICE_FORCE_SHELL:-}" != 1 ] && [ "${RICE_INSTALLING:-}" != 1 ]; then exit 0; fi
 case "$1" in
   start|ensure)
     # the request files the shell watches (launcher, menus, dashboard): they exist from the start, so the
@@ -33,19 +67,6 @@ case "$1" in
       [ -e "$HOME/.cache/rice/$f" ] || : >"$HOME/.cache/rice/$f"
     done
     [ -x "$HOME/.local/bin/rice-welcome" ] && "$HOME/.local/bin/rice-welcome" start >/dev/null 2>&1 &
-    # the language and keyboard chosen in Settings (rice-region): the programs started from here (launcher, keybinds,
-    # menus) speak it too. Terminals that are already open keep the old one until they start again
-    if [ -x "$HOME/.local/bin/rice-region" ]; then
-      rice_lang_env="$("$HOME/.local/bin/rice-region" env 2>/dev/null || true)"
-      while IFS= read -r v; do
-        case "$v" in
-          LANG=*|LANGUAGE=*|XKB_DEFAULT_LAYOUT=*) v="${v//\"/}"; export "${v%%=*}=${v#*=}";;
-        esac
-      done <<<"$rice_lang_env"
-      unset rice_lang_env
-      # the programs systemd starts (d-Bus, swaync) read the same at their next start
-      "$HOME/.local/bin/rice-region" write-env 2>/dev/null || true
-    fi
     # Japanese, Korean or Chinese chosen in Settings > Languages: their font, if it is not there yet (rice-fonts cjk)
     if [ "$1" = start ]; then
       l="$(grep -o '"lang": *"[^"]*"' "$HOME/.config/rice/settings-app.json" 2>/dev/null | sed 's/.*"\([^"]*\)"$/\1/')"
@@ -67,8 +88,6 @@ case "$1" in
       fi
       unset fp_seen fp_now
     fi
-    # Settings ready in the background, so it opens at once
-    if [ "$1" = start ] && [ -x "$HOME/.local/bin/rice-settings" ]; then ( sleep 8; "$HOME/.local/bin/rice-settings" preload ) >/dev/null 2>&1 & fi
     # the clipboard history (SUPER + V): every copy goes into cliphist
     [ -x "$HOME/.local/bin/rice-clip" ] && "$HOME/.local/bin/rice-clip" watch >/dev/null 2>&1 &
     # Clips: the last moments of the screen, when you had them on
@@ -87,7 +106,9 @@ case "$1" in
     setsid -f "$HOME/.local/bin/rice-desktop" keep >/dev/null 2>&1
     ;;
   stop) "$HOME/.local/bin/rice-running" rice-desktop kill ;;
+  tray) prepare_tray ;;
   restart)
+    prepare_tray
     "$HOME/.local/bin/rice-running" rice-desktop kill
     # the background helpers live in the shell itself now (rice-watch); older versions ran each on its own
     pkill -f "\.local/bin/rice-ws-watch" 2>/dev/null
@@ -109,6 +130,24 @@ case "$1" in
   # V4.94: the shell runs under this: after a crash it starts again by itself (at most 4 times in 2 minutes; a stop
   # or a restart ends it normally, so nothing comes back then). What it says goes to ~/.cache/rice/desktop.log
   keep)
+    prepare_tray
+    # the language and keyboard chosen in Settings (rice-region): the programs started from here (launcher, keybinds,
+    # menus) speak it too. Terminals that are already open keep the old one until they start again
+    if [ -x "$HOME/.local/bin/rice-region" ]; then
+      rice_lang_env="$("$HOME/.local/bin/rice-region" env 2>/dev/null || true)"
+      while IFS= read -r v; do
+        case "$v" in
+          LANG=*|LANGUAGE=*|LC_MESSAGES=*|XKB_DEFAULT_LAYOUT=*|XKB_DEFAULT_OPTIONS=*) v="${v//\"/}"; export "${v%%=*}=${v#*=}";;
+        esac
+      done <<<"$rice_lang_env"
+      unset rice_lang_env
+      # the programs systemd starts (d-Bus, swaync) read the same at their next start
+      "$HOME/.local/bin/rice-region" write-env 2>/dev/null || true
+    fi
+    # Drop stale video players even on an in-place update or restart.
+    if [ -x "$HOME/.local/bin/rice-walls" ]; then "$HOME/.local/bin/rice-walls" reconcile >/dev/null 2>&1 & fi
+    # Warm Settings after login or restart if the user opted into preload.
+    if [ -x "$HOME/.local/bin/rice-settings" ]; then ( sleep 2; "$HOME/.local/bin/rice-settings" preload ) >/dev/null 2>&1 & fi
     # V9.1.5: what a closed panel used goes back to the system after a moment (jemalloc, which Quickshell is built with, keeps
     # it for ten seconds and more)
     export MALLOC_CONF="${MALLOC_CONF:-dirty_decay_ms:1500,muzzy_decay_ms:0}"
@@ -143,5 +182,5 @@ case "$1" in
     done
     ;;
   report) exec "$HOME/.local/bin/rice-doctor" ;;
-  *) echo "usage: rice-desktop start|stop|restart|ensure|status|healthy|report" >&2; exit 1 ;;
+  *) echo "usage: rice-desktop start|stop|restart|ensure|status|healthy|tray|report" >&2; exit 1 ;;
 esac

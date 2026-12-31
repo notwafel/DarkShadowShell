@@ -219,7 +219,7 @@ Item {
         }
         ToggleRow {
             label: I18n.t("Grows out of the bar")
-            desc: I18n.t("With the Flow bar it pours out of its middle, like the battery or the Bluetooth card")
+            desc: I18n.t("The launcher grows from a Flow, Floating or Notch bar at the same screen edge")
             dflt: true; checked: page.v("from_bar", true) === true
             onToggled: function(x) { page.setv("from_bar", x ? "on" : "off") }
         }

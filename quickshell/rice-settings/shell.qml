@@ -9,6 +9,8 @@ import QtQuick
 ShellRoot {
 FloatingWindow {
     id: win
+    signal languageApplied(string code)
+    function chooseLanguage(code) { languageChoice.pick(code) }
     // never translated: Hyprland and niri find the window by this title (its blur, size and floating rules)
     title: "Rice Settings"
     // about half of a 1080p screen, a little bigger on bigger screens, never more than fits
@@ -42,16 +44,28 @@ FloatingWindow {
     // instant too
     readonly property bool startHidden: Quickshell.env("RICE_SETTINGS_HIDDEN") === "1"
     visible: !startHidden
-    // Closed, Settings waits hidden (rice-settings wakes it through ~/.cache/rice/settings-show), so opening it again
-    // is instant. It stays ready; only without blur (gaming mode) it quits after three minutes, to free the memory.
-    // ~/.cache/rice/settings-parked: it is waiting.
+    property bool keepReady: Quickshell.env("RICE_SETTINGS_KEEP") === "1"
     property bool parked: false
-    function park() {
+    function park(mark) {
+        if (!keepReady) {
+            Qt.callLater(quitWhenReady)
+            return
+        }
         parked = true
         if (flat) parkT.restart()
-        else lazyP.running = true
-        Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; : > \"$HOME/.cache/rice/settings-parked\""])
+        if (mark !== false) Quickshell.execDetached(["bash", "-c", ": > \"$HOME/.cache/rice/settings-parked\""])
     }
+    function working() {
+        const pages = pagesHolder.children
+        for (const slot of pages) if (slot.working && slot.working()) return true
+        return false
+    }
+    function quitWhenReady() {
+        if (visible || keepReady) return
+        if (working()) quitT.restart()
+        else Qt.quit()
+    }
+    Timer { id: quitT; interval: 250; onTriggered: win.quitWhenReady() }
     // closed for a while after a walk through many pages: a new, fresh one takes its place and waits (what the pages
     // had loaded is not all given back by a running program). Not while a page still works on something
     property var been: ({})
@@ -60,30 +74,26 @@ FloatingWindow {
         id: freshT; interval: 120000
         onTriggered: {
             if (win.visible || Object.keys(win.been).length < 4) return
-            const l = pagesHolder.children
-            for (let i = 0; i < l.length; i++) if (l[i].working && l[i].working()) { freshT.restart(); return }
+            if (win.working()) { freshT.restart(); return }
             Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" park; sleep 0.5; exec \"$HOME/.local/bin/rice-settings\" preload"])
         }
     }
     onVisibleChanged: {
-        Prefs.shown = visible; Prefs.poke()
-        if (visible) freshT.stop(); else freshT.restart()
+        Prefs.shown = visible
+        if (visible) { freshT.stop(); parkT.stop(); quitT.stop() } else if (keepReady) freshT.restart()
         if (!visible) park()
-        else if (parked) {
-            parked = false; parkT.stop()
+        else if (parked || startHidden) {
+            parked = false
             Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""])
             sizeSoon.restart()
             // it may have waited a long time: what the pages show is read again
             hrefresh.restart()
         }
     }
-    // "Keep Settings ready" turned off (rice-settings lazy): it quits after a minute
-    Process { id: lazyP; command: ["bash", "-c", "[ ! -e \"$HOME/.config/rice/settings-keep\" ]"]
-        onExited: function(code) { if (code === 0 && win.parked) parkT.restart() } }
     Timer { id: parkT; interval: 60000; onTriggered: { Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""]); Qt.quit() } }
     // "TIME PAGE" opens it (on that page; "-" keeps the page), "TIME hide" closes it
-    property string lastShow: ""
-    property bool showPrimed: false
+    property string lastShow: (Quickshell.env("RICE_SETTINGS_BASELINE") || "").trim()
+    property bool showPrimed: Quickshell.env("RICE_SETTINGS_KEEP") === "0" || keepReady
     function showReq(t) {
         t = (t || "").trim()
         if (!showPrimed) { showPrimed = true; lastShow = t; return }
@@ -351,13 +361,14 @@ FloatingWindow {
         command: ["bash", "-c", "hyprctl -j getoption decoration:blur:enabled 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); win.noBlur = j.int === 0 || j.bool === false } catch (e) { } } }
     }
-    Process {
-        id: flatProc
-        command: ["bash", "-c", "[ -e \"$HOME/.cache/rice/flat\" ] && echo 1 || echo 0"]
-        running: true
-        stdout: StdioCollector { onStreamFinished: win.flat = text.trim() === "1" }
+    FileView {
+        path: win.home + "/.cache/rice/flat"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: win.flat = true
+        onLoadFailed: win.flat = false
     }
-    Timer { interval: 1500; running: win.visible; repeat: true; triggeredOnStart: true; onTriggered: if (!flatProc.running) flatProc.running = true }
 
     function dset(group, key, value) {
         const d = JSON.parse(JSON.stringify(dst))
@@ -412,7 +423,7 @@ FloatingWindow {
     Process {
         id: dstate
         command: ["bash", "-c", "\"$HOME/.local/bin/desktop-set\" state"]
-        running: true
+        running: win.startupReady
         stdout: StdioCollector {
             onStreamFinished: { try { win.dst = JSON.parse(text) } catch (e) { } }
         }
@@ -505,7 +516,8 @@ FloatingWindow {
         // V9.8.0: the lock screen, the picture while you are away and the login screen: a group of their own (LockPage.qml)
         { name: "When you're away", icon: "\uf017" },      // 64
         { name: "Login screen", icon: "\uf090" },          // 65
-        { name: "Boot animation", icon: "\uf011" }         // 66 (V9.8.1, BootPage.qml)
+        { name: "Boot animation", icon: "\uf011" },         // 66 (V9.8.1, BootPage.qml)
+        { name: "Shapes", icon: "\uf5fd" }
     ]
 
 
@@ -521,12 +533,12 @@ FloatingWindow {
         47: "See-through, letters and cursor, with a live preview", 48: "Another icon for any app, and apps of your own", 49: "What is all right, what is not, and a button for it", 50: "Hyprland, niri, MangoWM and what else is here",
         51: "Videos as your wallpaper", 52: "Where your pictures come from", 53: "How a new wallpaper comes in", 54: "Who sets the wallpaper, SUPER + W and the login",
         55: "How this window moves", 56: "Stiffness and damping, the way things bounce", 57: "For changes with a fixed duration", 58: "From a quick tap to a whole screen", 59: "Throw the shape and let go",
-        60: "Blur, color and the card on top", 61: "One click writes the report", 62: "Copies, packages and the way back", 63: "Lights, snow and a wallpaper for the season", 64: "A moving picture first, then the lock, then sleep", 65: "Where you sign in, before your desktop", 66: "The very first thing you see when the computer starts" })
+        60: "Blur, color and the card on top", 61: "One click writes the report", 62: "Copies, packages and the way back", 63: "Lights, snow and a wallpaper for the season", 64: "A moving picture first, then the lock, then sleep", 65: "Where you sign in, before your desktop", 66: "The very first thing you see when the computer starts", 67: "Pick the shape used across the shell" })
     function subOf(i) { return pageSubs[i] ? I18n.t(pageSubs[i]) : (rail[railOf(i)].caption || "") }
     readonly property var pageSyms: ({ 0: "home", 1: "volume_up", 2: "toolbar", 4: "select_window", 5: "videocam", 6: "smart_display", 7: "apps", 8: "palette", 9: "arrow_selector_tool", 10: "notifications", 11: "lock", 12: "widgets",
         13: "blur_on", 14: "dock_to_bottom", 16: "sports_esports", 17: "info", 18: "wallpaper", 19: "text_fields", 20: "animation", 23: "keyboard", 25: "web_asset", 26: "public", 28: "monitor", 29: "tune", 30: "keyboard_command_key",
         31: "translate", 34: "style", 35: "system_update_alt", 36: "rule", 41: "health_and_safety", 42: "open_with", 43: "speed", 44: "keyboard", 45: "hourglass", 46: "extension", 47: "terminal", 48: "apps", 49: "stethoscope", 50: "devices",
-        51: "movie", 52: "folder", 53: "animation", 54: "tune", 55: "tune", 56: "vital_signs", 57: "show_chart", 58: "timer", 59: "pan_tool", 60: "format_paint", 61: "bug_report", 62: "history", 63: "ac_unit", 64: "hourglass", 65: "login", 66: "rocket_launch" })
+        51: "movie", 52: "folder", 53: "animation", 54: "tune", 55: "tune", 56: "vital_signs", 57: "show_chart", 58: "timer", 59: "pan_tool", 60: "format_paint", 61: "bug_report", 62: "history", 63: "ac_unit", 64: "hourglass", 65: "login", 66: "rocket_launch", 67: "category" })
     function symOf(i) { return pageSyms[i] || rail[railOf(i)].sym }
 
     // the sidebar: Home, then groups with an arrow (touch one to see its pages)
@@ -534,7 +546,7 @@ FloatingWindow {
         { page: 0 },
         { sep: true },
         { group: "wall", name: "Wallpaper", icon: "\uf03e", sym: "wallpaper", pages: [18, 51, 52, 53, 54], caption: I18n.t("Wallpaper and the colors it gives") },
-        { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [34, 63, 8, 13, 60, 19, 47, 9, 14], caption: I18n.t("Themes, colors, glass and blur, fonts, cursors and the dock") },
+        { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [34, 63, 8, 13, 60, 67, 19, 47, 9, 14], caption: I18n.t("Themes, colors, glass and blur, fonts, cursors and the dock") },
         { group: "motion", name: "Motion", icon: "\uf1e6", sym: "animation", pages: [20, 55, 56, 57, 58, 59], caption: I18n.t("How windows and Settings move") },
         { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: [29, 12, 25, 36, 4, 42], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
         { group: "lock", name: "Lock & login", icon: "\uf023", sym: "lock", pages: [11, 64, 65, 66], caption: I18n.t("The lock screen, the picture while you're away, the login screen and the boot animation") },
@@ -641,7 +653,7 @@ FloatingWindow {
         goingBack = true; page = p; goingBack = false
     }
     onPageChanged: { turning = true; turnT.restart(); been[page] = true; if (railOf(prevPage) !== railOf(page)) shut = false; if (!goingBack && prevPage !== page) { const h = hist.concat([prevPage]); hist = h.slice(-30) } navFrom(prevPage, page); prevPage = page; openFor(page); const n = Object.assign({}, lastIn); n[railOf(page)] = page; lastIn = n }
-    Component.onCompleted: { openFor(page); Prefs.shown = !startHidden; if (startHidden) park() }
+    Component.onCompleted: { openFor(page); Prefs.shown = visible; if (startHidden && !visible) park(false) }
 
     readonly property string hyprTool: home + "/.local/bin/hypr-set"
     property var hv: ({})
@@ -717,11 +729,14 @@ FloatingWindow {
         status = "Colors: " + nm + " (applying...)"
     }
 
+    property bool startupReady: false
+    Timer { interval: 180; running: win.visible && !win.startupReady; onTriggered: win.startupReady = true }
+
     property var schemes: []
     Process {
         id: schemeProc
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-colors\" list"]
-        running: true
+        running: win.startupReady
         stdout: StdioCollector {
             onStreamFinished: { try { win.schemes = JSON.parse(text) } catch (e) { } }
         }
@@ -730,7 +745,7 @@ FloatingWindow {
     Process {
         id: modeProc
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-colors\" get"]
-        running: true
+        running: win.startupReady
         stdout: StdioCollector {
             onStreamFinished: { const m = text.trim(); if (m.length > 0) win.colorMode = m }
         }
@@ -739,7 +754,7 @@ FloatingWindow {
     Process {
         id: hstate
         command: ["bash", "-c", "\"$HOME/.local/bin/hypr-set\" state"]
-        running: true
+        running: win.startupReady
         property int turn: 0
         onStarted: turn = win.hTurn
         stdout: StdioCollector {
@@ -769,7 +784,15 @@ FloatingWindow {
         focus: true
         Keys.onEscapePressed: win.closeNow()
         // somebody is here: the decorations move (Prefs.moves)
-        HoverHandler { onPointChanged: Prefs.poke() }
+        HoverHandler {
+            property point last: Qt.point(-100, -100)
+            onPointChanged: {
+                const p = point.position
+                if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 2) return
+                last = p
+                Prefs.poke()
+            }
+        }
         Connections { target: win; function onPageChanged() { Prefs.poke() } }
         Connections { target: win.scroller; ignoreUnknownSignals: true; function onContentYChanged() { Prefs.poke() } }
         // opening: fades in and settles from a touch smaller (Material 3 emphasized-decelerate)
@@ -801,10 +824,10 @@ FloatingWindow {
             anchors.fill: parent
             active: Prefs.stars && !M3.light && !M3.sq && !win.flat
             sourceComponent: Sky {
-                kind: "stars"; low: true; amount: 0.3; glow: M3.primary; opacity: 0.72; dpr: win.screen ? Math.max(1, win.screen.devicePixelRatio || 1) : 1
-                property bool go: Prefs.plays && !Fest.settings
+                kind: "stars"; low: true; light: true; amount: 0.3; glow: M3.primary; opacity: 0.72; dpr: win.screen ? Math.max(1, win.screen.devicePixelRatio || 1) : 1
+                property bool go: Prefs.moves && !Fest.settings
                 fall: go ? 1 : 0
-                Behavior on fall { NumberAnimation { duration: 1100; easing.type: Easing.InOutSine } }
+                Behavior on fall { NumberAnimation { duration: 300; easing.type: Easing.InOutSine } }
                 running: Prefs.shown && (go || fall > 0.004)
             }
         }
@@ -977,7 +1000,7 @@ FloatingWindow {
             clip: true
 
 
-            PageSlot { nav: win; idx: 0; cur: win.page; HomePage { id: homePage; anchors.fill: parent; ctl: win } }
+            PageSlot { nav: win; idx: 0; cur: win.page; file: "HomePage.qml"; id: homeSlot }
             PageSlot { nav: win; idx: 1; cur: win.page; file: "SoundsPage.qml" }
             PageSlot { nav: win; idx: 2; cur: win.page; file: "BarPage.qml" }
             PageSlot { nav: win; idx: 4; cur: win.page; file: "HyprlandPage.qml" }
@@ -994,6 +1017,7 @@ FloatingWindow {
             PageSlot { nav: win; idx: 12; cur: win.page; file: "DesktopPage.qml" }
             PageSlot { nav: win; idx: 13; cur: win.page; file: "BlurPage.qml" }
             PageSlot { nav: win; idx: 60; cur: win.page; file: "SettingsLookPage.qml" }
+            PageSlot { nav: win; idx: 67; cur: win.page; file: "ShapesPage.qml" }
             PageSlot { nav: win; idx: 14; cur: win.page; file: "InterfacePage.qml" }
             PageSlot { nav: win; idx: 16; cur: win.page; file: "GamingPage.qml" }
             PageSlot { nav: win; idx: 17; cur: win.page; file: "AboutPage.qml"; part: "about" }
@@ -1049,7 +1073,7 @@ FloatingWindow {
             PageHero {
                 id: hero
                 objectName: "noindex"
-                win: win; home: homePage
+                win: win; home: homeSlot.pageItem
                 x: 12; y: 4 - headLayer.lift; width: headLayer.width - 24
                 visible: headLayer.lift < height + 12
                 roomRight: win.slim ? 180 + searchBox.width : 172
@@ -1385,6 +1409,15 @@ FloatingWindow {
 
         // what just happened: "Up to date", "Applied" ...
         Toast { anchors.right: parent.right; anchors.rightMargin: 30; anchors.bottom: parent.bottom; anchors.bottomMargin: 30; z: 60; onActed: win.page = 35 }
+    }
+
+    LanguageChoice {
+        id: languageChoice
+        onApplied: function(code) {
+            win.status = I18n.t("Language saved. Reopen running applications to update their language.")
+            win.languageApplied(code)
+        }
+        onFailed: function(message) { win.status = message }
     }
 }
 

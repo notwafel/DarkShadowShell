@@ -6,11 +6,12 @@ Item {
     id: sc
     property real r: 0
     property real size: 1                      // 0.7: for small things
-    readonly property real inset: Math.min(r * 0.62, width / 4)
+    property real ridge: 0
+    readonly property real inset: Math.min(r, width / 4)
     readonly property real endW: 30 * size
     readonly property real mid: Math.max(0, width - 2 * inset - 2 * endW)
     readonly property int n: Math.max(1, Math.round(mid / (96 * size)))
-    y: -10 * size
+    y: ridge - 9 * size
     height: 22 * size
     visible: width - 2 * inset > 2.4 * endW
     component Pic: Image { height: sc.height; sourceSize.height: 44; smooth: true; mipmap: true }

@@ -74,8 +74,8 @@ PanelWindow {
         signal put(real v)
         signal hit()
         signal nudge(real d)
-        property real shown: off ? 0 : Math.max(0, Math.min(1, v))
-        Behavior on shown { enabled: !ga.pressed; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        property real shown: !vc.visible || off ? 0 : Math.max(0, Math.min(1, v))
+        Behavior on shown { enabled: vc.visible && !ga.pressed; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         width: on ? 66 : 48
         height: 268
         Behavior on width { NumberAnimation { duration: Look.ms(320); easing.type: Easing.OutBack; easing.overshoot: 1.3 * Look.give } }

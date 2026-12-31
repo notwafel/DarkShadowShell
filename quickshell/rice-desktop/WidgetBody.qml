@@ -13,7 +13,7 @@ Item {
     property string color: ""
     property bool flip: false
     readonly property bool free: wid === "visualizer"
-    readonly property var sizes: ({ media: [400, 120], resources: [160, 380], battery: [280, 110], focus: [260, 300], week: [440, 122], month: [330, 308], count: [210, 210], photo: [260, 260],
+    readonly property var sizes: ({ media: [400, 120], resources: [160, 380], battery: [280, 110], focus: [260, 300], week: [440, 122], month: [330, 310], count: [210, 210], photo: [260, 260],
         world: [360, 182], net: [330, 150], words: [760, 280], date: [190, 190], sky: [260, 340], player: [320, 420], storage: [330, 76], trio: [330, 104],
         forecast: [360, 240], solar: [320, 372], cradle: [380, 236], music: [420, 250], datepill: [220, 52], visualizer: [600, 160] })
     readonly property var size: sizes[wid] || [300, 200]

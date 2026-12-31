@@ -9,7 +9,7 @@ import QtQuick.Effects
 // screen: the same for its clock, the music and your name (InspectLock.qml). Dock: the screen comes back to its full size,
 // so you see the real dock change. Cancel puts everything back as it was, Done keeps it.
 PanelWindow {
-    screen: Mon.widgetScreen
+    screen: root ? root.editScreen : Mon.widgetScreen
     id: ed
     property var root
     property string sel: ""
@@ -36,23 +36,46 @@ PanelWindow {
     // ---------- the picture: 0 the whole screen .. 1 in its frame ----------
     property bool ready: false                // the wallpaper and the bar's picture are there
     property bool leaving: false
-    property real pv: ready && !leaving && mode !== "dock" ? 1 : 0
+    property real pv: ready && outputsReady && !leaving && mode !== "dock" ? 1 : 0
     Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
-    // V9.8.2 (#105): a narrow screen (one that stands on its side): the picture above, the panel below it. Beside each other
-    // the picture was tiny, and the buttons under it began outside of the screen
-    readonly property bool tall: width < 1000 && height > width
-    readonly property int sideW: tall ? Math.min(width - 56, 460) : 360
-    readonly property real pw: Math.max(1, root ? root.sw : 1920)
-    readonly property real ph: Math.max(1, root ? root.sh : 1080)
-    readonly property real k1: tall ? Math.min((width - 56) / pw, (height - 184) * 0.52 / ph) : Math.min((width - sideW - 28 * 3) / pw, (height - 84 - 100) / ph)
-    readonly property real sideX: tall && mode !== "dock" ? Math.round((width - sideW) / 2) : width - sideW - 28
-    readonly property real sideY: tall && mode !== "dock" ? Math.round(84 + ph * k1 + 18) : 84
+    // Reserve the lower corner for the widget picker on portrait displays.
+    readonly property bool tall: desktopH > desktopW
+    readonly property bool widePicker: tall && mode === "desktop"
+    readonly property int sideW: widePicker ? Math.max(1, pw - 56) : tall ? Math.max(1, Math.min(pw - 56, 460)) : Math.min(360, Math.max(1, pw - 112))
+    property var outputs: []
+    property bool outputsReady: false
+    readonly property var outputGeometry: screen ? outputs.find(o => o.name === screen.name) : null
+    // The compositor reports dimensions after rotation, even when Qt still reports the native mode.
+    Process {
+        running: true
+        command: [Quickshell.env("HOME") + "/.local/bin/rice-wm", "monitors"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { ed.outputs = JSON.parse(text()) } catch (_) { ed.outputs = [] }
+            }
+        }
+        onExited: ed.outputsReady = true
+    }
+    readonly property real desktopW: Math.max(1, outputGeometry ? outputGeometry.width : screen ? screen.width : width)
+    readonly property real desktopH: Math.max(1, outputGeometry ? outputGeometry.height : screen ? screen.height : height)
+    readonly property real pw: width > 1 ? Math.min(width, desktopW) : desktopW
+    readonly property real ph: height > 1 ? Math.min(height, desktopH) : desktopH
+    readonly property real previewW: Math.max(1, pw - (tall ? 56 : sideW + 84))
+    readonly property real portraitPanelH: Math.min(420, Math.max(220, ph * 0.25))
+    readonly property real previewH: Math.max(1, tall && mode === "desktop" ? ph - 214 - portraitPanelH : (ph - 184) * (tall ? 0.52 : 1))
+    readonly property real k1: Math.min(1, previewW / desktopW, previewH / desktopH)
+    readonly property real sideX: tall && mode === "lock" ? Math.round((pw - sideW) / 2) : pw - sideW - 28
+    readonly property real sideY: tall && mode !== "dock" ? (mode === "desktop" ? ph - sideEnd - portraitPanelH : Math.round(84 + desktopH * k1 + 18)) : 84
+    readonly property real sideHeight: tall && mode === "desktop" ? portraitPanelH : ph - sideY - sideEnd
     readonly property real sideEnd: tall ? 92 : 28               // (the buttons at the bottom stay free)
     readonly property real k: 1 - (1 - k1) * pv
-    readonly property real ox: pv * (tall ? (width - pw * k1) / 2 : 28 + (width - sideW - 84 - pw * k1) / 2)
-    readonly property real oy: pv * (tall ? 84 : 84 + (height - 184 - ph * k1) / 2)
+    readonly property real ox: pv * (tall ? (pw - desktopW * k1) / 2 : 28 + (pw - sideW - 84 - desktopW * k1) / 2)
+    readonly property real oy: pv * (tall ? 84 : 84 + (ph - 184 - desktopH * k1) / 2)
     readonly property bool solid: pv > 0.001
+    // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
+    // there and something can show it (not while the dock is edited, nor while the wallpaper is a video)
+    readonly property bool glassOn: solid && Look.blur && !Look.flat && mode !== "dock"
     function leave() { if (leaving) return; ld.flush(); if (pv < 0.002) { root.finishEditing(); return } sel = ""; leaving = true; leaveT.start() }
     Timer { id: leaveT; interval: 900; onTriggered: ed.root.finishEditing() }
     // Cancel: the first look again, and the lock screen as it was
@@ -67,17 +90,18 @@ PanelWindow {
         leave()
     }
     // the bar as it looks now (it lies under this window)
+    readonly property string desktopWallpaper: (screen ? Walls.of(screen.name) : "") || (root ? root.wallpaper : "")
     readonly property string barPic: Quickshell.env("HOME") + "/.cache/rice/edit-bar.ppm"
     readonly property var barRef: root ? root.barRef : null
-    readonly property bool barShown: !!barRef && barRef.on && !barRef.hideOn
+    readonly property bool barShown: !!barRef && barRef.screen === screen && barRef.on && !barRef.hideOn
     readonly property int barPart: barShown ? barRef.barH + barRef.gap * 2 + (barRef.flow ? barRef.flowR : 0) : 0
     Process {
         id: shotP
-        running: true
+        running: ed.barShown
         command: ["bash", "-c", "grim -l 1 -t ppm -o \"$1\" \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "_", ed.screen ? ed.screen.name : "", ed.barPic]
         onExited: { barImg.source = ""; barImg.source = "file://" + ed.barPic; readyT.restart() }
     }
-    Timer { id: readyT; interval: 60; onTriggered: if (wallImg.status === Image.Loading) restart(); else ed.ready = true }
+    Timer { id: readyT; interval: 60; running: !ed.barShown; onTriggered: if (wallImg.status === Image.Loading) restart(); else ed.ready = true }
     Timer { interval: 1500; running: true; onTriggered: ed.ready = true }
 
     // ---------- the lock screen ----------
@@ -117,8 +141,8 @@ PanelWindow {
             if (!w || !Depth.on) return
             // as big as it is now, smaller only when it would not fit beside the person
             const o = []; for (let i = 0; i < 4; i++) o.push({ x: i * 0.26, y: 0.17, w: 0.21, h: 0.83 })
-            const s = Depth.place(w.dispW / root.sw, w.dispH / root.sh, root.cfg.clock && root.cfg.clock.stack === true ? [{ x: 0, y: 0.1, w: 1, h: 0.42 }, { x: 0, y: 0.56, w: 1, h: 0.42 }] : o, root.sw, root.sh)
-            w.sc = Math.max(0.4, w.sc * s.f); w.px = Math.round(s.x * root.sw - w.dispW / 2); w.py = Math.round(s.y * root.sh - w.dispH / 2)
+            const s = Depth.place(w.dispW / pw, w.dispH / ph, root.cfg.clock && root.cfg.clock.stack === true ? [{ x: 0, y: 0.1, w: 1, h: 0.42 }, { x: 0, y: 0.56, w: 1, h: 0.42 }] : o, pw, ph)
+            w.sc = Math.max(0.4, w.sc * s.f); w.px = Math.round(s.x * ed.pw - w.dispW / 2); w.py = Math.round(s.y * ed.ph - w.dispH / 2)
             root.saveGeom("clock"); return
         }
         if (k === "style") { root.setStyle("clock", v); return }
@@ -126,7 +150,7 @@ PanelWindow {
             if (!w) return
             const cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2
             w.dragging = live; w.sc = v
-            w.px = Math.max(0, Math.min(root.sw - w.dispW, cx - w.dispW / 2)); w.py = Math.max(0, Math.min(root.sh - w.dispH, cy - w.dispH / 2))
+            w.px = Math.max(0, Math.min(ed.pw - w.dispW, cx - w.dispW / 2)); w.py = Math.max(0, Math.min(ed.ph - w.dispH, cy - w.dispH / 2))
             if (!live) root.saveGeom("clock")
             return
         }
@@ -170,15 +194,24 @@ PanelWindow {
         Blob { x: -width * 0.3; y: parent.height - height * 0.6; width: parent.height * 1.1; height: width; kind: Look.shape; color: pal.container; opacity: 0.25 * ed.pv; visible: !Look.sq } }
     Item {
         id: stage
-        x: ed.ox; y: ed.oy; width: ed.root ? ed.root.sw : ed.width; height: ed.root ? ed.root.sh : ed.height
+        x: ed.ox; y: ed.oy; width: ed.desktopW; height: ed.desktopH; clip: true
         transformOrigin: Item.TopLeft; scale: ed.k
+        layer.enabled: ed.solid && !Look.sq && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * ed.k1 * previewMask.dpr)),
+                                   Math.max(1, Math.ceil(height * ed.k1 * previewMask.dpr)))
+        layer.smooth: true
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            maskEnabled: true
+            maskSource: previewMask
+        }
         Image {
             id: wallImg
             anchors.fill: parent; visible: ed.solid
-            source: ed.root && ed.root.wallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.root.wallpaper) ? "file://" + ed.root.wallpaper : ""
-            sourceSize.width: ed.root ? ed.root.sw : 1920; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
+            source: ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.desktopWallpaper) ? "file://" + ed.desktopWallpaper : ""
+            sourceSize: stage.layer.textureSize; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
-        Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: wallImg.source; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+        Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
         Binding { target: Look; property: "editSoft"; value: softImg.status === Image.Ready && Look.blur && !Look.flat ? softWall : null }
         Binding { target: Look; property: "editSoftK"; value: 480 / Math.max(1, stage.width) }
@@ -197,6 +230,7 @@ PanelWindow {
             anchors.fill: parent; active: ed.mode === "lock" || opacity > 0
             opacity: ed.mode === "lock" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 320 } }
+            readonly property bool glassOn: status === Loader.Ready && item.frostWanted && opacity > 0.01
             sourceComponent: LockFace {
                 edit: true; pal: lpal; cfg: ed.lockCfg; wall: ed.root ? ed.root.wallpaper : ""
                 cut: ed.lockCfg.depth !== false && Depth.on ? Depth.cut : ""
@@ -212,7 +246,7 @@ PanelWindow {
         NPal { id: lpal; theme: "shell"; alpha: 0.62 }
         // the lock screen's own widgets
         Loader { anchors.fill: parent; active: lockL.active && ld.ready; opacity: lockL.opacity
-            sourceComponent: LockWidgets { conf: ld.cfg.widgets; base: [ld.sw, ld.sh]; book: ld; soft: lockL.item ? lockL.item.frost : null; t: ed.lockT; enabled: false } }
+            sourceComponent: LockWidgets { conf: ld.cfg.widgets; base: [ld.sw, ld.sh]; book: ld; soft: lockL.item ? lockL.item.frost : null; t: ed.lockT; enabled: false; live: opacity > 0.01 } }
         Item { id: lockMarks; anchors.fill: parent; visible: ed.mode === "lock" && ed.lockT > 0.9 }
         Item {
             id: frames
@@ -281,8 +315,8 @@ PanelWindow {
                             let nx, ny
                             if (m.modifiers & Qt.AltModifier) {
                                 ed.gv = null; ed.gh = null
-                                nx = Math.max(0, Math.min(ed.root.sw - W, rx)); ny = Math.max(0, Math.min(ed.root.sh - H, ry))
-                            } else { nx = ed.snapTo(rx, W, ed.root.sw, ry, H, true); ny = ed.snapTo(ry, H, ed.root.sh, nx, W, false) }
+                                nx = Math.max(0, Math.min(ed.pw - W, rx)); ny = Math.max(0, Math.min(ed.ph - H, ry))
+                            } else { nx = ed.snapTo(rx, W, ed.pw, ry, H, true); ny = ed.snapTo(ry, H, ed.ph, nx, W, false) }
                             fr.w.px = nx
                             fr.w.py = ny
                         }
@@ -338,7 +372,7 @@ PanelWindow {
                                     if (!pressed) return
                                     const w = fr.w, h = parent.h
                                     const g = mapToItem(stage, m.x, m.y)
-                                    const SW = ed.root.sw, SH = ed.root.sh
+                                    const SW = ed.pw, SH = ed.ph
                                     if (parent.grip) {
                                         // the other edge stays; the date over the digits keeps its size
                                         const top = h === "t", d = how.rest * w.sc
@@ -386,10 +420,22 @@ PanelWindow {
     }
     property real lockT: 0
     NumberAnimation { id: lockIn; target: ed; property: "lockT"; from: 0; to: 1; duration: 1500 }
-    // the picture's round corners
-    Repeater { model: 4
-        Ear { required property int index; visible: ed.solid && !Look.sq; turn: index; r: 28 * ed.pv; fill: Qt.darker(pal.surface, 1.25)
-            x: index === 1 || index === 2 ? ed.ox + stage.width * ed.k - r : ed.ox; y: index >= 2 ? ed.oy + stage.height * ed.k - r : ed.oy } }
+    Rectangle {
+        id: previewMask
+        readonly property real dpr: Math.max(1, ed.screen ? ed.screen.devicePixelRatio || 1 : 1)
+        width: stage.width; height: stage.height
+        radius: 24 * ed.pv / Math.max(0.01, ed.k)
+        visible: false
+        layer.enabled: stage.layer.enabled
+        layer.textureSize: stage.layer.textureSize
+    }
+    Rectangle {
+        visible: ed.solid
+        x: stage.x; y: stage.y; width: stage.width * ed.k; height: stage.height * ed.k
+        radius: stage.layer.enabled ? 24 * ed.pv : 0
+        color: "transparent"; border.color: pal.line
+        opacity: ed.pv
+    }
     Timer { interval: 16; repeat: true; running: Look.editHost !== host && ed.visible; triggeredOnStart: false
         onTriggered: if (ed.backingWindowVisible) Look.editHost = host }
     Component.onDestruction: { if (Look.editHost === host) Look.editHost = null; Look.editSoft = null }
@@ -409,7 +455,7 @@ PanelWindow {
     function snapTo(v, size, hi, c, cs, stand) {
         let best = null, d = 9
         function tryAt(nv, line, a, b) { const k = Math.abs(nv - v); if (k < d) { d = k; best = { v: nv, line: line, a: a, b: b } } }
-        const far = stand ? root.sh : root.sw
+        const far = stand ? ph : pw
         tryAt(0, null); tryAt(hi - size, null); tryAt((hi - size) / 2, hi / 2, 0, far)
         for (const o of others) {
             const p = stand ? o.x : o.y, s = stand ? o.w : o.h, q = stand ? o.y : o.x, qs = stand ? o.h : o.w
@@ -480,8 +526,8 @@ PanelWindow {
     function nudge(dx, dy) {
         const w = selWin
         if (!w) return
-        w.px = Math.max(0, Math.min(root.sw - w.dispW, w.px + dx))
-        w.py = Math.max(0, Math.min(root.sh - w.dispH, w.py + dy))
+        w.px = Math.max(0, Math.min(ed.pw - w.dispW, w.px + dx))
+        w.py = Math.max(0, Math.min(ed.ph - w.dispH, w.py + dy))
         book.saveGeom(sel)
     }
 
@@ -539,10 +585,10 @@ PanelWindow {
                 tip: ed.selFlat ? Tr.t("Full width") : Tr.t("Actual size")
                 onClicked: {
                     const w = ed.selWin
-                    if (ed.selFlat) { w.px = 0; w.fw = ed.root.sw }
-                    else if (ed.selInfo.term) { w.fw = w.defW; w.fh = w.defH; w.px = Math.max(0, Math.min(ed.root.sw - w.fw, w.px)); w.py = Math.max(0, Math.min(ed.root.sh - w.fh, w.py)) }
+                    if (ed.selFlat) { w.px = 0; w.fw = ed.pw }
+                    else if (ed.selInfo.term) { w.fw = w.defW; w.fh = w.defH; w.px = Math.max(0, Math.min(ed.pw - w.fw, w.px)); w.py = Math.max(0, Math.min(ed.ph - w.fh, w.py)) }
                     else { const cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2; w.sc = 1
-                           w.px = Math.max(0, Math.min(ed.root.sw - w.cw, cx - w.cw / 2)); w.py = Math.max(0, Math.min(ed.root.sh - w.ch, cy - w.ch / 2)) }
+                           w.px = Math.max(0, Math.min(ed.pw - w.cw, cx - w.cw / 2)); w.py = Math.max(0, Math.min(ed.ph - w.ch, cy - w.ch / 2)) }
                     ed.book.saveGeom(ed.sel)
                 }
             }
@@ -553,7 +599,7 @@ PanelWindow {
                 onClicked: {
                     const w = ed.selWin
                     if (ed.selFlat) { w.flp = !w.flp; ed.book.wset(ed.sel, "flip", w.flp ? "on" : "off") }
-                    else { w.px = Math.round((ed.root.sw - w.dispW) / 2); w.py = Math.round((ed.root.sh - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
+                    else { w.px = Math.round((ed.pw - w.dispW) / 2); w.py = Math.round((ed.ph - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
                 }
             }
             EdIcon { icon: ""; tip: Tr.t("Reset"); onClicked: ed.book.resetWidget(ed.sel) }
@@ -709,7 +755,7 @@ PanelWindow {
     Rectangle {
         id: sw
         z: 31
-        x: Math.round(ed.mode === "dock" ? 32 : ed.ox + (stage.width * ed.k - width) / 2); y: ed.mode === "dock" ? 22 + ed.topRoom : ed.height - 74 + (1 - ed.ui) * 40; opacity: ed.ui
+        x: Math.round(ed.mode === "dock" ? 32 : ed.ox + (stage.width * ed.k - width) / 2); y: ed.mode === "dock" ? 22 + ed.topRoom : ed.ph - 74 + (1 - ed.ui) * 40; opacity: ed.ui
         Behavior on x { enabled: ed.ui > 0.98; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Behavior on y { enabled: ed.ui > 0.98; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         width: swr.width + 12; height: 54; radius: Look.sq ? 0 : 27; color: pal.card
@@ -735,8 +781,9 @@ PanelWindow {
         ed: ed
         mode: ed.mode
         width: ed.sideW
-        x: ed.sideX - ed.rightRoom; y: ed.sideY + ed.topRoom + ed.tabsH
-        maxH: ed.height - y - ed.sideEnd
+        x: ed.sideX - ed.rightRoom
+        y: ed.widePicker ? ed.ph - ed.sideEnd - height : ed.sideY + ed.topRoom + ed.tabsH
+        maxH: ed.sideHeight - ed.topRoom - ed.tabsH
         shown: ed.ready && !ed.leaving && (ed.mode !== "lock" || ed.part === "widgets") && !ed.clockPanel
         z: 30
     }
@@ -779,7 +826,7 @@ PanelWindow {
         property real p: shown ? 1 : 0
         Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.height - ed.sideY - ed.sideEnd - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.sideHeight - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
         Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Frame { visible: Look.sq && Look.frameIn > 0 }
         MouseArea { anchors.fill: parent }

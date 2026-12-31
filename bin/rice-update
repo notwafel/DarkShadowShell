@@ -542,7 +542,7 @@ def repair():
                 to = HOME + "/.config" + p[len(src):]
                 data = open(p, "rb").read()
                 if b"\0" not in data:
-                    data = data.replace(b"@HOME@", HOME.encode()).replace(b"@USER@", user.encode())
+                    data = data.replace(b"@HO" b"ME@", HOME.encode()).replace(b"@US" b"ER@", user.encode())
                 try:
                     old = open(to, "rb").read()
                 except OSError:

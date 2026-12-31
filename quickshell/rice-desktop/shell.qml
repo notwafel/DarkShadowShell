@@ -815,11 +815,9 @@ ShellRoot {
     readonly property var deskRoot: root
     LazyLoader { active: root.editing; EditorWindow { root: deskRoot } }
 
-    // ---- dashboard (middle of the bar edge, SUPER + W for wallpapers)
-    // made when it is first opened, let go after 10 minutes closed (V4.84: it held every app's icon from the start)
-    // V9.1.2: it is made a few seconds after the start and stays: opening it only shows it
-    LazyPanel { id: launchP; name: "launcher-open"; ready: true; Launcher { bar: root.barRef } }
-    Catch { screen: launchP.item ? launchP.item.screen : Mon.screen; on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
+    // The launcher builds its index on demand and releases it after a short idle period.
+    LazyPanel { id: launchP; name: "launcher-open"; keep: 30000; Launcher { bar: root.barRef } }
+    Catch { output: launchP.item && launchP.item.screen ? launchP.item.screen : Mon.screen; on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // the clipboard history (SUPER + V)

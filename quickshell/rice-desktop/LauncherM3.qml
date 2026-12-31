@@ -22,13 +22,14 @@ Item {
     readonly property bool side: ln.lay === "side"
     readonly property bool drawer: !spot
     readonly property bool hug: ln.hug
+    readonly property bool compactMotion: spot && !hug
     readonly property bool up: ln.up                    // it grows upwards (a bar at the bottom, or placed there)
     readonly property real w0: ln.rs.width || 620
     readonly property real cw: side ? Math.max(460, Math.min(580, w0 - 100)) : (spot ? Math.max(560, Math.min(1000, w0 + 60)) : Math.max(680, Math.min(1120, w0 + 140)))
     readonly property int headH: 84
     readonly property int footH: 40
-    readonly property real spotH: listV.count > 0 ? Math.min(Math.max(6, ln.nlines) * 58 + 40, listV.contentHeight + 6) : (home ? 0 : 130)
-    readonly property real bodyMax: side ? (ln.screen ? ln.screen.height : 1080) - 2 * ln.padY - headH - footH : Math.max(6, ln.nlines) * 58 + 40
+    readonly property real spotH: listV.count > 0 ? Math.min(ln.nlines * 58 + 28, listV.contentHeight + 6) : (home ? 0 : 130)
+    readonly property real bodyMax: side ? (ln.screen ? ln.screen.height : 1080) - 2 * ln.padY - headH - footH : ln.nlines * 58 + 28
     readonly property real bodyH: spot ? spotH : bodyMax
     readonly property real fullMax: headH + bodyMax + footH
     property real bodyShown: bodyH
@@ -41,26 +42,43 @@ Item {
 
     // ---------- opening and closing: t runs evenly, the shape eases on its own ----------
     property real t: 0
-    NumberAnimation { id: tA; target: m3; property: "t"; easing.type: Easing.Linear }
-    Timer { id: goT; interval: 30; onTriggered: m3.run(1, Look.ms(m3.hug ? 480 : 420)) }
+    SampledMotion { id: tA; target: m3; property: "t"; easing.type: Easing.Linear }
     function run(v, ms) { tA.stop(); tA.from = t; tA.to = v; tA.duration = Math.max(1, ms * Math.abs(v - t)); tA.start(); Look.hush(ms + 80) }
-    Connections { target: ln; function onOpenChanged() { if (ln.open) { Look.hush(560); goT.restart() } else { goT.stop(); if (m3.hug) m3.t = P.turn(m3.t, false, m3.give); m3.run(0, Look.ms(m3.hug ? 280 : 220)) } } }
-    function quart(x) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 4) }
+    Connections {
+        target: ln
+        function onOpenChanged() {
+            tA.stop()
+            const ms = m3.compactMotion ? (ln.open ? 300 : 200)
+                : ln.open ? (m3.hug ? 336 : 252) : (m3.hug ? 196 : 168)
+            m3.run(ln.open ? 1 : 0, Look.ms(ms))
+        }
+    }
     // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
     readonly property real give: Math.min(1.1, 0.6 * Look.give)
-    readonly property real kh: hug ? P.high(t, ln.open, give) : 1
-    readonly property real kw: hug ? P.wide(t, ln.open, give, 0.42 + 0.55 * Look.broad) : 1
+    readonly property real kh: hug ? P.high(t, true, give) : 1
+    readonly property real kw: hug ? P.wide(t, true, give, 0.42 + 0.55 * Look.broad) : 1
     readonly property real fit: P.fit(kw, kh, Look.broad)
-    readonly property real soft: hug || side ? 1 : ln.open ? P.back(t, 0.5) : 1 - Math.pow(1 - t, 2)
+    readonly property real soft: t * t * (3 - 2 * t)
+    // A small damped settle after the card reaches full size. Keep attached cards on their seam.
+    readonly property real shake: {
+        const p = P.clamp((t - 0.72) / 0.28)
+        return !compactMotion && !hug && !side ? 2 * Math.min(1, Look.give) * Math.sin(2 * Math.PI * p) * Math.pow(1 - p, 2) : 0
+    }
+
+    readonly property real growScale: compactMotion ? 0.94 + 0.06 * soft
+        : 0.96 + 0.04 * P.back(t, Math.min(0.55, 0.4 * Look.give))
 
     Item {
         id: shape
         width: Math.max(20, m3.cw * m3.kw)
         height: Math.max(0, m3.fullH * m3.kh)
-        x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.quart(m3.t)) : (m3.width - width) / 2
+        x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
-        scale: 0.92 + 0.08 * m3.soft; transformOrigin: ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
-        opacity: m3.hug ? 1 : Math.min(1, m3.t * 3)
+        visible: m3.t > 0
+        opacity: m3.soft
+        scale: m3.hug || m3.side ? 1 : m3.growScale
+        transform: Translate { x: m3.shake }
+        transformOrigin: m3.compactMotion ? Item.Center : ln.atTop ? Item.Top : ln.atEnd ? Item.Bottom : Item.Center
         readonly property var skin: [bg, earL, earR]        // (NiriBlur.qml)
         Rectangle {
             id: bg
@@ -95,7 +113,7 @@ Item {
                 id: card
                 x: (shape.width - width) / 2; y: m3.up ? shape.height - height : 0
                 width: m3.cw; height: m3.fullH
-                opacity: m3.hug ? P.seen(m3.kw, m3.kh, ln.open, Look.broad) : 1; scale: m3.fit
+                opacity: m3.hug ? P.seen(m3.kw, m3.kh, true, Look.broad) : 1; scale: m3.fit
                 transformOrigin: m3.up ? Item.Bottom : Item.Top
 
                 // ---------- the search ----------
@@ -104,7 +122,7 @@ Item {
                     x: 14; y: 14; width: parent.width - 28; height: 58; radius: Look.sq ? 0 : 29
                     color: m3.pal.card
                     Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : (m3.home ? 22 : 14); color: m3.pal.container
-                        Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+                        Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         Loader { z: 2; active: Fest.launcher && Fest.hats; sourceComponent: Hat { size: 44 } }
                         MIcon { anchors.centerIn: parent; size: 21; name: ln.query.indexOf(":") === 0 ? "mood" : ln.query.indexOf("/") === 0 ? "folder" : "search"; glyph: ""; color: m3.pal.inkContainer } }
                     TextInput {
@@ -145,7 +163,7 @@ Item {
                         Rectangle {
                             width: 52; height: 46; radius: Look.sq ? 0 : 23; color: m3.pal.primary
                             y: Math.max(0, ln.cats.findIndex(function(c) { return c.id === ln.cat })) * 50
-                            Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                            Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                         }
                         Column {
                             id: railC
@@ -159,7 +177,7 @@ Item {
                                     width: 52; height: 46
                                     Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 23; color: chm.containsMouse && !ch.on ? m3.pal.card : "transparent" }
                                     MIcon { anchors.centerIn: parent; size: 21; name: ch.modelData.sym || "apps"; glyph: ""; color: ch.on ? m3.pal.inkPrimary : m3.pal.dim
-                                        Behavior on color { ColorAnimation { duration: 180 } } }
+                                        Behavior on color { enabled: m3.t > 0.99; ColorAnimation { duration: 180 } } }
                                     MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                         onClicked: { ln.cat = ch.modelData.id; input.forceActiveFocus() } }
                                 }
@@ -187,7 +205,7 @@ Item {
                                         id: fq
                                         required property var modelData
                                         width: (apps.width - 16) / m3.cols; height: 98
-                                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : 22; color: m3.pal.cardHi; opacity: fqm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
+                                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : 22; color: m3.pal.cardHi; opacity: fqm.containsMouse ? 1 : 0; Behavior on opacity { enabled: m3.t > 0.99; NumberAnimation { duration: 120 } } }
                                         AppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 10; size: 54
                                             name: fq.modelData.icon || ""; keys: [fq.modelData.id, fq.modelData.name]; look: ln.iLook; shape: ln.iShape; colors: m3.pal
                                             hover: fqm.containsMouse; pressed: fqm.pressed }
@@ -248,10 +266,23 @@ Item {
                 // ---------- while you type: what it found ----------
                 ListView {
                     id: listV
+                    readonly property bool searching: m3.spot && ln.open && !m3.home && count > 0
+                    property real reveal: 1
+                    onSearchingChanged: {
+                        resultReveal.stop()
+                        if (searching) resultReveal.start()
+                        else reveal = 1
+                    }
+                    NumberAnimation {
+                        id: resultReveal
+                        target: listV; property: "reveal"; from: 0; to: 1
+                        duration: Look.ms(111); easing.type: Easing.OutCubic
+                    }
+                    transform: Translate { y: -6 * (1 - listV.reveal) }
                     x: 14; y: m3.headH; width: parent.width - 28 - (m3.panel ? side2.width + 12 : 0); height: m3.bodyMax
                     visible: opacity > 0.01
-                    opacity: m3.home && m3.drawer ? 0 : 1
-                    Behavior on opacity { enabled: m3.t > 0.99; NumberAnimation { duration: 140 } }
+                    opacity: m3.home && m3.drawer ? 0 : reveal
+                    Behavior on opacity { enabled: m3.drawer && m3.t > 0.99; NumberAnimation { duration: 140 } }
                     clip: true; interactive: false; boundsBehavior: Flickable.StopAtBounds
                     model: m3.home && m3.drawer ? [] : ln.results
                     currentIndex: ln.cur
@@ -262,7 +293,7 @@ Item {
                         readonly property Item it: listV.currentItem
                         z: 0; width: listV.width; radius: Look.sq ? 0 : 24; color: m3.pal.container
                         y: it ? it.y + it.head + 2 : 0; height: it ? it.height - it.head - 4 : 0
-                        Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     }
                     delegate: Item {
                         id: row
@@ -318,7 +349,7 @@ Item {
                                     readonly property bool on: ln.act === index
                                     width: dc.width; height: 40; radius: Look.sq ? 0 : (on ? 14 : 20)
                                     color: on ? m3.pal.primary : (acm.containsMouse ? m3.pal.cardHi : "transparent")
-                                    Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                                    Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                     MIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; size: 17; name: ac.modelData.sym; glyph: ""; color: ac.on ? m3.pal.inkPrimary : m3.pal.primary }
                                     Text { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - (ac.on ? 30 : 10); elide: Text.ElideRight; text: ac.modelData.name; color: ac.on ? m3.pal.inkPrimary : m3.pal.fg
                                         font.family: Fonts.main; font.pixelSize: 13; font.weight: ac.on ? Font.DemiBold : Font.Medium }
@@ -403,7 +434,7 @@ Item {
         signal picked()
         width: 44; height: 44; radius: Look.sq ? 0 : (on ? 14 : 22)
         color: on ? m3.pal.primary : (rbm.containsMouse ? m3.pal.cardHi : "transparent")
-        Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
         MIcon { anchors.centerIn: parent; size: 20; name: rb.sym; glyph: ""; color: rb.on ? m3.pal.inkPrimary : m3.pal.dim }
         MouseArea { id: rbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rb.picked() }
     }

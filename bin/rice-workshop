@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""rice-workshop: live wallpapers from the Steam Workshop (Wallpaper Engine), for the wallpaper menu (SUPER + W, the tab Workshop).
+
+  rice-workshop list                 JSON: what Steam has downloaded on this computer, and what is missing to show it
+  rice-workshop search PAGE [WORDS]  JSON lines: what the Workshop has (its public page), then "thumb" for every picture that arrived
+  rice-workshop open [ID]            that page in Steam (Subscribe there: Steam downloads it, and it shows up in the menu)
+  rice-workshop scenes on|off        show the ones that need linux-wallpaperengine too
+
+Steam gives these wallpapers only to people who own Wallpaper Engine, and only Steam downloads them; this program reads
+what is in Steam's folder and changes nothing there. Videos play like any live wallpaper; scenes and pages need
+linux-wallpaperengine.
+"""
+import concurrent.futures
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+HOME = os.path.expanduser("~")
+APP = "431960"
+CONF = HOME + "/.config/rice/workshop.json"
+CACHE = HOME + "/.cache/rice/workshop"
+ROOTS = [HOME + "/.steam/steam", HOME + "/.local/share/Steam", HOME + "/.steam/root", HOME + "/.var/app/com.valvesoftware.Steam/.local/share/Steam",
+         HOME + "/.var/app/com.valvesoftware.Steam/data/Steam", HOME + "/snap/steam/common/.local/share/Steam"]
+SITE = os.environ.get("RICE_WORKSHOP_TEST") or "https://steamcommunity.com"
+PICS = ("steamusercontent.com", "steamstatic.com", "akamaihd.net", "steamuserimages-a.akamaihd.net")
+
+
+def say(o):
+    print(json.dumps(o, ensure_ascii=False), flush=True)
+
+
+def jread(p):
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            j = json.load(f)
+        return j if isinstance(j, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def libraries():
+    """every folder Steam keeps games in (libraryfolders.vdf)"""
+    out = []
+    for r in ROOTS:
+        r = os.path.realpath(r)
+        if not os.path.isdir(r + "/steamapps"):
+            continue
+        out.append(r)
+        try:
+            with open(r + "/steamapps/libraryfolders.vdf", encoding="utf-8", errors="replace") as f:
+                out += [os.path.realpath(p.replace("\\\\", "/")) for p in re.findall(r'"path"\s+"([^"]+)"', f.read())]
+        except OSError:
+            pass
+    return [p for i, p in enumerate(out) if p not in out[:i] and os.path.isdir(p + "/steamapps")]
+
+
+def item(d):
+    """one downloaded wallpaper; None: not one we can name"""
+    j = jread(d + "/project.json")
+    k = str(j.get("type") or "").lower()
+    if k not in ("video", "scene", "web", "application"):
+        return None
+    f = os.path.normpath(os.path.join(d, str(j.get("file") or "")))
+    if k == "video" and not (f.startswith(d + "/") and os.path.isfile(f)):
+        return None
+    pic = os.path.normpath(os.path.join(d, str(j.get("preview") or "preview.jpg")))
+    tags = [str(t) for t in j.get("tags") or [] if isinstance(t, (str, int))]
+    return {"id": os.path.basename(d), "path": f if k == "video" else d + "/project.json", "name": str(j.get("title") or os.path.basename(d))[:120], "type": k,
+            "thumb": pic if pic.startswith(d + "/") and os.path.isfile(pic) else "", "tags": tags[:6],
+            "adult": str(j.get("contentrating") or "").lower() in ("mature", "questionable"), "at": int(os.stat(d).st_mtime)}
+
+
+def cmd_list():
+    libs = libraries()
+    eng = any(os.path.isdir(p + "/steamapps/common/wallpaper_engine") for p in libs)
+    player = shutil.which("linux-wallpaperengine") is not None
+    show = jread(CONF).get("scenes") is not False
+    items, hidden, seen = [], 0, set()
+    for p in libs:
+        base = p + "/steamapps/workshop/content/" + APP
+        try:
+            ds = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for d in ds:
+            it = item(base + "/" + d) if d.isdigit() and d not in seen else None
+            if not it:
+                continue
+            seen.add(d)
+            it["ok"] = it["type"] == "video" or (player and it["type"] != "application")
+            if it["ok"] or (show and it["type"] != "application"):
+                items.append(it)
+            else:
+                hidden += 1
+    items.sort(key=lambda i: (not i["ok"], -i["at"]))
+    print(json.dumps({"steam": bool(libs), "engine": eng, "player": player, "scenes": show, "hidden": hidden, "items": items}, ensure_ascii=False))
+
+
+def fetch(url, most):
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if not url.startswith(SITE) and not (url.startswith("https://") and any(host == h or host.endswith("." + h) for h in PICS)):
+        raise ValueError("not Steam's: " + host)
+    rq = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux) DarkShadowShell", "Accept-Language": "en"})
+    with urllib.request.urlopen(rq, timeout=15) as r:
+        b = r.read(most + 1)
+    if len(b) > most:
+        raise ValueError("too big")
+    return b
+
+
+def parse(page):
+    """[{id, name, pic}] from the Workshop's page. It has changed its looks more than once, so only this counts: a link to an
+    item, the picture near it, and its name in one of the places it can be"""
+    out, seen = [], set()
+    at = [(m.start(), m.group(1)) for m in re.finditer(r"filedetails/\?id=(\d{6,12})", page)]
+    for i, (pos, n) in enumerate(at):
+        if n in seen:
+            continue
+        nxt = next((p for p, x in at[i + 1:] if x != n), len(page))
+        part = page[pos:min(nxt, pos + 6000)]
+        pic = re.search(r"""https://[a-z0-9.-]+/ugc/[^"'\s<>&]+[^"'\s<>]*""", part)
+        if not pic:
+            continue
+        name = re.search(r"workshopItemTitle[^>]*>([^<]+)<", part) or re.search(r'"title":"((?:[^"\\]|\\.)*)"', part) or re.search(r'alt="([^"]{2,})"', part) \
+            or re.search(r">\s*([^<>{}]{3,120}?)\s*</", part[pic.end():])
+        seen.add(n)
+        out.append({"id": n, "name": html.unescape(name.group(1)).strip()[:120] if name else n, "pic": html.unescape(pic.group(0))})
+    return out
+
+
+def search(page, words):
+    q = {"appid": APP, "browsesort": "textsearch" if words else "trend", "section": "readytouseitems", "actualsort": "textsearch" if words else "trend", "p": page, "requiredtags[]": "Everyone"}
+    if words:
+        q["searchtext"] = words
+    else:
+        q["days"] = 7
+    try:
+        found = parse(fetch(SITE + "/workshop/browse/?" + urllib.parse.urlencode(q), 8 * 1024 * 1024).decode("utf-8", "replace"))
+    except (OSError, ValueError):
+        say({"items": [], "more": False, "why": "net"})
+        return
+    say({"items": [{"id": f["id"], "name": f["name"]} for f in found], "more": len(found) >= 9, "why": "" if found else "none"})
+    os.makedirs(CACHE, exist_ok=True)
+
+    def one(f):
+        p = CACHE + "/" + f["id"] + ".img"
+        try:
+            if not os.path.isfile(p) or os.path.getsize(p) == 0:
+                b = fetch(f["pic"], 12 * 1024 * 1024)
+                if not b.startswith((b"\xff\xd8", b"\x89PNG", b"GIF8", b"RIFF")):
+                    return
+                with open(p + ".part", "wb") as o:
+                    o.write(b)
+                os.replace(p + ".part", p)
+            say({"thumb": f["id"], "file": p})
+        except (OSError, ValueError):
+            pass
+    with concurrent.futures.ThreadPoolExecutor(6) as ex:
+        list(ex.map(one, found))
+    # the small pictures of the last few searches are enough
+    fs = sorted((os.path.join(CACHE, x) for x in os.listdir(CACHE)), key=os.path.getmtime, reverse=True)
+    for x in fs[240:]:
+        try:
+            os.remove(x)
+        except OSError:
+            pass
+
+
+def open_page(n):
+    u = "steam://url/CommunityFilePage/" + n if n else "steam://url/SteamWorkshopPage/" + APP
+    if not (shutil.which("steam") or any(os.path.isdir(r) for r in ROOTS)):
+        u = "https://steamcommunity.com/" + ("sharedfiles/filedetails/?id=" + n if n else "app/%s/workshop/" % APP)
+    subprocess.Popen(["xdg-open", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def main(a):
+    if a[:1] == ["list"]:
+        cmd_list()
+    elif a[:1] == ["search"] and len(a) > 1 and a[1].isdigit():
+        search(max(1, int(a[1])), " ".join(a[2:])[:80])
+    elif a[:1] == ["open"] and (len(a) == 1 or a[1].isdigit()):
+        open_page(a[1] if len(a) > 1 else "")
+    elif a[:1] == ["scenes"] and a[1:] in (["on"], ["off"]):
+        os.makedirs(os.path.dirname(CONF), exist_ok=True)
+        with open(CONF, "w") as f:
+            json.dump({"scenes": a[1] == "on"}, f)
+    else:
+        sys.stderr.write(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

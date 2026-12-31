@@ -12,10 +12,12 @@ import QtQuick
 // draws itself in one go (wallcard.frag). Before, all of them went into a layer as wide as the screen, their shapes into a
 // second one and a mask over both, on every frame: that was what stuttered on a laptop.
 // Settings > Wallpaper can turn this picker off, or the shell's wallpapers altogether (rice-walls picker|manage).
-// V9.1.9: four ways to look (the button beside the colors, or Ctrl+1 to 4). Stage: the wallpaper over the whole screen, as it
+// V9.1.9: four ways to look (the button beside the colors, or Ctrl+1 to 5). Stage: the wallpaper over the whole screen, as it
 // would be, with a rail of the others below (WallStage.qml). Grid: many at once (WallGrid.qml). The carousel, and Coverflow
 // (the cards turn in 3D around the one in the middle). Your wallpapers can be looked up by color too (rice-walls reads them).
-// A star (or Ctrl+S) keeps one in Favourites, a tab of its own. ~/.config/rice/walls-look and walls-favs.json.
+// V10: the Gallery, the first of them: the big ones turn around the middle, all about the one you look at stands on the left
+// (WallInfo.qml) and a strip of every one along the bottom. And the tab Workshop: Wallpaper Engine's, from Steam (rice-workshop).
+// A star (or Ctrl+S) keeps one in Favourites, a tab of its own. ~/.config/rice/walls-view and walls-favs.json.
 PanelWindow {
     screen: Mon.screen
     id: wp
@@ -36,7 +38,7 @@ PanelWindow {
     Timer { id: closeT; property bool done: false; interval: 900; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
     // V9.1.3: (the timer is still "done" from the last time: the window went away and came back at the start of every close)
     Connections { target: wp; function onOpenChanged() { if (wp.open) closeT.done = false } }
-    NiriBlur { win: wp; items: wp.stage ? [] : wp.grid ? [bar, gridL.item] : [bar] }
+    NiriBlur { win: wp; items: wp.stage || wp.gallery ? [bar] : wp.grid ? [bar, gridL.item] : [bar] }
     color: "transparent"
     anchors { top: true; left: true; right: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
@@ -56,9 +58,10 @@ PanelWindow {
     property string query: ""
     property string kind: "all"                       // all | pics | live | favs
     // V6.55: the view, and your favourites (paths)
-    property string view: "stage"                     // stage | grid | carousel | coverflow
-    readonly property var views: ["stage", "grid", "carousel", "coverflow"]
-    readonly property bool flow: view === "coverflow"
+    property string view: "gallery"                   // gallery | stage | grid | carousel | coverflow
+    readonly property var views: ["gallery", "stage", "grid", "carousel", "coverflow"]
+    readonly property bool gallery: view === "gallery"
+    readonly property bool flow: view === "coverflow" || gallery
     readonly property bool stage: view === "stage"
     readonly property bool grid: view === "grid"
     // the second row under the toolbar: "" | view | hue
@@ -71,24 +74,64 @@ PanelWindow {
     function isFav(path) { return favs.indexOf(path) >= 0 }
     function keep(file, text) { Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.config/rice\" && printf '%s\\n' \"$2\" > \"$HOME/.config/rice/$1\"", "_", file, text]) }
     function toggleFav(path) {
-        if (!path || path.indexOf("net:") === 0) return
+        if (!path || path.indexOf("net:") === 0 || path.indexOf("shop:") === 0) return
         favs = isFav(path) ? favs.filter(function(x) { return x !== path }) : favs.concat([path])
         keep("walls-favs.json", JSON.stringify(favs))
         Sfx.play("click")
         starPop.restart()
     }
-    function setView(v) { if (v === view || views.indexOf(v) < 0) return; view = v; keep("walls-look", v); go(sel, true); ftA.restart() }
+    function setView(v) { if (v === view || views.indexOf(v) < 0) return; view = v; keep("walls-view", v); go(sel, true); ftA.restart() }
     function setHue(h) { hue = hue === h ? "" : h; centered = false; center(); centered = true; ftA.restart() }
     Process {
         id: prefsP
-        command: ["bash", "-c", "cat \"$HOME/.config/rice/walls-look\" 2>/dev/null; echo; cat \"$HOME/.config/rice/walls-favs.json\" 2>/dev/null"]
+        command: ["bash", "-c", "cat \"$HOME/.config/rice/walls-view\" 2>/dev/null; echo; cat \"$HOME/.config/rice/walls-favs.json\" 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: {
             const l = text.split("\n")
             const v = (l[0] || "").trim()
-            wp.view = wp.views.indexOf(v) >= 0 ? v : "stage"
+            wp.view = wp.views.indexOf(v) >= 0 ? v : "gallery"
             try { const f = JSON.parse(l.slice(1).join("\n").trim() || "[]"); if (Array.isArray(f)) wp.favs = f.filter(function(x) { return typeof x === "string" }) } catch (e) { }
         } }
     }
+    // ---------- V10: the Workshop: what Steam brought to this computer, or (shopFind) what there is to find ----------
+    readonly property bool shop: kind === "shop"
+    property bool shopFind: false
+    property var shopHave: ({ steam: true, engine: true, player: true, hidden: 0, items: [] })
+    property var shopItems: []
+    property var shopThumbs: ({})
+    property bool shopMore: false
+    property string shopWhy: ""
+    property int shopPage: 0
+    property string shopAsked: "-"
+    readonly property string shopBin: Quickshell.env("HOME") + "/.local/bin/rice-workshop"
+    Process { id: haveP; command: [wp.shopBin, "list"]
+        stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); if (JSON.stringify(j) !== JSON.stringify(wp.shopHave)) wp.shopHave = j } catch (e) { } } } }
+    // Steam puts a new one there while you wait
+    Timer { interval: 6000; running: wp.open && wp.shop; repeat: true; triggeredOnStart: true; onTriggered: if (!haveP.running) haveP.running = true }
+    Process { id: shopP
+        property bool first: true
+        stdout: SplitParser { onRead: function(line) {
+            let j; try { j = JSON.parse(line) } catch (e) { return }
+            if (j.thumb) { const n = Object.assign({}, wp.shopThumbs); n[j.thumb] = j.file; wp.shopThumbs = n; return }
+            if (!j.items) return
+            wp.shopWhy = j.why || ""; wp.shopMore = j.more === true
+            const seen = {}, old = shopP.first ? [] : wp.shopItems; for (const o of old) seen[o.id] = true
+            wp.shopItems = old.concat(j.items.filter(function(x) { return !seen[x.id] }))
+            if (shopP.first) { wp.go(0, true); ftA.restart() }
+        } }
+        onExited: wp.shopLook() }
+    function shopAsk(page) {
+        const q = query.trim()
+        if (page === 1 && q === shopAsked && shopWhy === "") return
+        if (shopP.running) { if (page === 1) shopT.restart(); return }
+        if (page === 1) { shopAsked = q; shopWhy = "" }
+        shopPage = page; shopP.first = page === 1
+        shopP.command = [shopBin, "search", String(page)].concat(q === "" ? [] : [q]); shopP.running = true
+    }
+    function shopLook() { if (shop && shopFind && open && shopMore && shopItems.length > 0 && sel > shopItems.length - 8) shopAsk(shopPage + 1) }
+    Timer { id: shopT; interval: 650; onTriggered: if (wp.shop && wp.shopFind && wp.open) wp.shopAsk(1) }
+    onShopFindChanged: { go(0, true); ftA.restart(); if (shopFind) shopAsk(1) }
+    function steam(id) { Sfx.play("click"); Quickshell.execDetached([shopBin, "open"].concat(id ? [id] : [])) }
+
     readonly property int nLive: all.filter(function(w) { return w.live === true }).length
     // V9.5.0: your screens [{name, label, main, own, current}], and the one the next wallpaper is for ("" = all of them)
     property var screens: []
@@ -138,7 +181,7 @@ PanelWindow {
     }
     // the one that was asked while another answer was still coming in; the next page when you come near the end
     function netLook() { if (netAgain) { netAgain = false; netAsked = "-"; netAsk(1) } else if (net && open && netMore && netItems.length > 0 && sel > netItems.length - 9) netAsk(netPage + 1) }
-    onSelChanged: if (net) netLook()
+    onSelChanged: if (net) netLook(); else if (shop) shopLook()
     onNetSrcChanged: if (net) { netItems = []; netAsk(1) }
     Timer { id: netT; interval: 650; onTriggered: if (wp.net && wp.open) wp.netAsk(1) }
     Process { id: getP
@@ -152,10 +195,12 @@ PanelWindow {
     function fetch(w) { if (getP.running) return; netKey = w.net.key; netPart = 0; if (netWhy === "get") netWhy = ""; Sfx.play("click"); getP.command = [Quickshell.env("HOME") + "/.local/bin/rice-wallnet", "get", w.net.key]; getP.running = true }
     // Enter, a click on the big one, the button
     function isNow(w) { return w.net ? current.indexOf("/" + w.net.key + ".") >= 0 : w.path === current }
-    function take(w) { if (!w) return; if (w.net) fetch(w); else apply(w.path) }
+    function take(w) { if (!w) return; if (w.shop) steam(w.shop.id); else if (w.net) fetch(w); else apply(w.path) }
     readonly property var shown: {
         if (wp.net) return netItems.map(function(x) { const f = wp.netThumbs[x.key] || ""; return { path: "net:" + x.key, name: x.by && x.by !== "Wallhaven" ? x.by + "  ·  " + x.w + " × " + x.h : x.w + " × " + x.h, thumb: f, live: false, net: x } })
         const q = query.toLowerCase()
+        if (wp.shop) return wp.shopFind ? shopItems.map(function(x) { return { path: "shop:" + x.id, name: x.name, thumb: wp.shopThumbs[x.id] || "", live: true, shop: x } })
+            : shopHave.items.filter(function(x) { return q === "" || x.name.toLowerCase().indexOf(q) >= 0 || x.tags.join(" ").toLowerCase().indexOf(q) >= 0 }).map(function(x) { return { path: x.path, name: x.name, thumb: x.thumb, live: true, mine: x } })
         return all.filter(function(w) {
             if (wp.kind === "pics" && w.live === true) return false
             if (wp.kind === "live" && w.live !== true) return false
@@ -182,7 +227,7 @@ PanelWindow {
         snap = !!now; goal = now ? to : goal + by; pos = goal; snap = false
     }
     // V9.1.9: enough of them to fill both sides: after the last one comes the first
-    readonly property bool loop: !grid && !net && shown.length > 2 * reach + 1
+    readonly property bool loop: !grid && !net && !shop && shown.length > 2 * reach + 1
     property int goal: 0
     function nth(i) { const n = shown.length; return n === 0 ? null : loop ? shown[((i % n) + n) % n] : i >= 0 && i < n ? shown[i] : null }
     property bool centered: false
@@ -190,8 +235,8 @@ PanelWindow {
         for (let i = 0; i < shown.length; i++) if (shown[i].path === current) { go(i, true); return }
         go(0, true)
     }
-    onShownChanged: { if (centered && !net) go(Math.min(sel, shown.length - 1), true) }
-    onQueryChanged: if (open) { if (net) netT.restart(); else { go(0, true); ftA.restart() } }
+    onShownChanged: { if (centered && !net && !shop) go(Math.min(sel, shown.length - 1), true) }
+    onQueryChanged: if (open) { if (net) netT.restart(); else if (shop && shopFind) shopT.restart(); else { go(0, true); ftA.restart() } }
     onKindChanged: if (open && kind === "net") { srcP.running = true; go(0, true); ftA.restart(); netAsk(1) } else if (open) { centered = false; center(); centered = true; ftA.restart() }
     // the list changed (you typed, another chip): the cards come in again
     property real ft: 1
@@ -260,7 +305,7 @@ PanelWindow {
     // ---------- the carousel ----------
     // hero card H wide; the next ones L1, then thin strips S (all as tall as the hero, a little shorter farther out)
     // (the stage: the same row, small, along the bottom)
-    readonly property real carH: stage ? Math.max(110, Math.min(176, height * 0.155)) : Math.min(height * 0.5, 470)
+    readonly property real carH: stage ? Math.max(110, Math.min(176, height * 0.155)) : gallery ? Math.min(height * 0.56, (width - side) * 0.36) : Math.min(height * 0.5, 470)
     readonly property real heroW: stage ? carH * 1.6 : Math.min(width * 0.5, carH * 1.62)
     readonly property real l1W: stage ? carH * 0.82 : heroW * 0.36
     readonly property real stripW: stage ? carH * 0.46 : Math.max(40, heroW * 0.12)
@@ -279,12 +324,13 @@ PanelWindow {
     function enc(p) { return p.split("/").map(encodeURIComponent).join("/") }
     function lerp(f, a, b) { return a + (b - a) * f }
     // Coverflow (V6.55): every card as big, the side ones turned toward the middle and stacked close together
-    readonly property real cfW: Math.min(width * 0.42, carH * 1.5)
-    function cfx(d) { const ad = Math.abs(d), s = d < 0 ? -1 : 1; return s * (ad <= 1 ? ad * cfW * 0.66 : cfW * 0.66 + (ad - 1) * cfW * 0.17) }
+    readonly property real side: gallery ? Math.min(340, width * 0.24) + 40 : 0      // what stands on the left of the gallery
+    readonly property real cfW: gallery ? carH * 1.62 : Math.min(width * 0.42, carH * 1.5)
+    function cfx(d) { const ad = Math.abs(d), s = d < 0 ? -1 : 1; return s * (ad <= 1 ? ad * cfW * (gallery ? 0.74 : 0.66) : cfW * (gallery ? 0.74 : 0.66) + (ad - 1) * cfW * (gallery ? 0.24 : 0.17)) }
     function cx(d) { if (flow) return cfx(d); const ad = Math.abs(d), a = Math.floor(ad), f = ad - a; return (d < 0 ? -1 : 1) * lerp(f, anchorC(a), anchorC(a + 1)) }
     function cw(d) { if (flow) return cfW; const ad = Math.abs(d), a = Math.floor(ad), f = ad - a; return lerp(f, anchorW(a), anchorW(a + 1)) }
     function chh(d) { if (stage) return carH * (1 - 0.2 * Math.min(1, Math.abs(d))); if (flow) return carH * (1 - 0.24 * Math.min(1, Math.abs(d))); return carH * (1 - 0.1 * Math.min(1, Math.abs(d)) - 0.025 * Math.max(0, Math.min(3, Math.abs(d) - 1))) }
-    function ry(d) { return flow ? -Math.max(-1, Math.min(1, d)) * 44 : 0 }
+    function ry(d) { return flow ? -Math.max(-1, Math.min(1, d)) * (gallery ? 52 : 44) : 0 }
     function zz(d) { return flow ? 50 - Math.abs(d) * 4 : 0 }
     // opening: the hero rises first, the others follow outwards; a new list: the same, quicker
     function cin(d) { const k = Math.min(Math.abs(d), 6); return Math.min(wp.ease((wp.t - k * 0.06) / 0.6), wp.ease((wp.ft - k * 0.05) / 0.55)) }
@@ -325,8 +371,8 @@ PanelWindow {
     Item {
         id: car
         visible: !wp.grid
-        width: parent.width; height: wp.carH
-        y: wp.stage ? parent.height - height - Math.round(parent.height * 0.04) : (parent.height - height) / 2 + 10
+        x: wp.side; width: parent.width - wp.side; height: wp.carH
+        y: wp.stage ? parent.height - height - Math.round(parent.height * 0.04) : (parent.height - height) / 2 + (wp.gallery ? -14 : 10)
         opacity: Math.min(1, wp.et * 1.6)
 
         // what sits on the cards: the one you have, LIVE, the name, the pointer
@@ -446,25 +492,46 @@ PanelWindow {
         id: none_
         anchors.centerIn: parent
         spacing: 12
-        visible: wp.shown.length === 0 && wp.loaded && !(wp.net && netP.running)
+        visible: wp.shown.length === 0 && wp.loaded && !(wp.net && netP.running) && !(wp.shop && wp.shopFind && shopP.running)
         opacity: wp.et
         Item { width: 72; height: 72; anchors.horizontalCenter: parent.horizontalCenter
             Blob { anchors.fill: parent; kind: Look.shape; color: pal.container }
             MIcon { anchors.centerIn: parent; size: 32; filled: true; name: wp.net ? (wp.netWhy === "key" ? "vpn_key" : wp.netWhy === "" ? "search_off" : "cloud_off") : wp.all.length === 0 ? "wallpaper" : "search_off"; glyph: ""; color: pal.inkContainer } }
         Text { anchors.horizontalCenter: parent.horizontalCenter
-            text: wp.net ? (wp.netWhy === "key" ? Tr.t("It needs your own free key: Settings > System > Extras") : wp.netWhy === "wait" ? Tr.t("Too many questions, wait a minute") : wp.netWhy !== "" ? Tr.t("No answer (offline?)") : Tr.t("Nothing matches")) : wp.all.length === 0 ? Tr.t("No wallpapers yet") : (wp.kind === "live" && wp.nLive === 0 ? Tr.t("No live wallpapers: put videos in a wallpaper folder")
+            text: wp.shop ? (wp.shopFind ? (wp.shopWhy === "net" ? Tr.t("No answer (offline?)") : Tr.t("Nothing matches")) : wp.query !== "" ? Tr.t("Nothing matches") : !wp.shopHave.steam ? Tr.t("Steam is not on this computer") : !wp.shopHave.engine && wp.shopHave.items.length === 0 ? Tr.t("The Workshop is for people who own Wallpaper Engine (on Steam)") : Tr.t("Nothing from the Workshop yet: + finds some, Subscribe in Steam brings them here")) : wp.net ? (wp.netWhy === "key" ? Tr.t("It needs your own free key: Settings > System > Extras") : wp.netWhy === "wait" ? Tr.t("Too many questions, wait a minute") : wp.netWhy !== "" ? Tr.t("No answer (offline?)") : Tr.t("Nothing matches")) : wp.all.length === 0 ? Tr.t("No wallpapers yet") : (wp.kind === "live" && wp.nLive === 0 ? Tr.t("No live wallpapers: put videos in a wallpaper folder")
                 : (wp.kind === "favs" && wp.favs.length === 0 ? Tr.t("No favourites yet: the star on a wallpaper (or Ctrl+S) keeps it here") : Tr.t("Nothing matches")))
             color: "white"; font.family: Fonts.main; font.pixelSize: 15; font.weight: Font.Medium }
+    }
+    Rectangle {
+        visible: none_.visible && wp.shop && wp.query === ""
+        anchors.horizontalCenter: parent.horizontalCenter; y: none_.y + none_.height + 20; opacity: wp.et
+        width: stT.implicitWidth + 44; height: 46; radius: Look.sq ? 0 : stM.pressed ? 14 : 23; color: pal.primary
+        Behavior on radius { NumberAnimation { duration: 180 } }
+        Text { id: stT; anchors.centerIn: parent; text: wp.shopFind || !wp.shopHave.steam || !wp.shopHave.engine ? Tr.t("Open the Workshop") : Tr.t("Find some"); color: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
+        MouseArea { id: stM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (wp.shopFind || !wp.shopHave.steam || !wp.shopHave.engine) wp.steam(""); else wp.shopFind = true }
+    }
+    // V10, the gallery: all about the one you look at, and a strip of every one
+    Loader {
+        active: wp.gallery && wp.visible
+        x: 28 - (1 - wp.et) * 60; y: Math.max(bar.y + bar.height + 24, car.y + (car.height - height) / 2)
+        opacity: wp.clamp01(wp.et * 1.4); z: 60
+        sourceComponent: WallInfo { picker: wp; colors: pal; width: wp.side - 40 }
+    }
+    Loader {
+        active: wp.gallery && wp.visible
+        anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 28 + (1 - wp.et) * 60
+        opacity: wp.clamp01(wp.et * 1.4); z: 60
+        sourceComponent: WallStrip { picker: wp; colors: pal; width: Math.min(wp.width - 56, implicitWidth) }
     }
     // still reading the list: three soft cards breathe
     Row {
         anchors.centerIn: parent
         spacing: wp.gap
-        visible: !wp.loaded || (wp.net && wp.shown.length === 0 && netP.running)
+        visible: !wp.loaded || (wp.net && wp.shown.length === 0 && netP.running) || (wp.shop && wp.shopFind && wp.shown.length === 0 && shopP.running)
         Repeater { model: [0.36, 1, 0.36]
             Rectangle { width: wp.heroW * modelData; height: wp.carH * (modelData === 1 ? 1 : 0.9); anchors.verticalCenter: parent.verticalCenter
                 radius: Look.sq ? 0 : (26); color: pal.card
-                SequentialAnimation on opacity { running: (!wp.loaded || (wp.net && netP.running)) && wp.open; loops: Animation.Infinite
+                SequentialAnimation on opacity { running: (!wp.loaded || (wp.net && netP.running) || (wp.shop && shopP.running)) && wp.open; loops: Animation.Infinite
                     NumberAnimation { to: 0.45; duration: 650 } NumberAnimation { to: 1; duration: 650 } } } }
     }
     // a found one on its way: a line under the big card
@@ -492,7 +559,7 @@ PanelWindow {
         width: barRow.implicitWidth + 16; height: 60
         radius: Look.sq ? 0 : (30)
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (wp.stage || wp.grid ? 28 : car.y - height - 34) - (1 - wp.et) * 40
+        y: (wp.stage || wp.grid || wp.gallery ? 28 : car.y - height - 34) - (1 - wp.et) * 40
         scale: Math.min(1, (parent.width - 24) / width)
         z: 5
         color: pal.surface
@@ -518,7 +585,7 @@ PanelWindow {
                         const k = e.key
                         if (k === Qt.Key_Escape) { if (wp.more !== "") wp.more = ""; else if (search.text !== "") search.text = ""; else wp.open = false }
                         else if (k === Qt.Key_Return || k === Qt.Key_Enter) wp.take(wp.shown[wp.sel])
-                        else if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_4) wp.setView(wp.views[k - Qt.Key_1])
+                        else if ((e.modifiers & Qt.ControlModifier) && k >= Qt.Key_1 && k <= Qt.Key_5) wp.setView(wp.views[k - Qt.Key_1])
                         else if (k === Qt.Key_Down && wp.grid && gridL.item) gridL.item.row(1)
                         else if (k === Qt.Key_Up && wp.grid && gridL.item) gridL.item.row(-1)
                         else if (k === Qt.Key_Right || k === Qt.Key_Down) wp.go(wp.sel + 1)
@@ -528,8 +595,8 @@ PanelWindow {
                         else if (k === Qt.Key_Home && search.text === "") wp.go(0)
                         else if (k === Qt.Key_End && search.text === "") wp.go(wp.shown.length - 1)
                         else if (k === Qt.Key_S && (e.modifiers & Qt.ControlModifier)) { if (wp.shown[wp.sel]) wp.toggleFav(wp.shown[wp.sel].path) }
-                        else if (k === Qt.Key_Tab) wp.kind = ({ all: "pics", pics: "live", live: "favs", favs: "net", net: "all" })[wp.kind] || "all"
-                        else if (k === Qt.Key_Backtab) wp.kind = ({ all: "net", net: "favs", favs: "live", live: "pics", pics: "all" })[wp.kind] || "all"
+                        else if (k === Qt.Key_Tab) wp.kind = ({ all: "pics", pics: "live", live: "favs", favs: "net", net: "shop", shop: "all" })[wp.kind] || "all"
+                        else if (k === Qt.Key_Backtab) wp.kind = ({ all: "shop", shop: "net", net: "favs", favs: "live", live: "pics", pics: "all" })[wp.kind] || "all"
                         else return
                         e.accepted = true
                     }
@@ -540,7 +607,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
                 Repeater {
-                    model: [{ k: "all", n: Tr.t("All"), i: "apps" }, { k: "pics", n: Tr.t("Pictures"), i: "image" }, { k: "live", n: Tr.t("Live"), i: "play_circle" }, { k: "favs", n: Tr.t("Favourites"), i: "star" }, { k: "net", n: Tr.t("Internet"), i: "travel_explore" }]
+                    model: [{ k: "all", n: Tr.t("All"), i: "apps" }, { k: "pics", n: Tr.t("Pictures"), i: "image" }, { k: "live", n: Tr.t("Live"), i: "play_circle" }, { k: "favs", n: Tr.t("Favourites"), i: "star" }, { k: "net", n: Tr.t("Internet"), i: "travel_explore" }, { k: "shop", n: Tr.t("Workshop"), i: "storefront" }]
                     delegate: Rectangle {
                         id: ch
                         readonly property bool on: wp.kind === modelData.k
@@ -569,7 +636,17 @@ PanelWindow {
                 Behavior on radius { NumberAnimation { duration: 180 } }
                 Text { id: srcT; anchors.centerIn: parent; text: { for (const s of wp.netSrcs) if (s.id === wp.netSrc) return s.name; return wp.netSrc } color: pal.primary; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Bold }
                 MouseArea { id: srcM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); const l = wp.netSrcs; let i = 0; for (let k = 0; k < l.length; k++) if (l[k].id === wp.netSrc) i = k; wp.netSrc = l[(i + 1) % l.length].id } } }
-            IconBtn { visible: !wp.net; icon: "palette"; on: wp.more === "hue" || wp.hue !== ""; dot: wp.hue !== "" ? wp.hueColor[wp.hue] : ""; onHit: wp.more = wp.more === "hue" ? "" : "hue" }
+            // V10: the Workshop: yours, or everything there is
+            IconBtn { visible: wp.shop; icon: wp.shopFind ? "download_done" : "add"; on: wp.shopFind; onHit: { Sfx.play("click"); wp.shopFind = !wp.shopFind } }
+            // the colors right here, when there is room for them
+            Row { visible: wp.dots; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                Repeater { model: wp.dots ? wp.hues.filter(function(h) { return (wp.hueHave[h] || 0) > 0 }) : []
+                    delegate: Item { id: dt; readonly property bool on: wp.hue === modelData; width: 28; height: 44
+                        Rectangle { anchors.centerIn: parent; width: dt.on ? 28 : 21; height: width; radius: Look.sq ? 0 : dt.on ? 10 : width / 2; color: wp.hueColor[modelData]; scale: dtM.containsMouse && !dt.on ? 1.15 : 1
+                            Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on radius { NumberAnimation { duration: 240 } } Behavior on scale { NumberAnimation { duration: 140 } } }
+                        MIcon { anchors.centerIn: parent; visible: dt.on; size: 16; name: "check"; glyph: ""; color: "#16171a" }
+                        MouseArea { id: dtM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); wp.setHue(modelData) } } } } }
+            IconBtn { visible: !wp.net && !wp.shop && !wp.dots; icon: "palette"; on: wp.more === "hue" || wp.hue !== ""; dot: wp.hue !== "" ? wp.hueColor[wp.hue] : ""; onHit: wp.more = wp.more === "hue" ? "" : "hue" }
             IconBtn { icon: wp.viewIcon(wp.view); on: wp.more === "view"; onHit: wp.more = wp.more === "view" ? "" : "view" }
             // V9.5.0: with two screens or more: which one it is for
             IconBtn { visible: wp.many; icon: wp.target === "" ? "devices" : "monitor"; on: wp.more === "screen" || wp.target !== ""; onHit: wp.more = wp.more === "screen" ? "" : "screen" }
@@ -578,8 +655,9 @@ PanelWindow {
         }
     }
 
-    function viewIcon(v) { return ({ stage: "wallpaper", grid: "grid_view", carousel: "view_carousel", coverflow: "view_array" })[v] }
-    function viewName(v) { return v === "stage" ? Tr.t("Stage") : v === "grid" ? Tr.t("Grid") : v === "carousel" ? Tr.t("Carousel") : Tr.t("Coverflow") }
+    readonly property bool dots: width >= 1500 && !net && !shop
+    function viewIcon(v) { return ({ gallery: "auto_awesome_motion", stage: "wallpaper", grid: "grid_view", carousel: "view_carousel", coverflow: "view_array" })[v] }
+    function viewName(v) { return v === "gallery" ? Tr.t("Gallery") : v === "stage" ? Tr.t("Stage") : v === "grid" ? Tr.t("Grid") : v === "carousel" ? Tr.t("Carousel") : Tr.t("Coverflow") }
 
     // ---------- the second row: the colors, or the ways to look. It slides out from under the toolbar ----------
     Rectangle {
@@ -671,7 +749,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: (wp.stage ? car.y - height - 34 : wp.grid ? gridL.y + gridL.height + 16 : car.y + car.height + 26) + (1 - wp.et) * 30
         opacity: wp.clamp01((wp.et - 0.3) * 1.6)
-        visible: wp.shown.length > 0
+        visible: wp.shown.length > 0 && !wp.gallery
         // the stage: its name, big, and what it is. A new one slides in from where you go
         Column {
             id: about

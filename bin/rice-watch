@@ -7,6 +7,10 @@ What runs in it, each in a thread:
   rice-busy        prints 1 while windows cover the screen MONITOR, 0 when the desktop is empty (the shell reads it)
   rice-ws-watch    the wallpaper's border colors after a reload, leaving Edit mode
   rice-rules       window rules for windows that say what they are too late, and the gaming workspace
+  rice-modes       starts and ends the modes that have a time or an app (Settings > Modes)
+  rice-walls       another wallpaper every so often (Settings > Wallpaper)
+  rice-changes     remembers what you change in the settings, so it can be undone (Settings > Changes)
+  rice-startup     starts your apps, once per login (Settings > Apps and startup)
   rice-update      looks for a new version once a day (Settings > Language & region)
 They are still commands of their own; each keeps its lock, so nothing runs twice.
 """
@@ -53,7 +57,8 @@ def main():
     if os.getppid() != parent:
         return
     for name, call in (("rice-ws-watch", lambda m: m.main()), ("rice-rules", lambda m: m.watch()),
-                       ("rice-update", lambda m: m.watch())):
+                       ("rice-modes", lambda m: m.watch()), ("rice-walls", lambda m: m.watch()), ("rice-changes", lambda m: m.watch()),
+                       ("rice-startup", lambda m: m.run()), ("rice-update", lambda m: m.watch())):
         if os.path.isfile(os.path.join(BIN, name)):
             threading.Thread(target=run, args=(name, call), daemon=True, name=name).start()
     if "--no-coverage" in sys.argv:

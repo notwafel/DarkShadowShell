@@ -24,12 +24,12 @@ DEFAULTS = {
     "hud": "SUPER + SHIFT + G", "emoji": "SUPER + period", "lens": "SUPER + SHIFT + T",
     "dashboard": "SUPER + ALT + D", "lock": "SUPER + L", "close": "SUPER + Q", "float": "SUPER + SHIFT + V", "clipboard": "SUPER + V",
     "shot": "Print", "shotfull": "SHIFT + Print", "record": "SUPER + SHIFT + R", "replay": "SUPER + SHIFT + X", "widgets": "SUPER + ALT + W",
-    "fullscreen": "SUPER + SHIFT + F", "maximize": "SUPER + CTRL + F", "browser": "SUPER + B", "taskview": "SUPER + TAB", "switcher": "ALT + TAB", "keys": "SUPER + slash",
+    "fullscreen": "SUPER + SHIFT + F", "maximize": "SUPER + CTRL + F", "browser": "SUPER + B", "taskview": "SUPER + TAB", "switcher": "ALT + TAB", "keys": "SUPER + slash", "modes": "SUPER + SHIFT + M", "tools": "SUPER + SHIFT + A", "board": "SUPER + SHIFT + D", "clicker": "SUPER + SHIFT + K", "zoom": "SUPER + SHIFT + Z", "zoom_in": "SUPER + ALT + equal", "zoom_out": "SUPER + ALT + minus", "osk": "SUPER + ALT + K",
     "minimize": "SUPER + H", "restore": "SUPER + SHIFT + H", "stack": "SUPER + T", "stack_next": "SUPER + CTRL + right", "stack_prev": "SUPER + CTRL + left", "join_left": "SUPER + CTRL + SHIFT + left", "join_right": "SUPER + CTRL + SHIFT + right",
 }
 # niri: the same actions, its keys (the launcher is SUPER + D there)
 NIRI_DEFAULTS = dict(DEFAULTS, launcher="SUPER + D", emoji="SUPER + SHIFT + period")
-for _k in ("fullscreen", "maximize", "browser"):
+for _k in ("fullscreen", "maximize", "browser", "zoom", "zoom_in", "zoom_out"):
     NIRI_DEFAULTS.pop(_k, None)      # niri has Mod+Shift+F / Mod+F itself
 # niri: no minimizing; stacking is niri's own (Mod+T tabs, Mod+[ ] consume / expel)
 for _k in ("minimize", "restore", "stack", "stack_next", "stack_prev", "join_left", "join_right"):
@@ -49,6 +49,8 @@ def mango():
 # MangoWM: the shell's Hyprland keys, but for the stacks (mango's groups; SUPER + CTRL + arrows move the window there)
 MANGO_DEFAULTS = dict(DEFAULTS, stack_next="SUPER + T", stack_prev="SUPER + SHIFT + Tab")
 MANGO_DEFAULTS.pop("stack", None)
+for _k in ("zoom", "zoom_in", "zoom_out"):      # (the magnifier is Hyprland's)
+    MANGO_DEFAULTS.pop(_k, None)
 
 
 def defaults():
@@ -77,7 +79,9 @@ APPS = [
     ["Super + N", "Control center and notifications", "cc"], ["Super + G", "Game bar", "gamebar"],
     ["Super + Shift + G", "Performance overlay and keys on screen", "hud"], ["Super + .", "Emoji", "emoji"],
     ["Super + Alt + D", "The calendar", "dashboard"], ["Super + L", "Lock the screen", "lock"],
-    ["Super + V", "Clipboard: everything you copied", "clipboard"], ["Super + B", "Web browser", "browser"], ["Super + /", "These keys", "keys"]]
+    ["Super + V", "Clipboard: everything you copied", "clipboard"], ["Super + B", "Web browser", "browser"], ["Super + Shift + M", "Modes: Work, Game, Movie, Night and your own", "modes"], ["Super + Shift + A", "Tools: calculator, converter, notes, timer", "tools"],
+    ["Super + Shift + D", "Draw on the screen", "board"], ["Super + Shift + K", "Auto clicker on / off", "clicker"], ["Super + Alt + K", "Keyboard on the screen", "osk"],
+    ["Super + /", "These keys", "keys"]]
 SHEET_HYPR = [
     ("Apps and menus", "apps", APPS),
     ("Windows", "select_window", [
@@ -94,7 +98,8 @@ SHEET_HYPR = [
         ["Super + Shift + 1 … 0", "Move the window to a workspace", ""],
         ["Super + Mouse wheel", "Next / previous workspace", ""], ["Super + S", "The hidden scratch workspace", ""]]),
 ] + COMMON_TAIL + [
-    ("Desktop", "desktop_windows", [["Super + Alt + W", "Edit the desktop widgets", "widgets"], ["Super + M", "Log out", ""]]),
+    ("Desktop", "desktop_windows", [["Super + Alt + W", "Edit the desktop widgets", "widgets"], ["Super + Shift + Z", "Magnifier on / off", "zoom"], ["Super + Alt + =", "Magnify more", "zoom_in"],
+                                    ["Super + Alt + -", "Magnify less", "zoom_out"], ["Super + M", "Log out", ""]]),
 ]
 SHEET_NIRI = [
     ("Apps and menus", "apps", [[{"launcher": "Super + D", "emoji": "Super + Shift + ."}.get(k[2], k[0]), k[1], k[2]] for k in APPS]),
@@ -289,6 +294,8 @@ def main():
     elif a[0] == "reset" and len(a) == 2:
         d.pop(a[1], None)
         write(d)
+        apply()
+    elif a[0] == "apply":
         apply()
     elif a[0] == "reset-all":
         write({})

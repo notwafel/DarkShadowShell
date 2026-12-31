@@ -36,6 +36,14 @@ RK.actions = {
     widgets   = { "SUPER + ALT + W",   exec(BIN .. "desktop-set edit toggle") },
     taskview  = { "SUPER + TAB",       exec(BIN .. "rice-taskview overview") },
     switcher  = { "ALT + TAB",         exec(BIN .. "rice-taskview switch") },
+    modes     = { "SUPER + SHIFT + M", exec(BIN .. "rice-modes open"), true },
+    tools     = { "SUPER + SHIFT + A", exec(BIN .. "rice-tools open"), true },
+    board     = { "SUPER + SHIFT + D", exec(BIN .. "rice-tools board"), true },
+    clicker   = { "SUPER + SHIFT + K", exec(BIN .. "rice-clicker toggle"), true },
+    osk       = { "SUPER + ALT + K",   exec(BIN .. "rice-ease keyboard"), true },
+    zoom      = { "SUPER + SHIFT + Z", exec(BIN .. "rice-ease zoom toggle"), true },
+    zoom_in   = { "SUPER + ALT + equal", exec(BIN .. "rice-ease zoom in"), true },
+    zoom_out  = { "SUPER + ALT + minus", exec(BIN .. "rice-ease zoom out"), true },
     keys      = { "SUPER + slash",     exec(BIN .. "rice-keymap show") },
     -- minimizing and stacking windows (rice-win)
     minimize  = { "SUPER + H", exec(BIN .. "rice-win minimize"), true },
@@ -90,6 +98,24 @@ function RK.apply()
 end
 
 pcall(RK.apply)
+
+-- the side buttons of the mouse (Settings > System > Ease of use; ~/.config/rice/mouse.conf, "mouse:275=launcher")
+RK.mice = RK.mice or {}
+function RK.mouse()
+    for b in pairs(RK.mice) do pcall(hl.unbind, b) end
+    RK.mice = {}
+    local f = io.open(HOME .. "/.config/rice/mouse.conf", "r")
+    if not f then return end
+    for line in f:lines() do
+        local b, id = line:match("^(mouse:27[56])=([%w_]+)$")
+        if b and RK.actions[id] then
+            local ok, d = pcall(RK.actions[id][2])
+            if ok and d and pcall(hl.bind, b, d) then RK.mice[b] = true end
+        end
+    end
+    f:close()
+end
+pcall(RK.mouse)
 
 -- Infinite Desktop (rice-canvas): only there while it is on. After your keys: it takes a few for the canvas
 pcall(require, "rice-canvas")

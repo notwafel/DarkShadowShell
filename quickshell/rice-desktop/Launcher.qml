@@ -62,7 +62,11 @@ PanelWindow {
         onLoaded: { try { const l = JSON.parse(text()); if (Array.isArray(l)) ln.favs = l.filter(x => typeof x === "string") } catch (e) { } }
     }
     property int cur: 0
-    readonly property var apps: DesktopEntries.applications.values.filter(function(e) { return !e.noDisplay })
+    // V10: the ones you took out (a right click > Hide it, or Settings > Apps and startup)
+    property var hiddenApps: []
+    FileView { path: Quickshell.env("HOME") + "/.config/rice/startup.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: { try { const l = JSON.parse(text()).hidden; if (Array.isArray(l) && JSON.stringify(l) !== JSON.stringify(ln.hiddenApps)) { ln.hiddenApps = l; if (ln.open) ln.recompute() } } catch (e) { } } }
+    readonly property var apps: DesktopEntries.applications.values.filter(function(e) { return !e.noDisplay && ln.hiddenApps.indexOf((e.id || "").replace(/\.desktop$/, "")) < 0 })
     readonly property var indexedApps: apps.map(e => ({
         row: appRow(e),
         name: (e.name || "").toLowerCase(),
@@ -378,6 +382,7 @@ PanelWindow {
             for (let i = 0; i < l.length && i < 4; i++) o.push({ sym: "bolt", name: String(l[i].name), k: "entry", id: String(l[i].id) })
             o.push({ sym: "star", name: isFav(r.id) ? Tr.t("Remove from favorites") : Tr.t("Add to favorites"), k: "fav" })
             o.push({ sym: "keep", name: onDock(r) ? Tr.t("Unpin from the dock") : Tr.t("Pin to the dock"), k: "pin" })
+            o.push({ sym: "visibility_off", name: Tr.t("Hide it from the launcher"), k: "hide" })
         } else if (r.kind === "file") {
             o.push({ sym: "open_in_new", name: Tr.t("Open"), k: "open" }, { sym: "folder_open", name: Tr.t("Open its folder"), k: "dir" }, { sym: "content_copy", name: Tr.t("Copy its path"), k: "path" })
             if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(r.name)) o.push({ sym: "wallpaper", name: Tr.t("Use as wallpaper"), k: "wall" })
@@ -391,6 +396,7 @@ PanelWindow {
         if (a.k === "open") activate(r)
         else if (a.k === "fav") toggleFav(r)
         else if (a.k === "pin") { togglePin(r); Sfx.play("click") }
+        else if (a.k === "hide") { const id = appId(r); Sfx.play("click"); hiddenApps = hiddenApps.concat([id]); Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-startup", "hide", id]); recompute() }
         else if (a.k === "entry") { hide(); const e = entryOf(r.id), x = e && e.actions ? e.actions.find(function(y) { return String(y.id) === a.id }) : null; if (x) { x.execute(); bump(r.id) } }
         else if (a.k === "dir") { hide(); Quickshell.execDetached(["xdg-open", r.dir && typeof r.dir === "string" ? r.dir : r.path.replace(/\/[^\/]*$/, "")]) }
         else if (a.k === "path") { hide(); Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "_", r.path]) }
@@ -408,14 +414,14 @@ PanelWindow {
         ["light_mode", "Dark or light", "theme mode tryb ciemny jasny motyw", "rice-tone toggle"], ["shuffle", "Next wallpaper", "random nastepna tapeta losowa", "rice-walls next"],
         ["widgets", "Edit the desktop", "widgets edit mode widzety edytuj pulpit", "desktop-set edit on"], ["sports_esports", "Gaming mode", "game tryb gry", "rice-effects gaming toggle"],
         ["speed", "Performance overlay", "fps hud nakladka wydajnosc", "rice-hud toggle perf"], ["dock_to_right", "Game panel", "gaming hub pasek panel gier", "rice-gamebar"],
-        ["do_not_disturb_on", "Do not disturb", "dnd silent nie przeszkadzac", "rice-cc dnd toggle"], ["content_paste", "Clipboard", "copy schowek historia", "rice-clip toggle"],
+        ["tune", "Modes", "work game movie night praca gra film noc tryb tryby", "rice-modes open"], ["do_not_disturb_on", "Do not disturb", "dnd silent nie przeszkadzac", "rice-cc dnd toggle"], ["content_paste", "Clipboard", "copy schowek historia", "rice-clip toggle"],
         ["mood", "Emoji", "smile buzki", "rice-emoji"], ["keyboard", "All the keys", "keybinds shortcuts skroty klawisze", "rice-keymap show"], ["grid_view", "Task view", "workspaces overview okna przeglad", "rice-taskview overview"],
         ["settings", "Settings", "preferences ustawienia opcje", "rice-settings 0", true], ["toolbar", "Bar", "panel top pasek", "rice-settings 2", true], ["search", "Launcher", "menu apps", "rice-settings 7", true],
         ["palette", "Color theme", "colours kolory motyw", "rice-settings 8", true], ["blur_on", "Glass & blur", "transparency rozmycie przezroczystosc szklo", "rice-settings 13", true], ["style", "Themes", "motywy style", "rice-settings 34", true],
         ["notifications", "Notifications", "powiadomienia", "rice-settings 10", true], ["lock_clock", "Lock screen", "ekran blokady styl hasło haslo", "rice-settings 11", true], ["hourglass", "When you're away", "bezczynnosc bezczynność idle sleep screensaver wygaszacz", "rice-settings 64", true], ["login", "Login screen", "sddm ekran logowania", "rice-settings 65", true], ["rocket_launch", "Boot animation", "plymouth animacja startu bootowanie splash logo", "rice-settings 66", true], ["widgets", "Widgets", "widzety", "rice-settings 12", true],
         ["dock_to_bottom", "Dock", "dok", "rice-settings 14", true], ["animation", "Motion", "animations animacje ruch", "rice-settings 20", true], ["text_fields", "Fonts", "czcionki", "rice-settings 19", true],
         ["monitor", "Monitors", "display screen resolution ekrany monitory", "rice-settings 28", true], ["keyboard", "Keyboard", "layout klawiatura uklad", "rice-settings 23", true], ["keyboard_command_key", "Keybinds", "shortcuts skroty", "rice-settings 30", true],
-        ["translate", "Languages", "jezyk", "rice-settings 31", true], ["system_update_alt", "Update Center", "aktualizacja aktualizacje upgrade", "rice-settings 35", true], ["timelapse", "Screen time", "usage limit czas przed ekranem limity", "rice-settings 45", true], ["instant_mix", "Equalizer", "eq bass sound korektor bas dzwiek", "rice-settings 1", true], ["info", "About", "o systemie informacje", "rice-settings 17", true]
+        ["translate", "Languages", "jezyk", "rice-settings 31", true], ["system_update_alt", "Update Center", "aktualizacja aktualizacje upgrade", "rice-settings 35", true], ["tune", "Modes", "work game movie night tryby praca gra film noc", "rice-settings 68", true], ["construction", "Tools", "calculator timer notes whiteboard autoclicker narzedzia kalkulator minutnik tablica", "rice-settings 69", true], ["rocket_launch", "Apps and startup", "default autostart domyslne aplikacje", "rice-settings 70", true], ["smartphone", "Phone", "android kde connect telefon", "rice-settings 71", true], ["accessibility_new", "Ease of use", "accessibility contrast zoom magnifier dostepnosc kontrast lupa", "rice-settings 72", true], ["undo", "Changes", "undo history cofnij zmiany historia", "rice-settings 73", true], ["timelapse", "Screen time", "usage limit czas przed ekranem limity", "rice-settings 45", true], ["instant_mix", "Equalizer", "eq bass sound korektor bas dzwiek", "rice-settings 1", true], ["info", "About", "o systemie informacje", "rice-settings 17", true]
     ]
     function move(d) { if (results.length > 0) cur = Math.max(0, Math.min(results.length - 1, cur + d)) }
 

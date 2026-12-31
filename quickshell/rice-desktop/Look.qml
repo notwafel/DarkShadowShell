@@ -23,8 +23,8 @@ Singleton {
     // their own (the clipboard, the keys, the Task view, the volume pill ...). Without blur they stay nearly solid
     property real glass: 0.76
     property bool glassBlur: true
-    readonly property real panel: glassBlur ? glass : Math.max(0.94, glass)
-    readonly property real tiles: glassBlur && !flat ? 0.7 : 1          // the cards that lie on them
+    readonly property real panel: Ease.contrast ? 1 : glassBlur ? glass : Math.max(0.94, glass)
+    readonly property real tiles: glassBlur && !flat && !Ease.contrast ? 0.7 : 1          // the cards that lie on them
     // V9.1.7: this is the lock screen: its widgets may show things and play music, but change no setting
     property bool locked: false
     // no blur and no transparency at all (gaming mode, or Minimal mode with solid windows)
@@ -48,7 +48,7 @@ Singleton {
     readonly property var feel: ({ stream: [1, 0, 1], drop: [1.5, 0, 1.05], bloom: [0.5, 0.85, 1.05], comet: [0.2, 0.3, 0.72], jelly: [1.9, 0, 1.12], feather: [0, 0.9, 0.55] })[motion] || [1, 0, 1]
     readonly property real give: feel[0]
     readonly property real broad: feel[1]
-    function ms(n) { return Math.max(1, Math.round(n * feel[2] * 100 / motionPct)) }
+    function ms(n) { return Math.max(1, Math.round((Ease.calm ? Math.min(n, 160) : n) * feel[2] * 100 / motionPct)) }
     // what stands in hypr.json (shell.qml reads it)
     function moveLike(t) {
         try {

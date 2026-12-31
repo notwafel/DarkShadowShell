@@ -517,7 +517,14 @@ FloatingWindow {
         { name: "When you're away", icon: "\uf017" },      // 64
         { name: "Login screen", icon: "\uf090" },          // 65
         { name: "Boot animation", icon: "\uf011" },         // 66 (V9.8.1, BootPage.qml)
-        { name: "Shapes", icon: "\uf5fd" }
+        { name: "Shapes", icon: "\uf5fd" },
+        // V10
+        { name: "Modes", icon: "\uf205" },                 // 68
+        { name: "Tools", icon: "\uf0ad" },                 // 69
+        { name: "Apps and startup", icon: "\uf135" },      // 70
+        { name: "Phone", icon: "\uf10b" },                 // 71
+        { name: "Ease of use", icon: "\uf29a" },           // 72
+        { name: "Changes", icon: "\uf1da" }                // 73
     ]
 
 
@@ -533,12 +540,14 @@ FloatingWindow {
         47: "See-through, letters and cursor, with a live preview", 48: "Another icon for any app, and apps of your own", 49: "What is all right, what is not, and a button for it", 50: "Hyprland, niri, MangoWM and what else is here",
         51: "Videos as your wallpaper", 52: "Where your pictures come from", 53: "How a new wallpaper comes in", 54: "Who sets the wallpaper, SUPER + W and the login",
         55: "How this window moves", 56: "Stiffness and damping, the way things bounce", 57: "For changes with a fixed duration", 58: "From a quick tap to a whole screen", 59: "Throw the shape and let go",
-        60: "Blur, color and the card on top", 61: "One click writes the report", 62: "Copies, packages and the way back", 63: "Lights, snow and a wallpaper for the season", 64: "A moving picture first, then the lock, then sleep", 65: "Where you sign in, before your desktop", 66: "The very first thing you see when the computer starts", 67: "Pick the shape used across the shell" })
+        60: "Blur, color and the card on top", 61: "One click writes the report", 62: "Copies, packages and the way back", 63: "Lights, snow and a wallpaper for the season", 64: "A moving picture first, then the lock, then sleep", 65: "Where you sign in, before your desktop", 66: "The very first thing you see when the computer starts", 67: "Pick the shape used across the shell",
+        68: "One click for how you use the computer right now", 69: "At the edge of the screen: calculator, timer, notes, drawing and more", 70: "What opens your files, and what starts with the computer", 71: "Its notifications, files, battery and screen",
+        72: "Contrast, less motion, a magnifier and keys that make a sound", 73: "What you changed lately, and one click back" })
     function subOf(i) { return pageSubs[i] ? I18n.t(pageSubs[i]) : (rail[railOf(i)].caption || "") }
     readonly property var pageSyms: ({ 0: "home", 1: "volume_up", 2: "toolbar", 4: "select_window", 5: "videocam", 6: "smart_display", 7: "apps", 8: "palette", 9: "arrow_selector_tool", 10: "notifications", 11: "lock", 12: "widgets",
         13: "blur_on", 14: "dock_to_bottom", 16: "sports_esports", 17: "info", 18: "wallpaper", 19: "text_fields", 20: "animation", 23: "keyboard", 25: "web_asset", 26: "public", 28: "monitor", 29: "tune", 30: "keyboard_command_key",
         31: "translate", 34: "style", 35: "system_update_alt", 36: "rule", 41: "health_and_safety", 42: "open_with", 43: "speed", 44: "keyboard", 45: "hourglass", 46: "extension", 47: "terminal", 48: "apps", 49: "stethoscope", 50: "devices",
-        51: "movie", 52: "folder", 53: "animation", 54: "tune", 55: "tune", 56: "vital_signs", 57: "show_chart", 58: "timer", 59: "pan_tool", 60: "format_paint", 61: "bug_report", 62: "history", 63: "ac_unit", 64: "hourglass", 65: "login", 66: "rocket_launch", 67: "category" })
+        51: "movie", 52: "folder", 53: "animation", 54: "tune", 55: "tune", 56: "vital_signs", 57: "show_chart", 58: "timer", 59: "pan_tool", 60: "format_paint", 61: "bug_report", 62: "history", 63: "ac_unit", 64: "hourglass", 65: "login", 66: "rocket_launch", 67: "category", 68: "tune", 69: "construction", 70: "rocket_launch", 71: "smartphone", 72: "accessibility_new", 73: "undo" })
     function symOf(i) { return pageSyms[i] || rail[railOf(i)].sym }
 
     // the sidebar: Home, then groups with an arrow (touch one to see its pages)
@@ -551,8 +560,9 @@ FloatingWindow {
         { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: [29, 12, 25, 36, 4, 42], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
         { group: "lock", name: "Lock & login", icon: "\uf023", sym: "lock", pages: [11, 64, 65, 66], caption: I18n.t("The lock screen, the picture while you're away, the login screen and the boot animation") },
         { group: "bar", name: "Bar & launcher", icon: "\uf0c9", sym: "toolbar", pages: [2, 6, 7, 48], caption: I18n.t("The bar, the dynamic island and the launcher") },
+        { group: "mode", name: "Modes & tools", icon: "\uf205", sym: "tune", pages: [68, 69], caption: I18n.t("Work, Game, Movie, Night, and tools at the edge of the screen") },
         { group: "snd", name: "Sound & language", icon: "\uf028", sym: "graphic_eq", pages: [1, 10, 26], caption: I18n.t("Sounds, notifications, language and region") },
-        { group: "sys", name: "System", icon: "\uf013", sym: "settings", pages: [41, 49, 46, 45, 30, 31, 28, 5, 23, 50], caption: I18n.t("Care, keybinds, languages, monitors, recording and keyboard") },
+        { group: "sys", name: "System", icon: "\uf013", sym: "settings", pages: [41, 73, 49, 70, 71, 72, 46, 45, 30, 31, 28, 5, 23, 50], caption: I18n.t("Care, keybinds, languages, monitors, recording and keyboard") },
         { group: "game", name: "Gaming", icon: "\uf11b", sym: "sports_esports", pages: [16, 43, 44], caption: I18n.t("Play without distractions") },
         { group: "about", name: "About", icon: "\uf05a", sym: "info", pages: [17, 61], caption: I18n.t("Version, system and credits") },
         { group: "upd", name: "Update Center", icon: "\uf021", sym: "system_update_alt", pages: [35, 62], caption: I18n.t("Get the newest version, right here") }
@@ -1017,6 +1027,12 @@ FloatingWindow {
             PageSlot { nav: win; idx: 12; cur: win.page; file: "DesktopPage.qml" }
             PageSlot { nav: win; idx: 13; cur: win.page; file: "BlurPage.qml" }
             PageSlot { nav: win; idx: 60; cur: win.page; file: "SettingsLookPage.qml" }
+            PageSlot { nav: win; idx: 68; cur: win.page; file: "ModesPage.qml" }
+            PageSlot { nav: win; idx: 69; cur: win.page; file: "ToolsPage.qml" }
+            PageSlot { nav: win; idx: 70; cur: win.page; file: "StartupPage.qml" }
+            PageSlot { nav: win; idx: 71; cur: win.page; file: "PhonePage.qml" }
+            PageSlot { nav: win; idx: 72; cur: win.page; file: "EasePage.qml" }
+            PageSlot { nav: win; idx: 73; cur: win.page; file: "ChangesPage.qml" }
             PageSlot { nav: win; idx: 67; cur: win.page; file: "ShapesPage.qml" }
             PageSlot { nav: win; idx: 14; cur: win.page; file: "InterfacePage.qml" }
             PageSlot { nav: win; idx: 16; cur: win.page; file: "GamingPage.qml" }

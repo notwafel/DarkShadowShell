@@ -115,14 +115,14 @@ Item {
             Text { text: "·  " + nc.made.toLocaleTimeString(Qt.locale(), Locale.ShortFormat); color: nc.pal.dim; font.family: Fonts.main; font.pixelSize: nc.fs - 2 }
         }
         Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-            text: nc.n ? (nc.n.summary || "") : ""; color: nc.pal.fg; font.family: Fonts.main; font.pixelSize: nc.fs + 1; font.weight: Font.DemiBold }
+            text: nc.n ? (Ease.present && nc.popup ? Tr.t("New notification") : nc.n.summary || "") : ""; color: nc.pal.fg; font.family: Fonts.main; font.pixelSize: nc.fs + 1; font.weight: Font.DemiBold }
         Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: nc.popup ? 3 : 6; elide: Text.ElideRight; visible: text !== ""
             textFormat: Text.StyledText
-            text: nc.n ? (nc.n.body || "") : ""; color: nc.pal.dim; font.family: Fonts.main; font.pixelSize: nc.fs - 1
+            text: nc.n && !(Ease.present && nc.popup) ? (nc.n.body || "") : ""; color: nc.pal.dim; font.family: Fonts.main; font.pixelSize: nc.fs - 1
             onLinkActivated: function(l) { Quickshell.execDetached(["xdg-open", l]) } }
         // a picture it sent (a screenshot, a cover ...)
         Item {
-            visible: nc.img !== ""
+            visible: nc.img !== "" && !(Ease.present && nc.popup)
             width: parent.width; height: visible ? 126 : 0
             RoundImage { anchors.fill: parent; anchors.topMargin: 6; cornerRadius: 16; source: nc.img }
         }

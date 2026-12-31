@@ -12,6 +12,7 @@
   rice-walls waypaper on|off      Waypaper's folder in the list (on by default when Waypaper is set up)
   rice-walls waypaper-hook on|off Waypaper also changes the colors when you pick a wallpaper there
   rice-walls next                 another picture from your folders now (the desktop menu)
+  rice-walls every on|off|MINUTES|pics|favs|live   another wallpaper by itself every so often (V10)
   rice-walls live sound on|off    live wallpapers with or without their sound
   rice-walls pause on|off         hold the live wallpaper still (a window covers the desktop, or the lock screen)
   rice-walls transition STYLE      ripple|wave|wipe|portal|fade|slide|pixel|random|none: how a new one comes in
@@ -70,7 +71,9 @@ DEFAULTS = {"folders": [], "waypaper": True, "waypaper_post": "", "manage": True
             # V9.5.0: screens with a wallpaper of their own: {"HDMI-A-1": "/path"}. The others show the wallpaper (CURRENT)
             "screens": {},
             # what moves over the wallpaper (Sky.qml): off, or one of OVER; amount 0 .. 100
-            "over": {"style": "off", "amount": 60}}
+            "over": {"style": "off", "amount": 60},
+            # V10: another one by itself: every N minutes, from pics, favs or live
+            "every": {"on": False, "min": 30, "what": "pics"}}
 
 
 def load():
@@ -207,7 +210,24 @@ def is_video(f):
     return f.rsplit(".", 1)[-1].lower() in VIDEOS
 
 
+WORKSHOP = re.compile(r"/workshop/content/431960/(\d+)/project\.json$")
+
+
+def scene(path):
+    """V10: a wallpaper of Wallpaper Engine that is no video ("scene" or "web"): its project.json; "" when it is not one"""
+    if not path or not WORKSHOP.search(path):
+        return ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            k = str(json.load(f).get("type") or "").lower()
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return k if k in ("scene", "web") else ""
+
+
 def video_source(path):
+    if path and path.endswith("/project.json"):
+        return scene(path) != ""
     if not path or not is_video(path) or not os.path.isfile(path):
         return False
     try:
@@ -270,6 +290,16 @@ def key(f):
 
 def frame(f, out, w=0, h=0):
     """one picture of a video (ffmpeg)"""
+    if scene(f):                                 # Steam brings a picture of it
+        try:
+            pic = os.path.join(os.path.dirname(f), str(json.load(open(f, encoding="utf-8", errors="replace")).get("preview") or "preview.jpg"))
+        except (OSError, ValueError):
+            return False
+        im = shutil.which("magick") or shutil.which("convert")
+        if im and os.path.isfile(pic) and subprocess.run([im, pic + "[0]", "-resize", "1920x1080^", "-gravity", "center", "-extent", "1920x1080", out],
+                                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            return True
+        f = pic
     ff = shutil.which("ffmpeg")
     if not ff:
         return False
@@ -758,6 +788,20 @@ def mpv_jobs():
         scope = player_scope(argv)
         if pid.isdigit() and scope is not None:
             yield int(pid), scope
+    yield from engine_jobs()
+
+
+def engine_jobs():
+    """what plays Wallpaper Engine's scenes (linux-wallpaperengine), the ones we started: they carry RICE_WALL in their environment"""
+    r = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "linux-wallpaperengine"], capture_output=True, text=True)
+    for pid in r.stdout.split():
+        try:
+            with open("/proc/%s/environ" % pid, "rb") as f:
+                tag = next((x[10:].decode() for x in f.read().split(b"\0") if x.startswith(b"RICE_WALL=")), "")
+        except OSError:
+            continue
+        if tag:
+            yield int(pid), False if tag == "main" else tag[4:]
 
 
 def mpv_pids(which=None):
@@ -870,6 +914,8 @@ def gaming_suspends_video():
 
 def play(n, v, c=None, own_=False):
     c = c or load()
+    if scene(v):
+        return play_scene(n, v, c, own_)
     mpv = shutil.which("mpvpaper")
     if not mpv or gaming_suspends_video() or not video_source(v):
         return False
@@ -888,9 +934,29 @@ def play(n, v, c=None, own_=False):
     return True
 
 
+def engine():
+    return shutil.which("linux-wallpaperengine") or ""
+
+
+def play_scene(n, v, c, own_=False):
+    """a scene or a page of Wallpaper Engine on the screen n (needs linux-wallpaperengine, and Wallpaper Engine in Steam for its files)"""
+    if not engine() or gaming_suspends_video():
+        return False
+    names = [n] if n != "ALL" else list(shows())
+    if not names:
+        return False
+    cmd = [engine(), "--fps", "30", "--scaling", "fill"]
+    cmd += ["--volume", "40"] if c["live"].get("sound") and not own_ else ["--silent"]
+    for x in names:
+        cmd += ["--screen-root", x, "--bg", os.path.dirname(v)]
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True,
+                     env=dict(os.environ, RICE_WALL="own:" + n if own_ else "main"))
+    return True
+
+
 def start_live(v, c=None):
     c = c or load()
-    if gaming_suspends_video() or not shutil.which("mpvpaper") or live_now() != v:
+    if gaming_suspends_video() or not (engine() if scene(v) else shutil.which("mpvpaper")) or live_now() != v:
         return False
     stop_live()
     started = False
@@ -961,7 +1027,15 @@ def cmd_set(f, on=""):
     if not os.path.isfile(f):
         sys.exit("rice-walls: not a file: " + f)
     os.makedirs(CACHE, exist_ok=True)
-    if video_source(f) and not shutil.which("mpvpaper"):
+    if f.endswith("/project.json"):              # a video of the Workshop is played like any other; a scene needs its own player
+        f = workshop_file(f)
+        if not f:
+            notify("This one does not run here", "Only videos, scenes and pages of Wallpaper Engine do.")
+            sys.exit("rice-walls: nothing to show in it")
+        if scene(f) and not engine():
+            notify("This wallpaper needs linux-wallpaperengine", "Videos from the Workshop work without it. Settings > Wallpaper > Live wallpapers says how to get it.")
+            sys.exit("rice-walls: scenes need linux-wallpaperengine")
+    if video_source(f) and not scene(f) and not shutil.which("mpvpaper"):
         notify("Live wallpapers need mpvpaper", "Install the mpvpaper package, then pick the video again.")
         sys.exit("rice-walls: live wallpapers need mpvpaper")
     if on:
@@ -1010,9 +1084,31 @@ def cmd_set(f, on=""):
         apply_picture(f)
 
 
+def workshop_file(p):
+    """what to show of a Workshop item: its video, or the project itself (a scene, a page); "" when it cannot be shown"""
+    try:
+        j = json.load(open(p, encoding="utf-8", errors="replace"))
+        if str(j.get("type") or "").lower() == "video":
+            v = os.path.normpath(os.path.join(os.path.dirname(p), str(j.get("file") or "")))
+            return v if v.startswith(os.path.dirname(p) + "/") and video_source(v) else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return p if scene(p) else ""
+
+
 def pick_next(c):
-    cur = read(CURRENT)
-    fs = [f for f in all_files(c) if not is_video(f)]
+    cur = live_now() or read(CURRENT)
+    want = (c.get("every") or {}).get("what", "pics")
+    if want == "favs":
+        try:
+            fs = [f for f in json.load(open(DIR + "/walls-favs.json")) if isinstance(f, str) and os.path.isfile(f)]
+        except (OSError, ValueError):
+            fs = []
+    elif want == "live" and shutil.which("mpvpaper"):
+        fs = [f for f in all_files(c) if is_video(f)]
+    else:
+        fs = []
+    fs = fs or [f for f in all_files(c) if not is_video(f)]
     left = [f for f in fs if f != cur] or fs
     return random.choice(left) if left else ""
 
@@ -1025,6 +1121,29 @@ def cmd_next():
         cmd_set(f)
     else:
         sys.exit("rice-walls: no pictures in your wallpaper folders")
+
+
+def watch():
+    """rice-watch: another wallpaper every so often (Settings > Wallpaper). The time of the last one is kept, so a restart does not start over"""
+    mark = CACHE + "/walls-every"
+    while True:
+        try:
+            c = load()
+            e = c.get("every") or {}
+            if e.get("on") is True and managed(c) and not gaming_suspends_video():
+                try:
+                    old = time.time() - os.stat(mark).st_mtime
+                except OSError:
+                    open(mark, "w").close()
+                    old = 0
+                if old >= max(1, int(e.get("min") or 30)) * 60:
+                    open(mark, "w").write("x")
+                    subprocess.run([HOME + "/.local/bin/rice-walls", "next"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=200)
+            elif os.path.exists(mark):
+                os.remove(mark)
+        except Exception as x:
+            sys.stderr.write("rice-walls: %s\n" % x)
+        time.sleep(15)
 
 
 def shown_picture():
@@ -1209,6 +1328,18 @@ def main(a):
             subprocess.run(["bash", APPLY, p], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif cmd == "next":
         cmd_next()
+    elif cmd == "every" and arg:
+        c = load()
+        e = c["every"]
+        if arg in ("on", "off"):
+            e["on"] = arg == "on"
+        elif arg in ("pics", "favs", "live"):
+            e["what"] = arg
+        elif arg.isdigit():
+            e["min"] = max(1, min(1440, int(arg)))
+        else:
+            sys.exit(__doc__)
+        save(c)
     elif cmd == "start":
         cmd_start(login=True)
     elif cmd == "login-random" and arg in ("on", "off"):

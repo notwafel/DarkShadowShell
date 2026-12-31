@@ -15,12 +15,13 @@ Item {
     readonly property real cw: (width - (cols - 1) * gap) / cols
     readonly property real ch: 70
     readonly property var stock: [["wifi", 2, 1], ["volume", 1, 2], ["bright", 1, 2], ["bluetooth", 2, 1], ["dnd", 1, 1], ["nightlight", 1, 1], ["awake", 1, 1], ["record", 1, 1],
-                                  ["shot", 1, 1], ["profile", 2, 1], ["airplane", 1, 1], ["media", 4, 2]]
+                                  ["shot", 1, 1], ["profile", 2, 1], ["airplane", 1, 1], ["mode", 6, 1], ["media", 4, 2]]
     // [name, icon, default size, smallest size, largest size]
     readonly property var defs: ({
         wifi: ["Wi-Fi", "wifi", [2, 1], [1, 1], [4, 2]], bluetooth: ["Bluetooth", "bluetooth", [2, 1], [1, 1], [4, 2]],
         volume: ["Volume", "volume_up", [4, 1], [1, 1], [6, 2]], bright: ["Brightness", "brightness_6", [4, 1], [1, 1], [6, 2]], mic: ["Microphone", "mic", [2, 1], [1, 1], [6, 2]],
         dnd: ["Do Not Disturb", "do_not_disturb_on", [1, 1], [1, 1], [4, 2]], nightlight: ["Night light", "nightlight", [1, 1], [1, 1], [4, 2]], awake: ["Keep awake", "coffee", [1, 1], [1, 1], [4, 2]],
+        mode: ["Modes", "tune", [2, 1], [1, 1], [6, 2]],
         tone: ["Light mode", "light_mode", [1, 1], [1, 1], [4, 2]],
         vpn: ["VPN", "vpn_key", [2, 1], [1, 1], [4, 2]],
         airplane: ["Airplane", "airplanemode_active", [1, 1], [1, 1], [4, 2]], record: ["Record", "radio_button_checked", [1, 1], [1, 1], [4, 2]], shot: ["Screenshot", "screenshot_region", [1, 1], [1, 1], [4, 2]],

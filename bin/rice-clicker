@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""rice-clicker: the auto clicker (V10, Settings > Tools, SUPER + SHIFT + K).
+
+  rice-clicker toggle | start | stop
+  rice-clicker state                 JSON: how it is set, and if it is clicking now
+  rice-clicker set KEY VALUE         every MS (20 .. 600000), button left|right|middle, double on|off, count N (0: until you stop it),
+                                     jitter 0 .. 50 (%, not quite evenly), wait SECONDS before the first click, where pointer|spot
+  rice-clicker spot                  in three seconds: the place your pointer is on then
+  rice-clicker do move X Y | down | up | click | drag X1 Y1 X2 Y2   one thing now (the tests use it)
+
+It asks the window manager for a second pointer (wlr-virtual-pointer: Hyprland, niri, MangoWM, sway), so it needs no other
+program and no root. Many online games forbid auto clickers and block accounts for them.
+"""
+import json
+import os
+import random
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CONF = HOME + "/.config/rice/clicker.json"
+NOW = HOME + "/.cache/rice/clicker-now"
+DEFAULTS = {"every": 500, "button": "left", "double": False, "count": 0, "jitter": 0, "wait": 2, "where": "pointer", "x": -1, "y": -1}
+BUTTONS = {"left": 0x110, "right": 0x111, "middle": 0x112}
+
+
+def load():
+    c = dict(DEFAULTS)
+    try:
+        j = json.load(open(CONF))
+        c.update({k: v for k, v in j.items() if k in c and type(v) is type(c[k])})
+    except (OSError, ValueError, AttributeError):
+        pass
+    return c
+
+
+def write(p, j):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".tmp", "w") as f:
+        json.dump(j, f)
+    os.replace(p + ".tmp", p)
+
+
+class Pointer:
+    """a pointer of our own, spoken to the compositor directly"""
+
+    def __init__(self):
+        name = os.environ.get("WAYLAND_DISPLAY") or "wayland-0"
+        path = name if name.startswith("/") else os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid()), name)
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.settimeout(5)
+        self.s.connect(path)
+        self.next, self.buf, self.globals, self.sizes = 2, b"", {}, {}
+        self.reg = self.new()
+        self.send(1, 1, struct.pack("=I", self.reg))
+        self.sync()
+        if "zwlr_virtual_pointer_manager_v1" not in self.globals:
+            raise RuntimeError("this window manager gives no second pointer")
+        man = self.bind("zwlr_virtual_pointer_manager_v1", 1)
+        self.p = self.new()
+        self.send(man, 0, struct.pack("=II", 0, self.p))
+        self.sync()
+
+    def new(self):
+        self.next += 1
+        return self.next - 1
+
+    def send(self, obj, op, data=b""):
+        self.s.sendall(struct.pack("=III", obj, 0, 0)[:4] + struct.pack("=I", ((8 + len(data)) << 16) | op) + data)
+
+    def bind(self, iface, version):
+        num, have = self.globals[iface]
+        n, b = self.new(), iface.encode() + b"\0"
+        b += b"\0" * (-len(b) % 4)
+        self.send(self.reg, 0, struct.pack("=II", num, len(iface) + 1) + b + struct.pack("=II", min(have, version), n))
+        return n
+
+    def sync(self):
+        cb = self.new()
+        self.send(1, 0, struct.pack("=I", cb))
+        while True:
+            while len(self.buf) < 8 or len(self.buf) < struct.unpack_from("=I", self.buf, 4)[0] >> 16:
+                d = self.s.recv(65536)
+                if not d:
+                    raise RuntimeError("the window manager closed the line")
+                self.buf += d
+            obj, w = struct.unpack_from("=II", self.buf)
+            data, self.buf = self.buf[8:w >> 16], self.buf[w >> 16:]
+            if obj == 1 and w & 0xFFFF == 0:
+                raise RuntimeError("the window manager said no")
+            if obj == self.reg and w & 0xFFFF == 0:
+                num, n = struct.unpack_from("=II", data)
+                name = data[8:8 + n - 1].decode()
+                self.globals[name] = (num, struct.unpack_from("=I", data, 8 + (n + 3 & ~3))[0])
+            if obj == cb:
+                return
+
+    def ms(self):
+        return int(time.monotonic() * 1000) & 0xFFFFFFFF
+
+    def frame(self):
+        self.send(self.p, 4)
+
+    def move(self, x, y):
+        w, h = extent()
+        self.send(self.p, 1, struct.pack("=IIIII", self.ms(), max(0, int(x)), max(0, int(y)), w, h))
+        self.frame()
+        self.sync()
+
+    def button(self, code, down):
+        self.send(self.p, 2, struct.pack("=III", self.ms(), code, 1 if down else 0))
+        self.frame()
+        self.sync()
+
+    def click(self, code):
+        self.button(code, True)
+        time.sleep(0.012)
+        self.button(code, False)
+
+
+def monitors():
+    try:
+        return json.loads(subprocess.run([HOME + "/.local/bin/rice-wm", "monitors"], capture_output=True, text=True, timeout=5).stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+
+
+SIZE = []
+
+
+def extent():
+    """how big all the screens are together"""
+    if not SIZE:
+        m = [(o.get("x", 0) + o["width"], o.get("y", 0) + o["height"]) for o in monitors() if o.get("width")]
+        SIZE.append((max(a for a, _ in m), max(b for _, b in m)) if m else (1920, 1080))
+    return int(SIZE[0][0]), int(SIZE[0][1])
+
+
+def cursor():
+    """where the pointer is (Hyprland and MangoWM say it; niri does not)"""
+    for cmd in (["hyprctl", "cursorpos"], ["mmsg", "get", "cursorpos"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+            n = [int(float(x)) for x in __import__("re").findall(r"-?\d+(?:\.\d+)?", r)[:2]]
+            if len(n) == 2:
+                return n
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    return None
+
+
+def running():
+    try:
+        j = json.load(open(NOW))
+        pid = int(j.get("pid", 0))
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            return pid if b"rice-clicker" in f.read() else 0
+    except (OSError, ValueError, AttributeError, TypeError):
+        return 0
+
+
+def stop():
+    p = running()
+    if p:
+        os.kill(p, signal.SIGTERM)
+    for _ in range(20):
+        if not running():
+            break
+        time.sleep(0.05)
+    write(NOW, {"on": False})
+
+
+def work():
+    c = load()
+    n, on = 0, {"on": True, "pid": os.getpid(), "n": 0, "of": c["count"], "at": int(time.time() * 1000) + int(c["wait"] * 1000)}
+    write(NOW, on)
+
+    def bye(*_):
+        write(NOW, {"on": False, "n": n})
+        os._exit(0)
+    signal.signal(signal.SIGTERM, bye)
+    try:
+        p = Pointer()
+        time.sleep(max(0, min(30, c["wait"])))
+        told = 0
+        code = BUTTONS.get(c["button"], 0x110)
+        while not c["count"] or n < c["count"]:
+            t0 = time.monotonic()
+            if c["where"] == "spot" and c["x"] >= 0:
+                p.move(c["x"], c["y"])
+            p.click(code)
+            if c["double"]:
+                time.sleep(0.05)
+                p.click(code)
+            n += 1
+            if time.monotonic() - told > 0.5:
+                told = time.monotonic()
+                write(NOW, dict(on, n=n))
+            gap = c["every"] / 1000 * (1 + random.uniform(-1, 1) * c["jitter"] / 100)
+            time.sleep(max(0.005, gap - (time.monotonic() - t0)))
+    except (OSError, RuntimeError) as e:
+        subprocess.run(["notify-send", "-a", "DarkShadowShell Reimagined", "-i", "input-mouse", "Auto clicker", str(e)], check=False)
+    bye()
+
+
+def main(a):
+    cmd = a[0] if a else "state"
+    if cmd == "state":
+        print(json.dumps(dict(load(), on=running() > 0)))
+    elif cmd in ("toggle", "start", "stop"):
+        on = running() > 0
+        if cmd == "stop" or (cmd == "toggle" and on):
+            stop()
+        elif not on:
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "work"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    elif cmd == "work":
+        work()
+    elif cmd == "spot":
+        write(NOW, {"on": False, "spot": int(time.time() * 1000) + 3000})
+        time.sleep(3)
+        p = cursor()
+        write(NOW, {"on": False})
+        if not p:
+            sys.exit("this window manager does not say where the pointer is")
+        write(CONF, dict(load(), x=p[0], y=p[1], where="spot"))
+        print("%d %d" % tuple(p))
+    elif cmd == "set" and len(a) > 2:
+        c, v = load(), a[2]
+        try:
+            if a[1] in ("every", "count", "jitter", "wait"):
+                lo, hi = {"every": (20, 600000), "count": (0, 1000000), "jitter": (0, 50), "wait": (0, 30)}[a[1]]
+                c[a[1]] = max(lo, min(hi, int(float(v))))
+            elif a[1] == "button" and v in BUTTONS:
+                c["button"] = v
+            elif a[1] == "where" and v in ("pointer", "spot"):
+                c["where"] = v
+            elif a[1] == "double":
+                c["double"] = v == "on"
+            else:
+                raise ValueError
+        except ValueError:
+            sys.exit(__doc__)
+        write(CONF, c)
+    elif cmd == "do" and len(a) > 1:
+        p = Pointer()
+        n = [int(x) for x in a[2:]]
+        if a[1] == "move":
+            p.move(*n[:2])
+        elif a[1] in ("down", "up"):
+            p.button(0x110, a[1] == "down")
+        elif a[1] == "click":
+            if len(n) > 1:
+                p.move(*n[:2])
+                time.sleep(0.15)
+            p.click(0x110)
+        elif a[1] == "drag" and len(n) == 4:
+            p.move(*n[:2])
+            time.sleep(0.2)
+            p.button(0x110, True)
+            for i in range(1, 25):
+                p.move(n[0] + (n[2] - n[0]) * i / 24, n[1] + (n[3] - n[1]) * i / 24)
+                time.sleep(0.03)
+            time.sleep(0.4)
+            p.button(0x110, False)
+        time.sleep(0.05)
+    else:
+        sys.stderr.write(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

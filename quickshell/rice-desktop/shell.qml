@@ -261,7 +261,7 @@ ShellRoot {
     // V9.1.5: lighter while the laptop runs on its battery (rice-performance eco; on unless you turned it off)
     property bool ecoOn: true
     Trigger { path: root.home + "/.config/rice/performance.json"; every: 5000; onContent: function(t) { try { root.ecoOn = JSON.parse(t).eco !== false } catch (e) { root.ecoOn = true } } }
-    readonly property bool eco: ecoOn && UPower.onBattery && !!UPower.displayDevice && UPower.displayDevice.isLaptopBattery
+    readonly property bool eco: Ease.calm || ecoOn && UPower.onBattery && !!UPower.displayDevice && UPower.displayDevice.isLaptopBattery
     onEcoChanged: ecoT.restart()
     // (a moment later: a loose plug does not make everything change back and forth. At the start it also puts back what a
     // shell that was stopped on battery left behind)
@@ -409,7 +409,7 @@ ShellRoot {
     readonly property bool busy: Wm.told ? Wm.busyOn(root.scr ? root.scr.name : "") : busyH
     readonly property bool asked: askedH || (Wm.told && Wm.known)
     Timer { interval: 1500; running: !root.asked; onTriggered: root.askedH = true }
-    Binding { target: Desk; property: "shown"; value: root.asked && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
+    Binding { target: Desk; property: "shown"; value: root.asked && !(ModeSvc.restWidgets && !root.editing && !root.locked) && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
     Binding { target: Desk; property: "edge"; value: mainBar.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
@@ -820,12 +820,20 @@ ShellRoot {
     Catch { output: launchP.item && launchP.item.screen ? launchP.item.screen : Mon.screen; on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
+    // V10: the wheel of modes (SUPER + SHIFT + M)
+    LazyPanel { name: "modes-open"; keep: 20000; Modes { } }
+    // V10: the tools at the edge (SUPER + SHIFT + A), the board to draw on (SUPER + SHIFT + D)
+    ToolsPanel { }
+    KeySound { }
+    // V10: the keyboard on the screen (SUPER + ALT + K)
+    LazyPanel { name: "osk-open"; keep: 60000; ScreenKeys { } }
+    LazyPanel { name: "board-open"; keep: 3600000; Board { } }
     // the clipboard history (SUPER + V)
     LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: dockObj.bottomClearance } }
     LazyPanel { name: "walls-open"; WallPicker { } }
     // V9.00: our own animations of a new wallpaper (made for the moment it takes)
     // V9.1.2: back from the lock screen (the file is there from the start, so the first time is noticed at once too)
-    Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; touch -a \"$HOME/.cache/rice/arrive\""])
+    Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; cd \"$HOME/.cache/rice\"; touch -a arrive modes-open tools-open board-open osk-open"])
     LazyPanel { name: "arrive"; keep: 20000; Arrive { wallpaper: root.wallpaper; onLockedNow: { Desk.away(); mainBar.hideAway() } onBack: { Desk.comeBack(); mainBar.comeBack() } } }
     LazyPanel { name: "wall-fx"; keep: 8000; WallFx { } }
     property var cardOwner: null

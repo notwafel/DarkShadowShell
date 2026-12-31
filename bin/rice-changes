@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""rice-changes: what you changed in the settings lately, and one click back (V10, Settings > System > Changes).
+
+  rice-changes list            JSON: {changes: [{id, at, area, name, was, now, n}], days: ["2026-12-31", ...]}
+  rice-changes undo ID         this one goes back to how it was
+  rice-changes day DATE        every setting as it was at the start of that day (what you have now is kept as a day of its own)
+  rice-changes look            see what is different since the last look (rice-watch does it every few seconds)
+Kept in ~/.local/state/rice: the last 60 changes and 7 days. Nothing of it leaves this computer."""
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+DIR = HOME + "/.config/rice"
+STATE = (os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state") + "/rice"
+SEEN = STATE + "/seen.json"
+LOG = STATE + "/changes.json"
+DAYS = STATE + "/days"
+BIN = HOME + "/.local/bin/"
+# file: what it is called, and what makes the shell and the window manager take it (nothing: they read it by themselves)
+FILES = {
+    "bar.json": ("Bar", []), "desktop.json": ("Desktop", []), "notify.json": ("Notifications", ["rice-notify apply"]), "effects.json": ("Gaming mode", ["rice-effects apply"]),
+    "settings-app.json": ("Look", []), "sfx.json": ("Sounds", []), "hypr.json": ("Windows", ["hypr-set regen", "hypr-set reload"]), "glass.json": ("Glass & blur", ["rice-glass alpha {alpha}"]), "lock.json": ("Lock screen", ["rice-lock apply"]),
+    "rofi.json": ("Launcher", []), "hud.json": ("Over your games", []), "tools.json": ("Tools", []), "modes.json": ("Modes", []), "wallpapers.json": ("Wallpaper", []), "minimal.json": ("Minimal mode", ["rice-minimal apply"]),
+    "performance.json": ("Performance", []), "taskview.json": ("Task view", []), "sound.json": ("Volume", []), "tiles.json": ("Control center", []), "ease.json": ("Ease of use", []), "clicker.json": ("Auto clicker", []),
+    "startup.json": ("Apps and startup", []), "hotcorner.json": ("Hot corner", []), "cursor.json": ("Cursor", ["rice-cursor restore"]), "battery.json": ("Battery", []), "cc.json": ("Control center", []), "keys.conf": ("Keys", ["rice-keymap apply"]),
+}
+# places, not choices
+SKIP = re.compile(r"(^|\.)(v|version|at|last|editing|editTab|shellOnce|seen|ts|time|dnd|tour|news\w*|folds.*|page|recent.*|usage.*|size[WH]?|winW|winH|width_px|height_px)$")
+
+
+def jread(p, d=None):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return d
+
+
+def write(p, j):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(j, f, ensure_ascii=False)
+    os.replace(p + ".tmp", p)
+
+
+def read(f):
+    if f.endswith(".json"):
+        return jread(DIR + "/" + f)
+    try:
+        return dict(l.strip().split("=", 1) for l in open(DIR + "/" + f) if "=" in l and not l.startswith("#"))
+    except OSError:
+        return None
+
+
+def put(f, j):
+    if f.endswith(".json"):
+        write(DIR + "/" + f, j)
+    else:
+        with open(DIR + "/" + f, "w") as o:
+            o.write("".join("%s=%s\n" % kv for kv in j.items()))
+
+
+def flat(j, pre=""):
+    """{"a.b": value}: lists and plain values are one choice each"""
+    if not isinstance(j, dict):
+        return {}
+    o = {}
+    for k, v in j.items():
+        p = pre + "\x1f" + str(k) if pre else str(k)
+        if isinstance(v, dict) and v:
+            o.update(flat(v, p))
+        else:
+            o[p] = v
+    return o
+
+
+def nice(path):
+    """"bar_opacity" as you would say it"""
+    k = [x for x in path.split("\x1f") if x not in ("opts", "widgets", "cfg")][-2:]
+    w = " · ".join(re.sub(r"[_.\-]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", x)).strip().lower() for x in k)
+    return w[:1].upper() + w[1:]
+
+
+def say(v):
+    if v is None:
+        return "–"
+    if isinstance(v, bool):
+        return "on" if v else "off"
+    if isinstance(v, (list, dict)):
+        return "%d" % len(v)
+    s = str(round(v, 3) if isinstance(v, float) else v)
+    return s if len(s) < 40 else s[:38] + "…"
+
+
+class Alone:
+    def __enter__(self):
+        os.makedirs(STATE, exist_ok=True)
+        self.f = open(STATE + "/lock", "w")
+        fcntl.flock(self.f, fcntl.LOCK_EX)
+
+    def __exit__(self, *a):
+        self.f.close()
+
+
+def day(name=None):
+    """the settings as they are now, kept as a day; the newest seven stay"""
+    d = DAYS + "/" + (name or time.strftime("%Y-%m-%d"))
+    if os.path.isdir(d) and not name:
+        return
+    os.makedirs(d + ".part", exist_ok=True)
+    for f in FILES:
+        if os.path.isfile(DIR + "/" + f):
+            shutil.copy2(DIR + "/" + f, d + ".part/" + f)
+    shutil.rmtree(d, ignore_errors=True)
+    os.replace(d + ".part", d)
+    for old in sorted(x for x in os.listdir(DAYS) if re.fullmatch(r"\d{4}-\d\d-\d\d(-\d{4})?", x))[:-7]:
+        shutil.rmtree(DAYS + "/" + old, ignore_errors=True)
+
+
+def mode_busy():
+    """a mode switches many things at once, and takes them back itself"""
+    try:
+        return time.time() - os.stat(DIR + "/mode-now.json").st_mtime < 25
+    except OSError:
+        return False
+
+
+def look(quiet=False):
+    with Alone():
+        seen = jread(SEEN, {})
+        seen = seen if isinstance(seen, dict) else {}
+        day()
+        new, log = [], jread(LOG, [])
+        log = log if isinstance(log, list) else []
+        touched = False
+        for f in FILES:
+            try:
+                at = os.stat(DIR + "/" + f).st_mtime_ns
+            except OSError:
+                continue
+            was = seen.get(f)
+            if was and was.get("at") == at:
+                continue
+            j = read(f)
+            if j is None:
+                continue                             # half written: the next look sees it whole
+            now = flat(j)
+            touched = True
+            seen[f] = {"at": at, "v": now}
+            # the first look at a file only learns it; a mode's changes are not yours
+            if not was or quiet or mode_busy():
+                continue
+            for k in sorted(set(now) | set(was["v"])):
+                a, b = was["v"].get(k), now.get(k)
+                if a == b or SKIP.search(k.replace("\x1f", ".")):
+                    continue
+                new.append({"f": f, "k": k, "was": a, "now": b, "had": k in was["v"]})
+        if new:
+            t = time.time()
+            # places of widgets and the like: many at once are one change
+            for f in dict.fromkeys(c["f"] for c in new):
+                l = [c for c in new if c["f"] == f]
+                last = log[0] if log else None
+                # the same thing again within a minute (a slider): the first "was" stays
+                if last and last["f"] == f and t - last["at"] < 60 and [c["k"] for c in last["l"]] == [c["k"] for c in l]:
+                    for o, c in zip(last["l"], l):
+                        o["now"] = c["now"]
+                    last["at"] = t
+                    if all(c["was"] == c["now"] for c in last["l"]):
+                        log.pop(0)
+                else:
+                    log.insert(0, {"id": "%x" % int(t * 1000) + f[:3], "at": t, "f": f, "l": l[:400]})
+            write(LOG, log[:60])
+        if touched:
+            write(SEEN, seen)
+
+
+def after(files):
+    for f in files:
+        for c in FILES[f][1]:
+            try:
+                if "{" in c:
+                    c = c.format(**(read(f) or {}))
+                subprocess.run([BIN + c.split()[0]] + c.split()[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            except (OSError, KeyError, subprocess.SubprocessError):
+                pass
+
+
+def undo(n):
+    look()
+    with Alone():
+        log = jread(LOG, [])
+        e = next((x for x in log if x["id"] == n), None)
+        if not e:
+            sys.exit("it is gone")
+        j = read(e["f"])
+        j = j if isinstance(j, dict) else {}
+        for c in e["l"]:
+            p, at = c["k"].split("\x1f"), j
+            for k in p[:-1]:
+                at = at.setdefault(k, {}) if isinstance(at.get(k, {}), dict) else {}
+            if c["had"]:
+                at[p[-1]] = c["was"]
+            else:
+                at.pop(p[-1], None)
+        put(e["f"], j)
+        write(LOG, [x for x in log if x["id"] != n])
+    look(True)
+    after([e["f"]])
+
+
+def go_day(d):
+    if not re.fullmatch(r"\d{4}-\d\d-\d\d(-\d{4})?", d) or not os.path.isdir(DAYS + "/" + d):
+        sys.exit("no such day: " + d)
+    with Alone():
+        src = STATE + "/going-back"
+        shutil.rmtree(src, ignore_errors=True)
+        shutil.copytree(DAYS + "/" + d, src)
+        day(time.strftime("%Y-%m-%d-%H%M"))
+        fs = [f for f in FILES if os.path.isfile(src + "/" + f)]
+        for f in fs:
+            shutil.copy2(src + "/" + f, DIR + "/" + f + ".tmp")
+            os.replace(DIR + "/" + f + ".tmp", DIR + "/" + f)
+        shutil.rmtree(src, ignore_errors=True)
+    look(True)
+    after(fs)
+
+
+def main(a):
+    cmd = a[0] if a else "list"
+    if cmd == "list":
+        look()
+        out = [{"id": e["id"], "at": int(e["at"]), "area": FILES[e["f"]][0], "n": len(e["l"]), "name": nice(e["l"][0]["k"]), "was": say(e["l"][0]["was"]), "now": say(e["l"][0]["now"])}
+               for e in jread(LOG, []) if e.get("f") in FILES and e.get("l")]
+        days = sorted((x for x in os.listdir(DAYS) if re.fullmatch(r"\d{4}-\d\d-\d\d(-\d{4})?", x)), reverse=True) if os.path.isdir(DAYS) else []
+        print(json.dumps({"changes": out, "days": days}, ensure_ascii=False))
+    elif cmd == "look":
+        look()
+    elif cmd == "undo" and len(a) > 1:
+        undo(a[1])
+    elif cmd == "day" and len(a) > 1:
+        go_day(a[1])
+    else:
+        sys.stderr.write(__doc__ + "\n")
+        return 2
+    return 0
+
+
+def watch():
+    while True:
+        try:
+            look()
+        except Exception as e:
+            sys.stderr.write("rice-changes: %s\n" % e)
+        time.sleep(8)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

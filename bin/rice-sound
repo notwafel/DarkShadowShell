@@ -12,6 +12,7 @@ How the volume you set turns into loudness (Settings > Sound & language > Sound 
                                    easy to hear; natural: the curve other apps use (below about 35 % it is very quiet)
   rice-sound step +5|-5            the volume keys: 5 points of the slider up or down (unmutes on the way up)
   rice-sound get                   the slider's value now, 0 .. 100
+  rice-sound put N                 the slider to N, 0 .. 100 (muted stays muted)
 
 The slider value d (0 .. 1) gives the loudness  max^3 * d^p,  p = 3 for natural, 1.8 for gentle. PipeWire's own
 volume (wpctl, Quickshell) is the cube root of the loudness, so  v = max * d^(p/3).
@@ -215,6 +216,8 @@ def main(a):
         json.dump(c, open(CONF, "w"))
     elif cmd == "get":
         print(round(to_d(now(), c) * 100))
+    elif cmd == "put" and len(a) == 3 and a[2].isdigit():
+        wp("set-volume", "-l", "%.2f" % (c["max"] / 100.0), "@DEFAULT_AUDIO_SINK@", "%.4f" % to_v(min(100, int(a[2])) / 100.0, c))
     elif cmd == "step" and len(a) == 3 and re.match(r"^[+-]\d{1,2}$", a[2]):
         st = int(a[2]) / 100.0
         d = round((to_d(now(), c) + st) * 100) / 100

@@ -311,6 +311,11 @@ def default_binds(f, term, files):
         ("Alt+Tab", 'hotkey-overlay-title="Switch windows"', run(b + "rice-taskview", "switch")),
         ("Alt+Shift+Tab", "hotkey-overlay-title=null", run(b + "rice-taskview", "back")),
         ("Mod+O", 'repeat=false hotkey-overlay-title="niri overview"', "toggle-overview;"),
+        ("Mod+Shift+M", 'repeat=false hotkey-overlay-title="Modes"', run(b + "rice-modes", "open")),
+        ("Mod+Shift+A", 'repeat=false hotkey-overlay-title="Tools"', run(b + "rice-tools", "open")),
+        ("Mod+Shift+D", 'repeat=false hotkey-overlay-title="Draw on the screen"', run(b + "rice-tools", "board")),
+        ("Mod+Shift+K", 'repeat=false hotkey-overlay-title="Auto clicker"', run(b + "rice-clicker", "toggle")),
+        ("Mod+Alt+K", 'repeat=false hotkey-overlay-title="Keyboard on the screen"', run(b + "rice-ease", "keyboard")),
         ("Mod+Slash", 'hotkey-overlay-title="Every key of the shell"', run(b + "rice-keymap", "show")),
         ("Mod+Shift+Slash", 'hotkey-overlay-title="These keys"', "show-hotkey-overlay;"),
         ("Mod+Escape", "allow-inhibiting=false", "toggle-keyboard-shortcuts-inhibit;"),
@@ -350,7 +355,7 @@ ACTION_KEYS = {
     "terminal": "Mod+Return", "launcher": "Mod+D", "launcher2": "Alt+Space", "settings": "Mod+U", "wallpaper": "Mod+W",
     "quick": "Mod+A", "cc": "Mod+N", "gamebar": "Mod+G", "hud": "Mod+Shift+G", "lens": "Mod+Shift+T", "emoji": "Mod+Shift+Period", "dashboard": "Mod+Alt+D", "lock": "Mod+L", "close": "Mod+Q",
     "float": "Mod+Shift+V", "clipboard": "Mod+V", "shot": "Print", "shotfull": "Shift+Print", "record": "Mod+Shift+R", "widgets": "Mod+Alt+W",
-    "taskview": "Mod+Tab", "switcher": "Alt+Tab", "keys": "Mod+Slash",
+    "taskview": "Mod+Tab", "switcher": "Alt+Tab", "keys": "Mod+Slash", "modes": "Mod+Shift+M", "tools": "Mod+Shift+A", "board": "Mod+Shift+D", "clicker": "Mod+Shift+K", "osk": "Mod+Alt+K",
 }
 
 

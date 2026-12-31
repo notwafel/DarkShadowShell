@@ -15,7 +15,7 @@ QtObject {
     // (dark: dark in light mode too, for what is drawn over a dark picture)
     property bool dark: false
     readonly property bool light: !dark && (theme === "white" || Look.light)
-    readonly property real a: Look.flat ? 1 : alpha
+    readonly property real a: Look.flat || Ease.contrast ? 1 : alpha
     // the key color (buttons that are on, sliders, the wave)
     readonly property color primary: light ? Look.deep(hue, sat) : Qt.hsla(hue, sat, 0.78, 1)
     readonly property color inkPrimary: light ? "#ffffff" : Qt.hsla(hue, Math.min(sat, 0.5), 0.13, 1)
@@ -53,8 +53,8 @@ QtObject {
     readonly property color cardBase: light ? (theme === "black" ? Qt.rgba(0.95, 0.95, 0.955, 1) : theme === "white" ? Qt.rgba(1, 1, 1, 1) : Qt.hsla(hue, mono ? 0 : 0.4, 0.99, 1)) : Qt.lighter(Qt.rgba(surface.r, surface.g, surface.b, 1), theme === "black" ? 2.6 : 1.75)
     readonly property color card: Qt.rgba(cardBase.r, cardBase.g, cardBase.b, Look.flat ? 1 : cardAlpha)
     readonly property color cardHi: light ? Qt.hsla(hue, sat * 0.3, 0.9, 1) : Qt.lighter(card, 1.3)
-    readonly property color fg: light ? "#16171a" : "#ECEDEE"
-    readonly property color dim: light ? "#5a5e66" : "#A9ADB2"
+    readonly property color fg: light ? (Ease.contrast ? "#000000" : "#16171a") : Ease.contrast ? "#ffffff" : "#ECEDEE"
+    readonly property color dim: light ? (Ease.contrast ? "#2b2e33" : "#5a5e66") : Ease.contrast ? "#dfe2e6" : "#A9ADB2"
     readonly property color track: light ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.12)
     readonly property color line: light ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.06)
 }

@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""rice-startup: which app opens what, what starts with the computer, and what the launcher shows (V10, Settings > System >
+Apps and startup).
+
+  rice-startup state               JSON: apps (id, name, icon), kinds (browser, files, music ... with the app that opens them), starts, hidden
+  rice-startup default KIND ID     that app opens this kind of file from now on (xdg-mime)
+  rice-startup add ID | remove ID  starts with your desktop, or not any more
+  rice-startup wait ID SECONDS     how long after the login (0 .. 120)
+  rice-startup hide ID | show ID   the launcher leaves it out, or shows it again
+  rice-startup run                 starts them, once per login (rice-watch does it)
+~/.config/rice/startup.json"""
+import glob
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CONF = HOME + "/.config/rice/startup.json"
+MARK = (os.environ.get("XDG_RUNTIME_DIR") or HOME + "/.cache/rice") + "/rice-startup-done"
+KINDS = [
+    ("browser", "Web browser", "language", ["x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"]),
+    ("files", "File manager", "folder", ["inode/directory"]),
+    ("text", "Text editor", "edit_note", ["text/plain", "text/markdown", "application/json", "text/x-python", "application/x-shellscript"]),
+    ("video", "Video player", "movie", ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo"]),
+    ("music", "Music player", "music_note", ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/opus"]),
+    ("image", "Picture viewer", "image", ["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/avif"]),
+    ("pdf", "PDF viewer", "picture_as_pdf", ["application/pdf"]),
+    ("mail", "E-mail", "mail", ["x-scheme-handler/mailto"]),
+    ("archive", "Archives", "folder_zip", ["application/zip", "application/x-tar", "application/x-7z-compressed", "application/vnd.rar", "application/gzip"]),
+]
+
+
+def jread():
+    try:
+        j = json.load(open(CONF))
+    except (OSError, ValueError):
+        j = {}
+    j = j if isinstance(j, dict) else {}
+    s = j.get("starts") if isinstance(j.get("starts"), list) else []
+    return {"starts": [{"id": str(x["id"]), "wait": max(0, min(120, int(x.get("wait") or 0)))} for x in s if isinstance(x, dict) and x.get("id")][:40],
+            "hidden": [str(x) for x in j.get("hidden") or []][:500]}
+
+
+def save(c):
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    with open(CONF + ".tmp", "w") as f:
+        json.dump(c, f, indent=1)
+    os.replace(CONF + ".tmp", CONF)
+
+
+def dirs():
+    out = [os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share"]
+    out += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    out += [HOME + "/.local/share/flatpak/exports/share", "/var/lib/flatpak/exports/share"]
+    return [d.rstrip("/") + "/applications" for i, d in enumerate(out) if d and d not in out[:i]]
+
+
+def apps():
+    lang = (os.environ.get("LANG") or "en")[:2]
+    got = {}
+    for d in dirs():
+        for f in glob.glob(d + "/**/*.desktop", recursive=True):
+            n = os.path.relpath(f, d).replace("/", "-")
+            if n in got:
+                continue
+            e, sec = {}, ""
+            try:
+                with open(f, encoding="utf-8", errors="replace") as o:
+                    for l in o:
+                        l = l.strip()
+                        if l.startswith("["):
+                            sec = l
+                        elif sec == "[Desktop Entry]" and "=" in l:
+                            k, v = l.split("=", 1)
+                            e.setdefault(k.strip(), v.strip())
+            except OSError:
+                continue
+            got[n] = None
+            if e.get("Type") != "Application" or e.get("Hidden") == "true" or not e.get("Exec"):
+                continue
+            got[n] = {"id": n[:-8], "name": e.get("Name[%s]" % lang) or e.get("Name") or n, "icon": e.get("Icon", ""), "exec": e["Exec"], "term": e.get("Terminal") == "true",
+                      "path": e.get("Path", ""), "nodisplay": e.get("NoDisplay") == "true", "mimes": [m for m in e.get("MimeType", "").split(";") if m], "file": f}
+    return {v["id"]: v for v in got.values() if v}
+
+
+def current(mime):
+    try:
+        return subprocess.run(["xdg-mime", "query", "default", mime], capture_output=True, text=True, timeout=6).stdout.strip().split(";")[0].removesuffix(".desktop")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def state():
+    a, c = apps(), jread()
+    kinds = []
+    for key, name, icon, mimes in KINDS:
+        can = sorted((x for x in a.values() if any(m in x["mimes"] for m in mimes[:3])), key=lambda x: x["name"].lower())
+        kinds.append({"key": key, "name": name, "icon": icon, "now": current(mimes[0]), "apps": [{"id": x["id"], "name": x["name"], "icon": x["icon"]} for x in can]})
+    show = sorted((x for x in a.values() if not x["nodisplay"]), key=lambda x: x["name"].lower())
+    print(json.dumps({"apps": [{"id": x["id"], "name": x["name"], "icon": x["icon"]} for x in show], "kinds": kinds,
+                      "starts": [dict(s, name=a[s["id"]]["name"] if s["id"] in a else s["id"], icon=a[s["id"]]["icon"] if s["id"] in a else "") for s in c["starts"]], "hidden": c["hidden"]}, ensure_ascii=False))
+
+
+def command(x):
+    """what its entry starts, without the places for files (%f, %U ...)"""
+    try:
+        w = [re.sub(r"%[a-zA-Z]", "", t).replace("%%", "%") if t != "%c" else x["name"] for t in shlex.split(x["exec"])]
+    except ValueError:
+        return []
+    w = [t for t in w if t]
+    return ([HOME + "/.local/bin/rice-term", "-e"] if x["term"] else []) + w
+
+
+def run():
+    """once per login: the mark lies in the session's own folder, which goes away when you log out"""
+    try:
+        os.close(os.open(MARK, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    except OSError:
+        return
+    l = sorted(jread()["starts"], key=lambda s: s["wait"])
+    if not l:
+        return
+    a, t0 = apps(), time.monotonic()
+    for s in l:
+        x = a.get(s["id"])
+        w = command(x) if x else []
+        if not w:
+            continue
+        time.sleep(max(0.15, s["wait"] - (time.monotonic() - t0)))
+        try:
+            subprocess.Popen(w, cwd=x["path"] if os.path.isdir(x["path"]) else HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            sys.stderr.write("rice-startup: %s: %s\n" % (s["id"], e))
+
+
+def main(a):
+    cmd, c = a[0] if a else "state", jread()
+    if cmd == "state":
+        state()
+    elif cmd == "default" and len(a) > 2:
+        k = next((k for k in KINDS if k[0] == a[1]), None)
+        x = apps().get(a[2])
+        if not k or not x:
+            sys.exit("default KIND ID")
+        # every kind of file of this sort that the app can open; the first ones in any case
+        ms = [m for i, m in enumerate(k[3]) if i < 1 or m in x["mimes"]]
+        r = subprocess.run(["xdg-mime", "default", a[2] + ".desktop"] + ms)
+        return r.returncode
+    elif cmd == "add" and len(a) > 1:
+        if not any(s["id"] == a[1] for s in c["starts"]):
+            c["starts"].append({"id": a[1], "wait": 0})
+        save(c)
+    elif cmd == "remove" and len(a) > 1:
+        c["starts"] = [s for s in c["starts"] if s["id"] != a[1]]
+        save(c)
+    elif cmd == "wait" and len(a) > 2 and a[2].isdigit():
+        for s in c["starts"]:
+            if s["id"] == a[1]:
+                s["wait"] = min(120, int(a[2]))
+        save(c)
+    elif cmd in ("hide", "show") and len(a) > 1:
+        c["hidden"] = [h for h in c["hidden"] if h != a[1]] + ([a[1]] if cmd == "hide" else [])
+        save(c)
+    elif cmd == "run":
+        run()
+    else:
+        sys.stderr.write(__doc__ + "\n")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

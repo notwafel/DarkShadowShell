@@ -136,6 +136,7 @@ Scope {
             return
         }
         if (nfy.dnd && !urgent(n)) return
+        if (Ease.isMuted(n.appName) && !urgent(n)) return      // V10: this app only writes into the control center
         nfy.showed(n)
         if (islandTakes && !urgent(n)) {
             Quickshell.execDetached(["bash", "-c", "SWAYNC_APP_NAME=\"$1\" \"$HOME/.local/bin/rice-sound\" notify", "_", n.appName || ""])

@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""rice-ease: small things that make it easier to see, hear and reach (V10, Settings > System > Ease of use).
+
+  rice-ease state
+  rice-ease set KEY VALUE      contrast on|off, calm on|off (less motion), present on|off (notifications without what they say),
+                               keysound off|soft|click|type|bubble, keyvolume 0 .. 100, rgb on|off (OpenRGB takes your color)
+  rice-ease mute APP | unmute APP     no pop-ups and no sound from that app (they wait in the control center)
+  rice-ease mouse 4|5 ACTION   what the side buttons of the mouse do (an action of rice-keymap; "" = nothing of ours). Hyprland
+  rice-ease zoom in|out|toggle|off    the magnifier (Hyprland): follows the pointer
+  rice-ease keyboard           the keyboard on the screen
+  rice-ease rgb-sync           OpenRGB in your color now (matugen's colors changed)
+  rice-ease camera             a window with what the camera sees
+~/.config/rice/ease.json"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+DIR = HOME + "/.config/rice"
+CONF = DIR + "/ease.json"
+MOUSE = DIR + "/mouse.conf"
+CACHE = HOME + "/.cache/rice"
+PACKS = ("off", "soft", "click", "type", "bubble")
+DEFAULTS = {"contrast": False, "calm": False, "present": False, "keysound": "off", "keyvolume": 50, "rgb": False, "muted": [], "mouse4": "", "mouse5": ""}
+
+
+def load():
+    c = json.loads(json.dumps(DEFAULTS))
+    try:
+        j = json.load(open(CONF))
+        c.update({k: v for k, v in j.items() if k in c and type(v) is type(c[k])})
+    except (OSError, ValueError, AttributeError):
+        pass
+    c["muted"] = [str(x) for x in c["muted"]][:100]
+    return c
+
+
+def save(c):
+    os.makedirs(DIR, exist_ok=True)
+    with open(CONF + ".tmp", "w") as f:
+        json.dump(c, f, ensure_ascii=False, indent=1)
+    os.replace(CONF + ".tmp", CONF)
+
+
+def hypr():
+    return bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")) and shutil.which("hyprctl") is not None
+
+
+def set_zoom(z):
+    """0.54 and before: hyprctl keyword; with the Lua config: eval"""
+    r = subprocess.run(["hyprctl", "eval", "hl.config({ cursor = { zoom_factor = %.2f } })" % z], capture_output=True, text=True)
+    if r.returncode or "ok" not in r.stdout.lower():
+        subprocess.run(["hyprctl", "keyword", "cursor:zoom_factor", "%.2f" % z], capture_output=True)
+
+
+def zoom(what):
+    if not hypr():
+        subprocess.run(["notify-send", "-a", "DarkShadowShell Reimagined", "The magnifier needs Hyprland"], check=False)
+        return 1
+    f = CACHE + "/zoom"
+    try:
+        now = float(open(f).read())
+    except (OSError, ValueError):
+        now = 1.0
+    to = {"in": min(8.0, now * 1.3), "out": max(1.0, now / 1.3), "toggle": 1.0 if now > 1.01 else 2.0, "off": 1.0}[what]
+    if to < 1.08:
+        to = 1.0
+    os.makedirs(CACHE, exist_ok=True)
+    with open(f, "w") as o:
+        o.write("%.3f" % to)
+    for i in range(1, 9):
+        k = 1 - (1 - i / 8) ** 3
+        set_zoom(now + (to - now) * k)
+        time.sleep(0.012)
+    return 0
+
+
+def color():
+    try:
+        p = json.load(open(DIR + "/palette.json")).get("primary", "")
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", p):
+            return p[1:]
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        m = re.search(r"@define-color accent #([0-9a-fA-F]{6})", open(DIR + "/colors.css").read())
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def rgb_sync(c):
+    x = color()
+    if not c["rgb"] or not x or not shutil.which("openrgb"):
+        return
+    # a pastel looks white on a lamp: the same hue, full and strong
+    import colorsys
+    h, s, _ = colorsys.rgb_to_hsv(*[int(x[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    r = colorsys.hsv_to_rgb(h, 0 if s < 0.08 else max(0.85, s), 1)
+    subprocess.Popen(["openrgb", "--noautoconnect", "--mode", "static", "--color", "%02X%02X%02X" % tuple(round(v * 255) for v in r)],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def mouse(c):
+    with open(MOUSE, "w") as f:
+        f.write("".join("%s=%s\n" % (b, c[k]) for b, k in (("mouse:275", "mouse4"), ("mouse:276", "mouse5")) if c[k]))
+    if hypr():
+        subprocess.run(["hyprctl", "eval", "if RiceKeys and RiceKeys.mouse then RiceKeys.mouse() end"], capture_output=True)
+
+
+def main(a):
+    cmd, c = a[0] if a else "state", load()
+    if cmd == "state":
+        cams = [d for d in sorted(os.listdir("/dev")) if re.fullmatch(r"video\d+", d)] if os.path.isdir("/dev") else []
+        print(json.dumps(dict(c, hypr=hypr(), openrgb=shutil.which("openrgb") is not None, camera=bool(cams), viewer=bool(shutil.which("mpv") or shutil.which("ffplay"))), ensure_ascii=False))
+    elif cmd == "set" and len(a) > 2:
+        k, v = a[1], a[2]
+        if k in ("contrast", "calm", "present", "rgb"):
+            c[k] = v == "on"
+        elif k == "keysound" and v in PACKS:
+            c[k] = v
+        elif k == "keyvolume" and v.isdigit():
+            c[k] = min(100, int(v))
+        else:
+            sys.exit(__doc__)
+        save(c)
+        if k == "rgb":
+            rgb_sync(c)
+    elif cmd in ("mute", "unmute") and len(a) > 1:
+        c["muted"] = [m for m in c["muted"] if m.lower() != a[1].lower()] + ([a[1]] if cmd == "mute" else [])
+        save(c)
+    elif cmd == "mouse" and len(a) > 1 and a[1] in ("4", "5"):
+        v = a[2] if len(a) > 2 else ""
+        if v and not re.fullmatch(r"[a-z0-9_]{1,24}", v):
+            sys.exit("not an action: " + v)
+        c["mouse" + a[1]] = v
+        save(c)
+        mouse(c)
+    elif cmd == "zoom" and len(a) > 1 and a[1] in ("in", "out", "toggle", "off"):
+        return zoom(a[1])
+    elif cmd == "keyboard":
+        os.makedirs(CACHE, exist_ok=True)
+        with open(CACHE + "/osk-open", "w") as f:
+            f.write("%.4f toggle\n" % time.time())
+    elif cmd == "rgb-sync":
+        rgb_sync(c)
+    elif cmd == "camera":
+        for t in (["mpv", "--no-config", "--profile=low-latency", "--untimed", "--title=Camera", "--autofit=960", "av://v4l2:/dev/video0"],
+                  ["ffplay", "-loglevel", "error", "-window_title", "Camera", "-f", "v4l2", "/dev/video0"]):
+            if shutil.which(t[0]):
+                subprocess.Popen(t, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                return 0
+        return 1
+    else:
+        sys.stderr.write(__doc__ + "\n")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

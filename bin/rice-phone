@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""rice-phone: your phone beside your computer (V10, Settings > System > Phone). Android with the app KDE Connect; its
+notifications come to the shell by themselves.
+
+  rice-phone state             JSON: what is installed, and the phones: {id, name, paired, here, battery, charging}
+  rice-phone pair ID | unpair ID
+  rice-phone ring ID           it rings, so you find it
+  rice-phone clip ID           what you copied here is on the phone's clipboard
+  rice-phone send ID FILE...   files to the phone
+  rice-phone pick ID           asks which files
+  rice-phone screen            its screen in a window (scrcpy: a cable, or Wi-Fi debugging)
+  rice-phone install           KDE Connect and scrcpy in a terminal
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+
+
+def run(args, t=8):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=t)
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def ask(dev, part, iface, prop):
+    """one value of the phone, over D-Bus (gdbus comes with GLib, dbus-send with D-Bus)"""
+    path = "/modules/kdeconnect/devices/" + dev + part
+    o = run(["gdbus", "call", "--session", "-d", "org.kde.kdeconnect", "-o", path, "-m", "org.freedesktop.DBus.Properties.Get", iface, prop], 4) if shutil.which("gdbus") \
+        else run(["dbus-send", "--session", "--print-reply=literal", "--dest=org.kde.kdeconnect", path, "org.freedesktop.DBus.Properties.Get", "string:" + iface, "string:" + prop], 4)
+    m = re.search(r"-?\d+|true|false", o.replace("int32", ""))
+    return m.group(0) if m else ""
+
+
+def devices():
+    out = []
+    here = set(run(["kdeconnect-cli", "-a", "--id-only"]).split())
+    for l in run(["kdeconnect-cli", "-l"]).splitlines():
+        m = re.match(r"^\s*-\s*(.+?):\s*([A-Za-z0-9_]{8,})\s*(?:\((.*)\))?\s*$", l)
+        if not m:
+            continue
+        d = {"id": m.group(2), "name": m.group(1), "paired": "paired" in (m.group(3) or ""), "here": m.group(2) in here or "reachable" in (m.group(3) or ""), "battery": -1, "charging": False}
+        if d["paired"] and d["here"]:
+            b = ask(d["id"], "/battery", "org.kde.kdeconnect.device.battery", "charge")
+            d["battery"] = int(b) if re.fullmatch(r"\d{1,3}", b) else -1
+            d["charging"] = ask(d["id"], "/battery", "org.kde.kdeconnect.device.battery", "isCharging") == "true"
+        out.append(d)
+    return out
+
+
+PKG = {"pacman": "sudo pacman -S --needed kdeconnect scrcpy", "dnf": "sudo dnf install kdeconnectd scrcpy", "apt": "sudo apt install kdeconnect scrcpy", "zypper": "sudo zypper install kdeconnect-kde scrcpy",
+       "xbps-install": "sudo xbps-install -S kdeconnect scrcpy", "emerge": "sudo emerge --ask kde-misc/kdeconnect app-mobilephone/scrcpy"}
+
+
+def how():
+    return next((c for p, c in PKG.items() if shutil.which(p)), "")
+
+
+def main(a):
+    cmd = a[0] if a else "state"
+    have = shutil.which("kdeconnect-cli") is not None
+    if cmd == "state":
+        print(json.dumps({"kdeconnect": have, "scrcpy": shutil.which("scrcpy") is not None, "how": how(), "phones": devices() if have else []}, ensure_ascii=False))
+        return 0
+    if cmd == "screen":
+        subprocess.Popen(["scrcpy", "--window-title=Phone", "--stay-awake"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return 0
+    if cmd == "install":
+        if how():
+            subprocess.Popen([HOME + "/.local/bin/rice-term", "-e", "sh", "-c", how() + "; echo; echo 'Enter closes this window'; read _"], start_new_session=True)
+        return 0
+    if len(a) < 2 or not re.fullmatch(r"[A-Za-z0-9_]{8,64}", a[1]):
+        sys.stderr.write(__doc__)
+        return 2
+    d = a[1]
+    if cmd in ("pair", "unpair", "ring"):
+        return subprocess.run(["kdeconnect-cli", "-d", d, "--" + cmd]).returncode
+    if cmd == "clip":
+        t = run(["wl-paste", "-n", "-t", "text"], 4)
+        return subprocess.run(["kdeconnect-cli", "-d", d, "--share-text", t]).returncode if t else 1
+    files = a[2:]
+    if cmd == "pick":
+        for t in (["zenity", "--file-selection", "--multiple", "--separator=\n"], ["kdialog", "--getopenfilename", "--multiple", "--separate-output"], ["yad", "--file", "--multiple", "--separator=\n"]):
+            if shutil.which(t[0]):
+                files = [f for f in run(t, 600).splitlines() if f]
+                break
+        cmd = "send"
+    if cmd == "send":
+        bad = 0
+        for f in files:
+            bad += subprocess.run(["kdeconnect-cli", "-d", d, "--share", os.path.abspath(f)]).returncode != 0
+        return 1 if bad else 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

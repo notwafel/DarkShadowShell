@@ -1216,7 +1216,9 @@ step_apps() {
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"
   fi
 }
-copy_bins() { local f; for f in "$ROOT"/bin/*; do [ -f "$f" ] && put "$f" "$BIN/$(basename "$f")"; done; return 0; }
+copy_bins() { local f; for f in "$ROOT"/bin/*; do [ -f "$f" ] && put "$f" "$BIN/$(basename "$f")"; done
+  # V10: Settings in Rust (a test): one ready-made program for each kind of processor
+  f="$ROOT/rust/bin/rice-settings-rs-$(uname -m)"; [ -f "$f" ] && put "$f" "$BIN/rice-settings-rs"; return 0; }
 
 # NVIDIA: keep Hyprland cursor handling automatic on current drivers. Nothing else is set:
 # V3.43 also set LIBVA_DRIVER_NAME=nvidia, __GLX_VENDOR_LIBRARY_NAME=nvidia and NVD_BACKEND=direct, and those broke

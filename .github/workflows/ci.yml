@@ -47,6 +47,7 @@ jobs:
           python3 tests/lockwidgets.py
           python3 tests/looks.py
           python3 tests/luasums.py
+          python3 rust/settings/data.py
           python3 tests/extras.py
           python3 tests/walls.py
           python3 tests/v10.py
@@ -91,3 +92,19 @@ jobs:
           # this machine is an Ubuntu: either its packages are planned, or it is said that it is too old
           ./install.sh --yes --dry-run --wm=mango | tee /tmp/dry.txt || true
           grep -qE "too old|Dry run finished" /tmp/dry.txt
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Settings in Rust build and start
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          cd rust/settings
+          cargo test --locked
+          ./build.sh --locked
+          ../bin/rice-settings-rs-x86_64 --version
+          ../bin/rice-settings-rs-x86_64 --has 0
+          sudo apt-get update && sudo apt-get install -y fontconfig fonts-noto-core
+          RICE_SETTINGS_DIR="$PWD/../../quickshell/rice-settings" ../bin/rice-settings-rs-x86_64 --shot /tmp/home.png 0 1152 799 1 0.5
+          test "$(stat -c %s /tmp/home.png)" -gt 50000

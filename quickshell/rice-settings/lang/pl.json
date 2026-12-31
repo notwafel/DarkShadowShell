@@ -3148,5 +3148,10 @@
  "Three islands that hang from the edge": "Trzy wyspy zwisające z krawędzi",
  "Wings": "Skrzydła",
  "One in each corner, the middle stays free": "Po jednej w każdym rogu, środek zostaje wolny",
- "Corners grow and shrink with the slider.": "Rogi rosną i maleją razem z suwakiem."
+ "Corners grow and shrink with the slider.": "Rogi rosną i maleją razem z suwakiem.",
+ "Switch to Rust": "Przełącz na Rusta",
+ "A test: this window runs in Rust instead of Quickshell. The bar and everything else stay as they are": "Test: to okno działa w Ruście zamiast w Quickshell. Pasek i cała reszta zostają bez zmian",
+ "This page is not in Rust yet": "Tej strony nie ma jeszcze w Ruście",
+ "It opens in the Quickshell version, and this window stays your default.": "Otworzy się w wersji Quickshell, a to okno zostaje domyślne.",
+ "Open it there": "Otwórz tam"
 }

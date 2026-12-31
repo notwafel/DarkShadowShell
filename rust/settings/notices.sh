@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# rust/settings/notices.sh: writes CRATES.md, what the program is made of and under which licence
+cd "$(dirname "$0")" || exit 1
+{ echo "# What rice-settings-rs is made of"; echo; echo "| Crate | Version | Licence | Where |"; echo "|---|---|---|---|"
+cargo metadata --format-version 1 --filter-platform x86_64-unknown-linux-gnu | python3 -c '
+import json,sys
+m=json.load(sys.stdin); used={n["id"] for n in m["resolve"]["nodes"]}
+for p in sorted((p for p in m["packages"] if p["id"] in used and p["source"]), key=lambda p: p["name"]): print("| %s | %s | %s | %s |" % (p["name"], p["version"], p["license"] or "see the crate", p["repository"] or ""))'; } >CRATES.md

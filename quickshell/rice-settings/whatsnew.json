@@ -48,6 +48,14 @@
    "body": "What you changed lately, one click back. And: your phone, startup apps, a magnifier and more under System",
    "points": [],
    "page": 73
+  },
+  {
+   "kind": "New features",
+   "art": "scroll",
+   "title": "A first test in Rust",
+   "body": "Settings can run in Rust: they look the same and need far less memory. Home > Switch to Rust",
+   "points": [],
+   "page": 0
   }
  ]
 }

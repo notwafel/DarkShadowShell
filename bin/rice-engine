@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# rice-engine: what draws the Settings window. Quickshell is the default; Rust is a test (Settings > Home > Switch to Rust).
+#   rice-engine state               rust or quickshell
+#   rice-engine have                yes when the Rust version runs on this computer
+#   rice-engine rust [PAGE]         Settings run in Rust from now on; with a page the window changes over at once
+#   rice-engine quickshell [PAGE]   back to Quickshell
+#   rice-engine once PAGE           this page in Quickshell, one time (the Rust version does not have every page yet)
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+F="$HOME/.config/rice/engine"; R="$HOME/.local/bin/rice-settings-rs"; S="$HOME/.local/bin/rice-settings"
+say() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Settings" -i preferences-system "$1" "${2:-}"; echo "$1" >&2; }
+have() { [ -x "$R" ] && "$R" --version >/dev/null 2>&1; }
+page() { case "${1:-}" in '' | *[!0-9]*) return 1 ;; esac; }
+# the Quickshell window is closed for good, so it does not stay in memory beside the other one
+close_qs() { "$S" park >/dev/null 2>&1; }
+close_rs() {
+  local p i
+  pgrep -x rice-settings-r >/dev/null 2>&1 || return 0
+  "$R" --close >/dev/null 2>&1
+  for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -x rice-settings-r >/dev/null 2>&1 || return 0; sleep 0.1; done
+  p="$(cat "$HOME/.cache/rice/settings-rs-pid" 2>/dev/null)"; case "$p" in '' | *[!0-9]*) ;; *) kill "$p" 2>/dev/null ;; esac
+}
+case "${1:-state}" in
+  state) if [ "$(cat "$F" 2>/dev/null)" = rust ] && have; then echo rust; else echo quickshell; fi ;;
+  have) have && echo yes || { echo no; exit 1; } ;;
+  rust)
+    have || { say "Settings in Rust do not run on this computer" "It stays with Quickshell"; exit 1; }
+    mkdir -p "${F%/*}"; echo rust >"$F"
+    if page "${2:-}"; then close_qs; exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null; fi ;;
+  quickshell)
+    rm -f "$F"
+    if page "${2:-}"; then close_rs; exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null; fi ;;
+  once) page "${2:-}" || exit 2; close_rs; RICE_ENGINE=quickshell exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

@@ -63,10 +63,17 @@ PanelWindow {
     }
     property int cur: 0
     readonly property var apps: DesktopEntries.applications.values.filter(function(e) { return !e.noDisplay })
+    readonly property var indexedApps: apps.map(e => ({
+        row: appRow(e),
+        name: (e.name || "").toLowerCase(),
+        terms: ((e.genericName || "") + " " + (e.keywords || []).join(" ")).toLowerCase(),
+        comment: (e.comment || "").toLowerCase(),
+        categories: e.categories || []
+    })).sort((a, b) => (a.row.name || "").localeCompare(b.row.name || ""))
     // the app list was read again (an app was installed or removed, rice-app wrote its entries): Quickshell deletes
     // the old entries, so the results are made again at once. Kept, they pointed at deleted entries and the whole
     // shell crashed the next time the launcher showed them (V4.85)
-    onAppsChanged: Qt.callLater(recompute)
+    onIndexedAppsChanged: Qt.callLater(recompute)
     property var results: []
     property var homeList: []                 // all the apps, before you type: made while it is closed, so opening makes nothing
     function sub(s, q) {            // letters of q appear in s in order
@@ -74,16 +81,14 @@ PanelWindow {
         for (let k = 0; k < s.length && i < q.length; k++) if (s[k] === q[i]) i++
         return i === q.length
     }
-    function score(e, q) {
-        const n = (e.name || "").toLowerCase()
+    function score(n, q, terms = "", comment = "") {
         if (n === q) return 1000
         if (n.indexOf(q) === 0) return 900 - n.length * 0.1
         if (n.indexOf(" " + q) >= 0) return 800
         const at = n.indexOf(q)
         if (at >= 0) return 700 - at
-        const g = ((e.genericName || "") + " " + (e.keywords ? e.keywords.join(" ") : "")).toLowerCase()
-        if (g.indexOf(q) >= 0) return 400
-        if ((e.comment || "").toLowerCase().indexOf(q) >= 0) return 250
+        if (terms.indexOf(q) >= 0) return 400
+        if (comment.indexOf(q) >= 0) return 250
         if (q.length >= 2 && sub(n, q)) return 150
         return -1
     }
@@ -140,20 +145,20 @@ PanelWindow {
         const q = query.trim().toLowerCase()
         const out = []
         const list = []
-        for (let i = 0; i < apps.length; i++) {
-            const e = apps[i]
-            const u = Math.min(usage[e.id] || 0, 30)
-            const fv = favs.indexOf(e.id)
+        for (let i = 0; i < indexedApps.length; i++) {
+            const e = indexedApps[i]
+            const u = Math.min(usage[e.row.id] || 0, 30)
+            const fv = favs.indexOf(e.row.id)
             const fb = fv >= 0 ? 100000 - fv : 0
             if (lay !== "spotlight" && cat !== "" && !inCat(e, cat, fv >= 0)) continue
             if (q === "") list.push({ e: e, s: u * 10 + fb })
-            else { const sc = score(e, q); if (sc >= 0) list.push({ e: e, s: sc + u * 4 + (fv >= 0 ? 150 : 0) }) }
+            else { const sc = score(e.name, q, e.terms, e.comment); if (sc >= 0) list.push({ e: e, s: sc + u * 4 + (fv >= 0 ? 150 : 0) }) }
         }
         // the drawer and the side sheet before you type: the grid goes A to Z (the most used are the big icons above it)
         const az = lay !== "spotlight" && q === ""
         if (az) { freqList = list.slice().sort(function(a, b) { return b.s - a.s }).filter(function(x) { return x.s > 0 }).slice(0, 8).map(function(x) {
-                      return appRow(x.e) }) }
-        list.sort(function(a, b) { return !az && b.s !== a.s ? b.s - a.s : (a.e.name || "").localeCompare(b.e.name || "") })
+                      return x.e.row }) }
+        if (!az) list.sort((a, b) => b.s - a.s)
         const c = q !== "" ? calc(query) : null
         if (c !== null) out.push({ kind: "calc", name: "= " + c, sub: Tr.t("Press Enter to copy the result"), val: c })
         // "10 km in mi", "100 usd pln": units and money (Conv.qml; the rates are fetched only when you type money)
@@ -162,12 +167,12 @@ PanelWindow {
             const cvr = Conv.parse(query)
             if (cvr) out.push({ kind: "calc", name: "= " + cvr.text, sub: cvr.from + "  ·  " + Tr.t("Press Enter to copy the result"), val: cvr.val })
         }
-        for (let i = 0; i < list.length && (az || i < 80); i++) out.push(appRow(list[i].e))
+        for (let i = 0; i < list.length && (az || i < 80); i++) out.push(list[i].e.row)
         // V9.1.2: what the shell can do, and the pages of Settings ("lock", "next wallpaper", "wi-fi")
         if (q.length >= 2) {
             const dl = []
             for (const d of doDefs) {
-                const nm = Tr.t(d[1]), sc = Math.max(score({ name: nm }, q), score({ name: d[1] }, q), d[2] !== "" && (" " + d[2]).indexOf(" " + q) >= 0 ? 500 : -1)
+                const nm = Tr.t(d[1]), sc = Math.max(score(nm.toLowerCase(), q), score(d[1].toLowerCase(), q), d[2] !== "" && (" " + d[2]).indexOf(" " + q) >= 0 ? 500 : -1)
                 if (sc >= 400) dl.push({ s: sc, r: { kind: "do", name: nm, sub: d[4] ? Tr.t("Settings") : Tr.t("DarkShadowShell"), sym: d[0], cmd: d[3] } })
             }
             dl.sort(function(a, b) { return b.s - a.s })

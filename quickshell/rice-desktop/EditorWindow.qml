@@ -40,21 +40,23 @@ PanelWindow {
     Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
     // Reserve the lower corner for the widget picker on portrait displays.
-    readonly property bool tall: ph > pw
+    readonly property bool tall: desktopH > desktopW
     readonly property int sideW: tall ? Math.max(1, Math.min(pw - 56, 460)) : Math.min(360, Math.max(1, pw - 112))
-    readonly property real pw: Math.max(1, width > 1 ? Math.min(width, screen ? screen.width : width) : screen ? screen.width : 1920)
-    readonly property real ph: Math.max(1, height > 1 ? Math.min(height, screen ? screen.height : height) : screen ? screen.height : 1080)
+    readonly property real desktopW: Math.max(1, screen ? screen.width : width)
+    readonly property real desktopH: Math.max(1, screen ? screen.height : height)
+    readonly property real pw: width > 1 ? width : desktopW
+    readonly property real ph: height > 1 ? height : desktopH
     readonly property real previewW: Math.max(1, pw - (tall ? 56 : sideW + 84))
     readonly property real portraitPanelH: Math.min(380, Math.max(150, ph * 0.22))
     readonly property real previewH: Math.max(1, tall && mode === "desktop" ? ph - 214 - portraitPanelH : (ph - 184) * (tall ? 0.52 : 1))
-    readonly property real k1: Math.min(1, previewW / pw, previewH / ph)
+    readonly property real k1: Math.min(1, previewW / desktopW, previewH / desktopH)
     readonly property real sideX: tall && mode === "lock" ? Math.round((pw - sideW) / 2) : pw - sideW - 28
-    readonly property real sideY: tall && mode !== "dock" ? (mode === "desktop" ? ph - sideEnd - portraitPanelH : Math.round(84 + ph * k1 + 18)) : 84
+    readonly property real sideY: tall && mode !== "dock" ? (mode === "desktop" ? ph - sideEnd - portraitPanelH : Math.round(84 + desktopH * k1 + 18)) : 84
     readonly property real sideHeight: tall && mode === "desktop" ? portraitPanelH : ph - sideY - sideEnd
     readonly property real sideEnd: tall ? 92 : 28               // (the buttons at the bottom stay free)
     readonly property real k: 1 - (1 - k1) * pv
-    readonly property real ox: pv * (tall ? (pw - pw * k1) / 2 : 28 + (width - sideW - 84 - pw * k1) / 2)
-    readonly property real oy: pv * (tall ? 84 : 84 + (height - 184 - ph * k1) / 2)
+    readonly property real ox: pv * (tall ? (pw - desktopW * k1) / 2 : 28 + (pw - sideW - 84 - desktopW * k1) / 2)
+    readonly property real oy: pv * (tall ? 84 : 84 + (ph - 184 - desktopH * k1) / 2)
     readonly property bool solid: pv > 0.001
     // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
     // there and something can show it (not while the dock is edited, nor while the wallpaper is a video)
@@ -177,13 +179,13 @@ PanelWindow {
         Blob { x: -width * 0.3; y: parent.height - height * 0.6; width: parent.height * 1.1; height: width; kind: Look.shape; color: pal.container; opacity: 0.25 * ed.pv; visible: !Look.sq } }
     Item {
         id: stage
-        x: ed.ox; y: ed.oy; width: ed.pw; height: ed.ph
+        x: ed.ox; y: ed.oy; width: ed.desktopW; height: ed.desktopH; clip: true
         transformOrigin: Item.TopLeft; scale: ed.k
         Image {
             id: wallImg
             anchors.fill: parent; visible: ed.solid
             source: ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.desktopWallpaper) ? "file://" + ed.desktopWallpaper : ""
-            sourceSize.width: Math.min(1920, ed.pw); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
+            sourceSize.width: ed.tall ? -1 : Math.min(1920, ed.desktopW); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
         Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }

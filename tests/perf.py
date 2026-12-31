@@ -67,6 +67,10 @@ widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,
    "a widget's first exposed strip draws with a rectangular clip")
+launcher = read("Launcher.qml")
+ok("indexedApps: apps.map" in launcher and "score(e.name, q, e.terms, e.comment)" in launcher
+   and "list.sort((a, b) => b.s - a.s)" in launcher,
+   "launcher ranks normalized app data without rereading desktop entries on each keystroke")
 ok("ln.nlines * 58 + 28" in m3 and "Math.max(6, ln.nlines)" not in m3,
    "Spotlight respects row counts below six")
 ok('WlrLayershell.namespace: "rice-island-countdown"' in island
@@ -167,7 +171,9 @@ ok("editRequested(output)" in dm and 'root.startEditing("", output)' in desktop
    and "root ? root.editScreen" in read("EditorWindow.qml"),
    "the desktop context menu edits the output that received the click")
 editor = read("EditorWindow.qml")
-ok("tall: ph > pw" in editor and "width: ed.pw; height: ed.ph" in editor
+ok("tall: desktopH > desktopW" in editor and "width: ed.desktopW; height: ed.desktopH; clip: true" in editor
+   and "previewW / desktopW, previewH / desktopH" in editor
+   and "sourceSize.width: ed.tall ? -1" in editor
    and "root.sw" not in editor and "root.sh" not in editor,
    "portrait preview, dragging and resize use the edited output's logical dimensions")
 ok('tall && mode === "desktop" ? ph - 214 - portraitPanelH' in editor

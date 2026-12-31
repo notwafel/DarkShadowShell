@@ -14,6 +14,7 @@ Item {
     width: w; height: h
     property real progress: Math.max(0, Math.min(1, h / 26))
     property var joint: null
+    property var skin: []
     readonly property real k: joint ? joint.k : Look.sq ? 0 : progress * progress * (3 - 2 * progress)
     readonly property real reach: joint ? joint.open : bar && bar.notch ? k : 0
     readonly property real outL: joint ? joint.outL : host ? host.hr * (at <= host.hx ? 1 - k : 1) : 0

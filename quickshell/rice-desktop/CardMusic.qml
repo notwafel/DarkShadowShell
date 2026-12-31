@@ -25,7 +25,8 @@ Item {
     CardPage {
         id: player
         bp: mp.bp; nth: 0
-        implicitHeight: 300; height: implicitHeight
+        implicitHeight: Player.has ? btns.y + btns.height + 16 : cov.height
+        height: implicitHeight
         Item {
             id: cov
             width: 148; height: 148
@@ -48,13 +49,13 @@ Item {
         }
         // the line that is sung now; a click opens all of them
         Item {
-            y: 156; width: parent.width; height: 38
+            visible: Player.has; y: 156; width: parent.width; height: 38
             opacity: mp.st(2)
             LyricLine { anchors.fill: parent; visible: Player.has && Lyrics.lines.length > 0; size: 17; minSize: 12; maxRows: 1; lift: 12; sung: mp.bp.acc; dim: Qt.rgba(mp.bp.fg.r, mp.bp.fg.g, mp.bp.fg.b, 0.34); live: mp.on && player.on }
             MouseArea { anchors.fill: parent; enabled: Lyrics.lines.length > 0; cursorShape: Qt.PointingHandCursor; onClicked: mp.bp.setTab(1) }
         }
         Item {
-            y: 200; width: parent.width; height: 22
+            visible: Player.has; y: 200; width: parent.width; height: 22
             opacity: mp.st(3)
             Text { id: tA; x: 2; anchors.verticalCenter: parent.verticalCenter; text: Player.clock(Player.pos); color: mp.bp.dim; font.family: Fonts.numbers; font.pixelSize: 11 }
             WavyLine { anchors { left: tA.right; leftMargin: 10; right: tB.left; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 20; value: Player.frac; moving: false; seekable: true
@@ -64,6 +65,7 @@ Item {
         // the buttons share one row: the one you press takes room from the others
         Row {
             id: btns
+            visible: Player.has
             y: 240; spacing: 8; width: parent.width
             opacity: mp.st(4); transform: Translate { y: (1 - mp.st(4)) * 18 }
             property int hot: -1

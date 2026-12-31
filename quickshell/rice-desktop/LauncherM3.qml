@@ -53,12 +53,9 @@ Item {
             m3.run(ln.open ? 1 : 0, Look.ms(ms))
         }
     }
-    // out of the bar (pour.js); in the middle of the screen the whole card grows the last bit
-    readonly property real give: Math.min(1.1, 0.6 * Look.give)
-    readonly property real kh: hug ? P.high(t, true, give) : 1
-    readonly property real kw: hug ? P.wide(t, true, give, 0.42 + 0.55 * Look.broad) : 1
-    readonly property real fit: P.fit(kw, kh, Look.broad)
-    readonly property real soft: t * t * (3 - 2 * t)
+    readonly property real soft: P.smooth(t)
+    readonly property real kh: hug ? soft : 1
+    readonly property real kw: hug && ln.bar.notch ? 0.6 + 0.4 * soft : 1
     // A small damped settle after the card reaches full size. Keep attached cards on their seam.
     readonly property real shake: {
         const p = P.clamp((t - 0.72) / 0.28)
@@ -74,7 +71,7 @@ Item {
         height: Math.max(0, m3.fullH * m3.kh)
         x: m3.side ? ln.padX - (m3.cw + 40) * (1 - m3.soft) : (m3.width - width) / 2
         y: m3.side ? ln.padY : (m3.up ? m3.height - height - ln.padEdge : ln.padEdge)
-        visible: m3.t > 0
+        visible: ln.mapped || m3.t > 0
         opacity: m3.soft
         scale: m3.hug || m3.side ? 1 : m3.growScale
         transform: Translate { x: m3.shake }
@@ -101,7 +98,7 @@ Item {
             sourceComponent: FairyLights { up: m3.up }
         }
         Loader { active: Fest.launcher && Fest.caps && ln.visible && !m3.hug && !Look.sq; width: parent.width; sourceComponent: SnowCap { r: bg.r; size: 0.8 } }
-        Pourer { bar: ln.bar; on: m3.hug && ln.visible; sx: ln.spot.x - ln.padX + shape.x; w: shape.width; h: shape.height }
+        Pourer { bar: ln.bar; on: m3.hug && ln.visible; sx: ln.spot.x - ln.padX + shape.x; w: shape.width; h: shape.height; skin: shape.skin }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: { ln.ctx = null; ln.qs = false } }
 
         Item {
@@ -113,8 +110,6 @@ Item {
                 id: card
                 x: (shape.width - width) / 2; y: m3.up ? shape.height - height : 0
                 width: m3.cw; height: m3.fullH
-                opacity: m3.hug ? P.seen(m3.kw, m3.kh, true, Look.broad) : 1; scale: m3.fit
-                transformOrigin: m3.up ? Item.Bottom : Item.Top
 
                 // ---------- the search ----------
                 Rectangle {
@@ -266,6 +261,7 @@ Item {
                 // ---------- while you type: what it found ----------
                 ListView {
                     id: listV
+                    reuseItems: true
                     readonly property bool searching: m3.spot && ln.open && !m3.home && count > 0
                     property real reveal: 1
                     onSearchingChanged: {
@@ -414,7 +410,7 @@ Item {
         property bool big: false
         readonly property string kind: r ? r.kind : ""
         width: size; height: size
-        Loader { anchors.fill: parent; active: (rs.kind === "app" || rs.kind === "file") && ln.icons
+        Loader { anchors.fill: parent; asynchronous: true; active: (rs.kind === "app" || rs.kind === "file") && ln.icons
             sourceComponent: AppIcon { size: rs.size
                 name: rs.kind === "app" ? (rs.r.icon || "") : (rs.r.dir ? "folder" : ln.fileIcon(rs.r))
                 keys: rs.kind === "app" ? [rs.r.id, rs.r.name] : []

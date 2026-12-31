@@ -39,8 +39,26 @@ ok("implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64" in bar
    "closing a panel keeps the shared bar surface at the same height")
 for file in ("BarPop.qml", "DynIsland.qml"):
     s = read(file)
-    ok("CardReveal {" in s and "joinSpan > 0 ? 1 :" in s and "P.islandBox(" in s,
+    ok("CardReveal {" in s and "joinSpan > 0 ||" in s and "? 1 : P.seen" in s and "P.islandBox(" in s,
        file + " reveals its full-size content inside the growing island")
+ok("(roots || joinSpan > 0)" in bar
+   and "hugFill: bar.fillOf(host)" in bar
+   and "rooted ? P.smooth(t)" in read("BarPop.qml")
+   and "rooted ? P.smooth(t)" in read("DynIsland.qml"),
+   "Flow, Floating and Notch share the host glass and reveal their cards directly from the edge")
+ok("anchors.fill: hitBar" in bar and "z: -1" in bar and "onClicked: bar.dismissCards()" in bar,
+   "clicking the empty bar dismisses open cards")
+ok("mediaHeight: Player.has ? 184 : 110" in read("DynIsland.qml")
+   and "height: isl.mediaHeight" in read("DynIsland.qml")
+   and "Player.has ? btns.y + btns.height + 16 : cov.height" in read("CardMusic.qml"),
+   "the idle player card fits its header without reserving room for hidden controls")
+launcher = read("Launcher.qml")
+ok('where === (bar.atBottom ? "bottom" : "top")' in launcher
+   and "WlrLayershell.keyboardFocus: mapped ?" in launcher
+   and "m3.input.forceActiveFocus()" in launcher
+   and "onQueryChanged: { resultT.restart(); fileT.restart() }" in launcher
+   and "reuseItems: true" in m3,
+   "the launcher respects its position and accepts input before building result delegates")
 reveal = read("CardReveal.qml")
 ok("path: reveal.glass.cardPath" in reveal and "clip: true" in reveal
    and "layer.enabled: reveal.rounding" in reveal,
@@ -88,7 +106,6 @@ widget = read("WidgetWindow.qml")
 ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,
    "a widget's first exposed strip draws with a rectangular clip")
-launcher = read("Launcher.qml")
 ok("indexedApps: apps.map" in launcher and "score(e.name, q, e.terms, e.comment)" in launcher
    and "list.sort((a, b) => b.s - a.s)" in launcher,
    "launcher ranks normalized app data without rereading desktop entries on each keystroke")
@@ -102,7 +119,7 @@ ok('WlrLayershell.namespace: "rice-island-countdown"' in island
    and "externalPhase: (noteRun.last % 1600)" in island,
    "notification countdown updates its own small surface")
 pour = read("Pour.qml")
-ok("parent: pw.joined ? pw.bar.cardRoot" in pour and "joined ? P.islandWidth(t, startW)" in pour
+ok("parent: pw.joined ? pw.bar.cardRoot" in pour and "joinSpan > 0 ? P.islandWidth(t, startW)" in pour
    and "Region { item: hitGame }" in bar
    and "bar.reservedGameRoom = Math.max(bar.reservedGameRoom, room, cardH)" in pour
    and "CardReveal {" in pour,
@@ -138,7 +155,7 @@ ok(all(check in bar for check in (
    )), "cards on separate surfaces wait for the outgoing surface to finish closing")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
    and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop
-   and "joinSpan === 0 || leaf.ready" in bar_pop
+   and "(joinSpan === 0 && !rooted) || leaf.ready" in bar_pop
    and "lf.open && (lf.clippedReveal || lf.pop.embeddedInto)" in read("CardLeaf.qml"),
    "bar panels start from the host and load their contents before the reveal")
 ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
@@ -153,7 +170,7 @@ ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: stack = []" in 
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
-ok("ShapePath.WindingFill" in joint and "path: j.merged ? j.mergedPath" in joint
+ok("ShapePath.WindingFill" in joint and "paintPath: merged ? mergedPath : skinPath(skin)" in joint
    and "parent: j.merged ? j.paintRoot : j" in joint and "bar.hostPainted(zone)" in bar,
    "one continuous contour replaces the ordinary host fill while an island panel is open")
 ok("isl.togglePanel(k)" in bar and "embeddedInto: panelPage" in island
@@ -164,23 +181,23 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
    and "P.islandBox" in island and "P.islandBox" in bar_pop
    and "1 + d / base" in joint
    and "Math.max(rise, restCorner)" in joint
-   and "d < 0 ? Math.min(16, -d / 2) : rise" in joint,
+   and "d < 0 ? Math.min(seamRise, -d / 2) : rise" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
 ok("cardPath: merged ? joinedPath(true)" in joint
    and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
 lights = bar[bar.index("delegate: FairyLights {"):bar.index("active: Fest.caps && bar.on")]
-caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
 lights_art = read("FairyLights.qml")
-ok("Desk.visibleParts(x, y, width, height, 1, bar.lightCovers)" in lights
-   and "(exposed === null || exposed.length > 0)" in lights
-   and "y - (joint.down ? lightInset : 0), joint.width, joint.height + lightInset" in bar
-   and "joint.skin.slice(1)" in bar
-   and "y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset" in lights
-   and "ga.height - pane.y - pane.height" in lights_art
-   and "clip: ga.exposed !== null" in lights_art
+caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
+ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in joint
+   and "rect: Qt.rect(joint.at + left, y, right - left, joint.height)" in bar
+   and "rect: Qt.rect(joint.at, seam, joint.width, lightInset)" in bar
+   and "const left = joint.tl, right = joint.width - joint.tr" in bar and "path: path + lip" in bar
+   and 'ctx.globalCompositeOperation = "destination-out"' in lights_art and "ctx.path = cut.path" in lights_art
+   and "active: tile.visible && tile.covers.length > 0" in lights_art
+   and "up: bar.atBottom" in lights
    and "opacity: modelData.visible ? 1 : 0" in caps,
-   "lights reveal the exposed strips as panels move across either edge and snow stays visible")
+   "lamps mask the panel's painted outline while the exposed bulbs and snow stay visible")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")

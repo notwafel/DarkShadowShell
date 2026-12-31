@@ -195,12 +195,13 @@ PanelWindow {
     }
     function appRow(e) { return { kind: "app", name: e.name, sub: e.genericName || e.comment || "", icon: e.icon || "", id: e.id } }
     onLayChanged: recompute()
-    onQueryChanged: { recompute(); fileT.restart() }
+    Timer { id: resultT; interval: 16; onTriggered: ln.recompute() }
+    onQueryChanged: { resultT.restart(); fileT.restart() }
 
     // ---------- V4.90: Material: the filter chips, the icon style, the keys ----------
     property string cat: ""
     property var freqList: []           // Material: the apps you use most and your favorites
-    onCatChanged: recompute()
+    onCatChanged: resultT.restart()
     readonly property var catDefs: [
         { id: "fav", name: "Favorites", sym: "star", c: [] },
         { id: "net", name: "Internet", sym: "language", c: ["Network", "WebBrowser", "Email", "Chat", "InstantMessaging"] },
@@ -250,6 +251,10 @@ PanelWindow {
     // the keys of the search field (both looks)
     function keyNav(e, inp) {
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0
+        if (resultT.running && (ctrl || (e.key >= Qt.Key_Tab && e.key <= Qt.Key_PageDown))) {
+            resultT.stop()
+            recompute()
+        }
         const grid = gridNow, cols = mcols
         if (e.key === Qt.Key_Escape) { if (ctx || qs) { ctx = null; qs = false } else if (cat !== "" && query === "") cat = ""; else hide(); e.accepted = true }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (act > 0 && !gridNow) doAct(act); else activate(results[cur]); e.accepted = true }
@@ -309,23 +314,28 @@ PanelWindow {
         Qt.callLater(function() {
             if (!ln.pre) return
             ln.mapped = true
+            m3.input.forceActiveFocus()
             revealT.restart()
         })
     }
     property bool pre: false
     property bool mapped: false
-    Timer { id: revealT; interval: 16; onTriggered: if (ln.pre) { ln.open = true; focusTimer.restart() } }
+    Timer { id: revealT; interval: 16; onTriggered: if (ln.pre) ln.open = true }
     function hide() {
         pre = false
         mapped = false
         revealT.stop()
-        focusTimer.stop()
         open = false
     }
     // V9.1.2: back to the start once it is closed (what you used most may have changed), so the next opening only shows what
     // is there already. It read its files and made every icon again in the middle of its way in
     property bool stale: true
-    function rest() { if (query !== "") query = ""; if (cat !== "") cat = ""; if (stale) { recompute(); stale = false } else { cur = 0; resetScroll() } }
+    function rest() {
+        if (query !== "") query = ""
+        if (cat !== "") cat = ""
+        if (stale || resultT.running) { resultT.stop(); recompute(); stale = false }
+        else { cur = 0; resetScroll() }
+    }
     Timer { id: settleT; interval: 420; onTriggered: ln.show() }
     // V6.11 (issue #34): a result is picked by pointing only when the pointer really moves. The list changes under
     // a pointer that stands still while you type, and that gave hover events too, so Enter opened whatever happened
@@ -337,7 +347,6 @@ PanelWindow {
         if (was.x < 0) return false
         return Math.abs(p.x - was.x) + Math.abs(p.y - was.y) >= 4
     }
-    Timer { id: focusTimer; interval: 40; onTriggered: m3.input.forceActiveFocus() }
     function bump(id) {
         const n = Object.assign({}, usage); n[id] = (n[id] || 0) + 1; usage = n
         Quickshell.execDetached(["bash", "-c", "python3 - \"$1\" <<'PY'\nimport json, os, sys, fcntl\np = os.path.expanduser('~/.cache/rice/launcher-usage.json')\nos.makedirs(os.path.dirname(p), exist_ok=True)\nwith open(p + '.lock', 'a') as lk:\n    fcntl.flock(lk, fcntl.LOCK_EX)\n    try:\n        d = json.load(open(p))\n    except Exception:\n        d = {}\n    d[sys.argv[1]] = d.get(sys.argv[1], 0) + 1\n    t = p + '.tmp'\n    json.dump(d, open(t, 'w'))\n    os.replace(t, p)\nPY", "_", id])
@@ -476,8 +485,9 @@ PanelWindow {
     readonly property Item box: m3.card
     color: "transparent"
     // V9.1.2: one piece with the bar (Flow, Floating, Notch; Settings > Launcher > Grows out of the bar): it starts right at the bar's edge
-    readonly property bool onFlow: !other && !!bar && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false && lay !== "side"
-                                   && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+    readonly property bool atBarEdge: !!bar && where === (bar.atBottom ? "bottom" : "top")
+    readonly property bool onFlow: !other && atBarEdge && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false
+                                   && lay !== "side" && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
     // (it does not change its mind while it is on the screen)
     property bool hug: false
     property bool up: false
@@ -511,7 +521,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-launcher"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: mapped ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     MouseArea { anchors.fill: parent; onClicked: ln.away() }
     function away() { if (ctx || qs) { ctx = null; qs = false } else hide() }
@@ -572,9 +582,9 @@ PanelWindow {
             DText { text: Tr.t("Launcher"); font.family: ln.ff; font.pixelSize: 16; font.weight: Font.DemiBold; color: ln.col(ln.th.fg) }
             LSeg { title: Tr.t("Style"); value: ln.lay; opts: [["drawer", Tr.t("Drawer")], ["spotlight", Tr.t("Spotlight")], ["side", Tr.t("Side sheet")]]
                 onChosen: function(v) { ln.setv("layout", v) } }
-            LSeg { visible: ln.lay !== "side" && !!ln.bar && ln.bar.roots; title: Tr.t("Grows out of the bar"); value: ln.rs.from_bar !== false ? "on" : "off"; opts: [["on", Tr.t("Yes")], ["off", Tr.t("No")]]
+            LSeg { visible: ln.lay !== "side" && ln.atBarEdge && ln.bar.roots; title: Tr.t("Grows out of the bar"); value: ln.rs.from_bar !== false ? "on" : "off"; opts: [["on", Tr.t("Yes")], ["off", Tr.t("No")]]
                 onChosen: function(v) { ln.hide(); ln.setv("from_bar", v === "on" ? "true" : "false"); settleT.restart() } }
-            LSeg { visible: ln.lay !== "side" && !ln.hug; title: Tr.t("Position"); value: ln.where; opts: [["top", Tr.t("Top")], ["center", Tr.t("Center")], ["bottom", Tr.t("Bottom")]]
+            LSeg { visible: ln.lay !== "side"; title: Tr.t("Position"); value: ln.where; opts: [["top", Tr.t("Top")], ["center", Tr.t("Center")], ["bottom", Tr.t("Bottom")]]
                 onChosen: function(v) { ln.setv("position", v) } }
             LSeg { title: Tr.t("Icons"); value: ln.icons ? "on" : "off"; opts: [["on", Tr.t("Shown")], ["off", Tr.t("Hidden")]]
                 onChosen: function(v) { ln.setv("icons", v === "on" ? "true" : "false") } }

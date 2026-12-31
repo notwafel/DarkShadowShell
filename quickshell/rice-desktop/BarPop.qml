@@ -142,8 +142,9 @@ Item {
     property real barH: 38
     property real t: 0
     property real joinSpan: 0
+    readonly property bool rooted: hug && !!ownerBar && ownerBar.roots === true
     function turn(out) {
-        if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
+        if (joinSpan === 0 && !rooted && t > 0) t = P.turn(t, out, give)
     }
     function animateReveal(out) {
         tAnim.stop()
@@ -154,7 +155,7 @@ Item {
         tAnim.start()
     }
     function revealWhenReady() {
-        if (!embeddedInto && open && t === 0 && !tAnim.running && (joinSpan === 0 || leaf.ready))
+        if (!embeddedInto && open && t === 0 && !tAnim.running && ((joinSpan === 0 && !rooted) || leaf.ready))
             animateReveal(true)
     }
     onOpenChanged: {
@@ -179,8 +180,9 @@ Item {
     readonly property real originW: host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
     readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
-    readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width
+    readonly property real kh: rooted ? P.smooth(t) : joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
+    readonly property real kw: rooted ? (grows ? part + (1 - part) * kh : 1)
+        : joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 
@@ -280,8 +282,8 @@ Item {
                 y: pop.embeddedInto ? (pop.down ? 0 : parent.height - height)
                     : pop.down ? 0 : shape.height - height
                 width: pop.width; height: pop.height
-                opacity: pop.joinSpan > 0 ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
-                scale: pop.joinSpan > 0 ? 1 : pop.fit
+                opacity: pop.joinSpan > 0 || pop.rooted ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
+                scale: pop.joinSpan > 0 || pop.rooted ? 1 : pop.fit
                 transformOrigin: pop.down ? Item.Top : Item.Bottom
                 CardLeaf { id: la; pop: pop }
                 CardLeaf { id: lb; pop: pop; off: 1 }

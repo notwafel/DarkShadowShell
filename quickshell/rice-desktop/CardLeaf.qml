@@ -22,7 +22,7 @@ Item {
     readonly property color inkCont: pop.inkCont
     readonly property color hugFill: pop.hugFill
     readonly property bool hug: pop.hug
-    readonly property bool clippedReveal: pop.joinSpan > 0
+    readonly property bool clippedReveal: pop.joinSpan > 0 || pop.rooted
     readonly property bool settled: pop.t >= 0.99
     readonly property bool ready: ld.sourceComponent === null || ld.status === Loader.Ready || ld.status === Loader.Error
     readonly property real t: clippedReveal ? 1 : pop.t

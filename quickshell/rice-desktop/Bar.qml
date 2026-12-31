@@ -212,9 +212,8 @@ PanelWindow {
     visible: on || ghostOnly || barK > 0.01
     color: "transparent"
     anchors { top: !atBottom; bottom: atBottom; left: true; right: true }
-    // Floating islands and their cards share one stable surface. Separate layer surfaces
-    // blur against each other at the joint, leaving a line even with the shadows off.
-    readonly property bool unifiedCards: on && joinSpan > 0
+    // A bar and its attached cards blur on the same surface to avoid a seam.
+    readonly property bool unifiedCards: on && !vertical && (roots || joinSpan > 0)
     property var gamePanel: null
     readonly property bool gamePanelActive: !!gamePanel && gamePanel.hug && (gamePanel.pre || gamePanel.showing)
     readonly property var gameCard: gamePanelActive && gamePanel.joined ? gamePanel : null
@@ -326,6 +325,12 @@ PanelWindow {
         x: body.x + isl.x + isl.cardRect.x; y: body.y + isl.y + isl.cardRect.y
         width: isl.cardShown && bar.shownBar ? isl.cardRect.width : 0
         height: isl.cardRect.height
+    }
+    MouseArea {
+        anchors.fill: hitBar
+        z: -1
+        enabled: bar.on && bar.shownBar && (bar.sticky || isl.cardShown)
+        onClicked: bar.dismissCards()
     }
     Item { id: hitBar; width: parent.width; height: bar.barH + bar.gap * 2; y: bar.atBottom ? parent.height - height : 0 }
     Item {
@@ -864,7 +869,7 @@ PanelWindow {
     }
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
-        if (it === isl && unifiedCards) switchCard(isl, k, function() { isl.togglePanel(k) })
+        if (it === isl && joinSpan > 0) switchCard(isl, k, function() { isl.togglePanel(k) })
         else toggleBarPop(k, x, w)
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
@@ -872,7 +877,7 @@ PanelWindow {
     readonly property bool cardGrows: notch
     readonly property real joinSpan: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
     // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
-    readonly property var islHost: notch ? (nc.there ? nc : whole)
+    readonly property var islHost: notch ? (hostAt(isl.cx) || whole)
         : (roots || isl.ghost ? whole : (isl.flatRest && isl.zone && isl.zone.any ? isl.zone : isl))
     function pourHostFor(x) { return x === isl ? islHost : (x === islHost ? islHost : hostAt(x)) }
     function pourFromOf(h) {
@@ -911,15 +916,29 @@ PanelWindow {
     readonly property real lightInset: 5
     readonly property var lightCovers: {
         const covers = []
-        for (const joint of [pourer ? pourer.joint : null, isl.joint, barPop.joint]) {
+        for (const joint of [isl.joint, barPop.joint, pourer ? pourer.joint : null]) {
             if (!joint || !joint.visible || joint.width <= 0 || joint.height <= 0.01) continue
             const y = joint.down ? barH : -joint.height
-            // The wire starts inside the bar, where the panel joins its host.
-            covers.push([joint.at, y - (joint.down ? lightInset : 0), joint.width, joint.height + lightInset])
-            for (const piece of joint.skin.slice(1)) {
-                if (piece.visible && piece.width > 0.01 && piece.height > 0.01)
-                    covers.push([joint.at + piece.x, y + piece.y, piece.width, piece.height])
+            const path = joint.paintPath
+            if (joint.merged) {
+                const left = Math.min(0, joint.hl), right = Math.max(joint.width, joint.hr)
+                covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + left, y, right - left, joint.height) })
+                // The wire starts inside the bar. Mask the joint above the panel, leaving the rest of the host alone.
+                const seam = joint.down ? barH - lightInset : 0
+                covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at, seam, joint.width, lightInset) })
+            } else {
+                const margin = Math.max(20, joint.el, joint.er, joint.neck)
+                const seam = joint.down ? -lightInset : joint.height
+                const left = joint.tl, right = joint.width - joint.tr
+                const lip = right > left ? `M${left},${seam} H${right} v${lightInset} H${left} Z` : ""
+                covers.push({ x: joint.at, y, path: path + lip,
+                    rect: Qt.rect(joint.at - margin, y - margin, joint.width + 2 * margin, joint.height + 2 * margin) })
             }
+        }
+        if (pourer && !pourer.joint && pourer.height > 0.01) {
+            const x = pourer.at, y = atBottom ? -pourer.height : barH
+            covers.push({ x, y, path: barPop.joint.skinPath(pourer.skin),
+                rect: Qt.rect(x - 22, y, pourer.width + 44, pourer.height) })
         }
         return covers
     }
@@ -1332,18 +1351,24 @@ PanelWindow {
         // ---------- Christmas (Fest.qml): lights under the bar, or under each part of it, and snow on top of the parts that float ----------
         Loader {
             active: Fest.lights !== "" && bar.on
+            visible: bar.shownBar && bar.barK > 0.01
             anchors.fill: parent; opacity: bar.barK
             sourceComponent: Item {
                 Repeater {
                     model: bar.flow || bar.card ? [body] : bar.notch ? [nl.block, nc.block, nr.block] : [zl, zc.onlyIsland ? isl : zc, zr]
                     delegate: FairyLights {
+                        id: strip
                         required property var modelData
                         readonly property bool whole: modelData === body
                         readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        exposed: Desk.visibleParts(x, y, width, height, 1, bar.lightCovers)
-                        visible: modelData.visible && modelData.width > 70 && (exposed === null || exposed.length > 0)
+                        cuts: bar.lightCovers.filter(c => c.path
+                            && c.rect.x < x + width && c.rect.x + c.rect.width > x
+                            && c.rect.y < y + height && c.rect.y + c.rect.height > y)
+                        visible: modelData.visible && modelData.width > 70
                         up: bar.atBottom
-                        x: (whole ? 0 : modelData.x) + pad; width: Math.max(1, modelData.width - 2 * pad); y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset
+                        x: (whole ? 0 : modelData.x) + pad
+                        width: Math.max(1, modelData.width - 2 * pad)
+                        y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset
                     }
                 }
             }

@@ -246,7 +246,8 @@ Item {
     property string cardMode: "media"
     onCardWantChanged: if (cardWant !== "") cardMode = cardWant
     readonly property real cw: cardMode === "panel" && islandPage.item ? islandPage.item.width : cardMode === "notif" ? 440 : 470
-    readonly property real ch: cardMode === "panel" && islandPage.item ? islandPage.item.height : cardMode === "notif" ? 96 : 184
+    readonly property real mediaHeight: Player.has ? 184 : 110
+    readonly property real ch: cardMode === "panel" && islandPage.item ? islandPage.item.height : cardMode === "notif" ? 96 : mediaHeight
     // (V9.2.9: not card.visible: in a window that is hidden nothing is visible, and that window only came up for a visible
     // card. So one notification showed after the start, and none after it)
     readonly property bool cardShown: big || card.t > 0
@@ -635,8 +636,9 @@ Item {
             property real t: 0
             readonly property bool out: isl.big
             readonly property real joinSpan: isl.bar ? isl.bar.joinSpan : 0
+            readonly property bool rooted: !!isl.bar && isl.bar.roots && isl.bar.on
             onOutChanged: {
-                if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
+                if (joinSpan === 0 && !rooted && t > 0) t = P.turn(t, out, give)
                 const enter = isl.cardMode === "notif" ? 280 : 480
                 const leave = isl.bar && isl.bar.popNext !== null ? 145 : isl.cardMode === "notif" ? 180 : 280
                 tA.stop(); tA.to = out ? 1 : 0
@@ -652,11 +654,12 @@ Item {
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
-            readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, out, give)
+            readonly property real kh: rooted ? P.smooth(t) : joinSpan > 0 ? P.islandHeight(t) : P.high(t, out, give)
             readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
             readonly property real part: joinSpan > 0 && jt.host ? P.islandPart(cwA, jt.host.hw, startW)
                 : Math.min(0.97, startW / Math.max(1, cwA))
-            readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
+            readonly property real kw: rooted ? (jt.grows ? part + (1 - part) * kh : 1)
+                : joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
             // The chosen island slot sets the final center. Start from the host that actually paints the glass.
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
@@ -689,8 +692,8 @@ Item {
                 x: card.joinSpan > 0 ? card.leftFor(width) - card.x : (card.width - width) / 2
                 y: isl.down ? 0 : card.height - height
                 width: card.cwA; height: card.chA
-                opacity: card.joinSpan > 0 ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
-                scale: card.joinSpan > 0 ? 1 : card.fit
+                opacity: card.joinSpan > 0 || card.rooted ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
+                scale: card.joinSpan > 0 || card.rooted ? 1 : card.fit
                 transformOrigin: isl.down ? Item.Top : Item.Bottom
 
             // ---------- a notification ----------
@@ -771,7 +774,7 @@ Item {
                 x: Math.round((parent.width - width) / 2)
                 y: isl.down ? 0 : parent.height - height
                 sourceComponent: Face {
-                    name: "media"; inCard: true; width: 470; height: 184
+                    name: "media"; inCard: true; width: 470; height: isl.mediaHeight
                     readonly property alias meter: mediaMark
                     ShapeImage {
                         x: 16; y: 16; width: 78; height: 78

@@ -85,7 +85,7 @@
 [7, "Theme", "", "", "section"],
 [7, "Layout", "", "", "section"],
 [7, "Style", "Layout", "Drawer: big icons, filter chips and all apps; Spotlight: a search bar with a list that grows; Side sheet: a tall panel at the left edge", "row"],
-[7, "Grows out of the bar", "Layout", "With the Flow bar it pours out of its middle, like the battery or the Bluetooth card", "row"],
+[7, "Grows out of the bar", "Layout", "The launcher grows from a Flow, Floating or Notch bar at the same screen edge", "row"],
 [7, "Position", "Layout", "Where the launcher opens on the screen", "row"],
 [7, "Width", "Layout", "How wide the launcher is (the side sheet keeps close to its own width)", "row"],
 [7, "Rows", "Layout", "How many results are visible", "row"],

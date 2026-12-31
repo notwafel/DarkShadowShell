@@ -63,11 +63,11 @@ PanelWindow {
         tA.duration = Math.max(1, ms * Math.abs(v - t))
         tA.start()
     }
-    readonly property real give: Math.min(0.35, 0.3 * Look.give)
     readonly property real joinSpan: hug ? bar.joinSpan : 0
     readonly property real startW: hug ? Math.min(0.98, host.hw / cardW) : 1
-    readonly property real kh: joined ? P.islandHeight(t) : hug ? Math.min(1, P.high(P.joinHeight(t, joinSpan), true, give)) : 1
-    readonly property real kw: joined ? P.islandWidth(t, startW) : hug ? Math.min(1, P.wide(P.joinWidth(t, joinSpan), true, give, startW)) : 1
+    readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : hug ? soft : 1
+    readonly property real kw: joinSpan > 0 ? P.islandWidth(t, startW)
+        : hug && bar.notch ? startW + (1 - startW) * soft : 1
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real soft: P.smooth(t)
 
@@ -160,7 +160,7 @@ PanelWindow {
         CardReveal {
             glass: joint
             settledSize: Qt.size(pw.cardW, pw.cardH)
-            rounding: pw.joined && pw.t < 0.999 && !Look.sq
+            rounding: pw.joinSpan > 0 && pw.t < 0.999 && !Look.sq
             Item {
                 id: hold
                 x: pw.joined ? shape.leftOf(width) - shape.x : (shape.width - width) / 2; y: pw.up ? shape.height - height : 0

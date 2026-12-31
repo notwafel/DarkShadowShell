@@ -74,6 +74,11 @@ Item {
     readonly property string mergedPath: merged ? joinedPath() : ""
     readonly property string cardPath: merged ? joinedPath(true) : contour(bg)
     readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
+    readonly property string paintPath: merged ? mergedPath : skinPath(skin)
+
+    function skinPath(pieces) {
+        return pieces.filter(p => p.visible && p.width > 0.01 && p.height > 0.01).map(contour).join("")
+    }
 
     component Outline: Item {
         property real topLeftRadius: 0
@@ -117,9 +122,10 @@ Item {
             const i = piece.turn
             const start = corners[i], edge = corners[(i + 1) % 4], end = corners[(i + 3) % 4]
             // Overlap the straight edge so the winding fill has no antialiased seam.
-            const inside = point => [point[0], point[1] + piece.stitch]
-            const first = piece.stitch && edge[1] === start[1] ? " L" + inside(edge) : ""
-            const last = piece.stitch && end[1] === start[1] ? " L" + inside(end) : ""
+            const stitch = piece.stitch || 0
+            const inside = point => [point[0], point[1] + stitch]
+            const first = stitch && edge[1] === start[1] ? " L" + inside(edge) : ""
+            const last = stitch && end[1] === start[1] ? " L" + inside(end) : ""
             return "M" + inside(start) + first + " L" + edge + " A"
                 + piece.r + "," + piece.r + " 0 0 0 " + end + last + " Z "
         }
@@ -133,12 +139,14 @@ Item {
     function sweep(d) { return Math.min(22, Math.abs(d) * 0.55, height / 2, hostHeight / 2) }
     function panelCorner(d) { return d > 0 ? Math.min(bend, d - sweep(d)) : 0 }
 
+    readonly property real seamRise: 16
+
     function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
-        const rise = Math.min(16 * hostBlend, Math.abs(d) / 2, hostHeight - base)
-        const panelRise = Math.min(d < 0 ? Math.min(16, -d / 2) : rise, height - farRadius)
+        const rise = Math.min(seamRise * hostBlend, Math.abs(d) / 2, hostHeight - base)
+        const panelRise = Math.min(d < 0 ? Math.min(seamRise, -d / 2) : rise, height - farRadius)
         const restCorner = base * (1 - hostBlend)
         const mid = d < 0 ? hostX - out * Math.min(base, -d / 2) : (hostX + panelX) / 2
         let points
@@ -187,10 +195,7 @@ Item {
             fillColor: j.fill
             fillRule: ShapePath.WindingFill
             strokeWidth: -1
-            PathSvg {
-                path: j.merged ? j.mergedPath : j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
-                    .map(p => p === bg ? j.cardPath : j.contour(p)).join("")
-            }
+            PathSvg { path: j.paintPath }
         }
     }
 }

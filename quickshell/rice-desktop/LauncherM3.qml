@@ -266,10 +266,23 @@ Item {
                 // ---------- while you type: what it found ----------
                 ListView {
                     id: listV
+                    readonly property bool searching: m3.spot && ln.open && !m3.home && count > 0
+                    property real reveal: 1
+                    onSearchingChanged: {
+                        resultReveal.stop()
+                        if (searching) resultReveal.start()
+                        else reveal = 1
+                    }
+                    NumberAnimation {
+                        id: resultReveal
+                        target: listV; property: "reveal"; from: 0; to: 1
+                        duration: Look.ms(150); easing.type: Easing.OutCubic
+                    }
+                    transform: Translate { y: -6 * (1 - listV.reveal) }
                     x: 14; y: m3.headH; width: parent.width - 28 - (m3.panel ? side2.width + 12 : 0); height: m3.bodyMax
                     visible: opacity > 0.01
-                    opacity: m3.home && m3.drawer ? 0 : 1
-                    Behavior on opacity { enabled: m3.t > 0.99; NumberAnimation { duration: 140 } }
+                    opacity: m3.home && m3.drawer ? 0 : reveal
+                    Behavior on opacity { enabled: m3.drawer && m3.t > 0.99; NumberAnimation { duration: 140 } }
                     clip: true; interactive: false; boundsBehavior: Flickable.StopAtBounds
                     model: m3.home && m3.drawer ? [] : ln.results
                     currentIndex: ln.cur

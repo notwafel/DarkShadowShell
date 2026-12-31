@@ -71,6 +71,9 @@ launcher = read("Launcher.qml")
 ok("indexedApps: apps.map" in launcher and "score(e.name, q, e.terms, e.comment)" in launcher
    and "list.sort((a, b) => b.s - a.s)" in launcher,
    "launcher ranks normalized app data without rereading desktop entries on each keystroke")
+ok("searching: m3.spot && ln.open && !m3.home && count > 0" in m3
+   and "onSearchingChanged:" in m3 and "-6 * (1 - listV.reveal)" in m3,
+   "Spotlight reveals the list once when search results first appear")
 ok("ln.nlines * 58 + 28" in m3 and "Math.max(6, ln.nlines)" not in m3,
    "Spotlight respects row counts below six")
 ok('WlrLayershell.namespace: "rice-island-countdown"' in island

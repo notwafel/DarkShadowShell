@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Called at the end of an update, with a terminal or from the Update Center.
+# Called after installing the shell apps, in a terminal or from the Update Center.
 set -u
 
 account="$(id -un)" || exit 0
 groups="$(id -nG "$account" 2>/dev/null)" || exit 0
 case " $groups " in *" input "*) ;; *) exit 0 ;; esac
 
-message="Your account belongs to the input group. It allows programs running as you to read the keyboard and mouse directly. Infinite Desktop no longer needs it. Other tools that read input devices may lose access."
+message="Your account belongs to the input group. It can allow programs running as you to read the keyboard and mouse directly through /dev/input. Infinite Desktop no longer needs this access. Removing membership reduces the risk of keystroke logging through these devices. Other tools that read input devices may lose access."
 remove="Remove (recommended)"
 keep="Keep"
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
   pl*)
-    message="Twoje konto należy do grupy input. Programy uruchamiane na Twoim koncie mogą bezpośrednio odczytywać klawiaturę i mysz. Infinite Desktop już jej nie potrzebuje. Pozostałe narzędzia odczytujące urządzenia wejściowe mogą stracić dostęp."
+    message="Twoje konto należy do grupy input. Programy uruchamiane na Twoim koncie mogą bezpośrednio odczytywać klawiaturę i mysz przez /dev/input. Infinite Desktop już nie potrzebuje tego dostępu. Wypisanie z grupy ogranicza ryzyko przechwytywania klawiszy przez te urządzenia. Pozostałe narzędzia odczytujące urządzenia wejściowe mogą stracić dostęp."
     remove="Usuń (rekomendowane)"
     keep="Zostaw" ;;
 esac

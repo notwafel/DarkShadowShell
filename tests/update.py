@@ -174,6 +174,30 @@ for flag, label in (("0", "a normal update skips the saved settings"), ("1", "an
     p = subprocess.run(["bash", "-c", plan, "_", flag], capture_output=True, text=True)
     ok(p.returncode == 0 and p.stdout == flag, label, p.stderr)
 
+# Retire the downloaded canvas before its controller is overwritten.
+canvas_home = T + "/canvas-home"
+canvas_hook = canvas_home + "/.config/hypr/rice-canvas.lua"
+canvas_pending = canvas_home + "/.config/rice/infinite-migrate"
+canvas_bin = canvas_home + "/bin"
+put(canvas_bin + "/rice-canvas", """#!/bin/sh
+[ "$1" = off ] && [ -f "$HOME/.config/rice/infinite-migrate" ] || exit 1
+[ "${RETIRE_FAIL:-0}" = 0 ] || exit 1
+rm -f "$HOME/.config/hypr/rice-canvas.lua"
+""", True)
+retire = src[src.index("retire_canvas() {"):src.index("# V8.00: turned off")]
+retire += 't() { "$@"; }; bk_one() { cp "$1" "$1.backup"; }; retire_canvas'
+canvas_env = dict(os.environ, HOME=canvas_home, BIN=canvas_bin, IN_HYPR="1")
+put(canvas_hook, "old canvas\n")
+p = subprocess.run(["bash", "-c", retire], env={**canvas_env, "RETIRE_FAIL": "1"}, capture_output=True, text=True)
+ok(p.returncode != 0 and os.path.exists(canvas_hook) and os.path.exists(canvas_pending),
+   "a failed retirement keeps the old hook and pending activation for a retry", p.stderr)
+subprocess.run(["bash", "-c", retire], env=canvas_env, check=True)
+ok(not os.path.exists(canvas_hook) and os.path.exists(canvas_pending) and read(canvas_hook + ".backup") == "old canvas\n",
+   "the old hook is backed up and removed, and activation is queued for the next login")
+os.unlink(canvas_pending)
+subprocess.run(["bash", "-c", retire], env=canvas_env, check=True)
+ok(not os.path.exists(canvas_pending), "an inactive old canvas stays off")
+
 # Run the update refresh with representative saved settings from older installs.
 rice_conf = H + "/.config/rice"
 settings_before = {

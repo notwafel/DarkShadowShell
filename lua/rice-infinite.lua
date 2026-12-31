@@ -952,6 +952,18 @@ pcall(function()
     write_atomic(MARK, os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "")
 end)
 
+-- Legacy plugins can stay loaded until logout, even after turning their canvas off.
+if TIMER then
+    pcall(hl.on, "hyprland.start", function()
+        local pending = HOME .. "/.config/rice/infinite-migrate"
+        local f = io.open(pending, "r")
+        if not f then return end
+        f:close()
+        RI.set(true)
+        if RI.on then os.remove(pending) end
+    end)
+end
+
 -- Observe the button alongside the regular window drag binding; wheel events are separate.
 if TIMER then
     pcall(hl.bind, "SUPER + mouse:272", start_push, { non_consuming = true, transparent = true })

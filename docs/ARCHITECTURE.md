@@ -91,7 +91,9 @@ Two rules that kept the shell from crashing:
 `copy_tree` keeps an edited QML or JS file in place when the shipped version is unchanged. When the shipped
 version changes, it installs the new file and saves your edit as `.rice-mine`. Files replaced or changed go to
 `~/.config/darkshadows-shell-backup-<time>/` first. `rice-update` and Settings > Update Center run
-`install.sh --update`. After an update, `install/lib/input-group.sh` checks the account's `input` membership. It
+`install.sh --update`. The installer stops the old Infinite Desktop before replacing it. If it was on,
+the Lua canvas turns on at the next Hyprland login, after the old compositor plugins have exited.
+After installing the apps, `install/lib/input-group.sh` checks the account's `input` membership. It
 offers to remove the current account from the group in the terminal or a desktop dialog. The group remains
 available to the system and other accounts. A new login applies the new group membership to the session.
 `rice-uninstall` takes the shell off again.

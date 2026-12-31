@@ -524,3 +524,13 @@ RiceInfinite.cfg.push = 0
 tick()
 check(other.at.x == disabled_x, "disabling edge push stops the active timer")
 RiceInfinite.set(false)
+
+local pending = H .. "/.config/rice/infinite-migrate"
+local marker = assert(io.open(pending, "w"))
+marker:close()
+check(not RiceInfinite.on, "the running session stays off while activation is pending")
+fire("hyprland.start")
+check(RiceInfinite.on and not io.open(pending, "r"), "the next Hyprland session enables the migrated canvas once")
+RiceInfinite.set(false)
+fire("hyprland.start")
+check(not RiceInfinite.on, "turning the canvas off stays off on subsequent logins")

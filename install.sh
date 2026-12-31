@@ -1084,18 +1084,19 @@ step_settings() {
 }
 
 retire_canvas() {
-  [ "$DRY_RUN" = 1 ] && return 0
-  # Restore windows and stop the retired input readers before replacing their config and helpers.
-  if [ -x "$BIN/rice-infinite" ]; then T=6 t "$BIN/rice-infinite" off || true; fi
-  if [ -x "$BIN/rice-canvasd" ]; then
-    pkill -u "$(id -u)" -f "\.local/bin/rice-canvasd" 2>/dev/null || true
+  local hook="$HOME/.config/hypr/rice-canvas.lua" rice="$HOME/.config/rice"
+  # Remember activation before the old helper removes its hook or clears its state.
+  if [ -f "$hook" ] || { [ -x "$BIN/rice-infinite" ] && grep -qx 'on=1' "$rice/infinite.state" 2>/dev/null; }; then
+    mkdir -p "$rice" && touch "$rice/infinite-migrate" || return 1
   fi
-  if [ -f "$HOME/.config/hypr/rice-canvas.lua" ]; then
-    bk_one "$HOME/.config/hypr/rice-canvas.lua"
-    if [ -x "$BIN/rice-canvas" ]; then
-      T=15 t "$BIN/rice-canvas" off || warn "Could not stop the old canvas. Log out and back in after the update."
-    fi
-    rm -f "$HOME/.config/hypr/rice-canvas.lua"
+  if [ "$IN_HYPR" = 1 ] && [ -x "$BIN/rice-infinite" ]; then T=6 t "$BIN/rice-infinite" off || return 1; fi
+  if [ -x "$BIN/rice-canvasd" ]; then
+    pkill -u "$(id -u)" -f "[.]local/bin/rice-canvasd" 2>/dev/null || true
+  fi
+  if [ -f "$hook" ]; then
+    bk_one "$hook"
+    if [ -x "$BIN/rice-canvas" ]; then T=15 t "$BIN/rice-canvas" off || return 1; fi
+    rm -f -- "$hook" || return 1
   fi
 }
 
@@ -1807,8 +1808,8 @@ STEP_TOTAL=$(( WANT[0] + WANT[1] + WANT[2] + WANT[3] + 1 ))
 n=0
 if [ "${WANT[0]}" = 1 ]; then n=$((n + 1)); step "$n" "Packages" "Everything the desktop needs, from your package manager"; step_packages; fi
 if [ "${WANT[1]}" = 1 ]; then n=$((n + 1)); step "$n" "Fonts" "So text and icons look right"; step_fonts || warn "fonts skipped (run rice-fonts later)"; fi
-if [ "${WANT[3]}" = 1 ] && { [ -f "$HOME/.config/hypr/rice-canvas.lua" ] || [ -x "$BIN/rice-canvasd" ]; }; then
-  task "Retiring the old Infinite Desktop input reader" retire_canvas
+if [ "${WANT[3]}" = 1 ] && { [ -f "$HOME/.config/hypr/rice-canvas.lua" ] || [ -x "$BIN/rice-infinite" ] || [ -x "$BIN/rice-canvasd" ]; }; then
+  task "Retiring the old Infinite Desktop input reader" retire_canvas || exit 1
 fi
 if [ "${WANT[2]}" = 1 ]; then n=$((n + 1)); step "$n" "Config files" "Your old files are backed up first"; step_configs; fi
 if [ "${WANT[3]}" = 1 ]; then n=$((n + 1)); step "$n" "Apps and scripts" "Settings app, desktop widgets and the commands behind them"; step_apps
@@ -1905,7 +1906,10 @@ fi
 fi
 note "Full log: $LOG"
 printf '\n'
-if [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ]; then
+if [ "${WANT[3]}" = 1 ] && [ "$DRY_RUN" != 1 ]; then
+  if [ -f "$HOME/.config/rice/infinite-migrate" ]; then
+    info "Infinite Desktop will turn back on when you start a new Hyprland session (0.56 or newer)."
+  fi
   bash "$ROOT/install/lib/input-group.sh" "$FAMILY"
 fi
 # the welcome intro (once): night falls, the moon draws itself in, then Settings opens with a short tour.

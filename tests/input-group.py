@@ -40,6 +40,7 @@ esac""",
     assert not actions, actions
     actions, _ = update(TEST_ANSWER="1")
     assert "Usuń (rekomendowane)" in actions and "Zostaw" in actions and "gpasswd" not in actions, actions
+    assert "/dev/input" in actions and "przechwytywania klawiszy" in actions, actions
     actions, output = update()
     assert "gpasswd -d tester input" in actions and "groupdel" not in actions, (actions, output)
     actions, output = update("nixos")

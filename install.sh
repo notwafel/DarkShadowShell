@@ -1084,6 +1084,9 @@ step_settings() {
 }
 
 # V8.00: turned off with their own old programs while those are still here
+# an install, or an update from before V8.50: what those versions left behind is cleaned up. A newer one has nothing of it,
+# and its files stay as they are
+with_old_parts() { [ "$MODE" != update ] || ver_newer 8.50 "${HAVE_VERSION:-2.01}"; }
 retire_first() {
   [ "$DRY_RUN" = 1 ] && return 0
   # Infinite Desktop: the windows go back to their places
@@ -1107,7 +1110,7 @@ accent_home() {
     if grep -qs '@define-color accent' "$HOME/.config/waybar/colors.css"; then cp -L "$HOME/.config/waybar/colors.css" "$c"
     else cp "$ROOT/install/colors.css" "$c"; fi
   fi
-  [ "$MODE" = update ] && return 0
+  with_old_parts || return 0
   if [ -f "$m" ] && ! grep -q 'rice/colors.css' "$m"; then
     bk_one "$m"
     put "$ROOT/config/matugen/templates/colors.css" "$HOME/.config/matugen/templates/colors.css"
@@ -1132,7 +1135,7 @@ PY
 
 step_apps() {
   local d n
-  [ "$MODE" = update ] || task "Turning off what is gone" retire_first
+  with_old_parts && task "Turning off what is gone" retire_first
   task "The accent color of your wallpaper" accent_home
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"
   task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins
@@ -1168,7 +1171,7 @@ step_apps() {
     task "$n  ->  ~/.config/quickshell/$d" copy_tree "$ROOT/quickshell/$d" "$HOME/.config/quickshell/$d"
     [ "$was_on" = 1 ] && T=10 t "$BIN/rice-desktop" restart
   done
-  if [ "$MODE" != update ] && [ "$DRY_RUN" != 1 ]; then
+  if with_old_parts && [ "$DRY_RUN" != 1 ]; then
     local old
     for old in Dashboard DashAbout DashControl DashGrid DashHome DashPerf DashTasks DashWalls DCard DRing DSlide WallPreview; do
       rm -f "$HOME/.config/quickshell/rice-desktop/$old.qml"
@@ -1305,7 +1308,7 @@ patch_colors() {
   [ -f "$c" ] || { echo "no hyprquickpaper, skipped"; return 0; }
   python3 "$ROOT/install/patches/colors-commands.py" "$c"
 }
-fixup() { [ "$DRY_RUN" = 1 ] && return 0; RICE_BK="$BK" python3 "$ROOT/install/lib/fixup.py" "$MODE" >"$1"; }
+fixup() { [ "$DRY_RUN" = 1 ] && return 0; RICE_BK="$BK" python3 "$ROOT/install/lib/fixup.py" "$(with_old_parts && echo all || echo "$MODE")" >"$1"; }
 # extra cursor themes from GitHub into ~/.local/share/icons (skips the ones you have; offline is fine)
 cursor_packs() { t "$BIN/rice-cursor" get all --missing >"$1" 2>&1; }
 remember_repo() { mkdir -p "$HOME/.config/rice"; echo "$ROOT" >"$HOME/.config/rice/repo"; rm -f "$HOME/.config/rice/private-copy"; }
@@ -1437,6 +1440,12 @@ refresh_look() {
   t "$BIN/rice-notify" apply
   command -v hyprlock >/dev/null 2>&1 && t "$BIN/rice-lock" apply
   t "$BIN/rice-rofi" apply
+  if with_old_parts; then
+    [ -x "$BIN/rice-bar" ] && t "$BIN/rice-bar" migrate
+    [ -x "$BIN/hypr-set" ] && t "$BIN/hypr-set" gaps-once
+    t "$BIN/rice-hotcorner" apply
+    remove_old_parts
+  fi
   retire_scene
   [ -x "$BIN/desktop-set" ] && t "$BIN/desktop-set" dock-blur
   return 0
@@ -1452,7 +1461,7 @@ step_finish() {
   case "$FAMILY" in arch|fedora|gentoo|debian|suse) true ;; *) false ;; esac && task "Power modes (power-profiles-daemon)" ensure_power_modes
   task "Window manager: $(wm_name)" remember_wm
   task "Graphics card (NVIDIA cursor)" write_gpu
-  [ "$MODE" = update ] || task "Loading the shell's modules in Hyprland" wire_hypr
+  with_old_parts && task "Loading the shell's modules in Hyprland" wire_hypr
   # Infinite Desktop, when you have it: the file it wrote, as this version writes it
   [ -e "$HOME/.config/hypr/rice-canvas.lua" ] && [ -x "$BIN/rice-canvas" ] && T=10 t "$BIN/rice-canvas" refresh
   local fx; fx="$(mktemp)"

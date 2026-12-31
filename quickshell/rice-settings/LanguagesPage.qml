@@ -11,8 +11,12 @@ Item {
     // Japanese, Korean and Chinese need their letters: rice-fonts cjk downloads Noto Sans for that language
     // (about 13 MB, no password), then Settings and the shell start again so they see the new font
     property string fontMsg: ""
-    function pick(code) {
-        Prefs.setLang(code)
+    function pick(code) { ctl.chooseLanguage(code) }
+    Connections {
+        target: page.ctl
+        function onLanguageApplied(code) { page.checkFont(code) }
+    }
+    function checkFont(code) {
         if (/^(ja|ko|zh)/.test(code) && !fonts.running) {
             fontMsg = I18n.t("Getting the font for this language…")
             fonts.code = code

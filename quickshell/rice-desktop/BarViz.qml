@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Services.Mpris
+import Quickshell.Wayland
 import QtQuick
 
 // The visualizer on the bar (Settings > Bar > Modules: Visualizer): a few soft pills in your theme's color that move with the
@@ -16,22 +17,27 @@ Item {
     readonly property int pw: 4
     readonly property int step: 7
     property var levels: []
-    readonly property bool listening: active && Mpris.players.values.some(function(p) { return p.isPlaying })
+    readonly property bool listening: active && visible && !Look.locked
+        && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+        && Mpris.players.values.some(function(p) { return p.isPlaying })
     implicitWidth: vertical ? thick : count * step - (step - pw)
     implicitHeight: vertical ? count * step - (step - pw) : thick
 
-    property bool quiet: false
-    onListeningChanged: if (!listening) { levels = []; quiet = false }
+    property double renderedAt: 0
+    onListeningChanged: if (!listening) { levels = []; renderedAt = 0 }
     CavaUser { active: bv.listening }
     Connections {
         target: CavaFeed
         enabled: bv.listening
         function onFrame() {
+            const now = Date.now()
+            if (now - bv.renderedAt < 55) return
+            bv.renderedAt = now
             const p = CavaFeed.bands
             if (p.length < 8) return
             // the 64 bands folded into a few: the low ones count most, the very high ones are left out
             const n = bv.count, use = Math.floor(p.length * 0.75), out = [], was = bv.levels
-            let loud = 0
+            const span = Math.max(1, Math.round(bv.thick - bv.pw))
             for (let i = 0; i < n; i++) {
                 // V6.10: more room for the low notes, so every pill moves
                 const a = Math.floor(use * Math.pow(i / n, 1.5)), b = Math.max(a + 1, Math.floor(use * Math.pow((i + 1) / n, 1.5)))
@@ -39,13 +45,10 @@ Item {
                 for (let j = a; j < b; j++) s += p[j]
                 const v = Math.min(1, s / (b - a) / 100 * 1.25), o = was[i] || 0
                 // up at once, down softly
-                out.push(v >= o ? v : o * 0.55 + v * 0.45)
-                if (out[i] > loud) loud = out[i]
+                out.push(Math.round(span * (v >= o ? v : o * 0.55 + v * 0.45)) / span)
             }
-            // a pause in the song: nothing moves, so nothing is updated
-            if (loud < 0.005 && bv.quiet) return
-            bv.quiet = loud < 0.005
-            bv.levels = out
+            // A pause or two identical pixel snapshots need no repaint.
+            if (out.some((v, i) => v !== (was[i] || 0))) bv.levels = out
         }
     }
     Repeater {
@@ -54,7 +57,7 @@ Item {
             required property int index
             readonly property real v: bv.levels[index] !== undefined ? bv.levels[index] : 0
             readonly property real len: bv.pw + Math.max(0, bv.thick - bv.pw) * v
-            // (V9.1.2: no animation between two levels: 30 steps a second are smooth at this size, and an animation redrew the
+            // (V9.1.2: no animation between two levels: discrete steps are enough at this size, and an animation redrew the
             // whole bar on every frame of the screen, 144 or 240 times a second on a fast one)
             // centred across the bar, so they grow both ways from the middle
             x: bv.vertical ? (bv.thick - len) / 2 : index * bv.step

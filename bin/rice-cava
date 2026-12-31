@@ -5,11 +5,14 @@ cfg="$HOME/.cache/rice/cava-widget.conf"
 log="$HOME/.cache/rice/cava-widget.log"
 mkdir -p "$HOME/.cache/rice"
 
-sink() { pactl get-default-sink 2>/dev/null || wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node.name = "\(.*\)"/\1/p' | head -1; }
+sink() {
+  local name
+  name="$(pactl get-default-sink 2>/dev/null)" && [ -n "$name" ] || return 1
+  pactl list short sources 2>/dev/null | awk -v monitor="$name.monitor" '$2 == monitor { found = 1 } END { exit !found }' || return 1
+  printf '%s\n' "$name"
+}
 write_cfg() {
-  local method="pipewire" source="auto"
-  local s; s="$(sink)"
-  if [ -n "$s" ] && command -v pactl >/dev/null 2>&1; then method="pulse"; source="$s.monitor"; fi
+  local source="$1.monitor"
   # frames a second: Settings > Desktop > Frame rate (desktop.json "fps"; 0 = as fast as the screen: 144)
   local fps; fps="$(sed -n 's/.*"fps": *\([0-9]*\).*/\1/p' "$HOME/.config/rice/desktop.json" 2>/dev/null | head -1)"
   case "$fps" in ''|*[!0-9]*) fps=60 ;; 0) fps=144 ;; esac
@@ -26,7 +29,7 @@ sensitivity = 120
 lower_cutoff_freq = 40
 higher_cutoff_freq = 12000
 [input]
-method = $method
+method = pulse
 source = $source
 [output]
 method = raw
@@ -46,8 +49,8 @@ trap 'kill "$pid" 2>/dev/null; exit 0' TERM INT HUP
 alone() { local p; read -r _ _ _ p _ <"/proc/$$/stat" 2>/dev/null || return 1; [ "$p" != "$PPID" ]; }
 while :; do
   alone && exit 0
-  write_cfg
-  cur="$(sink)"
+  cur="$(sink)" || { sleep 3; continue; }
+  write_cfg "$cur"
   curfps="$(grep -m1 '^framerate' "$cfg")"
   cava -p "$cfg" 2>>"$log" &
   pid=$!

@@ -85,7 +85,6 @@
  "A number (the workspace at that place) or a name (a named workspace)": "Numer (workspace na tym miejscu) albo nazwa (nazwany workspace)",
  "A password window opens: SDDM's files belong to the system": "Otworzy się okno hasła: pliki SDDM należą do systemu",
  "A pill for each side": "Pigułka dla każdej strony",
- "A pill for every module": "Pigułka dla każdego modułu",
  "A pink cloud over the roofs: one long island on the bar, a big expressive clock and soft cards": "Różowa chmura nad dachami: jedna długa wyspa na pasku, duży ekspresyjny zegar i miękkie karty",
  "A plain bar along the edge": "Zwykły pasek wzdłuż krawędzi",
  "A random picture from your folders each time you log in, with its colors (not while a live wallpaper is on)": "Losowy obraz z twoich folderów przy każdym logowaniu, z jego kolorami (nie przy żywej tapecie)",
@@ -3139,5 +3138,15 @@
  "The apps of your dock, on the desktop": "Aplikacje z docka na pulpicie",
  "Shapes in your colors that move slowly": "Kształty w twoich kolorach w powolnym ruchu",
  "Companion": "Towarzysz",
- "A cat, a ghost or a fish. Click it": "Kot, duszek albo rybka. Kliknij"
+ "A cat, a ghost or a fish. Click it": "Kot, duszek albo rybka. Kliknij",
+ "How the island shows the time. Bubbles: one for the hours, one for the minutes": "Jak wyspa pokazuje godzinę. Bąbelki: jeden na godziny, drugi na minuty",
+ "The clock": "Zegar",
+ "Two lines": "Dwie linie",
+ "One island": "Jedna wyspa",
+ "Everything on one island that hangs from the edge": "Wszystko na jednej wyspie zwisającej z krawędzi",
+ "One round island just below the edge": "Jedna okrągła wyspa tuż pod krawędzią",
+ "Three islands that hang from the edge": "Trzy wyspy zwisające z krawędzi",
+ "Wings": "Skrzydła",
+ "One in each corner, the middle stays free": "Po jednej w każdym rogu, środek zostaje wolny",
+ "Corners grow and shrink with the slider.": "Rogi rosną i maleją razem z suwakiem."
 }

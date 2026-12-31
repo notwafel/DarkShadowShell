@@ -38,3 +38,16 @@ assert 'require("rice-hotcorner")' not in text
 assert "bind = " in text and text.startswith("general")
 assert not os.path.exists(h + ".tmp")
 print("ok 2 - the config keeps the rest and leaves no .tmp")
+
+# a recorder that does not start says why
+hc.CACHE = tmp
+told = []
+hc.notify = lambda *a, **k: told.append(a)
+for said, want in (("$ wf-recorder -f x\nwf-recorder: error while loading shared libraries: libavcodec.so.61: cannot open\n", "libavcodec.so.61"),
+                   ("$ wf-recorder\ncompositor doesn't support wlr-screencopy-unstable-v1\n", "window manager"),
+                   ("$ wf-recorder -a\nCodec not supported\n(stopped at once, code 1)\n", "Codec not supported"), ("", "stopped at once")):
+    with open(os.path.join(tmp, "record.log"), "w") as f:
+        f.write(said)
+    hc.rec_failed()
+    assert want in told[-1][1], (want, told[-1])
+print("ok 3 - a recorder that does not start says why")

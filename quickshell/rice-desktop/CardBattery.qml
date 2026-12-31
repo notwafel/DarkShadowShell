@@ -87,17 +87,24 @@ Item {
                 property real amp: 5
                 property real shift: 0
                 property color tint: ba.tone
-                anchors.fill: shell; clip: true
-                Rectangle { x: 0; width: Math.max(0, big.fillW - 12); height: parent.height; color: wv.tint; topLeftRadius: shell.radius; bottomLeftRadius: shell.radius
-                    topRightRadius: Math.max(0, shell.radius - (shell.width - width)); bottomRightRadius: topRightRadius }
+                anchors.fill: shell
+                // the still part of the charge, up to where its edge moves; from there on it is drawn, inside the battery's own round
+                // corners. (Before, the wave was a strip laid over it: near full it stood out past the round end, with two sharp tips)
+                readonly property real r: shell.radius
+                readonly property real rest: { const x = Math.min(big.fillW - 14, shell.width - r); return x < r ? 0 : Math.floor(x) }
+                Rectangle { width: wv.rest; height: parent.height; color: wv.tint; topLeftRadius: wv.r; bottomLeftRadius: wv.r }
                 Canvas {
                     id: wc
-                    x: big.fillW - 13; width: 26; height: parent.height; visible: ba.pct < 99
-                    property real ph: big.phase + wv.shift; property color tint: wv.tint
-                    onPhChanged: requestPaint(); onTintChanged: requestPaint()
-                    onPaint: { const c = getContext("2d"); c.reset(); c.fillStyle = tint; c.beginPath(); c.moveTo(0, 0)
-                        for (let y = 0; y <= height; y += 4) c.lineTo(13 + (Look.sq ? 0 : wv.amp) * Math.sin(y / 17 + ph), y)
-                        c.lineTo(0, height); c.closePath(); c.fill() }
+                    x: wv.rest; width: Math.max(1, Math.min(shell.width - x, Math.max(big.fillW - x + 14, wv.r + 14))); height: parent.height
+                    property real ph: big.phase + wv.shift; property color tint: wv.tint; property real edge: ba.pct >= 99 && ba.bp.t > 0.95 ? 9999 : big.fillW - x
+                    onPhChanged: requestPaint(); onTintChanged: requestPaint(); onEdgeChanged: requestPaint(); onWidthChanged: requestPaint(); onXChanged: requestPaint()
+                    onPaint: {
+                        const c = getContext("2d"), h = height, a = Look.sq || edge > 9000 ? 0 : wv.amp
+                        c.reset(); c.beginPath(); c.roundedRect(-x, 0, shell.width, h, wv.r, wv.r); c.clip()
+                        c.fillStyle = tint; c.beginPath(); c.moveTo(-1, 0)
+                        for (let y = 0; y <= h; y += 3) c.lineTo(edge + a * Math.sin(y / 17 + ph), y)
+                        c.lineTo(edge, h); c.lineTo(-1, h); c.closePath(); c.fill()
+                    }
                 }
             }
             Wave { visible: ba.has; shift: 2.4; amp: 8; opacity: 0.4 }

@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as h:
     def style():
         return json.loads(bar("state"))["style"]
 
-    for raw, want in (("dynamic", "dynamic"), ("pills", "pills"), ("notch", "notch"), ("islands", "islands"),
+    for raw, want in (("dynamic", "dynamic"), ("pills", "islands"), ("one", "one"), ("capsule", "capsule"), ("drops", "drops"), ("wings", "wings"), ("notch", "notch"), ("islands", "islands"),
                       ("floating", "floating"), ("flow", "flow"), ("google", "dynamic"), ("flat", "flow")):
         json.dump({"style": raw, "v": 2}, open(cfg, "w"))
         a = style()
@@ -40,6 +40,8 @@ with tempfile.TemporaryDirectory() as h:
         bar("migrate")
         c = style()
         ok(a == b == c == want, "%s stays %s after set and migrate" % (raw, want), "%s %s %s" % (a, b, c))
+    json.dump({"style": "notch", "notch_all": True, "v": 2}, open(cfg, "w"))
+    ok(style() == "one", "everything in the notch is the One style now")
     json.dump({"v": 2}, open(cfg, "w"))
     ok(style() == "flow", "no style in bar.json: Flow")
     ok('bc.style === undefined || bc.style === "" ? "flow"' in open(ROOT + "/quickshell/rice-desktop/Bar.qml").read(),

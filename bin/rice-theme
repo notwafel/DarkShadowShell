@@ -65,7 +65,7 @@ THEMES = {
     "neon": {
         "name": "Neon", "desc": "Outlines that glow in violet, angled shapes, pills on the bar",
         "colors": "orchid", "corners": 0.6, "shape": "diamond", "wavy": False, "motion": "expressive", "bounce": 0.6,
-        "bar": "pills", "bar_opacity": 0.8, "widgets": "outline", "notify": "outline", "notify_radius": 10,
+        "bar": "islands", "bar_opacity": 0.8, "widgets": "outline", "notify": "outline", "notify_radius": 10,
         "rounding": 6, "gaps_in": 5, "gaps_out": 10, "border": 2, "font": UI_FONT,
         "preview": ["#100e1c", "#b5a9ff", "#ece9ff"]},
     "ember": {
@@ -117,7 +117,7 @@ THEMES = {
     "rosepine": {
         "name": "Rosé Pine", "desc": "Muted rose and iris on deep night: soho vibes, quiet pills",
         "colors": "rosepine", "corners": 1.0, "shape": "clover", "wavy": True, "motion": "standard", "bounce": 0.5,
-        "bar": "pills", "bar_opacity": 0.75, "widgets": "shadow", "notify": "glass", "notify_radius": 16,
+        "bar": "islands", "bar_opacity": 0.75, "widgets": "shadow", "notify": "glass", "notify_radius": 16,
         "rounding": 10, "gaps_in": 5, "gaps_out": 10, "border": 2, "font": UI_FONT,
         "preview": ["#191724", "#ebbcba", "#e0def4"]},
     "tokyonight": {

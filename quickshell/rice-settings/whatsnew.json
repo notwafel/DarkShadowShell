@@ -28,8 +28,16 @@
   {
    "kind": "New features",
    "art": "scroll",
+   "title": "Four new bar styles",
+   "body": "One island, Capsule, Drops and Wings, and a clock made of bubbles. The style Pills is gone",
+   "points": [],
+   "page": 2
+  },
+  {
+   "kind": "New features",
+   "art": "scroll",
    "title": "Tools at the edge",
-   "body": "Calculator, converter, notes, timer, sketch, auto clicker, and a board to draw over everything. Super + Shift + A",
+   "body": "Calculator, notes, timer, auto clicker, a sketch you can zoom and put screenshots on, and a board to draw over everything. Super + Shift + A",
    "points": [],
    "page": 69
   },

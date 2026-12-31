@@ -59,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/shadowww-dev/DarkShadowShell/main/i
     <td width="50%"><img src="assets/shots/control-center.webp" alt="The control center"></td>
   </tr>
   <tr>
-    <td><b>A bar that pours out its cards.</b> Click the sound, the Wi-Fi, Bluetooth, the battery, the music or the date: a card grows out of the bar, and gliding to the next one is one movement. Seven bar styles, on any edge.</td>
+    <td><b>A bar that pours out its cards.</b> Click the sound, the Wi-Fi, Bluetooth, the battery, the music or the date: a card grows out of the bar, and gliding to the next one is one movement. Nine bar styles, on any edge.</td>
     <td><b>A control center</b> with tiles you drag and stretch, the player with its wavy line and your notifications.</td>
   </tr>
   <tr>
@@ -202,7 +202,7 @@ Before every update your settings are saved in `~/DarkShadow-backups/before-upda
 
 | Area | What you get |
 | --- | --- |
-| **DarkShadow bar** | the Quickshell bar: style Flow (the default: one calm bar, its cards pour out of it), Dynamic, Floating, Notch (three notches that open for their cards), Islands or Pills; an island that is your clock and grows into the player, volume, workspaces, notifications and recording; auto-hide, a soft shadow, position top, bottom, left or right (a standing bar), size, transparency, workspaces as dots, Pac-Man or letters, clock with seconds. Its modules open cards with tabs: music, weather, system and the calendar |
+| **DarkShadow bar** | the Quickshell bar: style Flow (the default: one calm bar, its cards pour out of it), Dynamic, Floating, Notch (three notches that open for their cards), One island, Capsule, Drops, Wings or Islands; an island that is your clock and grows into the player, volume, workspaces, notifications and recording; auto-hide, a soft shadow, position top, bottom, left or right (a standing bar), size, transparency, workspaces as dots, Pac-Man or letters, clock with seconds. Its modules open cards with tabs: music, weather, system and the calendar |
 | **Autohide** | bar slides in when the pointer touches the screen edge |
 | **Distro logo** | the logo of your distro (NixOS, Arch, CachyOS, Fedora, Nobara, EndeavourOS ...) in the bar, the welcome window and Settings, picked automatically |
 | **Desktop widgets** | frosted glass over your blurred wallpaper (or plain cards), they hide while windows cover them; clock, weather (now or a forecast), music (a card, a big card, or a player with the lyrics), system (CPU, GPU, RAM), battery, storage, the date in a flower, the week with holidays, a countdown, your photos in a shape, a world clock, a terminal (btop, fastfetch, cava, your own command or your shell), the internet speed, the words of the song in big letters, and a see-through audio visualizer (Rounded, Bars like cava in a terminal, Pills, Blocks, Peaks, Echo, in your Theme color, a gradient or rainbow), a focus timer; colors that turn light or dark with your wallpaper; Edit mode with a side panel for widgets, the visualizer, the dock and icons |

@@ -1155,5 +1155,19 @@
  "Normal": "Normalny",
  "Theme": "Motyw",
  "Thin": "Wąski",
- "Wide": "Szeroki"
+ "Wide": "Szeroki",
+ "A part of the screen": "Fragment ekranu",
+ "The whole screen": "Cały ekran",
+ "Bigger": "Większy",
+ "Smaller": "Mniejszy",
+ "Draw here": "Rysuj tutaj",
+ "Farther": "Oddal",
+ "Nearer": "Przybliż",
+ "See all of it": "Pokaż całość",
+ "Take it away": "Usuń to",
+ "The picture you copied": "Skopiowany obrazek",
+ "You have not copied a picture": "W schowku nie ma obrazka",
+ "The wheel zooms, the middle button moves the sheet. Drop a picture here, or press Ctrl+V": "Kółko przybliża, środkowy przycisk przesuwa kartkę. Upuść tu obrazek albo wciśnij Ctrl+V",
+ "Pick and move": "Zaznacz i przesuń",
+ "Move the sheet": "Przesuń kartkę"
 }

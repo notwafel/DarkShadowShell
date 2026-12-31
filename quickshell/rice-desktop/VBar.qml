@@ -38,16 +38,15 @@ PanelWindow {
     property bool atRight: false
     readonly property bool on: bc.enabled !== false && (bc.position === "left" || bc.position === "right")
     // styles, like the top bar: flow (the whole edge), floating (one card beside it), notch (each zone grows out of the edge),
-    // islands (a pill for each zone: top, middle, bottom), pills (a pill for each module), dynamic (islands in your colors)
-    readonly property string want: bc.style === "flat" ? "flow" : (["flow", "floating", "notch", "islands", "pills"].indexOf(bc.style) >= 0 ? bc.style : "dynamic")
+    // islands (a pill for each zone: top, middle, bottom), dynamic (islands in your colors)
+    readonly property string want: ({ flat: "flow", flow: "flow", floating: "floating", capsule: "floating", notch: "notch", one: "notch", drops: "notch", wings: "notch", islands: "islands", pills: "islands" })[bc.style] || "dynamic"
     property string sty: "dynamic"
-    readonly property bool goo: sty !== "islands" && sty !== "pills"
+    readonly property bool goo: sty !== "islands"
     readonly property bool flow: sty === "flow"
     readonly property bool notch: sty === "notch"
     readonly property bool one: flow || sty === "floating"
     readonly property bool flat: flow || notch                    // right at the edge
     readonly property bool zoned: sty === "islands" || sty === "dynamic" || notch
-    readonly property bool pills: sty === "pills"
     readonly property int barW: bc.height ? bc.height + 4 : 42
     readonly property real gap: flat ? 0 : 8
     readonly property real alpha: Look.flat ? 1 : (bc.opacity !== undefined ? bc.opacity : 0.72)
@@ -135,8 +134,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "rice-bar"
     // niri: blur behind every background of the bar (Hyprland: a layer rule).
-    property var pillBgs: []
-    NiriBlur { win: vb; items: vb.one ? [panel, footT, footB] : (vb.pills ? vb.pillBgs : [zTop, zMid, zBot]) }
+    NiriBlur { win: vb; items: vb.one ? [panel, footT, footB] : [zTop, zMid, zBot] }
 
     // the tray, without the network and Bluetooth applets when the bar shows Wi-Fi and Bluetooth itself (niri and
     // some distros start nm-applet and blueman on their own: a second, odd Wi-Fi icon)
@@ -200,7 +198,7 @@ PanelWindow {
             id: zc
             anchors.horizontalCenter: parent.horizontalCenter
             y: vb.zoned ? 8 : 0
-            spacing: vb.pills ? 8 : 6
+            spacing: 6
             Repeater {
                 model: z.mods
                 delegate: Item {
@@ -208,16 +206,7 @@ PanelWindow {
                     readonly property bool shows: ld.item !== null && vb.modShows(modelData)
                     visible: shows
                     width: vb.barW
-                    height: !shows ? 0 : (vb.pills ? Math.max(vb.barW, ld.item.height + 12) : ld.item.height)
-                    Rectangle {
-                        id: pbg
-                        anchors.fill: parent
-                        visible: vb.pills
-                        radius: Look.sq ? 0 : (vb.barW / 2)
-                        color: vb.bg
-                        Component.onCompleted: vb.pillBgs = vb.pillBgs.concat([pbg])
-                        Component.onDestruction: vb.pillBgs = vb.pillBgs.filter(function(p) { return p !== pbg })
-                    }
+                    height: !shows ? 0 : ld.item.height
                     Loader { id: ld; anchors.centerIn: parent; sourceComponent: vb.compFor(modelData) }
                 }
             }
@@ -244,7 +233,7 @@ PanelWindow {
         // the screen looks rounded beside it
         Ear { id: footT; visible: vb.flow && !Look.sq; r: 20; fill: vb.bg; turn: vb.atRight ? 1 : 0; x: vb.atRight ? -r : parent.width; y: 0 }
         Ear { id: footB; visible: vb.flow && !Look.sq; r: 20; fill: vb.bg; turn: vb.atRight ? 2 : 3; x: vb.atRight ? -r : parent.width; y: parent.height - r }
-        Zone { id: zTop; side: -1; mods: vb.lay.top || []; y: vb.zoned || vb.pills ? 0 : 10 }
+        Zone { id: zTop; side: -1; mods: vb.lay.top || []; y: vb.zoned ? 0 : 10 }
         Zone { id: zMid; mods: vb.lay.mid || []; y: (parent.height - height) / 2 }
         // Christmas (Fest.qml): the string goes along its inner side
         Loader {
@@ -263,7 +252,7 @@ PanelWindow {
                 }
             }
         }
-        Zone { id: zBot; side: 1; mods: vb.lay.bottom || []; y: parent.height - height - (vb.zoned || vb.pills ? 0 : 10) }
+        Zone { id: zBot; side: 1; mods: vb.lay.bottom || []; y: parent.height - height - (vb.zoned ? 0 : 10) }
     }
 
     // a module with nothing to show right now takes no room (music without a player, a battery on a desktop)

@@ -13,7 +13,13 @@ PanelWindow {
     screen: Mon.screen
     color: "transparent"
     anchors { right: !tp.left; left: tp.left; top: true; bottom: true }
-    implicitWidth: 560
+    // the big sheet of the sketch: the window is as wide as it needs while that is there
+    readonly property bool bigS: tp.wide && tp.tool === "draw"
+    readonly property real wideW: Math.min(1240, (screen ? screen.width : 1920) - 180)
+    property bool roomy: bigS
+    onBigSChanged: if (bigS) { slim.stop(); roomy = true } else slim.restart()
+    Timer { id: slim; interval: 900; onTriggered: w.roomy = w.bigS }
+    implicitWidth: roomy ? wideW + 150 : 560
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-tools"      // (its glass: config/hypr/rice-rofi.lua, bin/rice-rofi)
@@ -41,6 +47,7 @@ PanelWindow {
     mask: Region { item: catcher }
     Item { id: catcher; x: tp.left ? 0 : parent.width - width; width: Math.max(24, shell.seen + 16); y: shell.y - 26; height: shell.height + 52 }
     NPal { id: pal; theme: "shell"; alpha: Look.panel; cardAlpha: Look.tiles }
+    readonly property var palRef: pal
     NiriBlur { win: w; items: [shell, earA, earB]; radius: 30 }
 
     Item {
@@ -58,7 +65,8 @@ PanelWindow {
             readonly property real bleed: 60                     // it goes on past the edge, so a spring never shows a gap there
             readonly property real railW: 60
             readonly property real railH: rc.implicitHeight + 20
-            readonly property real sheetW: 412
+            property real sheetW: w.bigS ? w.wideW : 412
+            Behavior on sheetW { enabled: w.o > 0.9; NumberAnimation { duration: Look.ms(480); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             property real sheetH: Math.min(all.height - 80, head.height + (ld.item ? ld.item.implicitHeight : 300) + 42)
             Behavior on sheetH { enabled: w.o > 0.9; NumberAnimation { duration: Look.ms(440); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
             readonly property real openW: railW + sheetW * w.o
@@ -350,26 +358,7 @@ PanelWindow {
     } }
 
     // ================= sketch =================
-    Component { id: cDraw; FocusScope {
-        id: sk
-        implicitHeight: 520
-        readonly property var cols: ["#f5f5f5", "#ff5a5a", "#ff9f43", "#ffd54f", "#66bb6a", "#4db6ac", "#5c9dff", "#a67cf0", "#f48fb1", "#16171a"]
-        Rectangle { id: paper; width: parent.width; height: parent.height - 104; radius: Look.sq ? 0 : 22; color: pal.card; clip: true
-            DrawPad { id: pad; anchors.fill: parent; ink: sk.cols[0]; size: 4; onStrokesChanged: tp.sketch = strokes; Component.onCompleted: put(tp.sketch) }
-            Text { visible: !pad.canUndo && !pad.cur; anchors.centerIn: parent; text: Tr.t("Draw here. Shift: straight lines"); color: pal.dim; font.family: Fonts.main; font.pixelSize: 13 } }
-        Row { id: r1; y: paper.height + 10; spacing: 4
-            Repeater { model: [["pen", "stylus"], ["marker", "ink_highlighter"], ["line", "pen_size_3"], ["arrow", "arrow_outward"], ["rect", "rectangle"], ["circle", "circle"], ["erase", "ink_eraser"]]
-                Rectangle { required property var modelData; readonly property bool on: pad.tool === modelData[0]; width: 38; height: 38; radius: Look.sq ? 0 : on ? 13 : 19; color: on ? pal.primary : pal.card; MIcon { anchors.centerIn: parent; size: 19; name: parent.modelData[1]; glyph: ""; color: parent.on ? pal.inkPrimary : pal.fg } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); pad.tool = parent.modelData[0] } } } }
-            Repeater { model: [["undo", 0], ["delete", 1]]
-                Rectangle { required property var modelData; width: 38; height: 38; radius: Look.sq ? 0 : 19; color: pal.card; opacity: pad.canUndo ? 1 : 0.4; MIcon { anchors.centerIn: parent; size: 19; name: parent.modelData[0]; glyph: ""; color: pal.fg } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); if (parent.modelData[1]) pad.clear(); else pad.undo() } } } } }
-        Row { y: r1.y + 48; spacing: 6
-            Repeater { model: sk.cols; Rectangle { required property var modelData; readonly property bool on: Qt.colorEqual(pad.ink, modelData); width: 26; height: 26; radius: Look.sq ? 0 : on ? 9 : 13; color: modelData; border.width: on ? 3 : 1; border.color: on ? pal.primary : pal.line; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { pad.ink = parent.modelData; Sfx.play("click") } } } }
-            Repeater { model: [["content_copy", 1], ["save", 0]]
-                MIcon { required property var modelData; size: 20; name: modelData[0]; glyph: ""; color: pal.fg; height: 26; MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor
-                    onClicked: { Sfx.play("select"); const cp = parent.modelData[1], f = cp ? Quickshell.env("HOME") + "/.cache/rice/sketch.png" : ""
-                        const d = cp ? f : "/tmp/rice-sketch-" + Date.now() + ".png"
-                        paper.grabToImage(function(r) { if (r.saveToFile(d)) Quickshell.execDetached(cp ? ["bash", "-c", "wl-copy -t image/png < \"$1\"", "_", d] : ["bash", "-c", "p=\"$(xdg-user-dir PICTURES 2>/dev/null)\"; [ -n \"$p\" ] && [ \"$p\" != \"$HOME\" ] || p=\"$HOME/Pictures\"; mkdir -p \"$p/Drawings\"; f=\"$p/Drawings/sketch-$(date +%F-%H%M%S).png\"; mv \"$1\" \"$f\" && notify-send -a 'DarkShadowShell Reimagined' -i \"$f\" \"$2\" \"$f\"", "_", d, Tr.t("Drawing saved")]) }, Qt.size(paper.width * 2, paper.height * 2)) } } } } }
-    } }
+    Component { id: cDraw; SketchTool { pal: w.palRef } }
 
     // ================= system =================
     Component { id: cSys; FocusScope {

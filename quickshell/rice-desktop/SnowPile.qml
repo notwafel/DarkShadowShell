@@ -54,7 +54,7 @@ PanelWindow {
     readonly property real dockRoom: dock && dock.on && dock.reserve && dock.edge === "bottom" ? dock.thick + dock.off : 0
     readonly property real sideL: bar && bar.ghostOnly && bar.bc.position === "left" ? sideW : 0
     readonly property real sideR: bar && bar.ghostOnly && bar.bc.position === "right" ? sideW : 0
-    readonly property real sideW: bar ? (bar.bc.height ? bar.bc.height + 4 : 42) + (["flow", "notch", "flat"].indexOf(bar.bc.style) >= 0 ? 0 : 16) : 0
+    readonly property real sideW: bar ? (bar.bc.height ? bar.bc.height + 4 : 42) + (["flow", "notch", "flat", "one", "drops", "wings"].indexOf(bar.bc.style) >= 0 ? 0 : 16) : 0
     function take(j) {
         const turned = ws !== "" && j.ws !== ws
         full = j.full === true; blind = j.blind === true

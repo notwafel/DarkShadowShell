@@ -3,7 +3,8 @@
 Everything is in **Settings** (`SUPER+U`). The same actions exist as commands:
 
 ```bash
-rice-bar set style flow|dynamic|floating|notch|islands|pills
+rice-bar set style flow|one|capsule|drops|wings|notch|dynamic|floating|islands
+rice-bar set clock_look line|bubbles|stack|big
 rice-bar set position top|bottom|left|right
 rice-bar set opacity 0.72
 rice-bar set autohide on|off

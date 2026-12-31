@@ -77,7 +77,7 @@ Item {
                 id: mb
                 x: sc.full || (sc.t && sc.t.bar === "notch") ? 0 : 7 * sc.k; y: x > 0 ? 6 * sc.k : 0; width: parent.width - 2 * x; height: 15 * sc.k
                 Rectangle { visible: sc.full || (sc.t !== null && sc.t.bar === "floating"); anchors.fill: parent; radius: M3.sq || sc.full ? 0 : height / 2 * Math.min(1, sc.t ? sc.t.corners : 1); color: dk.glass }
-                Repeater { model: sc.full || !sc.t || sc.t.bar === "floating" ? [] : sc.t.bar === "pills" ? [[0, 0.1], [0.12, 0.13], [0.4, 0.2], [0.74, 0.08], [0.84, 0.16]] : [[0, 0.26], [0.38, 0.24], [0.76, 0.24]]
+                Repeater { model: sc.full || !sc.t || sc.t.bar === "floating" ? [] : [[0, 0.26], [0.38, 0.24], [0.76, 0.24]]
                     delegate: Rectangle { required property var modelData; x: mb.width * modelData[0]; width: mb.width * modelData[1]; height: mb.height; color: dk.glass; radius: M3.sq ? 0 : height / 2
                         topLeftRadius: sc.t && sc.t.bar === "notch" ? 0 : radius; topRightRadius: topLeftRadius } }
                 Row { x: 6 * sc.k; anchors.verticalCenter: parent.verticalCenter; spacing: 3 * sc.k

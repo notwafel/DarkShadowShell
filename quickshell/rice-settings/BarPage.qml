@@ -34,7 +34,6 @@ Item {
     onVisibleChanged: if (visible && !stateP.running) stateP.running = true
 
     readonly property string sty: { const s = v("style", "flow"); return s === "google" ? "dynamic" : s === "flat" ? "flow" : s }
-    readonly property bool notchAll: v("notch_all", false) === true
     readonly property string wst: v("ws_style", "dots")
     readonly property string anim: v("ws_anim", "bouncy")
     readonly property int ease: anim === "bouncy" ? Easing.OutBack : (anim === "snappy" ? Easing.OutQuint : Easing.OutCubic)
@@ -42,11 +41,14 @@ Item {
 
     readonly property var styles: [
         { k: "flow", n: "Flow", d: "One calm bar, its cards pour out of it" },
+        { k: "one", n: "One island", d: "Everything on one island that hangs from the edge" },
+        { k: "capsule", n: "Capsule", d: "One round island just below the edge" },
+        { k: "drops", n: "Drops", d: "Three islands that hang from the edge" },
+        { k: "wings", n: "Wings", d: "One in each corner, the middle stays free" },
         { k: "dynamic", n: "Dynamic", d: "Tonal pills and an island that grows" },
         { k: "floating", n: "Floating", d: "The same bar as a rounded card below the edge" },
         { k: "notch", n: "Notch", d: "Three notches that open for their cards" },
-        { k: "islands", n: "Islands", d: "A pill for each side" },
-        { k: "pills", n: "Pills", d: "A pill for every module" }
+        { k: "islands", n: "Islands", d: "A pill for each side" }
     ]
     readonly property var wsStyles: [
         { k: "dots", n: "Dots" }, { k: "lines", n: "Lines" }, { k: "squares", n: "Squares" }, { k: "rings", n: "Rings" },
@@ -216,10 +218,11 @@ Item {
         property string ws: page.wst
         readonly property real u: Math.max(8, height * 0.1)      // the bar's height in the picture
         readonly property bool flow: st === "flow"
-        readonly property bool notch: st === "notch"
+        readonly property bool notch: ["notch", "one", "capsule", "drops", "wings"].indexOf(st) >= 0
+        readonly property bool single: st === "one" || st === "capsule"
         readonly property bool roots: flow || notch || st === "floating"
-        readonly property real g: flow || notch ? 0 : u * 0.28
-        readonly property bool tonal: st !== "islands" && st !== "pills"
+        readonly property real g: flow || (notch && st !== "capsule") ? 0 : u * 0.28
+        readonly property bool tonal: st !== "islands"
         readonly property color barC: tonal ? M3.surface : Qt.rgba(0.1, 0.1, 0.11, 0.94)
         radius: M3.sq ? 0 : 4
         color: M3.surfaceLowest
@@ -259,37 +262,40 @@ Item {
                 color: ms.barC
             }
             // round corners under the ends (flow, notch)
-            Ear { visible: ms.flow || (ms.notch && !page.notchAll); r: ms.u * 0.55; fill: ms.barC; x: 0; y: ms.u }
-            Ear { visible: ms.flow || (ms.notch && !page.notchAll); r: ms.u * 0.55; fill: ms.barC; turn: 1; x: parent.width - r; y: ms.u }
+            Ear { visible: ms.flow || ms.st === "notch" || ms.st === "wings"; r: ms.u * 0.55; fill: ms.barC; x: 0; y: ms.u }
+            Ear { visible: ms.flow || ms.st === "notch" || ms.st === "wings"; r: ms.u * 0.55; fill: ms.barC; turn: 1; x: parent.width - r; y: ms.u }
             // the notches: the middle one opens for its card
             Repeater {
-                model: !ms.notch ? [] : page.notchAll ? [1] : [0, 1, 2]
+                model: !ms.notch ? [] : ms.single ? [1] : ms.st === "wings" ? [0, 2] : [0, 1, 2]
                 delegate: Rectangle {
                     id: nt
                     required property int modelData
-                    readonly property real mw: Math.max(page.notchAll ? barArea.width * 0.9 : barArea.width * 0.24, drip.visible ? drip.width : 0)
-                    x: modelData === 0 ? 0 : modelData === 1 ? (barArea.width - width) / 2 : barArea.width - width
-                    width: modelData === 0 ? pl.px + pl.pw + ms.u * 0.3 : modelData === 1 ? mw : barArea.width - pr.px + ms.u * 0.3
+                    readonly property bool sl: ms.st === "one" || ms.st === "drops"               // long slopes at its sides
+                    readonly property bool lone: ms.single || ms.st === "drops"                    // it does not reach into a corner
+                    readonly property real pad: ms.u * 0.45
+                    readonly property bool mid: ms.single || modelData === 1
+                    readonly property real a: ms.single ? pl.px - pad : modelData === 0 ? (lone ? pl.px - pad * 0.5 : 0) : modelData === 1 ? (ms.st === "notch" ? (barArea.width * 0.76) / 2 : pc.px - pad * 0.5) : pr.px - ms.u * 0.3
+                    readonly property real b: ms.single ? pr.px + pr.pw + pad : modelData === 0 ? (ms.st === "wings" ? pc.px + pc.pw : pl.px + pl.pw + ms.u * 0.3) : modelData === 1 ? (ms.st === "notch" ? barArea.width * 0.62 : pc.px + pc.pw + pad * 0.5) : lone ? pr.px + pr.pw + pad * 0.5 : barArea.width
+                    readonly property real grow: mid && drip.visible ? Math.max(0, drip.width - (b - a)) / 2 : 0
+                    x: a - grow; width: b - a + 2 * grow
                     height: ms.u; color: ms.barC
-                    readonly property real rr: M3.sq ? 0 : ms.u * 0.5 * (modelData === 1 && !page.notchAll ? 1 - Math.min(1, drip.kA) : 1)
-                    bottomLeftRadius: modelData === 0 ? 0 : rr; bottomRightRadius: modelData === 2 ? 0 : rr
-                    Ear { visible: nt.modelData > 0; r: ms.u * 0.36; fill: ms.barC; turn: 1; x: -r }
-                    Ear { visible: nt.modelData < 2; r: ms.u * 0.36; fill: ms.barC; x: parent.width }
+                    readonly property real rr: M3.sq ? 0 : ms.u * 0.5 * (mid && !ms.single ? 1 - Math.min(1, drip.kA) : 1)
+                    readonly property real tr: ms.st === "capsule" ? rr : 0
+                    topLeftRadius: tr; topRightRadius: tr
+                    bottomLeftRadius: modelData === 0 && !lone ? 0 : rr; bottomRightRadius: modelData === 2 && !lone ? 0 : rr
+                    Ear { visible: ms.st !== "capsule" && (nt.lone || nt.modelData > 0); r: ms.u * (nt.sl ? 0.5 : 0.36); fill: ms.barC; turn: 1; x: -r; transform: Scale { origin.x: ms.u * 0.5; xScale: nt.sl ? 1.7 : 1 } }
+                    Ear { visible: ms.st !== "capsule" && (nt.lone || nt.modelData < 2); r: ms.u * (nt.sl ? 0.5 : 0.36); fill: ms.barC; x: parent.width; transform: Scale { xScale: nt.sl ? 1.7 : 1 } }
                 }
             }
-            Part { ms: ms; aw: barArea.width; id: pl; px: ms.roots ? barArea.p : 0; pw: wsL.width + ms.u * 1.15 + barArea.p * 2 }
-            Part { ms: ms; aw: barArea.width; id: pc; px: (barArea.width - pw) / 2; pw: barArea.width * 0.2 }
-            Part { ms: ms; aw: barArea.width; id: pr; px: barArea.width - pw - (ms.roots ? barArea.p : 0); pw: ms.u * 2.4 }
+            readonly property real solo: (width - pl.pw - pc.pw - pr.pw - ms.u * 0.8) / 2
+            Part { ms: ms; aw: barArea.width; id: pl; px: ms.single ? barArea.solo : ms.st === "drops" ? barArea.width * 0.09 : ms.roots ? barArea.p : 0; pw: wsL.width + ms.u * 1.15 + barArea.p * 2 }
+            Part { ms: ms; aw: barArea.width; id: pc; px: ms.single ? pl.px + pl.pw + ms.u * 0.4 : ms.st === "wings" ? pl.px + pl.pw : (barArea.width - pw) / 2; pw: barArea.width * 0.2 }
+            Part { ms: ms; aw: barArea.width; id: pr; px: ms.single ? pc.px + pc.pw + ms.u * 0.4 : barArea.width - pw - (ms.st === "drops" ? barArea.width * 0.09 : ms.roots ? barArea.p : 0); pw: ms.u * 2.4 }
             Drip { id: drip; ms: ms; l: pc.px; w: pc.pw }
-            // pills: a pill for every module
-            Repeater {
-                model: ms.st === "pills" ? [[pl.px, ms.u * 0.9], [pl.px + ms.u * 1.0, wsL.width + barArea.p * 2], [pc.px, pc.pw], [pr.px, ms.u * 0.9], [pr.px + ms.u, pr.pw - ms.u]] : []
-                delegate: Rectangle { x: modelData[0]; width: modelData[1]; height: ms.u; radius: M3.sq ? 0 : height / 2; color: ms.barC }
-            }
             // what sits on the parts: the launcher, the workspaces, the clock, three icons
-            Rectangle { x: pl.px + barArea.p + (ms.st === "pills" ? ms.u * 0.12 : 0); anchors.verticalCenter: parent.verticalCenter
+            Rectangle { x: pl.px + barArea.p; anchors.verticalCenter: parent.verticalCenter
                 width: ms.u * 0.56; height: width; radius: M3.sq ? 0 : width / 2; color: ms.tonal ? M3.primary : M3.ink }
-            WsMini { id: wsL; x: pl.px + barArea.p + ms.u * 0.85 + (ms.st === "pills" ? ms.u * 0.3 : 0); anchors.verticalCenter: parent.verticalCenter
+            WsMini { id: wsL; x: pl.px + barArea.p + ms.u * 0.85; anchors.verticalCenter: parent.verticalCenter
                 st: ms.ws; u: ms.u * 0.6; ink: M3.ink; acc: ms.tonal ? M3.primary : M3.ink }
             Rectangle { anchors.centerIn: pc; width: pc.width * 0.55; height: ms.u * 0.26; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.7) }
             Row { x: pr.px + (pr.pw - width) / 2; anchors.verticalCenter: parent.verticalCenter; spacing: ms.u * 0.22
@@ -391,12 +397,12 @@ Item {
                 }
             }
         }
-        ToggleRow {
-            visible: page.sty === "notch"
-            label: I18n.t("Everything in the notch")
-            desc: I18n.t("Off: a notch in both corners and one in the middle. On: one wide notch with every module")
-            dflt: false; checked: page.v("notch_all", false) === true
-            onToggled: function(x) { page.setv("notch_all", x ? "on" : "off") }
+        SegRow {
+            label: I18n.t("The clock")
+            desc: I18n.t("How the island shows the time. Bubbles: one for the hours, one for the minutes")
+            options: [{ label: I18n.t("One line"), value: "line" }, { label: I18n.t("Bubbles"), value: "bubbles" }, { label: I18n.t("Two lines"), value: "stack" }, { label: I18n.t("Big"), value: "big" }]
+            dflt: "line"; current: page.v("clock_look", "line")
+            onChosen: function(x) { page.setv("clock_look", x) }
         }
 
         // ---------- what sits where ----------

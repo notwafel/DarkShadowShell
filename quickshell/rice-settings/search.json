@@ -29,7 +29,7 @@
 [1, "Notification sound", "", "Plays when a notification arrives (Discord, updates, ...). Silent during Do Not Disturb. Click one to hear it.", "section"],
 [1, "Notification sound volume", "Notification sound", "How loud the notification sound is, on top of your system volume", "row"],
 [2, "Bar style", "", "Your wallpaper, a window and the bar on it: click one to put it on.", "section"],
-[2, "Everything in the notch", "Bar style", "Off: a notch in both corners and one in the middle. On: one wide notch with every module", "row"],
+[2, "The clock", "Bar style", "How the island shows the time. Bubbles: one for the hours, one for the minutes", "row"],
 [2, "Modules", "", "Drag a module to move it. Drop it between others to change the order, or into \"Not on the bar\" to hide it. ", "section"],
 [2, "Not on the bar", "", "Drag one up to add it.", "section"],
 [2, "Workspaces", "", "How the workspaces look on the bar. They move here as they do there.", "section"],

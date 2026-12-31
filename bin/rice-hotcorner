@@ -494,6 +494,23 @@ def rec_info():
                       "tools": tools, "gpu": bool(render_node())}))
 
 
+def rec_failed():
+    """no recorder started: the reason, from what they said (record.log)"""
+    try:
+        said = open(CACHE + "/record.log", errors="replace").read()
+    except OSError:
+        said = ""
+    lib = re.search(r"error while loading shared libraries: ([\w.+-]+)", said)
+    if lib:
+        why = "It does not fit your ffmpeg any more (%s is missing). Update the whole system, then reinstall wf-recorder" % lib.group(1)
+    elif re.search(r"screencopy", said, re.I) and "Output #0" not in said:
+        why = "This window manager does not let wf-recorder see the screen"
+    else:
+        last = [x.strip() for x in said.splitlines() if x.strip() and not x.startswith("$") and not x.startswith("(stopped")]
+        why = last[-1][:180] if last else "It stopped at once"
+    notify("Recording did not start", why + "\nEverything it said: ~/.cache/rice/record.log", "dialog-error")
+
+
 def record(mode, geo=None):
     c = load()
     pid = alive(REC_PID, "recorder")
@@ -563,10 +580,12 @@ def record(mode, geo=None):
             tries.append((base + vid + a, note))
         # the quality settings are not taken (an older wf-recorder, no GPU encoder): wf-recorder's own defaults
         for a, note in auds:
-            tries.append((base + a, "Recording with default quality (wf-recorder did not take the Recorder settings, see ~/.cache/rice/record.log)"))
+            tries.append((base + ["-r", c["rec_fps"]] + a, "Recording with default quality (wf-recorder did not take the Recorder settings, see ~/.cache/rice/record.log)"))
         if want:
-            tries.append((base, "Recording WITHOUT sound: wf-recorder could not record sound (see ~/.cache/rice/record.log)"))
-    elif shutil.which("gpu-screen-recorder"):
+            tries.append((base + vid, "Recording WITHOUT sound: wf-recorder could not record sound (see ~/.cache/rice/record.log)"))
+            tries.append((base + ["-r", c["rec_fps"]], "Recording WITHOUT sound: wf-recorder could not record sound (see ~/.cache/rice/record.log)"))
+    if shutil.which("gpu-screen-recorder") and (not tries or (mode != "region")):
+        # (V10: also when wf-recorder is there but does not start, for example after an update of ffmpeg)
         cmd = ["gpu-screen-recorder", "-w", "screen", "-f", c["rec_fps"], "-o", f]
         if c["rec_sound"] and c["rec_mic"]:
             cmd += ["-a", "default_output|default_input"]
@@ -574,24 +593,34 @@ def record(mode, geo=None):
             cmd += ["-a", "default_output"]
         elif c["rec_mic"]:
             cmd += ["-a", "default_input"]
-    else:
+        tries.append((cmd, "Recording with gpu-screen-recorder: wf-recorder did not start (see ~/.cache/rice/record.log)" if tries else ""))
+    if not tries:
         notify("Screen recorder missing", "Install wf-recorder (and slurp for regions)", "dialog-warning")
         return
-    if not tries:
-        tries = [(cmd, "")]
     # a recorder that stops right away (a sound device it does not take, ...) gets the next, simpler try
     log = open(CACHE + "/record.log", "w")
     p = None
     for i, (cmd, note) in enumerate(tries):
         log.write("$ " + " ".join(cmd) + "\n"); log.flush()
+        try:
+            # what the try before this one began: wf-recorder asks before it writes over a file, and nobody is there to answer
+            os.remove(f)
+        except OSError:
+            pass
         p = subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
-        if i == len(tries) - 1:
-            break
         try:
             p.wait(timeout=1.5)
             log.write("(stopped at once, code %s)\n" % p.returncode); log.flush()
         except subprocess.TimeoutExpired:
             break
+    else:
+        # none of them runs: say why. Before, it looked as if it was recording and there was no file at the end
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+        rec_failed()
+        return
     if note:
         notify("Screen recording", note, "media-record")
     open(REC_PID, "w").write(str(p.pid))

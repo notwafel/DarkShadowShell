@@ -236,7 +236,7 @@ Item {
         Column {
             spacing: 12
             Head { text: W.t("Bar") }
-            Repeater { model: [["flow", "Flow"], ["dynamic", "Dynamic island"], ["notch", "Notch"], ["pills", "Pills"]]
+            Repeater { model: [["flow", "Flow"], ["dynamic", "Dynamic island"], ["one", "One island"], ["notch", "Notch"]]
                 Pick {
                     id: bp
                     required property var modelData
@@ -249,7 +249,7 @@ Item {
                         Rectangle { visible: bp.modelData[0] === "flow"; anchors.horizontalCenter: parent.horizontalCenter; y: 12; width: 88; height: 15; bottomLeftRadius: 9; bottomRightRadius: 9; color: bp.ln }
                         Rectangle { visible: bp.modelData[0] === "notch"; anchors.horizontalCenter: parent.horizontalCenter; width: 116; height: 21; bottomLeftRadius: 11; bottomRightRadius: 11; color: bp.ln }
                         Rectangle { visible: bp.modelData[0] === "dynamic"; anchors.centerIn: parent; width: 104; height: 22; radius: 11; color: bp.ln }
-                        Row { visible: bp.modelData[0] === "pills"; anchors.centerIn: parent; spacing: 10; Repeater { model: [56, 104, 56]; Rectangle { required property int modelData; width: modelData; height: 21; radius: 11; color: bp.ln } } }
+                        Rectangle { visible: bp.modelData[0] === "one"; anchors.horizontalCenter: parent.horizontalCenter; width: 216; height: 22; bottomLeftRadius: 11; bottomRightRadius: 11; color: bp.ln }
                     } } }
             Item { width: 1; height: 6 }
             Head { text: W.t("Dock") }

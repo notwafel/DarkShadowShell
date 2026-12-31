@@ -1154,5 +1154,19 @@
  "Normal": "Обычный",
  "Theme": "Тема",
  "Thin": "Узкий",
- "Wide": "Широкий"
+ "Wide": "Широкий",
+ "A part of the screen": "Часть экрана",
+ "The whole screen": "Весь экран",
+ "Bigger": "Больше",
+ "Smaller": "Меньше",
+ "Draw here": "Рисуйте здесь",
+ "Farther": "Отдалить",
+ "Nearer": "Приблизить",
+ "See all of it": "Показать всё",
+ "Take it away": "Убрать это",
+ "The picture you copied": "Скопированная картинка",
+ "You have not copied a picture": "В буфере обмена нет картинки",
+ "The wheel zooms, the middle button moves the sheet. Drop a picture here, or press Ctrl+V": "Колесо приближает, средняя кнопка двигает лист. Перетащите сюда картинку или нажмите Ctrl+V",
+ "Pick and move": "Выбрать и переместить",
+ "Move the sheet": "Двигать лист"
 }

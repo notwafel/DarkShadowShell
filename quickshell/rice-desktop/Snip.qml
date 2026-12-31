@@ -185,7 +185,9 @@ PanelWindow {
     }
     // the record menu: this part of the screen, in the whole desktop's pixels (the menu is gone before it starts)
     function startRec() {
-        if (busy || !hasSel) return
+        // V10: nothing chosen yet: the whole screen (the button did nothing before you had dragged a part)
+        if (busy) return
+        if (!hasSel) { setSel(0, 0, width, height) }
         busy = true
         Sfx.play("select")
         const g = Math.round(ox + sx) + "," + Math.round(oy + sy) + " " + Math.max(2, Math.round(sw)) + "x" + Math.max(2, Math.round(sh))
@@ -480,7 +482,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 44; radius: Look.sq ? 0 : (22)
                 width: shootRow.implicitWidth + 36
-                opacity: sn.hasSel ? 1 : 0.4
+                opacity: sn.hasSel || sn.rec ? 1 : 0.4
                 readonly property color base: sn.rec ? "#ff6b6b" : pal.primary
                 visible: sn.mode !== "color"
                 color: shootM.pressed ? Qt.darker(base, 1.12) : (shootM.containsMouse ? Qt.lighter(base, 1.06) : base)
@@ -492,7 +494,7 @@ PanelWindow {
                     spacing: 8
                     MIcon { anchors.verticalCenter: parent.verticalCenter; size: 20; name: sn.rec ? "radio_button_checked" : "photo_camera"
                         glyph: String.fromCodePoint(sn.rec ? 0xF044A : 0xF0100); color: sn.rec ? "#2a0a0a" : pal.inkPrimary }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: sn.rec ? Tr.t("Record") : Tr.t("Save"); color: sn.rec ? "#2a0a0a" : pal.inkPrimary
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: sn.rec ? (sn.hasSel ? Tr.t("Record") : Tr.t("Record the screen")) : Tr.t("Save"); color: sn.rec ? "#2a0a0a" : pal.inkPrimary
                         font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                 }
                 MouseArea { id: shootM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sn.finish("save") }

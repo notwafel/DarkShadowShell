@@ -295,6 +295,33 @@ Item {
     onPlayingChanged: if (!playing && !hovering) { pinT.restart(); closeT.restart() }
     readonly property bool playing: Player.playing
 
+    // ---------- the looks of the time ----------
+    readonly property string look: ["bubbles", "stack", "big"].indexOf(cfg.clock_look) >= 0 ? cfg.clock_look : "line"
+    readonly property var parts: { const t = bar ? bar.now : new Date(), two = function(n) { return (n < 10 ? "0" : "") + n }, l = String(bar ? bar.timeText : "").match(/\d+/g) || ["0", "00"]
+        return { h: l[0], m: l[1] || "00", s: cfg.seconds === true ? two(t.getSeconds()) : "", day: Tr.loc.dayName(t.getDay(), Locale.LongFormat), date: t.getDate() + " " + Tr.loc.monthName(t.getMonth(), Locale.ShortFormat) } }
+    component Two: Column { visible: isl.showDate; anchors.verticalCenter: parent ? parent.verticalCenter : undefined; spacing: -1
+        Text { text: isl.parts.day.charAt(0).toUpperCase() + isl.parts.day.slice(1); color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.Medium }
+        Text { text: isl.parts.date; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 10 } }
+    Component { id: ckBubbles
+        Row { spacing: 5
+            Repeater { model: isl.parts.s !== "" ? 3 : 2
+                Rectangle { required property int index; anchors.verticalCenter: parent.verticalCenter; width: Math.ceil(bm.advanceWidth) + 14; height: Math.min(24, isl.bh - 12); radius: Look.sq ? 0 : height / 2
+                    color: index === 0 ? (isl.pal ? isl.pal.primary : "#9ec9bd") : Qt.alpha(isl.pal ? isl.pal.fg : "white", 0.13)
+                    TextMetrics { id: bm; text: "00"; font: bt.font }
+                    Text { id: bt; anchors.centerIn: parent; text: [isl.parts.h, isl.parts.m, isl.parts.s][parent.index]; color: parent.index === 0 ? (isl.pal ? isl.pal.inkPrimary : "black") : (isl.pal ? isl.pal.fg : "white"); font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.Bold } } }
+            Item { width: 2; height: 1; visible: isl.showDate }
+            Two { } } }
+    Component { id: ckStack
+        Column { spacing: -2
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: isl.bar ? isl.bar.timeText : ""; color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.numbers; font.pixelSize: isl.showDate ? 14 : 16; font.weight: Font.Bold }
+            Text { visible: isl.showDate; anchors.horizontalCenter: parent.horizontalCenter; text: isl.parts.day.slice(0, 3) + " " + isl.parts.date; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.Medium } } }
+    Component { id: ckBig
+        Row { spacing: 9
+            Row { anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                Text { text: isl.parts.h; color: isl.pal ? isl.pal.primary : "white"; font.family: Fonts.numbers; font.pixelSize: Math.min(25, isl.bh - 12); font.weight: Font.Black }
+                Text { text: isl.parts.m; color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.numbers; font.pixelSize: Math.min(25, isl.bh - 12); font.weight: Font.Black } }
+            Two { } } }
+
     // ---------- the shape ----------
     // a card hangs on it: they are one piece, so no squeeze and no shadow between the two (a bright line showed there)
     readonly property real held: bar && !ghost ? bar.heldBy(isl) : 0
@@ -353,8 +380,13 @@ Item {
                 ShapeImage { visible: Player.playing; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
                     kind: Look.shape; source: Player.art; empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
                 }
+                // V10: other looks of the time (Settings > Bar > The clock): bubbles, one for each part; two lines; big
+                Loader {
+                    active: isl.look !== "line"; visible: active; anchors.verticalCenter: parent.verticalCenter
+                    sourceComponent: isl.look === "bubbles" ? ckBubbles : isl.look === "stack" ? ckStack : ckBig
+                }
                 Rectangle {
-                    visible: isl.showDate
+                    visible: isl.showDate && isl.look === "line"
                     anchors.verticalCenter: parent.verticalCenter
                     width: dateRow.implicitWidth + 18
                     height: isl.bh - 14
@@ -376,7 +408,7 @@ Item {
                             color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                 }
-                Text { visible: !isl.showDate; anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText : ""
+                Text { visible: !isl.showDate && isl.look === "line"; anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText : ""
                     color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                 Row {
                     visible: isl.cfg.island_weather !== false && isl.wTemp !== ""

@@ -76,7 +76,6 @@
  "A number (the workspace at that place) or a name (a named workspace)": "Номер (рабочий стол на этом месте) или имя (именованный рабочий стол)",
  "A password window opens: SDDM's files belong to the system": "Откроется окно пароля: файлы SDDM принадлежат системе",
  "A pill for each side": "Капсула с каждой стороны",
- "A pill for every module": "Капсула для каждого модуля",
  "A pink cloud over the roofs: one long island on the bar, a big expressive clock and soft cards": "Розовое облако над крышами: один длинный остров на панели, большие выразительные часы и мягкие карточки",
  "A random picture from your folders each time you log in, with its colors (not while a live wallpaper is on)": "Случайная картинка из ваших папок при каждом входе, вместе с её цветами (не работает, пока включены живые обои)",
  "A slim pill with the date and the time": "Тонкая капсула с датой и временем",
@@ -2819,5 +2818,15 @@
  "The apps of your dock, on the desktop": "Приложения дока на рабочем столе",
  "Shapes in your colors that move slowly": "Фигуры ваших цветов в медленном движении",
  "Companion": "Питомец",
- "A cat, a ghost or a fish. Click it": "Кот, привидение или рыбка. Нажмите"
+ "A cat, a ghost or a fish. Click it": "Кот, привидение или рыбка. Нажмите",
+ "How the island shows the time. Bubbles: one for the hours, one for the minutes": "Как остров показывает время. Пузырьки: один для часов, другой для минут",
+ "The clock": "Часы",
+ "Two lines": "Две строки",
+ "One island": "Один остров",
+ "Everything on one island that hangs from the edge": "Всё на одном острове, свисающем с края",
+ "One round island just below the edge": "Один круглый остров чуть ниже края",
+ "Three islands that hang from the edge": "Три острова, свисающие с края",
+ "Wings": "Крылья",
+ "One in each corner, the middle stays free": "По одному в каждом углу, середина свободна",
+ "Corners grow and shrink with the slider.": "Углы растут и уменьшаются вместе с ползунком."
 }

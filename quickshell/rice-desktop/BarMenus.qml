@@ -13,7 +13,7 @@ PanelWindow {
     property real cy: -1
     readonly property bool side: !fromDock && bc.enabled !== false && (bc.position === "left" || bc.position === "right")
     readonly property bool atRight: bc.position === "right"
-    readonly property real sideSpace: (bc.height ? bc.height + 4 : 42) + (["flow", "notch", "flat"].indexOf(bc.style) >= 0 ? 0 : 16) + 8
+    readonly property real sideSpace: (bc.height ? bc.height + 4 : 42) + (["flow", "notch", "flat", "one", "drops", "wings"].indexOf(bc.style) >= 0 ? 0 : 16) + 8
     readonly property bool atBottom: fromDock || bc.position === "bottom"
     readonly property real space: fromDock ? dockSpace : 12
     property alias open: card.open

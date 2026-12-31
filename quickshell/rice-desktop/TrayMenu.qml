@@ -32,12 +32,13 @@ Item {
         pageDirection = x >= ax ? 1 : -1
         item = it; ax = x; firstIcon = first; stack = []; open = true
         pageMotion.stop()
+        pageProgress = switching ? 0 : 1
         if (switching) pageMotion.start()
-        else pageProgress = 1
     }
-    NumberAnimation {
+    SampledMotion {
         id: pageMotion
         target: tmu; property: "pageProgress"; from: 0; to: 1
+        frameInterval: 1000 / 60
         duration: Look.ms(240); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph
     }
     function close() { open = false }
@@ -104,6 +105,7 @@ Item {
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {
             glass: jt
+            settledSize: Qt.size(Math.min(tmu.width, tmu.areaW), Math.min(col.implicitHeight + 16, tmu.maxH))
             rounding: tmu.joinSpan > 0 && tmu.t < 0.999 && !Look.sq
             Item {
                 id: hold

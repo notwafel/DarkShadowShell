@@ -250,6 +250,7 @@ Item {
         CardReveal {
             id: reveal
             glass: jt
+            settledSize: Qt.size(Math.min(pop.width, pop.areaW), pop.height)
             rounding: pop.hug && pop.joinSpan > 0 && pop.t < 0.999 && !Look.sq
             // For an island, reveal the page in its final position at natural size.
             // Only the growing viewport changes. Other bar styles keep their existing motion.

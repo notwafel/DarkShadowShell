@@ -682,6 +682,7 @@ Item {
             HoverHandler { id: hovC }
             CardReveal {
               glass: jt
+              settledSize: Qt.size(Math.min(isl.cw, isl.areaW), isl.ch)
               rounding: card.joinSpan > 0 && card.t < 0.999 && !Look.sq
               Item {
                 id: hold
@@ -831,6 +832,10 @@ Item {
 
     // Publish one sample for both meters, so they can be composited together.
     property var sampledBeatLevels: []
+    function beatSettled(a, b) {
+        return (!beatWindow.visible || beatWindow.sameHeights(a, b))
+            && (!expandedBeatWindow.visible || expandedBeatWindow.sameHeights(a, b))
+    }
     onMeterVisibleChanged: {
         sampleBeat.stop()
         sampledBeatLevels = meterVisible ? IslandBeat.levels : []
@@ -854,8 +859,11 @@ Item {
                 const delta = value - current[i]
                 return Math.abs(delta) < 0.25 ? value : current[i] + delta * (delta > 0 ? 0.42 : 0.27)
             })
-            isl.sampledBeatLevels = next
-            if (next.some((value, i) => value !== target[i])) sampleBeat.restart()
+            if (isl.beatSettled(next, target)) isl.sampledBeatLevels = target
+            else {
+                isl.sampledBeatLevels = next
+                sampleBeat.restart()
+            }
         }
     }
 
@@ -897,7 +905,13 @@ Item {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
+        function sameHeights(a, b) {
+            for (let i = 0; i < mark.bars; i++)
+                if (mark.heightAt(i, a) !== mark.heightAt(i, b)) return false
+            return true
+        }
         PlaybackMark {
+            id: mark
             bars: meterWindow.meter ? meterWindow.meter.bars : 0
             barWidth: meterWindow.meter ? meterWindow.meter.barWidth : 0
             spacing: meterWindow.meter ? meterWindow.meter.spacing : 0
@@ -974,11 +988,13 @@ Item {
         property int pixelStep: 1
         property bool interpolateBands: false
         property var levels: []
-        function levelAt(i) {
-            if (!interpolateBands) return levels[i % levels.length]
-            const at = i * (levels.length - 1) / (bars - 1)
+        function heightAt(i, values) {
+            if (values.length !== 4)
+                return Math.round(Math.max(4, h * [0.52, 0.84, 0.66, 0.39, 0.56][i]))
+            const at = interpolateBands ? i * (values.length - 1) / (bars - 1) : i % values.length
             const low = Math.floor(at), high = Math.ceil(at)
-            return levels[low] + (levels[high] - levels[low]) * (at - low)
+            const level = values[low] + (values[high] - values[low]) * (at - low)
+            return pixelStep * Math.round((4 + (h - 4) * level / 10) / pixelStep)
         }
         height: h
         spacing: 2.5
@@ -989,9 +1005,7 @@ Item {
                 width: eq.barWidth; radius: Look.sq ? 0 : width / 2; anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
                 required property int index
-                height: eq.levels.length === 4
-                    ? eq.pixelStep * Math.round((4 + (eq.h - 4) * eq.levelAt(index) / 10) / eq.pixelStep)
-                    : Math.round(Math.max(4, eq.h * [0.52, 0.84, 0.66, 0.39, 0.56][index]))
+                height: eq.heightAt(index, eq.levels)
             }
         }
     }

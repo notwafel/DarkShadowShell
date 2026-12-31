@@ -9,10 +9,11 @@ Item {
     default property alias content: viewport.data
     required property Joint glass
     property bool rounding: false
-    // Keep the layer allocations stable across small changes in the animated rectangle.
+    // Both layers use the settled card size while the viewport is moving.
+    required property size settledSize
     readonly property real dpr: Math.max(1, Screen.devicePixelRatio || 1)
-    readonly property size textureSize: Qt.size(Math.max(64, Math.ceil(width * dpr / 64) * 64),
-                                                Math.max(64, Math.ceil(height * dpr / 64) * 64))
+    readonly property size textureSize: Qt.size(Math.max(64, Math.ceil(settledSize.width * dpr / 64) * 64),
+                                                Math.max(64, Math.ceil(settledSize.height * dpr / 64) * 64))
 
     data: [
         // Mask the foreground with the same outline as the glass during the reveal.

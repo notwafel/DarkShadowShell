@@ -71,6 +71,7 @@ Item {
     readonly property real bl: bend * (1 - wallL)
     readonly property real br: bend * (1 - wallR)
 
+    readonly property string mergedPath: merged ? joinedPath() : ""
     readonly property string cardPath: merged ? joinedPath(true) : contour(bg)
     readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
 
@@ -187,7 +188,7 @@ Item {
             fillRule: ShapePath.WindingFill
             strokeWidth: -1
             PathSvg {
-                path: j.merged ? j.joinedPath() : j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
+                path: j.merged ? j.mergedPath : j.skin.filter(p => p.visible && p.width > 0.01 && p.height > 0.01)
                     .map(p => p === bg ? j.cardPath : j.contour(p)).join("")
             }
         }

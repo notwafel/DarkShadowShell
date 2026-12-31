@@ -154,6 +154,7 @@ PanelWindow {
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
         CardReveal {
             glass: joint
+            settledSize: Qt.size(pw.cardW, pw.cardH)
             rounding: pw.joined && pw.t < 0.999 && !Look.sq
             Item {
                 id: hold

@@ -97,7 +97,8 @@ PanelWindow {
         return bell ? bell.bx + bell.width / 2 : hasIsland ? pourFromOf(islHost) : body.width / 2
     }
     signal toggleControl(real x)
-    readonly property bool cardOpen: barPop.open || barPop.t > 0 || trayMenu.open || trayMenu.t > 0 || pourer !== null || popNext !== null
+    readonly property bool otherCardOpen: barPop.open || barPop.t > 0 || pourer !== null || popNext !== null
+    readonly property bool cardOpen: otherCardOpen || trayMenu.open || trayMenu.t > 0
     readonly property bool centerCardOpen: ((barPop.t > 0.01 || barPop.open) && barPop.host === islHost)
         || (isl.cardShown && (isl.cardMode === "media" || isl.cardMode === "panel"))
     property bool notificationTarget: !extra
@@ -447,10 +448,13 @@ PanelWindow {
     readonly property var svc: BarSvc.state
 
     property var now: new Date()
-    Timer { interval: bc.seconds === true ? 1000 : 15000; running: bar.on || bar.ghostOnly; repeat: true; triggeredOnStart: true; onTriggered: bar.now = new Date() }
-    // V9.8.1: seconds shown: stop when no screen shows the bar (screen off, a monitor unplugged), and pause while a
-    // fullscreen app or the lock screen covers it: a 1 s repaint wakes the GPU even with nothing visible
-    Timer { interval: 1000; running: bc.seconds === true && bar.visible && !Look.covered && !Look.locked; repeat: true; onTriggered: bar.now = new Date() }
+    Timer {
+        interval: bc.seconds === true ? 1000 : 15000
+        running: bar.visible && bar.shownBar && (bar.on || bar.ghostOnly) && !Look.locked
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: bar.now = new Date()
+    }
     function two(n) { return n < 10 ? "0" + n : "" + n }
     readonly property string days: "SunMonTueWedThuFriSat"
     readonly property string months: "JanFebMarAprMayJunJulAugSepOctNovDec"
@@ -488,6 +492,57 @@ PanelWindow {
         return null
     }
 
+    // Keep fast foreground updates off the blurred buffer when the bar is settled.
+    component BarForeground: Item {
+        id: foreground
+        property int padding: 0
+        property bool stayWithTray: false
+        readonly property alias paintItem: ink
+        readonly property rect bounds: {
+            if (!Wm.hypr || !bar.screen || !bar.on || !bar.visible || !visible || !bar.shownBar
+                    || Look.locked || bar.swap !== 0 || bar.slideOffset !== 0
+                    || bar.otherCardOpen || isl.cardShown || (!stayWithTray && (trayMenu.open || trayMenu.t > 0))
+                    || width <= 0 || height <= 0) return Qt.rect(0, 0, 0, 0)
+            let x = 0, y = 0
+            for (let item = foreground; item; item = item.parent) {
+                if (item.scale !== 1 || item.opacity !== 1 || item.clip) return Qt.rect(0, 0, 0, 0)
+                x += item.x
+                y += item.y
+            }
+            const edgeY = bar.atBottom ? y - bar.height + bar.screen.height : y
+            return Qt.rect(x - padding, edgeY - padding, width + 2 * padding, height + 2 * padding)
+        }
+        Item {
+            id: ink
+            parent: surface.visible ? surface.contentItem : foreground
+            x: surface.visible ? foreground.bounds.x - Math.floor(foreground.bounds.x) + foreground.padding : 0
+            y: surface.visible ? foreground.bounds.y - Math.floor(foreground.bounds.y) + foreground.padding : 0
+            width: foreground.width
+            height: foreground.height
+        }
+        PanelWindow {
+            id: surface
+            readonly property rect box: foreground.bounds
+            screen: bar.screen
+            visible: !!screen && box.width > 0 && box.x >= 0 && box.y >= 0
+                && box.x + box.width <= screen.width && box.y + box.height <= screen.height
+            color: "transparent"
+            anchors { left: true; top: !bar.atBottom; bottom: bar.atBottom }
+            implicitWidth: Math.max(1, Math.ceil(box.x + box.width) - Math.floor(box.x))
+            implicitHeight: Math.max(1, Math.ceil(box.y + box.height) - Math.floor(box.y))
+            margins {
+                left: surface.visible ? Math.floor(surface.box.x) : 0
+                top: surface.visible && !bar.atBottom ? Math.floor(surface.box.y) : 0
+                bottom: surface.visible && bar.atBottom ? screen.height - Math.ceil(surface.box.y + surface.box.height) : 0
+            }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "rice-bar-foreground"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region {}
+        }
+    }
+
     Component { id: mLauncher
         Item { property bool shown: true; width: bar.goo ? bar.barH - 8 : (bar.logoKey === "atom" ? 34 : bar.logoKey === "moon" ? 28 : 22); height: bar.barH
             // Google: the launcher sits in a circle of your key color
@@ -499,13 +554,26 @@ PanelWindow {
             MIcon { visible: bar.logoKey === "apps"; anchors.centerIn: parent; name: "apps"; glyph: String.fromCodePoint(0xF003B); size: 18; color: bar.goo ? (gp.mono ? gp.inkContainer : gp.inkPrimary) : (lm.containsMouse ? bar.fg : bar.dim)
                 scale: lm.containsMouse ? 1.12 : 1; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } } }
             // DarkShadow's own logos: the atom (its electrons run) or the moon
-            AtomMark { visible: bar.logoKey === "atom"; anchors.centerIn: parent; size: bar.goo ? bar.barH - 12 : 32; extras: false
-                // on the launcher's circle it takes the ink of the circle, unless you picked colors for it
-                readonly property color ink: gp.mono ? gp.inkContainer : gp.inkPrimary
-                readonly property var pl: bar.goo && bar.logoColor === "default" ? [ink, ink, ink, ink] : bar.logoPal("atom"); hot: pl[0]; warm: pl[1]; cool: pl[2]; glowColor: pl[3]
-                // (pointed at, it runs as before)
-                live: bar.logoLive && !lm.containsMouse && !bar.logoMove; load: AtomLife.load; beat: AtomLife.beat
-                running: visible && (lm.containsMouse || bar.logoMove || bar.logoLive) && !Look.covered && !Look.locked; scale: lm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } } }
+            BarForeground {
+                id: atomSurface
+                visible: bar.logoKey === "atom"
+                anchors.centerIn: parent
+                width: atom.size; height: width
+                padding: 6
+                AtomMark {
+                    id: atom
+                    parent: atomSurface.paintItem
+                    visible: atomSurface.visible
+                    size: bar.goo ? bar.barH - 12 : 32
+                    extras: false
+                    // on the launcher's circle it takes the ink of the circle, unless you picked colors for it
+                    readonly property color ink: gp.mono ? gp.inkContainer : gp.inkPrimary
+                    readonly property var pl: bar.goo && bar.logoColor === "default" ? [ink, ink, ink, ink] : bar.logoPal("atom"); hot: pl[0]; warm: pl[1]; cool: pl[2]; glowColor: pl[3]
+                    // (pointed at, it runs as before)
+                    live: bar.logoLive && !lm.containsMouse && !bar.logoMove; load: AtomLife.load; beat: AtomLife.beat
+                    running: visible && bar.shownBar && (lm.containsMouse || bar.logoMove || bar.logoLive) && !Look.covered && !Look.locked; scale: lm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                }
+            }
             AtomHold { on: bar.logoKey === "atom" && bar.logoLive && !bar.logoMove && bar.visible }
             MoonMark { visible: bar.logoKey === "moon"; anchors.centerIn: parent; size: bar.goo ? bar.barH - 8 : 28; extras: false
                 readonly property var pl: bar.logoPal("moon"); moonTop: pl[0]; moonBottom: pl[1]; glowColor: pl[3]
@@ -587,40 +655,56 @@ PanelWindow {
     }
 
     Component { id: mTray
-        Row { readonly property bool shown: bar.trayItems.length > 0; height: bar.barH; spacing: 10
-            Repeater {
-                model: bar.trayItems
-                delegate: Item {
-                    id: ti
-                    width: bar.traySize; height: bar.barH
-                    required property var modelData
-                    required property int index
-                    readonly property string wantedIcon: bar.shownBar ? Icons.src(modelData.icon) : ""
-                    Component.onCompleted: trayIcon.source = wantedIcon
-                    // Coalesce bursts from status icons before they repaint the bar.
-                    onWantedIconChanged: if (!iconTick.running) iconTick.start()
-                    Timer { id: iconTick; interval: 125; onTriggered: trayIcon.source = ti.wantedIcon }
-                    Image {
-                        id: trayIcon
-                        anchors.centerIn: parent
-                        width: bar.traySize; height: width
-                        sourceSize.width: Math.ceil(width * (Screen.devicePixelRatio || 1))
-                        sourceSize.height: sourceSize.width
-                        asynchronous: true
-                        retainWhileLoading: true
-                        cache: false
-                    }
-                    MouseArea {
-                        id: tm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                        cursorShape: Qt.PointingHandCursor
-                        // left: the app, right: its menu in the shell's look (with Close app), middle: its second action
-                        onClicked: function(m) {
-                            if (m.button === Qt.RightButton || modelData.onlyMenu) {
-                                const p = ti.mapToItem(body, ti.width / 2, 0)
-                                if (trayMenu.open && trayMenu.item === modelData) trayMenu.close()
-                                else { barPop.close(); trayMenu.show(modelData, p.x, ti.index === 0) }
-                            } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
-                            else modelData.activate()
+        Item {
+            readonly property bool shown: bar.trayItems.length > 0
+            width: trayRow.width
+            height: bar.barH
+            BarForeground {
+                id: traySurface
+                stayWithTray: true
+                anchors.centerIn: parent
+                width: parent.width
+                height: bar.traySize
+            }
+            Row {
+                id: trayRow
+                height: parent.height
+                spacing: 10
+                Repeater {
+                    model: bar.trayItems
+                    delegate: Item {
+                        id: ti
+                        width: bar.traySize; height: bar.barH
+                        required property var modelData
+                        required property int index
+                        readonly property string wantedIcon: bar.shownBar ? Icons.src(modelData.icon) : ""
+                        Component.onCompleted: trayIcon.source = wantedIcon
+                        // Coalesce bursts from status icons before replacing the image.
+                        onWantedIconChanged: if (!iconTick.running) iconTick.start()
+                        Timer { id: iconTick; interval: 125; onTriggered: trayIcon.source = ti.wantedIcon }
+                        Image {
+                            id: trayIcon
+                            parent: traySurface.paintItem
+                            x: ti.x
+                            width: bar.traySize; height: width
+                            sourceSize.width: Math.ceil(width * (Screen.devicePixelRatio || 1))
+                            sourceSize.height: sourceSize.width
+                            asynchronous: true
+                            retainWhileLoading: true
+                            cache: false
+                        }
+                        MouseArea {
+                            id: tm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                            cursorShape: Qt.PointingHandCursor
+                            // left: the app, right: its menu in the shell's look (with Close app), middle: its second action
+                            onClicked: function(m) {
+                                if (m.button === Qt.RightButton || modelData.onlyMenu) {
+                                    const p = ti.mapToItem(body, ti.width / 2, 0)
+                                    if (trayMenu.open && trayMenu.item === modelData) trayMenu.close()
+                                    else { barPop.close(); trayMenu.show(modelData, p.x, ti.index === 0) }
+                                } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
+                                else modelData.activate()
+                            }
                         }
                     }
                 }
@@ -722,8 +806,18 @@ PanelWindow {
     // the music, as a few moving bars (Settings > Bar > Modules: Visualizer)
     Component { id: mViz
         Item { property bool shown: true; width: vz.implicitWidth + 8; height: bar.barH
-            BarViz { id: vz; anchors.centerIn: parent; active: bar.on
-                thick: bar.barH - 8; color: gp.primary }
+            BarForeground {
+                id: vizSurface
+                anchors.centerIn: parent
+                width: vz.implicitWidth; height: vz.implicitHeight
+                BarViz {
+                    id: vz
+                    parent: vizSurface.paintItem
+                    active: bar.on && vizSurface.visible && bar.shownBar
+                    thick: bar.barH - 8
+                    color: gp.primary
+                }
+            }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (bar.player) bar.player.togglePlaying() }
         }
     }
@@ -811,7 +905,7 @@ PanelWindow {
             const top = joint.down ? -joint.hostHeight : 0
             cuts.push({ x: x + left, y: y + top,
                 w: Math.max(joint.width, joint.hr) - left, h: joint.height + joint.hostHeight,
-                path: joint.joinedPath(), dx: -left, dy: -top })
+                path: joint.mergedPath, dx: -left, dy: -top })
             return
         }
         for (const piece of joint.skin) {

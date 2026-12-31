@@ -26,8 +26,9 @@ PanelWindow {
     property var host: null
     readonly property color hostFill: hug && bar ? bar.fillOf(host) : fill
     property bool pre: false                    // the clear sheet behind it (Catch.qml) comes first, so it lies below
+    readonly property bool queued: !!bar && !!bar.popNext && bar.popNext.target === pw
     function show() {
-        if (pre) return
+        if (pre || queued) return
         if (!showing) {
             host = bar ? bar.gameHost : null
             hug = !!host && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
@@ -35,7 +36,10 @@ PanelWindow {
             edge = hug ? bar.pourEdge : 0
             hostCenter = hug ? host.hx + host.hw / 2 + bar.gap : screenW / 2
         }
-        if (hug) bar.closeCards()
+        if (hug) bar.switchCard(pw, "game", pw.reveal)
+        else reveal()
+    }
+    function reveal() {
         if (joined) bar.reservedGameRoom = Math.max(bar.reservedGameRoom, room, cardH)
         pre = true
         Qt.callLater(function() {
@@ -45,6 +49,7 @@ PanelWindow {
         })
     }
     function hide() {
+        if (queued) bar.popNext = null
         pre = false
         if (!open) return
         open = false

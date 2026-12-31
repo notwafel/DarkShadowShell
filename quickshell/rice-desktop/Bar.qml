@@ -97,8 +97,7 @@ PanelWindow {
         return bell ? bell.bx + bell.width / 2 : hasIsland ? pourFromOf(islHost) : body.width / 2
     }
     signal toggleControl(real x)
-    readonly property bool otherCardOpen: barPop.open || barPop.t > 0 || pourer !== null || popNext !== null
-    readonly property bool cardOpen: otherCardOpen || trayMenu.open || trayMenu.t > 0
+    readonly property bool cardOpen: barPop.open || barPop.t > 0 || pourer !== null || popNext !== null
     readonly property bool centerCardOpen: ((barPop.t > 0.01 || barPop.open) && barPop.host === islHost)
         || (isl.cardShown && (isl.cardMode === "media" || isl.cardMode === "panel"))
     property bool notificationTarget: !extra
@@ -216,7 +215,9 @@ PanelWindow {
     // Floating islands and their cards share one stable surface. Separate layer surfaces
     // blur against each other at the joint, leaving a line even with the shadows off.
     readonly property bool unifiedCards: on && joinSpan > 0
-    property var gameCard: null
+    property var gamePanel: null
+    readonly property bool gamePanelActive: !!gamePanel && gamePanel.hug && (gamePanel.pre || gamePanel.showing)
+    readonly property var gameCard: gamePanelActive && gamePanel.joined ? gamePanel : null
     // Keep the layer size after the first game panel so closing cannot flash a new buffer.
     property real reservedGameRoom: 0
     readonly property real fullH: barH + gap * 2 + Math.max(460, reservedGameRoom)
@@ -237,7 +238,7 @@ PanelWindow {
     PanelWindow {
         id: cw
         screen: bar.screen
-        visible: bar.visible && (!bar.unifiedCards && (bar.sticky || barPop.t > 0 || trayMenu.t > 0 || isl.cardShown))
+        visible: bar.visible && (!bar.unifiedCards && (bar.sticky || barPop.t > 0 || isl.cardShown))
         color: "transparent"
         anchors { top: !bar.atBottom; bottom: bar.atBottom; left: true; right: true }
         implicitHeight: bar.fullH
@@ -245,7 +246,7 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-bar"
         WlrLayershell.keyboardFocus: bar.sticky ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        mask: Region { item: cwPop; Region { item: cwMenu } Region { item: cwIsl } }
+        mask: Region { item: cwPop; Region { item: cwIsl } }
         // stands where the bar does, so everything in it is placed as if it lay in the bar
         Item {
             id: holder
@@ -254,14 +255,13 @@ PanelWindow {
             opacity: body.opacity
         }
         Item { id: cwPop; x: holder.x + barPop.x; y: holder.y + barPop.y; width: barPop.visible ? barPop.width : 0; height: barPop.height }
-        Item { id: cwMenu; x: holder.x + trayMenu.x + trayMenu.surface.x; y: holder.y + trayMenu.y + trayMenu.surface.y; width: trayMenu.visible ? trayMenu.surface.width : 0; height: trayMenu.surface.height }
         Item { id: cwIsl; x: holder.x + isl.x + isl.cardItem.x; y: holder.y + isl.y + isl.cardItem.y; width: isl.cardShown && bar.shownBar ? isl.cardItem.width : 0; height: isl.cardItem.height }
         Item { id: keyCatch; focus: true; Keys.onPressed: event => bar.dismissOnKey(event) }
         // (a bar that hides stays while you are on its card)
         HoverHandler { enabled: bar.hideOn; onHoveredChanged: bar.near(hovered) }
         NiriBlur {
             win: cw; radius: 24
-            items: [barPop.look, trayMenu.surface, isl.joint]
+            items: [barPop.look, isl.joint]
         }
     }
     function near(yes) { if (yes) { leaveT.stop(); peek = true } else leaveT.restart() }
@@ -277,21 +277,12 @@ PanelWindow {
     // only the bar (and the recording island) take the pointer; auto-hide: only a thin strip at the edge
     mask: Region {
         item: !bar.on ? hitNone : (bar.shownBar ? hitBar : hitStrip)
-        Region { item: bar.unifiedCards ? hitNone : hitMenu; intersection: Intersection.Subtract }
         Region { item: bar.unifiedCards ? hitNone : hitPop; intersection: Intersection.Subtract }
-        Region { item: bar.unifiedCards ? hitMenu : hitNone }
         Region { item: bar.unifiedCards ? hitPop : hitNone }
         Region { item: bar.unifiedCards ? hitIsl : hitNone }
         Region { item: hitRec }
         Region { item: hitControlShelf }
         Region { item: hitGame }
-    }
-    Item {
-        id: hitMenu
-        x: body.x + trayMenu.x + trayMenu.surface.x
-        y: body.y + trayMenu.y + trayMenu.surface.y
-        width: trayMenu.visible ? trayMenu.surface.width : 0
-        height: trayMenu.visible ? trayMenu.surface.height : 0
     }
     Item {
         id: hitGame
@@ -307,11 +298,11 @@ PanelWindow {
         width: area.width; height: area.height
     }
     // a card of the island or the tray menu is open: Esc, a click on the desktop (shell.qml) or another window closes it
-    readonly property bool sticky: isl.sticky || trayMenu.open || barPop.open || (gameCard !== null && gameCard.pre)
+    readonly property bool sticky: popNext !== null || isl.sticky || barPop.open || (gameCard !== null && gameCard.pre)
     function closeCards() {
         popNext = null
-        if (gameCard && gameCard.pre) gameCard.hide()
-        isl.closeCards(); trayMenu.close(); barPop.close()
+        if (gamePanelActive && gamePanel.pre) gamePanel.hide()
+        isl.closeCards(); barPop.close()
     }
     property var outsideCatcher: null
     onOutsideCatcherChanged: if (outsideCatcher && sticky) cardKeys.forceActiveFocus()
@@ -358,7 +349,7 @@ PanelWindow {
     }
     NiriBlur {
         win: bar; radius: 23
-        items: bar.unifiedCards ? bar.glassParts.concat(bar.gameCard ? [bar.gameCard.card] : [barPop.look, trayMenu.surface, isl.joint]) : bar.glassParts
+        items: bar.unifiedCards ? bar.glassParts.concat(bar.gameCard ? [bar.gameCard.card] : [barPop.look, isl.joint]) : bar.glassParts
     }
     HoverHandler {
         enabled: bar.hideOn
@@ -496,12 +487,12 @@ PanelWindow {
     component BarForeground: Item {
         id: foreground
         property int padding: 0
-        property bool stayWithTray: false
+        property bool stayWithCards: false
         readonly property alias paintItem: ink
         readonly property rect bounds: {
             if (!Wm.hypr || !bar.screen || !bar.on || !bar.visible || !visible || !bar.shownBar
                     || Look.locked || bar.swap !== 0 || bar.slideOffset !== 0
-                    || bar.otherCardOpen || isl.cardShown || (!stayWithTray && (trayMenu.open || trayMenu.t > 0))
+                    || (!stayWithCards && bar.joinedVisible)
                     || width <= 0 || height <= 0) return Qt.rect(0, 0, 0, 0)
             let x = 0, y = 0
             for (let item = foreground; item; item = item.parent) {
@@ -661,7 +652,7 @@ PanelWindow {
             height: bar.barH
             BarForeground {
                 id: traySurface
-                stayWithTray: true
+                stayWithCards: true
                 anchors.centerIn: parent
                 width: parent.width
                 height: bar.traySize
@@ -700,8 +691,7 @@ PanelWindow {
                             onClicked: function(m) {
                                 if (m.button === Qt.RightButton || modelData.onlyMenu) {
                                     const p = ti.mapToItem(body, ti.width / 2, 0)
-                                    if (trayMenu.open && trayMenu.item === modelData) trayMenu.close()
-                                    else { barPop.close(); trayMenu.show(modelData, p.x, ti.index === 0) }
+                                    bar.toggleTray(modelData, p.x, ti.index === 0)
                                 } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
                                 else modelData.activate()
                             }
@@ -830,24 +820,52 @@ PanelWindow {
     readonly property var st: Stats.st
     StatsHold { on: bar.on && bar.visible && bar.shownBar && !Look.locked && bar.hasMod("sysmon") }
     // a side bar (VBar.qml) opens these cards too: "TIME KIND [X [TAB]]" in ~/.cache/rice/barpop-open
-    Trigger { name: bar.extra ? "" : "barpop-open"; onFired: function(o) { const p = o.trim().split(" "); if (!bar.takesCards) { bar.askCard(p[1] || "calendar", p[3] !== undefined ? parseFloat(p[3]) : -1); return } if (p[3] !== undefined) barPop.setTab(p[1], parseInt(p[3]) || 0); barPop.toggle(p[1] || "calendar", p[2] !== undefined ? parseFloat(p[2]) : 200) } }
+    Trigger {
+        name: bar.extra ? "" : "barpop-open"
+        onFired: function(o) {
+            const p = o.trim().split(" "), kind = p[1] || "calendar"
+            if (!bar.takesCards) { bar.askCard(kind, p[3] !== undefined ? parseFloat(p[3]) : -1); return }
+            if (p[3] !== undefined) barPop.setTab(kind, parseInt(p[3]) || 0)
+            bar.toggleBarPop(kind, p[2] !== undefined ? parseFloat(p[2]) : 200, barPop.fromW)
+        }
+    }
     property var popNext: null
+    readonly property bool cardSwitchBlocked: popNext !== null && (
+        (popNext.target !== barPop && (barPop.open || barPop.t > 0))
+        || (popNext.target !== isl && isl.cardShown)
+        || (popNext.target !== gamePanel && gamePanelActive))
+    onCardSwitchBlockedChanged: if (!cardSwitchBlocked) Qt.callLater(bar.finishCardSwitch)
+    function finishCardSwitch() {
+        if (!popNext || cardSwitchBlocked) return
+        const next = popNext
+        popNext = null
+        next.start()
+    }
+    function switchCard(target, key, start) {
+        if (popNext && popNext.target === target && popNext.key === key) { popNext = null; return }
+        popNext = { target, key, start }
+        if (target !== barPop) barPop.close()
+        if (target !== isl) { isl.closeCards(); isl.note = null }
+        if (target !== gamePanel && gamePanelActive && gamePanel.pre) gamePanel.hide()
+        finishCardSwitch()
+    }
+    function toggleTray(item, x, first) {
+        switchCard(barPop, item, function() {
+            if (!item) return
+            barPop.fromW = bar.traySize
+            barPop.toggle("tray", x, item, first)
+        })
+    }
+    function toggleBarPop(kind, x, fromW) {
+        switchCard(barPop, kind, function() {
+            barPop.fromW = fromW
+            barPop.toggle(kind, x)
+        })
+    }
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
-        if (it === isl && unifiedCards) {
-            popNext = null
-            barPop.close()
-            trayMenu.close()
-            if (bar.gameCard) bar.gameCard.hide()
-            isl.togglePanel(k)
-            return
-        }
-        if (isl.cardShown) { popNext = [k, x, w]; isl.closeCards(); isl.note = null; return }
-        barPop.fromW = w; barPop.toggle(k, x)
-    }
-    Connections {
-        target: isl
-        function onCardShownChanged() { const n = bar.popNext; if (isl.cardShown || !n) return; barPop.fromW = n[2]; barPop.toggle(n[0], n[1]); bar.popNext = null }
+        if (it === isl && unifiedCards) switchCard(isl, k, function() { isl.togglePanel(k) })
+        else toggleBarPop(k, x, w)
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
@@ -885,16 +903,25 @@ PanelWindow {
     }
     function outOf(h, right) {
         let r = h.hr
-        for (const joint of [pourer, isl.joint, barPop.joint, trayMenu.joint])
+        for (const joint of [pourer, isl.joint, barPop.joint])
             r = open1(joint, h, right, r)
         return r
     }
-    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint, trayMenu.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
-    function coveredLights(h, depth) {
-        let covered = 0
-        for (const joint of [pourer, isl.joint, barPop.joint, trayMenu.joint])
-            if (joint && joint.host === h && joint.visible) covered = Math.max(covered, joint.height)
-        return Math.min(1, covered / depth)
+    function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
+    readonly property real lightInset: 5
+    readonly property var lightCovers: {
+        const covers = []
+        for (const joint of [pourer ? pourer.joint : null, isl.joint, barPop.joint]) {
+            if (!joint || !joint.visible || joint.width <= 0 || joint.height <= 0.01) continue
+            const y = joint.down ? barH : -joint.height
+            // The wire starts inside the bar, where the panel joins its host.
+            covers.push([joint.at, y - (joint.down ? lightInset : 0), joint.width, joint.height + lightInset])
+            for (const piece of joint.skin.slice(1)) {
+                if (piece.visible && piece.width > 0.01 && piece.height > 0.01)
+                    covers.push([joint.at + piece.x, y + piece.y, piece.width, piece.height])
+            }
+        }
+        return covers
     }
     // Geometry is in the body's coordinates. Sample the painted skin rather than the
     // input region, which deliberately stays at the menu's full size during its animation.
@@ -923,7 +950,6 @@ PanelWindow {
         const cuts = []
         if (!bar.shadowOn) return cuts
         if (barPop.visible && barPop.hug) addShadowCuts(cuts, barPop.joint, barPop.rect.x, barPop.rect.y)
-        if (trayMenu.visible) addShadowCuts(cuts, trayMenu.joint, trayMenu.x + trayMenu.surface.x, trayMenu.y + trayMenu.surface.y)
         if (isl.cardShown) addShadowCuts(cuts, isl.joint, isl.x + isl.cardItem.x, isl.y + isl.cardItem.y)
         if (pourer && pourer.height > 0.01) {
             const y = atBottom ? -pourer.height : barH
@@ -943,12 +969,11 @@ PanelWindow {
     // A host drops its outline while it shares an edge with a card.
     readonly property bool joinedVisible: cardOpen || isl.cardShown
     function hostPainted(h) {
-        return [barPop ? barPop.joint : null, trayMenu ? trayMenu.joint : null, isl ? isl.joint : null, pourer ? pourer.joint : null]
+        return [barPop ? barPop.joint : null, isl ? isl.joint : null, pourer ? pourer.joint : null]
             .some(joint => joint && joint.merged && joint.host === h)
     }
     function hostJoined(h) {
         return h && ((barPop.host === h && (barPop.open || barPop.t > 0))
-            || (trayMenu.host === h && (trayMenu.open || trayMenu.t > 0))
             || (islHost === h && isl.cardShown) || (pourer && pourer.host === h))
     }
     // and how far a notch opens for it
@@ -957,7 +982,7 @@ PanelWindow {
         const k = c.open === undefined ? c.reach : c.open
         return right ? Math.max(v, h.hx + h.hw + (c.at + c.width - h.hx - h.hw) * k) : Math.min(v, h.hx - (h.hx - c.at) * k)
     }
-    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, wide1(trayMenu.joint, h, right, v)))) }
+    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, v))) }
     // the module that shows this kind of card (a key opens it there too)
     readonly property var modOf: ({ wifi: "network", sound: "volume", bluetooth: "bluetooth", battery: "battery", power: "power", weather: "weather", system: "sysmon", music: "music", calendar: "island" })
     function slotOf(k) { for (const s of slots) if (s && s.visible && s.shown && s.mod === modOf[k]) return s; return null }
@@ -969,9 +994,9 @@ PanelWindow {
     function popKind(k, x) {
         const s = slotOf(k)
         if (s) { popAt(s, k); return }
-        barPop.fromW = 40; barPop.toggle(k, isNaN(x) || x <= 0 ? body.width - 200 : x - gap)
+        toggleBarPop(k, isNaN(x) || x <= 0 ? body.width - 200 : x - gap, 40)
     }
-    readonly property var holes: [hitBar, hitPop, hitMenu, gameCard ? hitGame : hitIsl, hitRec, hitControlShelf]
+    readonly property var holes: [hitBar, hitPop, gameCard ? hitGame : hitIsl, hitRec, hitControlShelf]
 
     Component { id: mWeather
         Item { property bool shown: true; width: wr.implicitWidth + 4; height: bar.barH
@@ -1315,12 +1340,10 @@ PanelWindow {
                         required property var modelData
                         readonly property bool whole: modelData === body
                         readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        visible: modelData.visible && modelData.width > 70 && opacity > 0.01
+                        exposed: Desk.visibleParts(x, y, width, height, 1, bar.lightCovers)
+                        visible: modelData.visible && modelData.width > 70 && (exposed === null || exposed.length > 0)
                         up: bar.atBottom
-                        x: (whole ? 0 : modelData.x) + pad; width: Math.max(1, modelData.width - 2 * pad); y: bar.atBottom ? 5 - height : bar.barH - 5
-                        // Keep the lights pinned to the host as the panel covers them.
-                        opacity: bar.roots ? 1 : 1 - bar.coveredLights(modelData, height - 5)
-                        Behavior on opacity { NumberAnimation { duration: Look.ms(140); easing.type: Easing.OutCubic } }
+                        x: (whole ? 0 : modelData.x) + pad; width: Math.max(1, modelData.width - 2 * pad); y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset
                     }
                 }
             }
@@ -1339,8 +1362,7 @@ PanelWindow {
             }
         }
 
-        // ---------- the tray menu ----------
-        // the cards of the Weather, System and Date modules
+        // ---------- the cards of the bar modules ----------
         BarPop {
             id: barPop
             parent: bar.cardRoot
@@ -1360,25 +1382,6 @@ PanelWindow {
             hostOf: function(x) { return bar.pourHostFor(x) }
             y: down ? bar.barH : -height
             z: 41
-            // one card at a time: the island's card folds away when one of these opens, and the other way round
-            onOpenChanged: if (open) { if (bar.gameCard) bar.gameCard.hide(); trayMenu.close(); isl.closeCards(); isl.note = null }
-        }
-        TrayMenu {
-            id: trayMenu
-            parent: bar.cardRoot
-            pal: cp
-            down: !bar.atBottom
-            areaW: body.width
-            ownerBar: bar
-            maxH: 444
-            y: down ? bar.barH : -height
-            z: 40
-            // grows out of the bar: its host is the part the tray icon is in (ax is the icon's centre)
-            host: bar.hostAt(ax)
-            fill: bar.fillOf(host)
-            grows: bar.cardGrows
-            joinSpan: bar.joinSpan
-            onOpenChanged: if (open) { isl.closeCards(); isl.note = null }
         }
 
         // ---------- the recording island: hangs under the bar while the screen is recorded ----------

@@ -845,7 +845,7 @@ ShellRoot {
     }
     Bar {
         id: mainBar
-        gameCard: gameP.item && gameP.item.joined && (gameP.item.pre || gameP.item.showing) ? gameP.item : null
+        gamePanel: gameP.item
         nf: notifs
         notificationTarget: screen && screen.name === root.notificationOutput
         onStickyChanged: root.trackBarCard(mainBar)

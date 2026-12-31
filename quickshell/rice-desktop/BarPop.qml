@@ -19,6 +19,7 @@ Item {
     property var pal: null
     property string kind: ""
     property real ax: 0
+    property bool firstTrayIcon: false
     property bool down: true
     property real areaW: 1920
     property bool open: false
@@ -62,7 +63,7 @@ Item {
         battery: [["battery_full", Tr.t("Battery")], ["bolt", Tr.t("Power")], ["mouse", Tr.t("Devices")]],
         power: []
     })
-    function cardW(k) { return k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
+    function cardW(k) { return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
 
     // the two that take turns
     property Item leaf: la
@@ -70,32 +71,39 @@ Item {
         ? (la.kind === "control" ? la : lb.kind === "control" ? lb : null) : null
     readonly property int glide: Look.ms(420)
     property var later: null                    // [kind, x, fromW]: it folds first and opens there
-    function toggle(k, x) {
-        if (open && (later ? later[0] : kind) === k) { close(); return }
-        const sharedSwitch = k === "control" || kind === "control"
+    function toggle(k, x, item, first) {
+        const tray = k === "tray"
+        if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item)) { close(); return }
+        const sharedSwitch = tray || kind === "tray" || k === "control" || kind === "control"
             || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
         const nextHost = hostOf ? hostOf(x) : null
         if (open && (t > 0.25 || sharedSwitch || (joinSpan > 0 && nextHost && nextHost === host))) {
             if (!sharedSwitch && (Math.abs(x - ax) > areaW * 0.4 || nextHost !== host)) {
                 later = [k, x, fromW]; tAnim.stop(); turn(false); folding = true; fold.start(); return
             }
+            const resume = folding
+            later = null; fold.stop(); folding = false
             if (sharedSwitch) host = nextHost
             // the next one comes in from the side it is on
             const dir = x >= ax ? 1 : -1, was = leaf, next = leaf === la ? lb : la
+            next.trayItem = tray ? item : null
             next.kind = k; next.put(dir)
-            leaf = next; kind = k; ax = x
+            leaf = next; kind = k; firstTrayIcon = !!first; ax = x
             was.slide(-dir); next.slide(0)
-            revealWhenReady()
+            if (resume && t > 0) animateReveal(true)
+            else revealWhenReady()
             return
         }
-        start(k, x)
+        start(k, x, item, first)
     }
-    function start(k, x) {
+    function start(k, x, item, first) {
         const other = leaf === la ? lb : la
         other.put(1); other.kind = ""
-        leaf.put(0); leaf.kind = k; kind = k
+        moving = false
+        leaf.put(0); leaf.trayItem = k === "tray" ? item : null
+        leaf.kind = k; kind = k; firstTrayIcon = !!first
         host = hostOf ? hostOf(x) : null
-        moving = false; ax = x; moving = true
+        ax = x; moving = true
         if (open) {
             tAnim.stop(); folding = false; t = 0
             revealWhenReady()
@@ -158,7 +166,10 @@ Item {
         target: pop.leaf
         function onReadyChanged() { pop.revealWhenReady() }
     }
-    SampledMotion { id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear }
+    SampledMotion {
+        id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear
+        onFinished: if (!pop.open && pop.kind === "tray") pop.leaf.trayItem = null
+    }
     visible: embeddedInto !== null || t > 0.01
     // it pours (pour.js): down out of the module and out to both sides, and it settles with a little give
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
@@ -188,16 +199,23 @@ Item {
     // nearly in line with its host: in line with it (no step of a few pixels between the two)
     function snap(d) { const a = Math.abs(d); return a < 26 ? 0 : (a < 52 ? (a - 26) * 2 * (d < 0 ? -1 : 1) : d) }
     readonly property real wantX: {
-        let l = gx - width / 2
-        if (!hug) return Math.max(8, Math.min(areaW - width - 8, l))
+        const joined = joinSpan > 0
+        const w = joined ? cardW(kind) : width
+        let l = (joined ? ax : gx) - w / 2
+        if (kind === "tray" && joined && firstTrayIcon && host) l = Math.min(l - 6, host.hx - 6)
+        if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
-            const a = l - host.hx, b = l + width - host.hx - host.hw
-            l = Math.abs(a) <= Math.abs(b) ? host.hx + snap(a) : host.hx + host.hw + snap(b) - width
+            const a = l - host.hx, b = l + w - host.hx - host.hw
+            l = Math.abs(a) <= Math.abs(b) ? host.hx + snap(a) : host.hx + host.hw + snap(b) - w
         }
-        const r = areaW - width - l
-        return l <= r ? pull(l) : areaW - width - pull(r)
+        const r = areaW - w - l
+        return l <= r ? pull(l) : areaW - w - pull(r)
     }
     x: wantX
+    Behavior on x {
+        enabled: pop.joinSpan > 0 && pop.moving && pop.t > 0.25
+        NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+    }
     // how close the shape has come to that side while it pours out (0 .. 1)
     readonly property real nearL: hug && wall && t > 0.01 ? Math.max(0, 1 - Math.max(0, x + shape.x) / 24) : 0
     readonly property real nearR: hug && wall && t > 0.01 ? Math.max(0, 1 - Math.max(0, areaW - x - shape.x - shape.width) / 24) : 0

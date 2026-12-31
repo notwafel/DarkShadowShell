@@ -7,6 +7,8 @@ Item {
     id: lf
     property var pop: null
     property string kind: ""
+    property var trayItem: null
+    onKindChanged: if (kind !== "tray") trayItem = null
     property real off: 0                     // where it is: 0 in place, -1 and 1 beside the card
     readonly property bool front: !!pop && pop.leaf === lf
     // what the pages read
@@ -39,7 +41,9 @@ Item {
     readonly property int tabH: mine.length > 1 ? 38 : 0
     readonly property int headH: tabH > 0 ? tabH + 14 : 0
     width: pop.cardW(kind)
-    readonly property real want: kind === "control" && pop.controlPage ? pop.controlPage.panelH : Math.min(436, (ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
+    readonly property real pagePad: kind === "tray" ? 8 : pop.pad
+    readonly property real want: kind === "tray" ? (ld.item ? ld.item.implicitHeight : 100) + 2 * pagePad
+        : kind === "control" && pop.controlPage ? pop.controlPage.panelH : Math.min(436, (ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
     height: pop.height
     visible: kind !== "" && Math.abs(off) < 0.999
     x: (pop.width - width) / 2 + off * (pop.width + 10)
@@ -52,11 +56,11 @@ Item {
         acc: lf.acc; ink: lf.ink; chip: lf.chip; dim: lf.dim; onPicked: function(i) { lf.setTab(i) } }
     Loader {
         id: ld
-        x: lf.pop.pad; y: lf.pop.pad + lf.headH; width: parent.width - 2 * lf.pop.pad
+        x: lf.pagePad; y: lf.pagePad + lf.headH; width: parent.width - 2 * lf.pagePad
         // kept while the card folds away; nothing runs once it is closed
         active: (lf.pop.visible || (lf.open && (lf.clippedReveal || lf.pop.embeddedInto))) && lf.kind !== "" && lf.kind !== "control"
-        asynchronous: lf.clippedReveal
-        sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower })[lf.kind] || null
+        asynchronous: lf.clippedReveal && lf.kind !== "tray"
+        sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray })[lf.kind] || null
     }
     Component { id: cMusic; CardMusic { bp: lf } }
     Component { id: cSystem; CardSystem { bp: lf } }
@@ -67,4 +71,8 @@ Item {
     Component { id: cWifi; CardWifi { bp: lf } }
     Component { id: cBatt; CardBattery { bp: lf } }
     Component { id: cPower; CardPower { bp: lf } }
+    Component {
+        id: cTray
+        TrayMenu { pal: lf.pal; item: lf.trayItem; enabled: lf.open; onClose: lf.close() }
+    }
 }

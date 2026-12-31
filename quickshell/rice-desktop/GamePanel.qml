@@ -127,7 +127,7 @@ Pour {
         name: "gamebar-open"; fresh: true
         onFired: function(o) {
             const w = o.split(" ")[1] || "toggle"
-            if (w === "open" || (w !== "close" && !gp.pre)) gp.show(); else gp.hide()
+            if (w === "open" || (w !== "close" && !gp.pre && !gp.queued)) gp.show(); else gp.hide()
         }
     }
 

@@ -29,12 +29,10 @@ m3 = read("LauncherM3.qml")
 beh = re.findall(r"Behavior on \w+ \{([^\n]*)", m3)
 ok(len(beh) > 0 and all("enabled: m3." in b for b in beh), "every launcher Behavior waits for the card to open")
 
-# V9.8.2: the tray menu is a region of its own in the bar's mask (not cut off by the bar's own strip), so its entries
-# take clicks from the moment it is seen
 bar = read("Bar.qml")
-mask = bar[bar.index("item: !bar.on ? hitNone"):bar.index("    Item {\n        id: hitMenu")]
-ok("bar.unifiedCards ? hitNone : hitMenu; intersection: Intersection.Subtract" in mask and
-   "bar.unifiedCards ? hitMenu : hitNone" in mask and "bar.unifiedCards ? hitIsl : hitNone" in mask,
+mask = bar[bar.index("item: !bar.on ? hitNone"):bar.index("    Item {\n        id: hitGame")]
+ok("bar.unifiedCards ? hitNone : hitPop; intersection: Intersection.Subtract" in mask and
+   "bar.unifiedCards ? hitPop : hitNone" in mask and "bar.unifiedCards ? hitIsl : hitNone" in mask,
    "cards have an input region both in the shared island surface and in the separate card surface")
 ok("implicitHeight: unifiedCards ? fullH : barH + gap * 2 + 64" in bar
    and "Math.max(460, reservedGameRoom)" in bar,
@@ -56,11 +54,11 @@ ok('WlrLayershell.namespace: "rice-bar-foreground"' in foreground
    and "mask: Region {}" in foreground and "ExclusionMode.Ignore" in foreground
    and "parent: surface.visible ? surface.contentItem : foreground" in foreground
    and "bar.swap !== 0 || bar.slideOffset !== 0" in foreground
-   and "(!stayWithTray && (trayMenu.open || trayMenu.t > 0))" in foreground
-   and "stayWithTray: true" in tray
+   and "(!stayWithCards && bar.joinedVisible)" in foreground
+   and "stayWithCards: true" in tray
    and "height: bar.traySize" in tray and "parent: traySurface.paintItem" in tray
    and "ti.mapToItem(body, ti.width / 2, 0)" in tray,
-   "tray images keep their click-through surface while the tray menu opens and keep their bar hitboxes")
+   "tray images keep their click-through surface while bar panels open or close and keep their bar hitboxes")
 rules = open(os.path.join(root, "lua", "rice-desktop.lua")).read()
 ok('namespace = "rice-bar-foreground" }, blur = false, no_anim = true' in rules
    and "parent: atomSurface.paintItem" in bar and "parent: vizSurface.paintItem" in bar,
@@ -120,19 +118,24 @@ viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
-ok("frameInterval: 1000 / 60" in tm.split("id: pageMotion", 1)[1].split("}", 1)[0]
-   and "frameInterval" not in tm.split("id: tA;", 1)[1].split("onFinished:", 1)[0],
-   "tray page transitions stay at 60 Hz while the panel uses the shared animation rate")
-ok("P.islandPart(width, host.hw, host.hw)" in tm
-   and "Math.min(ax - width / 2 - 6, host.hx - 6)" in tm
-   and "areaW, x + width / 2, x + width / 2" in tm and "Joint { id: jt" in tm,
-   "the tray expands around the final position under the selected icon")
-ok("glass: jt" in tm and "x: tmu.joinSpan > 0 ? -shape.x" in tm and "scale: tmu.joinSpan > 0 ? 1" in tm,
-   "tray rows stay at their final size and position as the viewport reveals them")
-ok("open && item !== it && t > 0.01" in tm and "Behavior on x" in tm
-   and "opacity: tmu.pageProgress" in tm and "trayMenu.show(modelData, p.x, ti.index === 0)" in bar,
-   "switching tray apps moves and resizes the open panel, with a left inset for the first icon")
 bar_pop = read("BarPop.qml")
+leaf = read("CardLeaf.qml")
+ok("barPop.toggle(\"tray\", x, item, first)" in bar
+   and "switchCard(barPop, item" in bar and "id: trayMenu" not in bar
+   and "tray: cTray" in leaf and "item: lf.trayItem; enabled: lf.open" in leaf,
+   "tray menus share the module card and only its current tray page accepts input")
+ok("const sharedSwitch = tray || kind === \"tray\"" in bar_pop
+   and "leaf.trayItem === item" in bar_pop and "next.trayItem = tray ? item : null" in bar_pop
+   and "was.slide(-dir); next.slide(0)" in bar_pop
+   and all("Behavior on " + prop in bar_pop for prop in ("x", "width", "height"))
+   and "Math.min(l - 6, host.hx - 6)" in bar_pop,
+   "switching between Tray and modules slides the pages and animates the open card")
+ok(all(check in bar for check in (
+       "popNext.target !== barPop && (barPop.open || barPop.t > 0)",
+       "popNext.target !== isl && isl.cardShown",
+       "popNext.target !== gamePanel && gamePanelActive",
+       "if (!popNext || cardSwitchBlocked) return",
+   )), "cards on separate surfaces wait for the outgoing surface to finish closing")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
    and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop
    and "joinSpan === 0 || leaf.ready" in bar_pop
@@ -143,8 +146,9 @@ ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "mark.heightAt(i, a) !== mark.heightAt(i, b)" in island
    and "height: eq.heightAt(index, eq.levels)" in island,
    "sharp audio changes settle progressively and stop once the displayed heights reach the target")
-ok("ListView {" in tm and "menuHeight" in tm and "P.islandBox(t, width, height, areaW" in tm and "CardReveal {" in tm,
-   "tray rows are virtualized and the shoulders animate with the width")
+ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: stack = []" in tm
+   and "entry.triggered()" in tm and "tmu.close()" in tm,
+   "tray rows are virtualized and each app starts at its root menu")
 
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
@@ -165,9 +169,18 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
 ok("cardPath: merged ? joinedPath(true)" in joint
    and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
-ok("bar.coveredLights(modelData, height - 5)" in bar
-   and "joint.host === h && joint.visible" in bar and 'if (Fest.lights === "" && flash !== what' in island,
-   "holiday lights stay on the host edge and fade with actual panel coverage")
+lights = bar[bar.index("delegate: FairyLights {"):bar.index("active: Fest.caps && bar.on")]
+caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
+lights_art = read("FairyLights.qml")
+ok("Desk.visibleParts(x, y, width, height, 1, bar.lightCovers)" in lights
+   and "(exposed === null || exposed.length > 0)" in lights
+   and "y - (joint.down ? lightInset : 0), joint.width, joint.height + lightInset" in bar
+   and "joint.skin.slice(1)" in bar
+   and "y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset" in lights
+   and "ga.height - pane.y - pane.height" in lights_art
+   and "clip: ga.exposed !== null" in lights_art
+   and "opacity: modelData.visible ? 1 : 0" in caps,
+   "lights reveal the exposed strips as panels move across either edge and snow stays visible")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 shadow = read("Shadow.qml")
@@ -225,7 +238,7 @@ ok("out * (mid - panelX) > panelRise" in joint,
    "an inset island shoulder preserves the outer cap and rounds into the panel")
 ok(reveal.count("layer.textureSize: reveal.textureSize") == 2 and "settledSize.width * dpr / 64" in reveal
    and "settledSize.height * dpr / 64" in reveal
-   and all("settledSize: Qt.size(" in read(f) for f in ("BarPop.qml", "DynIsland.qml", "TrayMenu.qml", "Pour.qml")),
+   and all("settledSize: Qt.size(" in read(f) for f in ("BarPop.qml", "DynIsland.qml", "Pour.qml")),
    "the panel content and outline reuse render textures as the surface grows")
 
 # V9.8.1: what keeps redrawing at idle: the clock's seconds dot only while the widget is seen, the bar's seconds and

@@ -19,10 +19,17 @@ PanelWindow {
     readonly property bool attached: attachBar !== null
     readonly property var attachedCard: attached ? attachBar.controlCard : null
     readonly property Item hostedPage: attachedCard ? attachedCard.controlLeaf : null
-    readonly property bool busy: pre || t > 0.01 || hostedPage !== null
+    property var pendingBar: null
+    readonly property bool queued: !!pendingBar && !!pendingBar.popNext && pendingBar.popNext.key === "control"
+    readonly property bool busy: queued || pre || t > 0.01 || hostedPage !== null
     readonly property rect shelfRect: Qt.rect(side.x, side.y, side.visible ? side.width : 0, side.height)
 
     function toggleFrom(bar, x) {
+        if (queued) {
+            const sameBar = pendingBar === bar
+            hide()
+            if (sameBar) return
+        }
         if (open && (!attached || attachBar === bar)) { hide(); return }
         if (attached) {
             hide()
@@ -30,10 +37,14 @@ PanelWindow {
         }
         const full = ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
         if (bar && bar.unifiedCards && bar.hostAt(x) && !full) {
-            attachBar = bar
-            bar.controlCenter = cc
-            bar.toggleControlCard(x)
-            syncCard()
+            pendingBar = bar
+            bar.switchCard(bar.controlCard, "control", function() {
+                cc.pendingBar = null
+                cc.attachBar = bar
+                bar.controlCenter = cc
+                bar.toggleControlCard(x)
+                cc.syncCard()
+            })
             return
         }
         show()
@@ -97,6 +108,8 @@ PanelWindow {
         Qt.callLater(function() { if (cc.pre) cc.open = true })
     }
     function hide() {
+        if (queued) pendingBar.popNext = null
+        pendingBar = null
         if (attached && attachedCard.kind === "control") { attachedCard.close(); return }
         pre = false
         open = false
@@ -205,8 +218,8 @@ PanelWindow {
         name: "cc-open"; fresh: true
         onFired: function(o) {
             const w = o.split(" ")[1] || "toggle"
-            if (w === "close" || (w === "toggle" && cc.open)) { cc.hide(); return }
-            if (!cc.open) cc.toggleFrom(cc.shortcutBar, cc.shortcutBar ? cc.shortcutBar.controlOrigin : 0)
+            if (w === "close" || (w === "toggle" && (cc.open || cc.queued))) { cc.hide(); return }
+            if (!cc.open && !cc.queued) cc.toggleFrom(cc.shortcutBar, cc.shortcutBar ? cc.shortcutBar.controlOrigin : 0)
             if (w === "edit") cc.edit = true
         }
     }

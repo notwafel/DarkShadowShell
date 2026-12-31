@@ -94,7 +94,7 @@ PanelWindow {
         const now = {}
         if (desk) for (const k in wins) {
             const w = wins[k]
-            if (!w || w.passive || !w.visible || ["clock", "words", "visualizer", "date"].indexOf(k) >= 0 || !w.blurCards) continue
+            if (!w || w.screen !== sp.screen || w.passive || !w.visible || ["clock", "words", "visualizer", "date"].indexOf(k) >= 0 || !w.blurCards) continue
             for (let i = 0; i < w.blurCards.length && i < 4; i++) {
                 const c = w.blurCards[i]
                 if (!c || !c.visible || c.color.a < 0.05 || c.width < 90 || c.blurRadius !== undefined && k !== "datepill") continue

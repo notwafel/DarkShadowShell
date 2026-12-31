@@ -222,9 +222,9 @@ Item {
         }
         SegRow {
             label: I18n.t("Frame rate")
-            desc: I18n.t("How smooth the moving parts of the widgets are (turning shapes, the visualizer). Screen: as fast as your monitor (144, 180 Hz ...), a little more work")
-            options: [{ label: "30", value: "30" }, { label: "60", value: "60" }, { label: "120", value: "120" }, { label: I18n.t("Screen"), value: "0" }]
-            current: String(page.ctl.dst.fps !== undefined ? page.ctl.dst.fps : 30)
+            desc: I18n.t("How smooth the moving parts of the widgets are (turning shapes, the visualizer). Screen: follow the display, up to 90 FPS")
+            options: [{ label: "60", value: "60" }, { label: "90", value: "90" }, { label: I18n.t("Screen"), value: "0" }]
+            current: String(page.ctl.dst.fps === 0 ? 0 : Math.max(60, Math.min(90, page.ctl.dst.fps || 60)))
             onChosen: function(v) {
                 const d = JSON.parse(JSON.stringify(page.ctl.dst)); d.fps = Number(v); page.ctl.dst = d
                 Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" widgets-fps \"$1\"", "_", v])
@@ -271,15 +271,12 @@ Item {
         Item {
             id: perf
             width: parent.width; height: perfCol.implicitHeight
-            property bool lazy: false
-            Process { running: true; command: ["bash", "-c", "[ ! -e \"$HOME/.config/rice/settings-keep\" ] && echo 1"]
-                stdout: StdioCollector { onStreamFinished: perf.lazy = text.trim() === "1" } }
             Column {
                 id: perfCol
                 width: parent.width; spacing: 8
                 ToggleRow { label: I18n.t("Keep Settings ready in the background"); desc: I18n.t("Opens at once, but waits in memory (about 100 MB). Off: it starts when you open it and quits after you close it")
-                    checked: !perf.lazy
-                    onToggled: function(v) { perf.lazy = !v; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" lazy \"$1\"", "_", v ? "off" : "on"]) } }
+                    checked: page.ctl.keepReady
+                    onToggled: function(v) { page.ctl.keepReady = v; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-settings\" lazy \"$1\"", "_", v ? "off" : "on"]) } }
                 T { width: parent.width; wrapMode: Text.WordWrap; kind: "dim"
                     text: I18n.t("Less memory: turn off the widgets you do not use (an off widget takes no memory now), and the Visualizer. Panels like the control center are only made when you open them.") }
             }

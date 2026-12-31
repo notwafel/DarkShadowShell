@@ -34,7 +34,7 @@ Singleton {
         for (let i = 0; i < l.length; i++) if (l[i].name === n) return l[i]
         return screen
     }
-    Component.onCompleted: { home = screen; homeW = widgetScreen }
+    Component.onCompleted: { readConfig(); home = screen; homeW = widgetScreen }
     Connections {
         target: Quickshell
         function onScreensChanged() {
@@ -54,11 +54,20 @@ Singleton {
         for (let i = 1; i < l.length; i++) if (String(l[i].name) < String(best.name)) best = l[i]
         return best
     }
+    function readConfig() {
+        let config = {}
+        try { config = JSON.parse(configFile.text()) || {} } catch (e) {}
+        want = config.main || ""
+        wantWidgets = config.widgets || ""
+        everywhere = config.bar_all === true
+    }
     FileView {
+        id: configFile
         path: Quickshell.env("HOME") + "/.config/rice/screens.json"
+        blockLoading: true
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); mon.want = j.main || ""; mon.wantWidgets = j.widgets || ""; mon.everywhere = j.bar_all === true } catch (e) { mon.want = ""; mon.wantWidgets = ""; mon.everywhere = false } }
+        onLoaded: mon.readConfig()
         onLoadFailed: { mon.want = ""; mon.wantWidgets = ""; mon.everywhere = false }
     }
 }

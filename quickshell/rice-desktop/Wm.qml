@@ -173,11 +173,11 @@ Singleton {
     property bool gotWs: false
     property bool gotWin: false
     property real turnAt: 0
-    function busyOn(out) {
+    function busyOn(out, includeFloating) {
         const o = out || focusedOutput
         const a = nWs.find(w => w.is_active && (w.output === o || o === ""))
         if (!a) return false
-        for (const k in nWin) if ((nWin[k].workspace_id === a.id || (nWin[k].also || []).indexOf(a.id) >= 0) && !nWin[k].is_floating) return true
+        for (const k in nWin) if ((nWin[k].workspace_id === a.id || (nWin[k].also || []).indexOf(a.id) >= 0) && (includeFloating || !nWin[k].is_floating)) return true
         return false
     }
     // V9.5.0: are there windows on the workspace that this screen shows? (for a screen that is not the widgets')
@@ -214,10 +214,19 @@ Singleton {
         }
         return Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
     }
-    // a workspace with windows on it
-    function occupied(n) {
+    function activeId(output) {
+        if (!output) return focusedId
         if (told) {
-            const w = wm.nWs.find(x => x.idx === n && x.output === wm.focusedOutput)
+            const workspace = nWs.find(w => w.is_active && w.output === output)
+            return workspace ? workspace.idx : focusedId
+        }
+        const monitor = Hyprland.monitors.values.find(m => m.name === output)
+        return monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : focusedId
+    }
+    // a workspace with windows on it
+    function occupied(n, output) {
+        if (told) {
+            const w = wm.nWs.find(x => x.idx === n && x.output === (output || wm.focusedOutput))
             return !!(w && wm.occupiedMap[w.id])
         }
         const l = Hyprland.workspaces.values
@@ -225,11 +234,11 @@ Singleton {
         return false
     }
     // the highest workspace number in use (at least `min`)
-    function maxWs(min) {
+    function maxWs(min, output) {
         let m = min || 1
         if (told) {
             // niri always keeps one empty workspace at the end: it is not counted
-            const l = wsOn("")
+            const l = wsOn(output || "")
             for (const w of l) if ((wm.occupiedMap[w.id] || w.is_active) && w.idx > m) m = w.idx
             return Math.min(m, 20)
         }

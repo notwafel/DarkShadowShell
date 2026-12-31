@@ -28,6 +28,35 @@ Singleton {
 
     // V9.1.2: the lock screen: they are gone behind it, and flow in again when you are back
     property bool held: false
+    property var windowRects: []
+    property var outputRects: ({})
+    // Subtract the union of the windows, keeping the exposed pieces in widget-local coordinates.
+    // null means fully exposed, so the widget can draw directly without a mask texture.
+    function visibleParts(x, y, w, h, scale, windows = windowRects) {
+        let parts = null
+        for (const window of windows) {
+            const l = (window[0] - x) / scale, t = (window[1] - y) / scale
+            const r = l + window[2] / scale, b = t + window[3] / scale
+            if (l >= w || t >= h || r <= 0 || b <= 0) continue
+            const next = []
+            for (const p of parts || [Qt.rect(0, 0, w, h)]) {
+                const px = p.x + p.width, py = p.y + p.height
+                const left = Math.max(l, p.x), top = Math.max(t, p.y)
+                const right = Math.min(r, px), bottom = Math.min(b, py)
+                if (right <= left || bottom <= top) {
+                    next.push(p)
+                    continue
+                }
+                if (top > p.y) next.push(Qt.rect(p.x, p.y, p.width, top - p.y))
+                if (bottom < py) next.push(Qt.rect(p.x, bottom, p.width, py - bottom))
+                if (left > p.x) next.push(Qt.rect(p.x, top, left - p.x, bottom - top))
+                if (right < px) next.push(Qt.rect(right, top, px - right, bottom - top))
+            }
+            parts = next
+            if (parts.length === 0) break
+        }
+        return parts
+    }
     function away() { held = true; lead.stop(); fa.running = false; t = 0 }
     function comeBack() { if (!held) return; held = false; if (shown) { warm = true; awake = true; backT.restart() } }
     Timer { id: backT; interval: 260; onTriggered: if (dk.shown && !dk.held) fa.running = true }
@@ -55,7 +84,7 @@ Singleton {
     }
     Timer { id: lead; interval: 90; onTriggered: fa.running = true }
     Timer { id: rest; interval: 1200; onTriggered: dk.awake = false }
-    Timer { id: cool; interval: 15000; onTriggered: dk.warm = false }
+    Timer { id: cool; interval: 2500; onTriggered: dk.warm = false }
     FrameAnimation {
         id: fa
         running: false

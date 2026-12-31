@@ -35,7 +35,7 @@ Item {
     Item {
         id: cov
         x: 14; y: 14; width: mc.topH - 28; height: width
-        ShapeImage { anchors.fill: parent; kind: "square"; source: Player.art; empty: mc.pal ? mc.pal.chip : "#2a2c30"; fallbackColor: mc.fg3 }
+        ShapeImage { anchors.fill: parent; kind: "square"; source: Player.art; empty: mc.pal ? Qt.alpha(mc.pal.chip, Look.blur && !Look.flat ? 0.28 : 0.5) : "#402a2c30"; fallbackColor: mc.fg3 }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: mc.open = !mc.open }
     }
     // ---- the song
@@ -50,7 +50,7 @@ Item {
         x: cov.x + cov.width + 14; y: 62
         width: mc.width - x - 18; height: 16
         value: Player.frac
-        moving: Player.playing && mc.running
+        moving: false
         seekable: true
         color: mc.acc
         track: mc.pal ? mc.pal.track : Qt.rgba(1, 1, 1, 0.14)
@@ -84,7 +84,7 @@ Item {
                 anchors.fill: parent; kind: "cookie"; color: mc.acc
                 scale: pm.pressed ? 0.9 : 1
                 Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
-                SlowSpin { turn: 360; period: 14000; running: mc.running && Player.playing }
+
             }
             MIcon { anchors.centerIn: parent; size: 22; name: Player.playing ? "pause" : "play_arrow"; glyph: String.fromCodePoint(Player.playing ? 0xF03E4 : 0xF040A); color: mc.pal ? mc.pal.inkOn : "#10201c" }
             MouseArea { id: pm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
@@ -140,7 +140,7 @@ Item {
             visible: mc.lines.length === 0 && mc.plain === ""
             spacing: 8
             Blob { width: 16; height: 16; kind: "cookie"; color: mc.fg3; anchors.verticalCenter: parent.verticalCenter
-                RotationAnimator on rotation { from: 0; to: 360; duration: 1600; loops: Animation.Infinite; running: mc.loading } }
+                RotationAnimator on rotation { from: 0; to: 360; duration: 1600; loops: Animation.Infinite; running: mc.running && mc.open && mc.loading && parent.visible } }
             T { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: mc.fg3
                 text: Lyrics.note
                 MouseArea { anchors.fill: parent; enabled: Lyrics.lyOff && !Look.locked; cursorShape: Qt.PointingHandCursor; onClicked: Lyrics.turnOn() } }

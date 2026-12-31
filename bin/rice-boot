@@ -424,12 +424,14 @@ fun draw() {
 MORPH = r"""
 plate = put("plate.png", 400); ring = put("halo.png", 540); drop = put("ball.png", 26);
 bs = Sprite(plate); mid(bs, plate, 0, 0 - 60 * u, 2); rs = Sprite(ring); mid(rs, ring, 0, 0 - 60 * u, 1);
-for (i = 0; i < @COUNT@; i++) m[i] = put("m" + i + ".png", 250);
+# (each shape when its turn comes: the system waits for whatever is loaded before the first picture)
+m[0] = put("m0.png", 250);
 ss = Sprite(m[0]); mid(ss, m[0], 0, 0 - 60 * u, 3);
 for (i = 0; i < 12; i++) { mo[i] = Sprite(drop); mo[i].SetOpacity(0); }
 fun draw() {
     bs.SetOpacity(fade); rs.SetOpacity(Math.Int(fade * (9 + 7 * Math.Sin(t * 1.9))) / 32); ss.SetOpacity(fade);
-    ss.SetImage(m[Math.Int(t * 25) % @COUNT@]);
+    local.n = Math.Int(t * 25) % @COUNT@; if (!m[n]) m[n] = put("m" + n + ".png", 250);
+    ss.SetImage(m[n]);
     for (local.i = 0; i < 12; i++) {
         if (i < bul) { local.a = i * 0.5235988 - 1.5707963 + t * 0.3; mid(mo[i], drop, 248 * u * Math.Cos(a), 248 * u * Math.Sin(a) - 60 * u, 4); mo[i].SetOpacity(1); }
         else mo[i].SetOpacity(0);
@@ -499,7 +501,15 @@ fun fit(i) {
     if (k > 0.99 && k < 1.01) return i;
     return i.Scale(Math.Int(i.GetWidth() * k), Math.Int(i.GetHeight() * k));
 }
-for (i = 0; i < @COUNT@; i++) f[i] = fit(Image("f" + i + ".png"));
+# V9.8.8: one picture at a time, when its turn comes. All of them before the first one kept the system waiting: 1 to 6 seconds for
+# a video, 20 for one as big as a 4K screen (Plymouth makes each of them bigger by itself, and nothing else goes on meanwhile)
+f[0] = fit(Image("f0.png"));
+dots_ = f[0].GetWidth() * f[0].GetHeight();
+# a big one takes long to make: then some are left out, so that at least half of the time is the system's, and it is not slower to watch
+wait = @EVERY@; hop = 1;
+if (wait < dots_ / 250000) { hop = Math.Int(dots_ / 250000 / wait) + 1; wait = wait * hop; }
+# kept for the next round, when they are not too much for the memory (160 MB)
+keep = dots_ * @COUNT@ / hop < 40000000;
 own = Sprite(f[0]); up = 0; if (room < H * 0.8) up = 40 * u;
 mid(own, f[0], 0, 0 - up, 2);
 step = 0; at = 0;
@@ -507,7 +517,12 @@ fun draw() {
     own.SetOpacity(fade);
     if (@COUNT@ > 1) {
         step++;
-        if (step >= @EVERY@) { step = 0; at++; if (at >= @COUNT@) at = 0; own.SetImage(f[at]); }
+        if (step >= wait) {
+            step = 0; at += hop; if (at >= @COUNT@) at = 0;
+            local.p = f[at]; if (!p) p = fit(Image("f" + at + ".png"));
+            if (keep) f[at] = p;
+            own.SetImage(p);
+        }
     }
 }
 """
@@ -1120,7 +1135,10 @@ def themes():
 def state():
     l, c = look(), conf()
     on = os.path.exists(P(KEEP + "/state.json"))
-    return dict(l, on=on, style=c["style"], file=c["file"], size=c["size"], theme=theme_now(), themes=themes(), sb=secure_boot(),
+    t = read(THEMES + "/%s/%s.script" % (NAME, NAME)) if on and theme_now() == NAME else ""
+    # V9.8.8: one of your own that was put in before still loads all its pictures first
+    slow = 'f[i] = fit(' in t
+    return dict(l, on=on, slow=slow, style=c["style"], file=c["file"], size=c["size"], theme=theme_now(), themes=themes(), sb=secure_boot(),
                 drawn=len([f for f in glob.glob(OUT + "/own/f*.png") if re.search(r"/f\d+\.png$", f)]), out=OUT + "/own", plan=plan(),
                 accent="#%02x%02x%02x" % accent(), ffmpeg=shutil.which("ffmpeg") is not None)
 

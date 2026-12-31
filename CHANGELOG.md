@@ -1,5 +1,10 @@
 # Changelog
 
+## V9.8.8: a video at the start no longer slows it down
+- **Fixed: your own video or GIF as the boot animation made the start of the computer 1 to 6 seconds longer** (much more on a 4K screen at full size). Plymouth made all its pictures ready before it showed the first one, and the system waited. Now they come one at a time: measured with Plymouth's own code, 5.5 seconds became 0.06.
+- It needs much less memory while the system starts, too. **Morph** loads the same way.
+- **You have a video or GIF of your own in now?** Open Settings > Lock & login > Boot animation and press "Use this one" once: an update of the shell never touches your boot files by itself.
+
 ## V9.8.7: desktop editing and panel polish
 - **Updates preserve local settings.** The Shapes picker, dock timings, bar layouts and local Hyprland add-ons keep their saved values.
 - **Dock icons scale without changing the icon texture size.** Island panels reveal their content at its measured size with rounded corners, and playback bars react more gently.

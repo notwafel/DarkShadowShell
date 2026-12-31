@@ -304,4 +304,9 @@ for st in m.STYLES[:-1]:
     for a in re.findall(r'(?:put|Image|ground)\("(\w+?)(?:"\s*\+[^"]*"|)(?:\.png)"', t):
         assert a + ".png" in have or a + "0.png" in have, (st, a)
     assert sum(os.path.getsize(d + "/" + f) for f in have) < 2 * 2 ** 20, st
+# V9.8.8: nothing loads a whole row of pictures before the first one is shown (the system waits for that, seconds with a video)
+for st in ("own", "morph"):
+    t = m.script(st, m.conf(), COUNT=100, EVERY=4, SIZE=45)
+    assert not re.search(r"for \([^)]*100[^)]*\)[^\n]*(put|Image|fit)\(", t), st
+    assert "@" not in t.split("# ----------")[-1], st
 print("boot: ok")

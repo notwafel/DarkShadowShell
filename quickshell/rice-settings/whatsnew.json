@@ -1,6 +1,14 @@
 {
- "version": "9.8.7",
+ "version": "9.8.8",
  "slides": [
+  {
+   "kind": "Fixes",
+   "art": "scroll",
+   "title": "A video at the start no longer slows it down",
+   "body": "Your own video or GIF as the boot animation is loaded bit by bit now. If you have one in, press Use this one once",
+   "points": [],
+   "page": 66
+  },
   {
    "kind": "New features",
    "art": "scroll",

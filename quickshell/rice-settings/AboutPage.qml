@@ -36,13 +36,14 @@ Item {
                 // ---------- who we are ----------
                 Rectangle {
                     width: parent.width
-                    height: 200
+                    height: Math.max(200, about.implicitHeight + 36)
                     radius: M3.sq ? 0 : (M3.rXL)
                     color: M3.primaryContainer
                     clip: true
                     RollShapes { running: page.visible; from: 0.36 }
                     AtomLogo { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 190; running: page.visible }
                     Column {
+                        id: about
                         x: 212; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 212 - 24
                         spacing: 6
@@ -56,11 +57,14 @@ Item {
                         }
                         T { kind: "reading"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkPrimaryC
                             text: I18n.t("A desktop for Hyprland, niri and MangoWM with its own bar with a dynamic island, launcher, dock, widgets and this Settings app. Made by shadow.") }
-                        Row {
+                        Flow {
+                            width: parent.width
                             spacing: 8
                             topPadding: 4
                             Btn { text: I18n.t("Update Center"); sym: "system_update_alt"; icon: "\uf021"; primary: true; onClicked: page.ctl.page = 35 }
                             Btn { text: I18n.t("GitHub"); sym: "code"; icon: ""; onClicked: page.open("https://github.com/shadowww-dev/DarkShadowShell") }
+                            Btn { text: I18n.t("Website"); sym: "language"; icon: ""; onClicked: page.open("https://darkshadowshell.shadowww-dev.workers.dev") }
+                            Btn { text: "Discord"; sym: "forum"; icon: ""; onClicked: page.open("https://discord.gg/S3Ss9s99r") }
                         }
                     }
                 }

@@ -186,6 +186,8 @@ def monitors():
             if not lg:
                 continue           # turned off
             mode = (o.get("modes") or [{}])[o.get("current_mode") or 0] if o.get("modes") else {}
+            if str(lg.get("transform", "")).lower().replace("flipped", "") in ("90", "270", "_90", "_270") and mode.get("width"):
+                mode = dict(mode, width=mode["height"], height=mode["width"])           # on its side
             res.append({"name": name, "width": lg["width"], "height": lg["height"], "x": lg["x"], "y": lg["y"],
                         "pw": mode.get("width") or lg["width"], "ph": mode.get("height") or lg["height"],
                         "scale": lg.get("scale", 1), "rate": round((mode.get("refresh_rate") or 60000) / 1000.0, 2),
@@ -199,8 +201,9 @@ def monitors():
     elif wm == "hyprland":
         for m in hj("monitors") or []:
             sc = m.get("scale") or 1
-            res.append({"name": m["name"], "width": int(m["width"] / sc), "height": int(m["height"] / sc),
-                        "x": m["x"], "y": m["y"], "pw": m["width"], "ph": m["height"], "scale": sc,
+            w, h = (m["height"], m["width"]) if int(m.get("transform") or 0) % 2 else (m["width"], m["height"])     # on its side
+            res.append({"name": m["name"], "width": int(w / sc), "height": int(h / sc),
+                        "x": m["x"], "y": m["y"], "pw": w, "ph": h, "scale": sc,
                         "rate": round(m.get("refreshRate", 60), 2), "focused": bool(m.get("focused"))})
     return res
 

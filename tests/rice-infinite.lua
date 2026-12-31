@@ -1,7 +1,7 @@
 -- Infinite Desktop with a fake Hyprland, including the pointer and window drag timers.
 local path = arg[1]
 local POLL = os.getenv("RI_TEST_POLL") == "1"
-local moves, focuses, floatarr, events, anims = {}, {}, {}, {}, {}
+local moves, focuses, floatarr, events = {}, {}, {}, {}
 local keys, timers, warps, binds = {}, {}, {}, {}
 local timer
 local n = 0
@@ -28,7 +28,7 @@ hl = {
     on = function(name, fn) handlers[name] = fn end, bind = function(key, fn) binds[key] = fn end,
     unbind = function(key) binds[key] = nil end,
     exec_cmd = function() error("Unexpected external process") end,
-    animation = function(t) anims[#anims + 1] = t end,
+    animation = function() error("Unexpected global animation override") end,
     get_windows = function() return W end,
     get_active_workspace = function() return { id = active_ws } end,
     get_active_window = function() return W[1] end,
@@ -50,10 +50,16 @@ hl = {
 if POLL then
     hl.is_key_down = function(sym) return keys[sym] == true end
     hl.timer = function(fn, opts)
-        local t = { ms = opts.timeout }
-        function t:set_timeout(ms) self.ms = ms end
-        function t:stop() self.stopped = true end
-        timers[#timers + 1] = function() if not t.stopped then fn() end end
+        local t = { ms = opts.timeout, enabled = true }
+        function t:set_timeout(ms) self.ms = ms; self.enabled = true end
+        function t:set_enabled(on) self.enabled = on end
+        function t:is_enabled() return self.enabled end
+        timers[#timers + 1] = function()
+            if t.enabled then
+                t.ms = opts.timeout
+                fn()
+            end
+        end
         if not timer then timer = t end
         return t
     end
@@ -68,6 +74,8 @@ if not POLL then
         "without Hyprland input APIs the canvas stays off")
     return
 end
+
+check(not timer.enabled, "the pointer timer sleeps while the canvas is off")
 
 -- screens = 1: only the workspace it was turned on
 RiceInfinite.cfg.screens = 1
@@ -122,21 +130,29 @@ M2.active_workspace = nil
 RiceInfinite.set(true)
 
 -- a window that opens on the second screen gets its room there, inside that screen
-cursor = { x = 2000, y = 300 }
+cursor = { x = 500, y = 300 }
+M2.transform = 1
+M2.active_workspace = { id = 11 }
 local fresh = win("0xc", 11, M2, 2000, 300, 700, 500)
 fresh.floating = false
 W[#W + 1] = fresh
 RiceInfinite.opened(fresh)
-check(fresh.at.x >= 1920 and fresh.at.x + fresh.size.x <= 3840, "the new window stays on its own screen")
--- V7.29: it opens in the middle of its screen, not beside the last window with the canvas gliding there
-check(math.abs((fresh.at.x - 1920 + fresh.size.x / 2) - 960) < 2 and math.abs((fresh.at.y + fresh.size.y / 2) - 540) < 2,
-    "the new window opens in the middle of its own screen")
+check(math.abs((fresh.at.x + fresh.size.x / 2) - 2460) < 2
+      and math.abs((fresh.at.y + fresh.size.y / 2) - 960) < 2,
+    "a new window opens at the center of its portrait monitor even when the pointer is on the other screen")
+local background = win("0x1d", 12, M2, 2000, 300)
+local previous_focus = #focuses
+RiceInfinite.opened(background)
+check(#focuses == previous_focus and not RiceInfinite.world[background.address],
+    "opening a window on a background workspace leaves focus and canvas alone")
 
 -- off: every screen is put back and tiled again
 RiceInfinite.set(false)
 check(floatarr[#floatarr] == "unset", "off tiles it again")
 check(focuses[#focuses].window == "address:0xc", "the new window was focused")
 check(not RiceInfinite.on, "it is off again")
+M2.transform = nil
+M2.active_workspace = nil
 
 -- a window that got its canvas place while the view was panned: turning it off brings the window back on screen
 active_ws = 1
@@ -212,12 +228,7 @@ if POLL then
     check(timer.ms == 4, "while the keys are held the pointer is followed every 4 ms")
     move(540)
     check(math.abs(RiceInfinite.ox - ox - 40) < 0.001, "the pointer moves the canvas with it")
-    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true
-        and anims[#anims].speed == 1, "the window move animation is short but on while the canvas is dragged")
-    local live = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/rice-infinite.live")
-    local t = live and live:read("a") or ""
-    if live then live:close() end
-    check(t:match("hold 1") ~= nil and t:match("ox=") ~= nil, "the shell is told the canvas is held and where")
+    check(timer.ms == 4, "every held tick rearms at 4 ms")
 
     -- at the edge the pointer is put back a little (it cannot leave the screen), so the canvas goes on
     let_go()
@@ -245,20 +256,16 @@ if POLL then
     check(math.abs(RiceInfinite.ox - ox - 20) < 0.001, "dir = 2 moves the canvas the other way")
     RiceInfinite.cfg.dir = 1
 
-    -- letting go writes the place down and tells the shell
+    -- letting go writes the place down
     let_go()
-    check(anims[#anims] and anims[#anims].leaf == "windowsMove" and anims[#anims].enabled == true
-        and anims[#anims].speed == 3, "the window move animation is back after the drag")
     local st = io.open(os.getenv("HOME") .. "/.config/rice/infinite.state")
     local stt = st and st:read("a") or ""
     if st then st:close() end
     check(stt:match("on=1") ~= nil, "letting go saves the place")
-    live = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/rice-infinite.live")
-    t = live and live:read("a") or ""
-    if live then live:close() end
-    check(t:match("hold 0") ~= nil, "letting go tells the shell")
     check(timer.ms == 16, "letting go follows it every 16 ms again")
     RiceInfinite.set(false)
+    RiceInfinite.reload()
+    check(not timer.enabled, "turning off and reloading settings leaves the timer disabled")
 end
 check((function() local f = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/rice-infinite.poll"); if f then f:close() return true end return false end)() == POLL,
     "the marker for Settings follows the Hyprland")
@@ -327,9 +334,13 @@ W[#W + 1] = p2
 fire("workspace.active", { id = 5 })
 local b1 = #moves
 RiceInfinite.pan(100, 0)
-local n2 = 0
-for i = b1 + 1, #moves do if moves[i].window == "address:0x42" then n2 = n2 + 1 end end
+local n1, n2 = 0, 0
+for i = b1 + 1, #moves do
+    if moves[i].window == "address:0x41" then n1 = n1 + 1 end
+    if moves[i].window == "address:0x42" then n2 = n2 + 1 end
+end
 check(n2 > 0, "switching workspace: its window joins the canvas and moves")
+check(n1 == 0, "switching workspace leaves the previous workspace where it was")
 check(floatarr[#floatarr] == "set", "switching workspace floats it so the canvas can move it")
 RiceInfinite.set(false)
 
@@ -504,4 +515,12 @@ binds["mouse:272"]()
 local released_x = other.at.x
 tick()
 check(other.at.x == released_x, "releasing the button stops the push")
+local timer_count = #timers
+binds["SUPER + mouse:272"]()
+tick()
+check(#timers == timer_count and other.at.x < released_x, "the next drag reuses the timer and pushes again")
+local disabled_x = other.at.x
+RiceInfinite.cfg.push = 0
+tick()
+check(other.at.x == disabled_x, "disabling edge push stops the active timer")
 RiceInfinite.set(false)

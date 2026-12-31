@@ -18,7 +18,7 @@
   rice-walls show FILE             only the picture, with that animation (commands.sh uses it)
   rice-walls transition speed X   0.4 (fast) .. 2.5 (slow)
   rice-walls awww-args            the awww options for that (commands.sh uses them)
-  rice-walls login-random on|off  a different wallpaper from your folders at every login (on by default, V5.06)
+  rice-walls login-random on|off  a different wallpaper from your folders at every login (off until you turn it on)
   rice-walls start                at login: a wallpaper when there is none yet, the live wallpaper again
   rice-walls manage on|off        off: the shell sets no wallpaper at all (no awww, no live
                                   wallpaper), for your own wallpaper tool
@@ -58,8 +58,9 @@ PICS = ("jpg", "jpeg", "png", "webp", "gif", "bmp", "jxl", "avif")
 VIDEOS = ("mp4", "webm", "mkv", "mov", "avi", "m4v")
 DEFAULTS = {"folders": [], "waypaper": True, "waypaper_post": "", "manage": True, "picker": True,
             "live": {"sound": False},
-            # V5.06: a different wallpaper (and its colors) every time you log in
-            "login_random": True,
+            # a different wallpaper (and its colors) every time you log in. V9.8.2: off until you turn it on (the older
+            # "login_random" was on by itself, and people wondered why their wallpaper did not stay)
+            "login_new": False,
             # how a new wallpaper comes in (Settings > Wallpaper > Animation)
             "transition": {"style": "ripple", "speed": 1.0},
             # V9.5.0: screens with a wallpaper of their own: {"HDMI-A-1": "/path"}. The others show the wallpaper (CURRENT)
@@ -933,7 +934,7 @@ def manage(on):
 
 def login_random(c):
     """at login: a different picture from your folders (not over a live wallpaper)"""
-    if c.get("login_random") is False or live_now():
+    if c.get("login_new") is not True or live_now():
         return False
     # once a session: "rice-desktop start" may run again later in it (the runtime folder is new at every login)
     mark = RUN + "/rice-walls-login"
@@ -1021,7 +1022,7 @@ def state():
                       "waypaper": c["waypaper"], "waypaper_found": bool(waypaper_dirs()), "waypaper_hook": hook,
                       "live": dict(c["live"], now=live_now()),
                       "manage": managed(c), "picker": c.get("picker") is not False,
-                      "transition": c.get("transition") or {}, "over": c["over"], "login_random": c.get("login_random") is not False,
+                      "transition": c.get("transition") or {}, "over": c["over"], "login_random": c.get("login_new") is True,
                       "have": {t: shutil.which(t) is not None for t in ("mpvpaper", "ffmpeg", "matugen", "awww")}
                       | {"magick": bool(shutil.which("magick") or shutil.which("convert"))}}))
 
@@ -1056,7 +1057,7 @@ def main(a):
         cmd_start(login=True)
     elif cmd == "login-random" and arg in ("on", "off"):
         c = load()
-        c["login_random"] = arg == "on"
+        c["login_new"] = arg == "on"
         save(c)
     elif cmd == "manage" and arg in ("on", "off"):
         manage(arg == "on")

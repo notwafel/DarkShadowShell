@@ -768,7 +768,7 @@ ShellRoot {
     // made when it is first opened, let go after 10 minutes closed (V4.84: it held every app's icon from the start)
     // V9.1.2: it is made a few seconds after the start and stays: opening it only shows it
     LazyPanel { id: launchP; name: "launcher-open"; ready: true; Launcher { bar: root.barRef } }
-    Catch { on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
+    Catch { screen: launchP.item ? launchP.item.screen : Mon.screen; on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // the clipboard history (SUPER + V)

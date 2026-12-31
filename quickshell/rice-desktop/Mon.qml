@@ -1,6 +1,7 @@
 pragma Singleton
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 
 // The screen the shell lives on: the bar, the island, the dock, the menus (Settings > System > Monitors > Main
@@ -27,6 +28,12 @@ Singleton {
     property var homeW: null
     property bool lost: false
     function has(o) { const l = Quickshell.screens; for (let i = 0; i < l.length; i++) if (l[i] === o) return true; return false }
+    // V9.8.2 (#105): the screen you are working on (the one with the focus): the launcher opens there
+    function here() {
+        const n = Wm.told ? Wm.focusedOutput : (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""), l = Quickshell.screens
+        for (let i = 0; i < l.length; i++) if (l[i].name === n) return l[i]
+        return screen
+    }
     Component.onCompleted: { home = screen; homeW = widgetScreen }
     Connections {
         target: Quickshell

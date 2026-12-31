@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DarkShadowShell</title>
+<meta name="claude:search" content="Website of DarkShadowShell, a desktop shell for Hyprland, niri and MangoWM on Linux. The page looks like the desktop itself: a bar with a clock, a live clock behind a mountain and wallpapers that recolor everything. Shows features, keys, supported systems and the install command.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A whole desktop for Hyprland, niri and MangoWM: bar, widgets, dock, launcher, lock screen and a Settings app for all of it. Free and open source.">
+<meta name="theme-color" content="#1c1226">
+<meta property="og:title" content="DarkShadowShell">
+<meta property="og:description" content="A whole desktop for Hyprland, niri and MangoWM. The colors follow your wallpaper.">
+<link rel="canonical" href="https://darkshadowshell.shadowww-dev.workers.dev/">
+<meta property="og:url" content="https://darkshadowshell.shadowww-dev.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/shadowww-dev/DarkShadowShell/main/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="font/gsf.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:GSF;src:url(font/gsf.woff2) format("woff2");font-weight:1 1000;font-display:swap}
+:root{color-scheme:dark;--bg:#1c1226;--sf:#2c1e3a;--sf2:#3b2a4a;--ac:#f5b9ae;--on:#3a1524;--ink:#f8edf2;--mu:#cdb9ca;--low:51%}
+[data-w=night-peaks]{--bg:#080b17;--sf:#151b32;--sf2:#222a48;--ac:#b3c0ff;--on:#141a3d;--ink:#eef0fb;--mu:#a9b0cf;--low:51%}
+[data-w=aurora]{--bg:#050b10;--sf:#0f1d26;--sf2:#1a2e39;--ac:#74e3b2;--on:#03281a;--ink:#e9f5f1;--mu:#9fb8b6;--low:50%}
+[data-w=teal-street]{--bg:#04302a;--sf:#0b453c;--sf2:#155a4f;--ac:#ffd09c;--on:#3b1d05;--ink:#f5f7ec;--mu:#a9cfc4;--low:47%}
+[data-w=sakura-blue]{--bg:#082036;--sf:#10344f;--sf2:#1b4869;--ac:#c3e6ff;--on:#06263d;--ink:#eff7fd;--mu:#a5c4da;--low:50%}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 GSF,system-ui,sans-serif;overflow-x:clip;transition:background-color .6s,color .6s}
+a{color:inherit}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+img{max-width:100%;display:block}
+h1,h2{font-weight:650;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(30px,4vw,46px)}h3{font-size:19px;font-weight:650;line-height:1.25}
+.wrap{padding-inline:max(5vw,16px);max-width:1400px;margin-inline:auto}
+section{padding-block:clamp(56px,8vw,112px)}
+.lead{color:var(--mu);max-width:58ch;margin-top:14px;font-size:17px}
+
+/* the bar */
+#bar{position:fixed;z-index:9;inset:0 0 auto;height:52px;background:var(--bg);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-inline:max(12px,env(safe-area-inset-left));transition:background-color .6s}
+#bar nav{display:flex;gap:2px}#bar nav:last-child{justify-content:flex-end}
+#bar a,#bar button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border-radius:22px;text-decoration:none;font-size:15px;font-weight:500;white-space:nowrap}
+#bar a:hover,#menuB:hover{background:var(--sf)}
+#bar img{width:26px;height:26px}#bar b{font-weight:650}
+#clockB span{background:var(--ac);color:var(--on);font-weight:700;border-radius:15px;padding:3px 13px;font-variant-numeric:tabular-nums;transition:background-color .6s}
+#clockB i{font-style:normal}
+#menuB{display:none!important}
+.card{position:fixed;z-index:8;top:52px;left:50%;width:min(330px,calc(100vw - 48px));background:var(--bg);border-radius:0 0 28px 28px;padding:12px 20px 22px;transform:translate(-50%,-105%);visibility:hidden;transition:transform .5s cubic-bezier(.3,1.25,.4,1),visibility 0s .5s,background-color .6s}
+.card::before,.card::after{content:"";position:absolute;top:0;width:24px;height:24px;background:radial-gradient(circle at 0 100%,transparent 23.5px,var(--bg) 24px)}
+.card::before{right:100%}.card::after{left:100%;transform:scaleX(-1)}
+.card.on{transform:translate(-50%,0);visibility:visible;transition:transform .5s cubic-bezier(.3,1.25,.4,1),background-color .6s}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-variant-numeric:tabular-nums;font-size:15px;row-gap:2px;margin-top:10px}
+.cal span{line-height:36px}.cal .h{color:var(--mu);font-size:13px}.cal .t{background:var(--ac);color:var(--on);font-weight:700;border-radius:14px}
+#menu a{display:flex;align-items:center;min-height:46px;padding-inline:14px;border-radius:16px;text-decoration:none;font-weight:550}#menu a:hover{background:var(--sf)}
+
+/* the desktop */
+#desk{position:relative;height:100svh;min-height:660px;max-height:1100px;overflow:hidden;padding:0;container-type:size}
+.stage{position:absolute;bottom:0;left:50%;width:max(100cqw,177.78cqh);aspect-ratio:16/9;transform:translateX(-50%);container-type:inline-size}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s}
+.stage img.on{opacity:1}
+#big{position:absolute;left:0;right:0;bottom:calc(100% - var(--low));text-align:center;line-height:.74;font-weight:330;font-size:min(21cqw,38vw);letter-spacing:-.045em;color:#fff;font-variant-numeric:tabular-nums;transition:bottom .8s}
+#big span{color:var(--ac);transition:color .6s}
+#desk::after{content:"";position:absolute;inset:auto 0 0;height:46%;background:linear-gradient(transparent,var(--bg) 92%);pointer-events:none}
+.hello{position:absolute;z-index:2;inset:auto 0 0;padding-bottom:clamp(20px,4vh,44px)}
+.hello .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:28px 48px;flex-wrap:wrap}
+.hello h1{max-width:15em}.hello p{margin-top:10px;font-size:17px;max-width:46ch}
+.cmd{display:flex;align-items:center;gap:6px;background:var(--sf);border-radius:22px;padding:6px 6px 6px 20px;margin-top:20px;max-width:640px;transition:background-color .6s}
+.cmd code{font:14px/1.5 ui-monospace,"JetBrains Mono",monospace;overflow-x:auto;white-space:nowrap;flex:1;padding-block:10px;scrollbar-width:none}
+.btn{background:var(--ac)!important;color:var(--on)!important;font-weight:650;min-height:44px;border-radius:18px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;transition:border-radius .25s,background-color .6s;flex:none}
+.btn:hover{border-radius:10px}.btn.two{background:var(--sf2)!important;color:var(--ink)!important}
+.walls p{font-size:15px;margin:0 0 8px}.walls div{display:flex;gap:8px}
+.walls button{width:58px;height:44px;border-radius:14px;overflow:hidden;padding:0;transition:border-radius .3s;box-shadow:0 0 0 0 var(--ac)}
+.walls button img{width:100%;height:100%;object-fit:cover}
+.walls button[aria-pressed=true]{border-radius:22px;box-shadow:0 0 0 3px var(--ac)}
+
+/* what is in it */
+.show{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:clamp(20px,3vw,48px);margin-top:36px;align-items:start}
+.show button{display:block;width:100%;text-align:left;padding:14px 20px;border-radius:24px;transition:background-color .3s}
+.show button p{color:var(--mu);font-size:15px;margin-top:3px}
+.show button:hover{background:var(--sf)}
+.show button[aria-pressed=true]{background:var(--ac);color:var(--on)}.show button[aria-pressed=true] p{color:inherit}
+.show figure{position:sticky;top:84px}
+.show figure img{border-radius:24px;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--sf)}
+.show figcaption{color:var(--mu);font-size:14px;margin-top:10px}
+
+.tone{background:var(--sf);transition:background-color .6s}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 40px;margin-top:32px}
+.keys div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
+.keys span{display:flex;gap:6px;flex:none}
+kbd{font:600 15px/1 GSF,sans-serif;background:var(--sf);border-radius:12px;padding:12px 13px;min-width:40px;text-align:center;box-shadow:0 3px 0 var(--sf2)}
+
+#wms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:36px}
+#wms button{display:flex;align-items:center;gap:20px;text-align:left;background:var(--sf);border-radius:32px;padding:24px 26px;min-height:128px;transition:border-radius .35s,background-color .35s,color .35s,opacity .3s}
+#wms svg{width:60px;height:60px;flex:none;fill:var(--ac);transition:fill .35s}#wms b{display:block;font-size:22px;font-weight:650}
+#wms span{font-size:15px;line-height:1.4}
+#wms button:hover{border-radius:22px}#wms button[aria-pressed=true]{background:var(--ac);color:var(--on);border-radius:64px}#wms button[aria-pressed=true] svg{fill:var(--on)}
+#dis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:26px 8px;margin-top:38px}
+#dis button{display:flex;flex-direction:column;align-items:center;gap:10px;font-weight:550;transition:opacity .3s}
+#dis i{width:92px;height:92px;display:grid;place-content:center;background:var(--sf);border-radius:30px;transition:border-radius .4s cubic-bezier(.3,1.6,.5,1),background-color .3s}
+#dis svg{width:44px;height:44px;fill:var(--ink);transition:fill .3s}
+#dis button:hover i{border-radius:46px}#dis button[aria-pressed=true] i{background:var(--ac);border-radius:46px}#dis button[aria-pressed=true] svg{fill:var(--on)}
+#dis .no,#wms .no{opacity:.4}
+#ans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px 40px;align-items:center;margin-top:40px;background:var(--sf);border-radius:32px;padding:26px 28px;min-height:128px}
+#ans h3{font-size:24px}#ans p{color:var(--mu);margin-top:5px}#ans .cmd{margin:0;background:var(--bg);max-width:none}.cmd[hidden]{display:none}
+#gl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 32px;margin-top:64px}
+#gl svg{width:36px;height:36px;fill:var(--ac);margin-bottom:10px;transition:fill .6s}#gl p{color:var(--mu);font-size:15px;margin-top:3px}
+.tone .show button:hover{background:var(--sf2)}.tone .show button[aria-pressed=true]{background:var(--ac)}.tone .show figure img{background:var(--bg)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px 48px;align-items:end}.head .lead{margin:0}
+.wide{width:100%;height:auto;border-radius:32px;margin-top:36px}
+#desktops{padding-block:0;background:var(--sf);transition:background-color .6s}.full{position:relative}.full>img{width:100%;height:auto;max-height:92svh;object-fit:cover;object-position:50% 30%}
+.full figcaption{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;padding-block:36px 56px}.full .btn{min-height:54px;border-radius:27px;padding-inline:26px}
+.note{color:var(--mu);margin-top:32px;max-width:66ch}
+
+#install{background:var(--ac);color:var(--on);transition:background-color .6s,color .6s}
+#install .cmd{background:var(--bg);color:var(--ink);max-width:none;margin-top:30px;padding-left:24px}
+#install .cmd code{font-size:clamp(14px,1.35vw,17px)}
+#install ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:22px 44px;margin-top:34px}
+#install li{font-size:17px}#install li b{display:block;font-size:19px}
+#install .small{margin-top:34px;font-size:15px;max-width:72ch}
+#install :focus-visible{outline-color:var(--on)}
+
+.join{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:28px}
+.join div:last-child{display:flex;gap:10px;flex-wrap:wrap}.join .btn{min-height:54px;padding-inline:26px;border-radius:27px}.join .btn:hover{border-radius:14px}
+footer{color:var(--mu);font-size:14px;padding-bottom:36px}footer p+p{margin-top:6px}
+@media(max-width:1120px){#bar .l,#bar .r{display:none}#menuB{display:flex!important}#bar{padding-inline:4px}
+ #desk::after{height:74%;background:linear-gradient(transparent 22%,color-mix(in srgb,var(--bg) 66%,transparent) 40%,var(--bg) 92%)}
+ #desk{min-height:820px}}
+@media(max-width:860px){
+ #bar b{display:none}
+ .show{grid-template-columns:minmax(0,1fr)}.show figure{order:-1;top:60px;z-index:2;background:var(--bg);padding-block:8px;margin-inline:-4px;transition:background-color .6s}.show figure img{border-radius:18px}.show figcaption{display:none}
+ #wms,#ans,.head{grid-template-columns:minmax(0,1fr)}#wms button{min-height:0;padding:18px 22px;border-radius:28px}#wms svg{width:46px;height:46px}#wms button[aria-pressed=true]{border-radius:42px}
+ #dis{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 4px}#dis button{font-size:14px}#dis i{width:70px;height:70px;border-radius:24px}#dis svg{width:34px;height:34px}#ans{padding:22px 20px;border-radius:28px}
+ #gl{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px;margin-top:44px}.wide{border-radius:18px}.tone .show figure{background:var(--sf)}
+ .hello p{font-size:16px}.hello .wrap{gap:20px}
+}
+@media(max-width:480px){#desk{min-height:660px}#clockB i{display:none}.keys div{gap:8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header id="bar">
+  <nav aria-label="Sections"><a href="#desk" aria-label="DarkShadowShell, to the top"><img src="logo.svg" alt="" width="26" height="26"><b>DarkShadowShell</b></a><a class="l" href="#systems">Systems</a><a class="l" href="#inside">What you get</a><a class="l" href="#keys">Keys</a></nav>
+  <button id="clockB" aria-expanded="false" aria-controls="cal"><i id="date"></i><span id="time">12:00</span></button>
+  <nav aria-label="Links"><a class="r" href="https://discord.gg/S3Ss9s99r">Discord</a><a class="r" href="https://github.com/shadowww-dev/DarkShadowShell">GitHub</a><a class="r" href="#install">Install</a><button id="menuB" aria-expanded="false" aria-controls="menu">Menu</button></nav>
+</header>
+<div class="card" id="cal"><h3 id="month"></h3><div class="cal" id="days"></div></div>
+<div class="card" id="menu"><a href="#systems">Systems</a><a href="#inside">What you get</a><a href="#settings">Settings</a><a href="#keys">Keys</a><a href="#install">Install</a><a href="https://discord.gg/S3Ss9s99r">Discord</a><a href="https://github.com/shadowww-dev/DarkShadowShell">GitHub</a></div>
+
+<main>
+<section id="desk">
+  <div class="stage" aria-hidden="true"><img id="back" class="on" src="img/dawn-ridge.webp" alt=""><div id="big"><span>12</span>00</div><img id="front" class="on" src="img/dawn-ridge-front.webp" alt=""></div>
+  <div class="hello"><div class="wrap">
+    <div><h1>A whole desktop for Hyprland, niri and MangoWM</h1>
+      <p>Bar, widgets, dock, launcher, lock screen, and one Settings app for all of it. No config files needed.</p>
+      <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/shadowww-dev/DarkShadowShell/main/install/get.sh | bash</code><button class="btn copy">Copy</button></div></div>
+    <div class="walls"><p id="wl">Pick a wallpaper, the colors follow</p><div role="group" aria-labelledby="wl" id="walls"></div></div>
+  </div></div>
+</section>
+
+<section id="systems"><div class="wrap"><h2>What do you run?</h2><p class="lead">Pick your window manager and your distro. The line to install it changes with them.</p>
+<div id="wms" role="group" aria-label="Window manager"></div><div id="dis" role="group" aria-label="Distro"></div>
+<div id="ans" aria-live="polite"><div><h3></h3><p></p></div><div class="cmd"><code></code><button class="btn copy">Copy</button></div></div>
+<p class="note">Something else, like Void or Alpine? The installer tells you what is missing, and <a href="https://github.com/shadowww-dev/DarkShadowShell/blob/main/docs/MANUAL.md">the manual</a> explains the rest. Manjaro may not work, because its packages arrive late.</p></div></section>
+
+<section id="inside" class="tone"><div class="wrap">
+  <h2>What you get</h2>
+  <p class="lead">Real screenshots, nothing drawn for this page. Pick one to look closer.</p>
+  <div class="show"><div id="tabs"></div><figure><img id="shot" src="img/shot-sound.webp" alt="The sound card growing out of the bar" width="1600" height="900"><figcaption id="cap"></figcaption></figure></div>
+  <div id="gl"></div>
+</div></section>
+
+<section id="settings"><div class="wrap"><div class="head"><h2>One Settings app for all of it</h2><p class="lead">Press SUPER + U. You see changes in live previews, and the search finds every setting by name. 21 color schemes and 16 whole styles are one click away.</p></div>
+<img class="wide" src="img/shot-settings.webp" alt="The Settings app: the start page with the processor, memory, weather and quick switches" width="1600" height="900" loading="lazy"></div></section>
+
+<section id="keys"><div class="wrap"><h2>Ten keys and you know your way around</h2><p class="lead">SUPER is the key with the Windows logo. SUPER + / shows all the others, and you can change them in Settings.</p><div class="keys" id="kl"></div></div></section>
+
+
+<section id="install"><div class="wrap"><h2>Install it with one line</h2>
+<div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/shadowww-dev/DarkShadowShell/main/install/get.sh | bash</code><button class="btn copy">Copy</button></div>
+<ol><li><b>Run the line</b>A full screen installer opens in your terminal. Nothing changes before its last page.</li><li><b>Pick what you want</b>Your window manager, extras and programs. You see every package before it is installed.</li><li><b>Log out and back in</b>Choose Hyprland, niri or Mango on the login screen, then press SUPER + U for Settings.</li></ol>
+<p class="small">Files it replaces are saved first, and <b>rice-uninstall</b> brings them back. Want to read the script before you run it? <a href="https://github.com/shadowww-dev/DarkShadowShell/blob/main/install/get.sh">It is on GitHub</a>. For NixOS and installing by hand, <a href="https://github.com/shadowww-dev/DarkShadowShell#install">see the README</a>.</p></div></section>
+
+<section><div class="wrap join"><div><h2>Stuck, or proud of your desktop?</h2><p class="lead">Ask for help, show your setup and say what you miss. New versions are posted there too.</p></div><div><a class="btn" href="https://discord.gg/S3Ss9s99r">Join the Discord</a><a class="btn two" href="https://github.com/shadowww-dev/DarkShadowShell">Star it on GitHub</a></div></div></section>
+</main>
+<footer class="wrap"><p>DarkShadowShell is free and open source under the MIT license. Made by shadowww-dev with Quickshell. <a href="https://www.tiktok.com/@shadoww.dev">TikTok</a></p><p>Thanks to Sarods2D, notwafel and <a href="https://github.com/shadowww-dev/DarkShadowShell#thanks">everyone who helped</a>.</p></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),root=document.documentElement;
+const W=[["dawn-ridge","Dawn ridge",1],["night-peaks","Night peaks",1],["aurora","Aurora",1],["teal-street","Teal street",0],["sakura-blue","Blue sakura",0]];
+const S=[["sound","A bar that pours out its cards","Sound, Wi-Fi, battery, music or the date: a card grows out of the bar. Pick a bar style and any edge of the screen.","The sound card growing out of the bar"],
+["control-center","Control center","Tiles you drag and stretch, the player and your notifications.","The control center with tiles, the player and notifications"],
+["lock","A lock screen with depth","The clock stands behind the mountains in your wallpaper.","The lock screen, with the clock behind a mountain"],
+["edit","Widgets and Edit mode","Drag, stretch and undo. Weather, music, photos, song lyrics and more.","Edit mode with the widget panel open"],
+["launcher","Launcher","Finds apps, files, sums and emoji.","The launcher over the desktop"],
+["windows","Its own apps","Files, Photos, Music, Videos and Clips, in your colors.","A terminal and the Files app side by side"]];
+const K=[["Settings","SUPER","U"],["Apps","SUPER","R"],["Terminal","SUPER","Enter"],["Close a window","SUPER","Q"],["Control center","SUPER","A"],["Wallpapers","SUPER","W"],["Clipboard history","SUPER","V"],["All windows","SUPER","Tab"],["Edit widgets","SUPER","ALT","W"],["Lock","SUPER","L"]];
+const M=[["hyprland","Hyprland","Smooth tiling with the most effects","0.55 and newer","M13.0998.001c.071.0753.1162.1116.1476.1576.5693.8424 1.13 1.691 1.7078 2.5277.3326.4816.6866.9486 1.0416 1.4141.3433.451.7058.8869 1.0494 1.3378.3975.5215.8003 1.0402 1.1696 1.5813.473.6933.9496 1.388 1.3588 2.1188.348.6213.626 1.285.8919 1.9477.1882.4691.3144.9646.4491 1.4537.0624.2267.0799.4659.1163.6994.0449.2858.1211.5717.1258.8583.0125.7465.0773 1.4954-.0528 2.2386-.1433.8195-.3832 1.6041-.74 2.3609-.3607.7646-.7978 1.4708-1.3328 2.1241-.4848.5921-1.054 1.0812-1.6697 1.5296-.452.329-.93.6085-1.4387.8306-.4577.1996-.9293.3597-1.4148.4951-1.0961.3052-2.2076.3722-3.3269.2934-.6747-.0474-1.3574-.1301-2-.3729-.5284-.1996-1.0606-.3967-1.5657-.6462-.3988-.1968-.781-.4435-1.131-.7183-.4591-.3604-.9097-.7418-1.3072-1.167-.356-.3808-.6644-.8153-.941-1.2587-.2916-.468-.5486-.9629-.7693-1.4687-.2385-.546-.3925-1.121-.518-1.71-.1953-.9164-.1322-1.8336-.0923-2.748.0229-.525.1615-1.0504.2945-1.5634.14-.541.3094-1.0786.5147-1.5983.2057-.5205.4445-1.0324.718-1.5204.3432-.6124.7218-1.2066 1.1121-1.7905.3543-.5304.7372-1.0423 1.1218-1.5513.3098-.41.6477-.7988.9614-1.206.3172-.4116.6224-.8326.9293-1.2522.3247-.4441.652-.8865.9656-1.3385.3979-.5728.781-1.156 1.1753-1.7314.0563-.0823.1383-.1475.2082-.2206.0139.0078.0278.0157.042.0235.003.0631.0082.1262.0082.1893.0004.9386.0053 1.8771-.006 2.8157-.0019.1376-.0578.2905-.1327.4085-.303.4795-.6127.9553-.9403 1.4184-.3105.4388-.6459.8601-.9703 1.289-.2673.3532-.5336.7068-.8027 1.0587-.1868.2441-.3829.4812-.5654.7286-.2552.3465-.5115.6933-.7496 1.0515-.2873.432-.57.8684-.828 1.3179-.1847.3215-.3302.6662-.4845 1.0041-.0856.1875-.1644.3793-.2267.5754-.1105.3479-.199.7026-.3094 1.0505-.3109.9774-.245 1.983-.1754 2.9764.0353.5044.2178 1.0035.3707 1.4933.2142.6858.5817 1.294.9963 1.88.283.4003.6042.762.9675 1.0822.299.263.6238.5051.9649.71.3882.2332.7924.4553 1.2163.6085.4523.1637.9303.2849 1.4073.3451.5678.0717 1.1464.0563 1.72.0834.5325.025 1.049-.0816 1.5659-.1832.6562-.129 1.2558-.412 1.8386-.7222.6969-.3707 1.2826-.8958 1.7955-1.4875.5244-.605.9646-1.285 1.2448-2.0319.2955-.7878.5418-1.603.5044-2.4688-.0203-.468.0053-.939-.0378-1.4041-.0317-.3426-.129-.6813-.2196-1.016-.1062-.3932-.215-.7878-.3622-1.1667-.1465-.3775-.3336-.7396-.5175-1.1014-.163-.3205-.3323-.6388-.5226-.9432a16.5743 16.5743 0 0 0-.7372-1.0848c-.3939-.5311-.8106-1.0451-1.2088-1.5727-.4662-.6177-.9314-1.2362-1.382-1.8654-.3889-.5425-.7596-1.0982-1.1303-1.6536-.0595-.0891-.107-.2064-.108-.3108-.0082-1.0156-.0053-2.0312-.0046-3.0467 0-.0339.0086-.0681.0206-.1583z"],["niri","niri","Windows in one long row that you scroll","25.05 and newer","M16.23881 21.91267c0 1.04353-.5217 2.08705-4.17383 2.08705-3.65226 0-4.17395-1.04365-4.17395-2.08705 0-1.56521 1.04352-2.6086 4.17395-2.6086s4.17383 1.04339 4.17383 2.6086zM7.89103-.00038c2.08691 0 10.43483 6.26087 10.43483 11.47835 0 3.52136-1.65048 5.06209-3.09492 5.73623-1.09417.5108-1.39726-.17027-.78877-1.21866.409-.7044.75325-1.55688.75325-2.43065 0-1.56522-.52182-2.60874-1.56522-3.65214-1.04352-1.04352-2.38385-1.56521-3.13043-1.56521-1.04353 0-1.56522 3.06697-1.56522 4.69565 0 1.29764.3872 2.4663.77658 3.31301.3672.79877.05988 1.34726-.76363 1.04442-.89954-.33079-1.97832-.98377-2.6217-2.27064-1.04351-2.08679-.52182-5.09017-.52182-7.82597 0-4.17395 0-7.30426 2.08705-7.30426z"],["mango","MangoWM","Small and quick, a layout for every workspace","0.18 and newer","M15.6 5.1c3.7.6 5.9 3.9 5.4 7.8-.6 5-4.9 9-10 9-4.700 0-8-2.900-8-6.900 0-3.300 2.200-4.900 4.700-6.200 2.600-1.300 4.200-4.300 7.900-3.700zM15.300 4.200c-.500-1.500-2.200-3.100-5.800-2.500 1 2.300 3.300 3.200 5.800 2.500z"]];
+const D=[["Arch","hyprland niri mango","Packages come from pacman, and the AUR is used only when something is missing.","M11.39.605C10.376 3.092 9.764 4.72 8.635 7.132c.693.734 1.543 1.589 2.923 2.554-1.484-.61-2.496-1.224-3.252-1.86C6.86 10.842 4.596 15.138 0 23.395c3.612-2.085 6.412-3.37 9.021-3.862a6.61 6.61 0 01-.171-1.547l.003-.115c.058-2.315 1.261-4.095 2.687-3.973 1.426.12 2.534 2.096 2.478 4.409a6.52 6.52 0 01-.146 1.243c2.58.505 5.352 1.787 8.914 3.844-.702-1.293-1.33-2.459-1.929-3.57-.943-.73-1.926-1.682-3.933-2.713 1.38.359 2.367.772 3.137 1.234-6.09-11.334-6.582-12.84-8.67-17.74zM22.898 21.36v-.623h-.234v-.084h.562v.084h-.234v.623h.331v-.707h.142l.167.5.034.107a2.26 2.26 0 01.038-.114l.17-.493H24v.707h-.091v-.593l-.206.593h-.084l-.205-.602v.602h-.091"],["CachyOS","hyprland niri mango","Same as Arch, with pacman.","M5.301 2.646 0 11.771l5.541 9.583h11.486l2.904-5.017H8.102l-2.56-4.429L8.067 7.54h6.063l2.83-4.893ZM20.058 4.12a.748.748 0 0 0 0 1.496.748.748 0 0 0 0-1.496m-1.983 4.303a1.45 1.45 0 0 0 0 2.9 1.45 1.45 0 0 0 0-2.9m4.02 3.98a1.904 1.904 0 0 0 0 3.809 1.904 1.904 0 0 0 0-3.81"],["EndeavourOS","hyprland niri mango","Same as Arch, with pacman.","M14.03 2.036v.002C13.303 2.138 0 18.46 0 18.46s.957.272 3.135.588c0 0 10.435-17.061 10.904-17.008-.001 0-.01-.006-.01-.004zM3.135 19.048c-.95 1.562-1.71 2.818-1.71 2.818s10.218.46 18.165-.606c11.308-1.516-2.324-15.96-5.537-19.214 2.542 3.36 13.473 17.751 2.459 17.937-3.89.066-13.377-.935-13.377-.935zm10.906-17.01v.002c.022.01 0 .002 0-.002zm-.037.797c-.055.073-.09.112-.156.205a61.39 61.39 0 0 0-1.285 1.9 356.805 356.805 0 0 0-3.723 5.842c-2.448 3.908-4.467 7.208-4.846 7.826 1.034.107 8.948.935 12.508.875 1.322-.022 2.274-.26 2.926-.623.652-.363 1.022-.839 1.228-1.447.413-1.217.063-3.047-.753-5.018-1.537-3.711-4.485-7.686-5.899-9.56z"],["Garuda","hyprland niri mango","Same as Arch, with pacman.","M10.24 3.179C6.82 6.579 3.366 10.064 0 13.465c2.4 2.406 4.889 4.898 7.319 7.332l7.504.024 6.334-6.316-13.754-.012-1.525 1.54 11.512.024-3.198 3.197H7.956L2.172 13.47l8.74-8.74h6.284l4.815 4.815-7.501-.01v-2.12l-3.68 3.68c3.873.004 7.746.003 11.62 0v2.102l1.55-1.55-.003-2.306-6.16-6.159z"],["Artix","hyprland niri mango","Works with OpenRC, runit, s6 and dinit.","M12 0L7.873 8.462l11.358 6.363zM6.626 11.018L.295 24l18.788-7.762zm13.846 6.352l-5.926 3.402L23.706 24Z"],["Fedora","hyprland niri mango","Hyprland, Quickshell and awww come from COPR. Bazzite and Silverblue get the rpm-ostree steps.","M12.001 0C5.376 0 .008 5.369.004 11.992H.002v9.287h.002A2.726 2.726 0 0 0 2.73 24h9.275c6.626-.004 11.993-5.372 11.993-11.997C23.998 5.375 18.628 0 12 0zm2.431 4.94c2.015 0 3.917 1.543 3.917 3.671 0 .197.001.395-.03.619a1.002 1.002 0 0 1-1.137.893 1.002 1.002 0 0 1-.842-1.175 2.61 2.61 0 0 0 .013-.337c0-1.207-.987-1.672-1.92-1.672-.934 0-1.775.784-1.777 1.672.016 1.027 0 2.046 0 3.07l1.732-.012c1.352-.028 1.368 2.009.016 1.998l-1.748.013c-.004.826.006.677.002 1.093 0 0 .015 1.01-.016 1.776-.209 2.25-2.124 4.046-4.424 4.046-2.438 0-4.448-1.993-4.448-4.437.073-2.515 2.078-4.492 4.603-4.469l1.409-.01v1.996l-1.409.013h-.007c-1.388.04-2.577.984-2.6 2.47a2.438 2.438 0 0 0 2.452 2.439c1.356 0 2.441-.987 2.441-2.437l-.001-7.557c0-.14.005-.252.02-.407.23-1.848 1.883-3.256 3.754-3.256z"],["Nobara","hyprland niri mango","Same as Fedora, with COPR.","M23.808 11.808v8.281a3.542 3.542 0 0 1-3.542 3.527h-.46a3.543 3.543 0 0 1-3.083-3.513v-7.282l3.543-1.013-3.66-1.045a4.724 4.724 0 0 0-9.33 1.045v2.362a2.362 2.362 0 0 0 2.362 2.362 3.543 3.543 0 0 1 3.543 3.542V24a3.539 3.539 0 0 0-3.542-3.542 3.537 3.537 0 0 0-3.063 1.76 3.54 3.54 0 0 1-2.382 1.398h-.46A3.542 3.542 0 0 1 .192 20.09V3.543a3.542 3.542 0 0 1 6.323-2.194A11.756 11.756 0 0 1 12 0c6.521 0 11.808 5.287 11.808 11.808zm-9.446 0A2.359 2.359 0 0 1 12 14.17a2.362 2.362 0 1 1 2.362-2.362z"],["Ubuntu","hyprland niri mango","Ubuntu 26.04 and newer. Hyprland needs 26.10.","M17.61.455a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zM12.92.8C8.923.777 5.137 2.941 3.148 6.451a4.5 4.5 0 0 1 .26-.007 4.92 4.92 0 0 1 2.585.737A8.316 8.316 0 0 1 12.688 3.6 4.944 4.944 0 0 1 13.723.834 11.008 11.008 0 0 0 12.92.8zm9.226 4.994a4.915 4.915 0 0 1-1.918 2.246 8.36 8.36 0 0 1-.273 8.303 4.89 4.89 0 0 1 1.632 2.54 11.156 11.156 0 0 0 .559-13.089zM3.41 7.932A3.41 3.41 0 0 0 0 11.342a3.41 3.41 0 0 0 3.41 3.409 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zm2.027 7.866a4.908 4.908 0 0 1-2.915.358 11.1 11.1 0 0 0 7.991 6.698 11.234 11.234 0 0 0 2.422.249 4.879 4.879 0 0 1-.999-2.85 8.484 8.484 0 0 1-.836-.136 8.304 8.304 0 0 1-5.663-4.32zm11.405.928a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41z"],["Debian","niri","Debian 13 and newer, with niri. You are among the first to try it.","M13.88 12.685c-.4 0 .08.2.601.28.14-.1.27-.22.39-.33a3.001 3.001 0 01-.99.05m2.14-.53c.23-.33.4-.69.47-1.06-.06.27-.2.5-.33.73-.75.47-.07-.27 0-.56-.8 1.01-.11.6-.14.89m.781-2.05c.05-.721-.14-.501-.2-.221.07.04.13.5.2.22M12.38.31c.2.04.45.07.42.12.23-.05.28-.1-.43-.12m.43.12l-.15.03.14-.01V.43m6.633 9.944c.02.64-.2.95-.38 1.5l-.35.181c-.28.54.03.35-.17.78-.44.39-1.34 1.22-1.62 1.301-.201 0 .14-.25.19-.34-.591.4-.481.6-1.371.85l-.03-.06c-2.221 1.04-5.303-1.02-5.253-3.842-.03.17-.07.13-.12.2a3.551 3.552 0 012.001-3.501 3.361 3.362 0 013.732.48 3.341 3.342 0 00-2.721-1.3c-1.18.01-2.281.76-2.651 1.57-.6.38-.67 1.47-.93 1.661-.361 2.601.66 3.722 2.38 5.042.27.19.08.21.12.35a4.702 4.702 0 01-1.53-1.16c.23.33.47.66.8.91-.55-.18-1.27-1.3-1.48-1.35.93 1.66 3.78 2.921 5.261 2.3a6.203 6.203 0 01-2.33-.28c-.33-.16-.77-.51-.7-.57a5.802 5.803 0 005.902-.84c.44-.35.93-.94 1.07-.95-.2.32.04.16-.12.44.44-.72-.2-.3.46-1.24l.24.33c-.09-.6.74-1.321.66-2.262.19-.3.2.3 0 .97.29-.74.08-.85.15-1.46.08.2.18.42.23.63-.18-.7.2-1.2.28-1.6-.09-.05-.28.3-.32-.53 0-.37.1-.2.14-.28-.08-.05-.26-.32-.38-.861.08-.13.22.33.34.34-.08-.42-.2-.75-.2-1.08-.34-.68-.12.1-.4-.3-.34-1.091.3-.25.34-.74.54.77.84 1.96.981 2.46-.1-.6-.28-1.2-.49-1.76.16.07-.26-1.241.21-.37A7.823 7.824 0 0017.702 1.6c.18.17.42.39.33.42-.75-.45-.62-.48-.73-.67-.61-.25-.65.02-1.06 0C15.082.73 14.862.8 13.8.4l.05.23c-.77-.25-.9.1-1.73 0-.05-.04.27-.14.53-.18-.741.1-.701-.14-1.431.03.17-.13.36-.21.55-.32-.6.04-1.44.35-1.18.07C9.6.68 7.847 1.3 6.867 2.22L6.838 2c-.45.54-1.96 1.611-2.08 2.311l-.131.03c-.23.4-.38.85-.57 1.261-.3.52-.45.2-.4.28-.6 1.22-.9 2.251-1.16 3.102.18.27 0 1.65.07 2.76-.3 5.463 3.84 10.776 8.363 12.006.67.23 1.65.23 2.49.25-.99-.28-1.12-.15-2.08-.49-.7-.32-.85-.7-1.34-1.13l.2.35c-.971-.34-.57-.42-1.361-.67l.21-.27c-.31-.03-.83-.53-.97-.81l-.34.01c-.41-.501-.63-.871-.61-1.161l-.111.2c-.13-.21-1.52-1.901-.8-1.511-.13-.12-.31-.2-.5-.55l.14-.17c-.35-.44-.64-1.02-.62-1.2.2.24.32.3.45.33-.88-2.172-.93-.12-1.601-2.202l.15-.02c-.1-.16-.18-.34-.26-.51l.06-.6c-.63-.74-.18-3.102-.09-4.402.07-.54.53-1.1.88-1.981l-.21-.04c.4-.71 2.341-2.872 3.241-2.761.43-.55-.09 0-.18-.14.96-.991 1.26-.7 1.901-.88.7-.401-.6.16-.27-.151 1.2-.3.85-.7 2.421-.85.16.1-.39.14-.52.26 1-.49 3.151-.37 4.562.27 1.63.77 3.461 3.011 3.531 5.132l.08.02c-.04.85.13 1.821-.17 2.711l.2-.42M9.54 13.236l-.05.28c.26.35.47.73.8 1.01-.24-.47-.42-.66-.75-1.3m.62-.02c-.14-.15-.22-.34-.31-.52.08.32.26.6.43.88l-.12-.36m10.945-2.382l-.07.15c-.1.76-.34 1.511-.69 2.212.4-.73.65-1.541.75-2.362M12.45.12c.27-.1.66-.05.95-.12-.37.03-.74.05-1.1.1l.15.02M3.006 5.142c.07.57-.43.8.11.42.3-.66-.11-.18-.1-.42m-.64 2.661c.12-.39.15-.62.2-.84-.35.44-.17.53-.2.83"],["openSUSE","hyprland niri mango","Tumbleweed, through zypper. You are among the first to try it.","M10.724 0a12 12 0 0 0-9.448 4.623c1.464.391 2.5.727 2.81.832.005-.19.037-1.893.037-1.893s.004-.04.025-.06c.026-.026.065-.018.065-.018.385.056 8.602 1.274 12.066 3.292.427.25.638.517.902.786.958.99 2.223 5.108 2.359 5.957.005.033-.036.07-.054.083a5.177 5.177 0 0 1-.313.228c-.82.55-2.708 1.872-5.13 1.656-2.176-.193-5.018-1.44-8.445-3.699.336.79.668 1.58 1 2.371.497.258 5.287 2.7 7.651 2.651 1.904-.04 3.941-.968 4.756-1.458 0 0 .179-.108.257-.048.085.066.061.167.041.27-.05.234-.164.66-.242.863l-.065.165c-.093.25-.183.482-.356.625-.48.436-1.246.784-2.446 1.305-1.855.812-4.865 1.328-7.66 1.31-1.001-.022-1.968-.133-2.817-.232-1.743-.197-3.161-.357-4.026.269A12 12 0 0 0 10.724 24a12 12 0 0 0 12-12 12 12 0 0 0-12-12zM13.4 6.963a3.503 3.503 0 0 0-2.521.942 3.498 3.498 0 0 0-1.114 2.449 3.528 3.528 0 0 0 3.39 3.64 3.48 3.48 0 0 0 2.524-.946 3.504 3.504 0 0 0 1.114-2.446 3.527 3.527 0 0 0-3.393-3.64zm-.03 1.035a2.458 2.458 0 0 1 2.368 2.539 2.43 2.43 0 0 1-.774 1.706 2.456 2.456 0 0 1-1.762.659 2.461 2.461 0 0 1-2.364-2.542c.02-.655.3-1.26.777-1.707a2.419 2.419 0 0 1 1.756-.655zm.402 1.23c-.602 0-1.087.325-1.087.727 0 .4.485.725 1.087.725.6 0 1.088-.326 1.088-.725 0-.402-.487-.726-1.088-.726Z"],["Gentoo","hyprland niri mango","OpenRC or systemd, all with Portage.","M9.94 0a7.31 7.31 0 00-1.26.116c-4.344.795-7.4 4.555-7.661 7.031-.126 1.215.53 2.125.89 2.526.977 1.085 2.924 1.914 4.175 2.601-1.81 1.543-2.64 2.296-3.457 3.154C1.403 16.712.543 18.125.54 19.138c0 .325-.053 1.365.371 2.187.16.309.613 1.338 1.98 2.109.874.494 2.119.675 3.337.501 3.772-.538 8.823-3.737 12.427-6.716 2.297-1.9 3.977-3.739 4.462-4.644.39-.731.434-2.043.207-2.866-.645-2.337-5.887-7.125-10.172-9.051A7.824 7.824 0 009.94 0zm-.008.068a7.4 7.4 0 013.344.755c3.46 1.7 9.308 6.482 9.739 8.886.534 2.972-9.931 11.017-16.297 12.272-2.47.485-4.576.618-5.537-1.99-.832-2.262.783-3.916 3.16-6.09a92.546 92.546 0 012.96-2.576c.065-.069-5.706-2.059-5.89-4.343C1.221 4.634 4.938.3 9.697.076c.08-.004.157-.007.235-.008zm-.112.52a5.647 5.647 0 00-.506.032c-2.337.245-2.785.547-4.903 2.149-.71.537-2.016 1.844-2.35 3.393-.128.59.024 1.1.448 1.458 1.36 1.144 3.639 2.072 5.509 2.97.547.263.185.74-.698 1.505-2.227 1.928-5.24 4.276-5.45 6.066-.099.842.19 1.988 1.213 2.574 1.195.685 3.676.238 5.333-.379 2.422-.902 5.602-2.892 8.127-4.848 2.625-2.034 5.067-4.617 5.188-5.038.148-.517.133-.996-.154-1.546-.448-.862-1.049-1.503-1.694-2.22-1.732-1.825-3.563-3.43-5.754-4.658C12.694 1.242 11.417.564 9.82.588zm1.075 3.623c.546 0 1.176.173 1.853.5 1.688.817 3.422 2.961-.015 4.195-.935.336-3.9-.824-3.81-2.407.09-1.57.854-2.289 1.972-2.288zm.285 1.367c-.317-.002-.575.079-.694.263-.557.861-.303 1.472.212 1.862.192-.457 2.156.043 2.148.472a.32.32 0 00.055-.032c1.704-1.282-.472-2.557-1.72-2.565z"],["NixOS","hyprland niri mango","Add the module from the repo first, then run the installer. The README shows how.","M7.352 1.592l-1.364.002L5.32 2.75l1.557 2.713-3.137-.008-1.32 2.34H14.11l-1.353-2.332-3.192-.006-2.214-3.865zm6.175 0l-2.687.025 5.846 10.127 1.341-2.34-1.59-2.765 2.24-3.85-.683-1.182h-1.336l-1.57 2.705-1.56-2.72zm6.887 4.195l-5.846 10.125 2.696-.008 1.601-2.76 4.453.016.682-1.183-.666-1.157-3.13-.008L21.778 8.1l-1.365-2.313zM9.432 8.086l-2.696.008-1.601 2.76-4.453-.016L0 12.02l.666 1.157 3.13.008-1.575 2.71 1.365 2.315L9.432 8.086zM7.33 12.25l-.006.01-.002-.004-1.342 2.34 1.59 2.765-2.24 3.85.684 1.182H7.35l.004-.006h.001l1.567-2.698 1.558 2.72 2.688-.026-.004-.006h.01L7.33 12.25zm2.55 3.93l1.354 2.332 3.192.006 2.215 3.865 1.363-.002.668-1.156-1.557-2.713 3.137.008 1.32-2.34H9.881Z"]];
+const G=[["Terminal on the desktop","btop, fastfetch or your own command, as a widget","M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm0-60h680v-436H140v436Zm221-218-83-83q-9-9-8.5-21t9.5-21q9-9 21-9t21 9l104 104q9 9 9 21t-9 21L321-313q-9 9-21 9t-21-9q-9-9-9-21t9-21l82-83Zm159 150q-13 0-21.5-8.5T490-318q0-13 8.5-21.5T520-348h160q13 0 21.5 8.5T710-318q0 13-8.5 21.5T680-288H520Z"],["Live wallpapers","And rain, snow, petals or fireworks over any picture","M180-120q-24 0-42-18t-18-42v-240q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v240h240q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H540q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h240v-240q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v240q0 24-18 42t-42 18ZM448-293l120-155q5-6 12-6t12 6l117 156q5 8 .75 16T697-268H268q-9 0-13.5-8t1.5-16l87-112q5-6 12-6t12 6l81 111ZM120-780q0-24 18-42t42-18h240q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v240q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-240Zm720 0v240q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-240H540q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h240q24 0 42 18t18 42ZM585.5-585.5Q570-601 570-624t15.5-38.5Q601-678 624-678t38.5 15.5Q678-647 678-624t-15.5 38.5Q647-570 624-570t-38.5-15.5Z"],["Lock and login","Ten lock screens and five login screens","M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm0-60h520v-434H220v434Zm314.5-162.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96ZM220-140v-434 434Z"],["Motion","Six ways for windows to move, with speed and springs","M354-80q-56 0-106-20.5T159-160q-38-38-58.5-87.5T80-354q0-80 41.5-146T232-598q20-42 53-75t77-55q32-71 97.5-111.5T607-880q56 0 105.5 20.5T800-800q38 39 59 88t21 105q0 84-38.5 146.5T728-362q-20 44-52.5 76.5T598-232q-32 71-97.5 111.5T354-80Zm0-60q45 0 86.5-19.5T508-211q-63 7-120.5-12.5T286-286q-44-43-63-101t-12-121q-33 26-52 67.5T140-354q0 45 16 84t46 68q30 29 68.5 45.5T354-140Zm126-127q45 0 86-19t69-52q-63 7-120-13.5T415-416q-44-45-64-102.5T339-639q-40 38-56 73.5T267-480q0 44 16 83t46 69q29 29 68 45t83 16Zm131-129q17 0 34.5-3.5T683-411q21-59 7-116.5T631-630q-42-42-105.5-57T408-683q-5 17-7.5 35t-2.5 41q0 42 16 81t46 70q30 32 69 46t82 14Zm143-54q34-29 50-67t16-90q0-43-16-81.5T758-757q-31-31-69.5-47T607-820q-49 0-89 16.5T446-752q63-7 122 13.5T673-673q46 45 67 102.5T754-450ZM609-608Z"],["Screenshots","Draw on them, pin them, read text and QR codes","M260-260h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H230q-12.75 0-21.37-8.63Q200-217.25 200-230v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Zm0-440v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q217.25-760 230-760h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H260Zm440 0H597q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q760-742.75 760-730v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Zm0 500H590q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h110v-110q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v110h110q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H760v110q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Q700-77.25 700-90v-110Z"],["Clips","Record, cut and share the last moments of your screen","m140-800 58 119q7.73 15.4 22.08 24.2Q234.44-648 251-648q32.5 0 49.25-27.46T303-732l-33-68h89l58 119q7.73 15.4 22.08 24.2Q453.44-648 470-648q32.5 0 49.25-27.46T522-732l-33-68h89l58 119q7.73 15.4 22.08 24.2Q672.44-648 689-648q32.5 0 49.25-27.46T741-732l-33-68h112q24 0 42 18t18 42v520q0 24-18 42t-42 18H140q-24 0-42-18t-18-42v-520q0-24 18-42t42-18Zm0 212v368h680v-368H140Zm0 0v368-368Z"],["Clipboard","Texts, links and pictures, with search and pins","M180-120q-26 0-43-17t-17-43v-600q0-26 17-43t43-17h202q7-35 34.5-57.5T480-920q36 0 63.5 22.5T578-840h202q26 0 43 17t17 43v600q0 26-17 43t-43 17H180Zm0-60h600v-600h-60v60q0 12.75-8.62 21.37Q702.75-690 690-690H270q-12.75 0-21.37-8.63Q240-707.25 240-720v-60h-60v600Zm328.5-611.5Q520-803 520-820t-11.5-28.5Q497-860 480-860t-28.5 11.5Q440-837 440-820t11.5 28.5Q463-780 480-780t28.5-11.5Z"],["Game hub","FPS, temperatures and a gaming mode that turns the effects off","M147-200q-38 0-59.5-25.5T72-296l48-335q8-53 49.5-91t94.5-38h433q53 0 94.5 38t49.5 91l47 335q6 45-15.5 70.5T813-200q-23 0-39-7.5T747-226L643-330H317L213-226q-11 11-27 18.5t-39 7.5Zm18-64 126-126h378l126 126q5 5 18 9 9 0 13.5-9t2.5-18l-48-339q-5-35-29.5-57T697-700H263q-30 0-54.5 22T179-621l-48 339q-2 9 2.5 18t13.5 9q7 0 18-9Zm563-188q12-12 12-28t-12-28q-12-12-28-12t-28 12q-12 12-12 28t12 28q12 12 28 12t28-12Zm-85-130q12-12 12-28t-12-28q-12-12-28-12t-28 12q-12 12-12 28t12 28q12 12 28 12t28-12ZM480-478Zm-180-42v50q0 11 7 18t18 7q11 0 18-7t7-18v-50h50q11 0 18-7t7-18q0-11-7-18t-18-7h-50v-50q0-11-7-18t-18-7q-11 0-18 7t-7 18v50h-50q-11 0-18 7t-7 18q0 11 7 18t18 7h50Z"],["Equalizer","Ten bands on a curve that you pull like a rope","M180.5-180.56Q160-201.13 160-230v-180q0-28.88 20.59-49.44t49.5-20.56q28.91 0 49.41 20.56Q300-438.88 300-410v180q0 28.87-20.59 49.44Q258.82-160 229.91-160t-49.41-20.56ZM479.91-160q-28.91 0-49.41-20.56Q410-201.13 410-230v-500q0-28.88 20.59-49.44t49.5-20.56q28.91 0 49.41 20.56Q550-758.88 550-730v500q0 28.87-20.59 49.44Q508.82-160 479.91-160Zm200.59-20.56Q660-201.13 660-230v-300q0-28.88 20.59-49.44t49.5-20.56q28.91 0 49.41 20.56Q800-558.88 800-530v300q0 28.87-20.59 49.44Q758.82-160 729.91-160t-49.41-20.56Z"],["Boot animation","An atom, planets or your own GIF while the PC starts","M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-75 26-142t72-120q9-11 21-10.5t20 8.5q8 8 10.5 20t-8.5 24q-38 45-59.5 101T140-480q0 141 99.5 240.5T480-140q142 0 241-99.5T820-480q0-63-21-119t-59-101q-11-12-9-24t10-20q8-8 20-8.5t21 10.5q46 53 72 120t26 142q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm-21.5-368.5Q450-457 450-470v-380q0-13 8.5-21.5T480-880q13 0 21.5 8.5T510-850v380q0 13-8.5 21.5T480-440q-13 0-21.5-8.5Z"],["Seasons","Snow on your windows at Christmas, fireworks on New Year’s Eve","M450-275 321-146q-8 8-20.5 8t-21.5-8q-9-9-9-21.5t9-21.5l171-171v-90h-90L192-282q-8 8-20.5 8.5T150-281q-9-9-9.5-21.5T150-325l125-125H109q-12 0-20.5-8.5T80-480q0-12 8.5-21t21.5-9h165L146-638q-9-9-9-21.5t9-21.5q9-9 21.5-9t21.5 9l171 171h90v-91L282-768q-8-8-8-20.5t8-21.5q9-9 21.5-9t22.5 9l124 124v-164q0-12 8.5-21t21.5-9q12 0 21 9t9 21v164l128-128q9-9 21.5-9t21.5 9q8 9 8 21.5t-9 21.5L510-601v91h91l168-168q8-8 20.5-8t21.5 8q9 9 9 21.5t-9 21.5L686-510h164q12 0 21 9t9 21q0 13-9 21.5t-21 8.5H686l127 129q9 8 9 20.5t-9 20.5q-8 10-20.5 10t-21.5-9L601-450h-91v90l171 173q9 8 9 20.5t-9 20.5q-8 10-20.5 10t-21.5-9L510-275v166q0 12-9 20.5T480-80q-13 0-21.5-8.5T450-110v-165Z"],["Updates","One click in Settings, and one click back","M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H140v520h680v-520H600q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm310-301v-309q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v309l106-106q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-366q-9 9-21 9t-21-9L301-524q-9-9-8.5-21.5T302-567q9-9 21.5-9t21.5 9l105 106Z"]];
+$("#walls").innerHTML=W.map(w=>`<button data-w="${w[0]}" aria-label="${w[1]}" title="${w[1]}" aria-pressed="false"><img src="img/${w[0]}-s.webp" alt=""></button>`).join("");
+$("#tabs").innerHTML=S.map((s,i)=>`<button data-i="${i}" aria-pressed="${!i}"><h3>${s[1]}</h3><p>${s[2]}</p></button>`).join("");
+$("#kl").innerHTML=K.map(k=>`<div>${k[0]}<span>${k.slice(1).map(x=>`<kbd>${x}</kbd>`).join("")}</span></div>`).join("");
+const svg=(p,b)=>`<svg viewBox="${b||"0 0 24 24"}" aria-hidden="true"><path d="${p}"/></svg>`;
+$("#gl").innerHTML=G.map(g=>`<div>${svg(g[2],"0 -960 960 960")}<h3>${g[0]}</h3><p>${g[1]}</p></div>`).join("");
+$("#wms").innerHTML=M.map(m=>`<button data-m="${m[0]}">${svg(m[4])}<span><b>${m[1]}</b>${m[2]}</span></button>`).join("");
+$("#dis").innerHTML=D.map((d,i)=>`<button data-d="${i}"><i>${svg(d[3])}</i>${d[0]}</button>`).join("");
+let mm=0,dd=0;
+function pick(){const m=M[mm],d=D[dd],ok=d[1].split(" ").includes(m[0]);
+  document.querySelectorAll("#wms button").forEach((b,i)=>{b.setAttribute("aria-pressed",i===mm);b.classList.toggle("no",!d[1].includes(M[i][0]))});
+  document.querySelectorAll("#dis button").forEach((b,i)=>{b.setAttribute("aria-pressed",i===dd);b.classList.toggle("no",!D[i][1].includes(m[0]))});
+  $("#ans h3").textContent=ok?`${m[1]} on ${d[0]}`:`${m[1]} does not run on ${d[0]} yet`;
+  $("#ans p").textContent=ok?`${d[2]} You need ${m[1]} ${m[3]}.`:"Pick niri for Debian, or another system for "+m[1]+".";
+  $("#ans .cmd").hidden=!ok;$("#ans code").textContent=LINE+" -s -- --wm="+m[0]}
+const LINE=$("#install code").textContent;
+$("#wms").onclick=e=>{const b=e.target.closest("button");if(b){mm=[...b.parentNode.children].indexOf(b);pick()}};
+$("#dis").onclick=e=>{const b=e.target.closest("button");if(b){dd=+b.dataset.d;pick()}};
+pick();
+$("#cap").textContent=S[0][3];
+let turn=0;
+const load=src=>new Promise(r=>{const i=new Image;i.onload=i.onerror=()=>r();i.src=src});
+async function wall(n,first){
+  const w=W.find(x=>x[0]===n)||W[0],me=++turn;n=w[0];
+  document.querySelectorAll("#walls button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===n));
+  const f="img/"+n+(w[2]?"-front":"")+".webp";
+  await Promise.all([load("img/"+n+".webp"),w[2]&&load(f)]);
+  if(me!==turn)return;
+  root.dataset.w=n;$("meta[name=theme-color]").content=getComputedStyle(root).getPropertyValue("--bg").trim();
+  if(!first||n!=="dawn-ridge"){
+    const old=$("#back"),b=old.cloneNode();b.src="img/"+n+".webp";b.className="";old.after(b);old.id="";
+    $("#front").className="";
+    void b.offsetWidth;b.className="on";
+    setTimeout(()=>{old.remove();if(me===turn&&w[2]){$("#front").src=f;$("#front").className="on"}},first?0:820);
+  }
+  try{localStorage.setItem("wall",n)}catch(e){}
+}
+let saved;try{saved=localStorage.getItem("wall")}catch(e){}
+wall(saved||"dawn-ridge",true);
+$("#walls").onclick=e=>{const b=e.target.closest("button");if(b)wall(b.dataset.w)};
+$("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;const s=S[b.dataset.i];
+  document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  $("#shot").src=`img/shot-${s[0]}.webp`;$("#shot").alt=s[3];$("#cap").textContent=s[3]};
+const two=n=>String(n).padStart(2,"0");
+function tick(){const d=new Date,h=two(d.getHours()),m=two(d.getMinutes());
+  $("#time").textContent=h+":"+m;$("#big").innerHTML=`<span>${h}</span>${m}`;
+  $("#date").textContent=d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+  $("#month").textContent=d.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  const off=(new Date(d.getFullYear(),d.getMonth(),1).getDay()+6)%7,n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  $("#days").innerHTML=["Mo","Tu","We","Th","Fr","Sa","Su"].map(x=>`<span class="h">${x}</span>`).join("")+"<span></span>".repeat(off)+Array.from({length:n},(_,i)=>`<span${i+1===d.getDate()?' class="t"':""}>${i+1}</span>`).join("");
+  setTimeout(tick,60000-Date.now()%60000+50)}
+tick();
+const P=[["#clockB","#cal"],["#menuB","#menu"]];
+const set=(p,on)=>{$(p[1]).classList.toggle("on",on);$(p[0]).setAttribute("aria-expanded",on)};
+P.forEach(p=>$(p[0]).onclick=()=>{const on=!$(p[1]).classList.contains("on");P.forEach(q=>set(q,q===p&&on))});
+addEventListener("click",e=>{if(!e.target.closest("#clockB,#menuB,#cal"))P.forEach(p=>set(p,false))});
+addEventListener("keydown",e=>{if(e.key==="Escape")P.forEach(p=>set(p,false))});
+document.querySelectorAll(".copy").forEach(b=>b.onclick=async()=>{const c=b.parentNode.querySelector("code");
+  try{await navigator.clipboard.writeText(c.textContent);b.textContent="Copied"}catch(e){getSelection().selectAllChildren(c);b.textContent="Selected"}
+  setTimeout(()=>b.textContent="Copy",1800)});
+}
+</script>
+</body>
+</html>

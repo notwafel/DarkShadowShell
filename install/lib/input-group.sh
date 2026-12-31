@@ -6,12 +6,12 @@ account="$(id -un)" || exit 0
 groups="$(id -nG "$account" 2>/dev/null)" || exit 0
 case " $groups " in *" input "*) ;; *) exit 0 ;; esac
 
-message="Your account belongs to the input group. It allows programs running as you to read the keyboard and mouse directly. Infinite Desktop no longer needs it. Removal also deletes the group if the system and other accounts do not use it. Other tools that read input devices may lose access."
+message="Your account belongs to the input group. It allows programs running as you to read the keyboard and mouse directly. Infinite Desktop no longer needs it. Other tools that read input devices may lose access."
 remove="Remove (recommended)"
 keep="Keep"
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
   pl*)
-    message="Twoje konto należy do grupy input. Programy uruchamiane na Twoim koncie mogą bezpośrednio odczytywać klawiaturę i mysz. Infinite Desktop już jej nie potrzebuje. Usuniemy też samą grupę, jeśli nie używa jej system ani inne konta. Pozostałe narzędzia odczytujące urządzenia wejściowe mogą stracić dostęp."
+    message="Twoje konto należy do grupy input. Programy uruchamiane na Twoim koncie mogą bezpośrednio odczytywać klawiaturę i mysz. Infinite Desktop już jej nie potrzebuje. Pozostałe narzędzia odczytujące urządzenia wejściowe mogą stracić dostęp."
     remove="Usuń (rekomendowane)"
     keep="Zostaw" ;;
 esac
@@ -47,23 +47,6 @@ change='
 gpasswd -d "$1" input || exit 1
 remaining=$(id -nG "$1") || exit 1
 case " $remaining " in *" input "*) exit 1 ;; esac
-entry=$(getent group input) || exit 0
-IFS=: read -r _ _ gid members <<EOF
-$entry
-EOF
-# The group can belong to the distribution even when its member list is empty.
-accounts=$(getent passwd) || exit 0
-if [ -n "$members" ] || ! grep -Fxq "$entry" /etc/group ||
-   printf "%s\n" "$accounts" | awk -F: -v gid="$gid" '\''$4 == gid { found=1 } END { exit !found }'\'' ||
-   grep -Eq '\''GROUP[[:space:]]*[:=]+[[:space:]]*"input"|^[[:space:]]*g[[:space:]]+input([[:space:]]|$)'\'' \
-     /etc/udev/rules.d/*.rules /run/udev/rules.d/*.rules /usr/local/lib/udev/rules.d/*.rules \
-     /usr/lib/udev/rules.d/*.rules /lib/udev/rules.d/*.rules /etc/sysusers.d/*.conf \
-     /run/sysusers.d/*.conf /usr/local/lib/sysusers.d/*.conf /usr/lib/sysusers.d/*.conf 2>/dev/null ||
-   [ -n "$(find /dev -gid "$gid" -print -quit 2>/dev/null)" ]; then
-    echo "The input group is still in use or managed by the system."
-elif ! groupdel input; then
-    echo "Left the input group, but the group could not be deleted."
-fi
 '
 if [ -t 0 ]; then
   admin=(sudo)

@@ -53,6 +53,8 @@ tx = ty = 0
 if m:
     sc = m.get("scale") or 1
     mw, mh = int(m["width"] / sc), int(m["height"] / sc)
+    if int(m.get("transform") or 0) % 2:      # a screen on its side (#105): width and height swap, or Settings ran off to a corner
+        mw, mh = mh, mw
     r = m.get("reserved") or [0, 0, 0, 0]
     tx = int(m["x"] + (mw - W) / 2)
     ty = int(m["y"] + r[1] + (mh - r[1] - r[3] - H) / 2)

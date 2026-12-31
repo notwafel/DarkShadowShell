@@ -411,7 +411,7 @@ Item {
                 ToggleRow {
                     label: I18n.t("A different wallpaper at every login")
                     desc: I18n.t("A random picture from your folders each time you log in, with its colors (not while a live wallpaper is on)")
-                    checked: page.st.login_random !== false
+                    checked: page.st.login_random === true
                     onToggled: function(v) { const n = Object.assign({}, page.st); n.login_random = v; page.st = n
                         page.walls(["login-random", v ? "on" : "off"], v ? I18n.t("A new wallpaper at every login") : I18n.t("The wallpaper stays at login")) }
                 }

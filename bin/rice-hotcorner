@@ -409,6 +409,16 @@ def source_height(mode, geo=None):
         return 0
 
 
+def focused_screen():
+    """the name of the screen you are on, when there is more than one"""
+    try:
+        code, out = q([os.path.expanduser("~/.local/bin/rice-wm"), "monitors"], timeout=5)
+        mons = json.loads(out)
+        return next((m["name"] for m in mons if m.get("focused")), mons[0]["name"]) if len(mons) > 1 else ""
+    except Exception:
+        return ""
+
+
 def render_node():
     for n in sorted(glob.glob("/dev/dri/renderD*")):
         return n
@@ -534,6 +544,11 @@ def record(mode, geo=None):
             if not geo:
                 return
             base += ["-g", geo]
+        else:
+            # with two screens wf-recorder asks which one, and nobody is there to answer
+            name = focused_screen()
+            if name:
+                base += ["-o", name]
         vid = video_args(c, source_height(mode, geo))
         want = c["rec_sound"] or c["rec_mic"]
         auds = []

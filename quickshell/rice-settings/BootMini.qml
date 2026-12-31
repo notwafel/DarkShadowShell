@@ -51,6 +51,8 @@ Item {
             Ball { required property var modelData; required property int index; d: modelData[2]; cx: modelData[0] * Math.cos(b.t * modelData[1] + index * 2); cy: modelData[0] * Math.sin(b.t * modelData[1] + index * 2) } }
         Blob { width: 130 * b.u; height: width; x: (b.width - width) / 2; y: b.height / 2 - 60 * b.u - height / 2; kind: "cookie"; color: b.main }
     } } }
+    Loader { anchors.fill: parent; active: ["night", "aurora", "bloom", "morph", "galaxy", "drops"].indexOf(b.style) >= 0; sourceComponent: Component { BootMore { b: b_ } } }
+    readonly property var b_: b
     Loader { anchors.fill: parent; active: b.style === "own"; sourceComponent: Component { Item {
         readonly property int n: b.st.drawn || 0
         property int at: 0

@@ -47,6 +47,8 @@ class Pc:
         self.env = dict(os.environ, RICE_BOOT_ROOT=self.r, HOME=home, PYTHONDONTWRITEBYTECODE="1")
         base = {"/etc/os-release": 'ID="%s"\nID_LIKE="%s"\n' % ids, "/proc/cmdline": line + "\n", "/usr/lib/plymouth/script.so": "", "/usr/share/plymouth/themes/bgrt/bgrt.plymouth": "x",
                 "/usr/share/plymouth/plymouthd.defaults": "[Daemon]\nTheme=bgrt\n", "/boot/initramfs-linux.img": "x" * 1000, "/var/tmp/.k": ""}
+        if "arch" in ids[0] + ids[1]:                    # its Plymouth brings the hook, its kernels a preset
+            base.update({"/usr/lib/initcpio/install/plymouth": "build() { :; }", "/etc/mkinitcpio.d/linux.preset": "PRESETS=('default')\n"} if "mkinitcpio" in tools else {})
         for p, t in {**base, **files}.items():
             os.makedirs(os.path.dirname(self.r + p), exist_ok=True)
             with open(self.r + p, "w") as f:
@@ -163,6 +165,89 @@ pc = Pc(("void", ""), ["dracut"], {}, "root=UUID=aa ro")
 pc.on("HAND")
 pc.off()
 
+# a preset of a kernel that is long gone: mkinitcpio -P ends with an error every time, and the pictures that matter are there
+PRE = OK + """R="$RICE_BOOT_ROOT"; img=; k=; skip=; all=
+while [ $# -gt 0 ]; do case "$1" in -g) img=$2; shift ;; -k) k=$2; shift ;; -S) skip="$skip $2"; shift ;; -P) all=1 ;; esac; shift; done
+[ -n "$all" ] && { [ -e "$R/bad-full" ] && echo "==> ERROR: No space left on device"; echo "==> ERROR: specified kernel image does not exist: '/boot/vmlinuz-old'"; exit 1; }
+[ "$k" = /boot/vmlinuz-old ] && { echo "==> ERROR: specified kernel image does not exist: '/boot/vmlinuz-old'"; exit 1; }
+head -c 200000 /dev/zero > "$img"
+"""
+pc = Pc(("arch", ""), ["mkinitcpio"], {"/etc/mkinitcpio.conf": HOOKS, "/etc/mkinitcpio.d/linux.preset": "PRESETS=('default')\nALL_kver=/boot/vmlinuz-linux\ndefault_image=/boot/initramfs-linux.img\n",
+        "/etc/mkinitcpio.d/old.preset": "PRESETS=('default' 'fallback')\nALL_kver=/boot/vmlinuz-old\nfallback_options='-S autodetect'\n"}, "root=UUID=aa rw splash")
+with open(pc.r + "/usr/bin/mkinitcpio", "w") as f:
+    f.write(PRE)
+pc.on()
+pc.off()
+# ... but a new error counts, and it is the one that you are told; the log says on what computer it was
+open(pc.r + "/bad-full", "w").close()
+r = pc.run("on", "atom")
+assert r.returncode == 1 and "WHY No space left on device\nSTOP The boot picture could not be built" in r.stdout, r.stdout
+with open(home + "/.cache/rice/boot/log") as f:
+    assert f.readline().startswith("DarkShadowShell ?, arch, kernel ")
+
+# Gentoo: its Plymouth has no hook for mkinitcpio, and mkinitcpio has no presets. Both are made up for, and "off" leaves none of it
+KV = os.uname().release
+# as mkinitcpio does it: an unknown hook is an error, an error of any kind ends in 1 although the image is written
+GEN = OK + """R="$RICE_BOOT_ROOT"; skip=; img=; conf="$(grep -h '^HOOKS=' "$R/etc/mkinitcpio.conf")"
+while [ $# -gt 0 ]; do case "$1" in -g) img=$2; shift ;; -S) skip="$skip $2"; shift ;; -P) echo "==> ERROR: No presets found in /etc/mkinitcpio.d"; exit 1 ;; esac; shift; done
+n=0; [ -e "$R/bad-module" ] && { echo "==> ERROR: module not found: 'ntfs3'"; n=1; }
+case "$conf" in *plymouth*) case "$skip" in *plymouth*) ;; *) [ -e "$R/etc/initcpio/install/plymouth" ] || { echo "==> ERROR: Hook 'plymouth' cannot be found"; n=1; }
+  [ -e "$R/bad-hook" ] && { echo "==> ERROR: binary not found: 'plymouthd'"; n=1; } ;; esac ;; esac
+head -c 200000 /dev/zero > "$img"; echo "$conf" >> "$img"; exit $n
+"""
+LS = "#!/bin/sh\ncase \"$1\" in *dracut*) echo usr/lib/dracut ;; *old-name*) printf 'buildconfig\\nusr/lib/modules/%s/kernel\\n' ;; *) echo buildconfig ;; esac\n" % KV
+
+
+def gentoo(more=None, hooks=HOOKS.replace("systemd", "udev"), images=("/boot/initramfs-%s.img" % KV,), systemd=True):
+    pc = Pc(("gentoo", ""), [], {"/etc/mkinitcpio.conf": hooks, "/usr/lib/modules/%s/modules.dep" % KV: "", "/lib/modules/5.0-gentoo/modules.dep": "", "/etc/default/grub": 'GRUB_CMDLINE_LINUX_DEFAULT=""\n',
+            "/boot/grub/grub.cfg": GRUB, **{i: "x" * 1000 for i in images}, **({"/run/systemd/system/x": ""} if systemd else {}), **(more or {})})
+    os.remove(pc.r + "/boot/initramfs-linux.img")
+    for t, x in (("mkinitcpio", GEN), ("lsinitcpio", LS)):
+        with open(pc.r + "/usr/bin/" + t, "w") as f:
+            f.write(x)
+        os.chmod(pc.r + "/usr/bin/" + t, 0o755)
+    pc.was = pc.all()
+    return pc
+
+
+def big(pc, p):
+    with open(pc.r + p, "rb") as f:
+        b = f.read()
+    return b"plymouth" in b
+
+
+here, old = "/boot/initramfs-%s.img" % KV, "/boot/initramfs-5.0-gentoo.img"
+pc = gentoo(images=(here, old, "/boot/initramfs-dracut-5.0-gentoo.img"))
+assert any("hook itself" in ln for ln in pc.run("plan").stdout.splitlines()), pc.run("plan").stdout
+c = pc.on()
+assert set(c) == {"/etc/mkinitcpio.conf", "/etc/plymouth/plymouthd.conf", "/etc/default/grub", "/boot/grub/grub.cfg", "/etc/initcpio/install/plymouth", "/etc/initcpio/hooks/plymouth"}, set(c)
+assert big(pc, here) and big(pc, old) and not big(pc, "/boot/initramfs-dracut-5.0-gentoo.img"), "both kernels, and not the image that dracut made"
+for f in ("install", "hooks"):
+    assert subprocess.run(["bash", "-n", pc.r + "/etc/initcpio/%s/plymouth" % f]).returncode == 0
+assert not [f for f in os.listdir(pc.r + "/boot") if "darkshadow" in f]
+pc.off()
+assert not big(pc, here) and not big(pc, old)
+# an image with a name of its own; a module that this kernel does not have (mkinitcpio says 1 every time, also before us)
+pc = gentoo(images=("/boot/old-name/initrd",))
+open(pc.r + "/bad-module", "w").close()
+pc.on()
+assert big(pc, "/boot/old-name/initrd")
+pc.off()
+# an error that only Plymouth brings: nothing changed, and it says which
+pc = gentoo()
+open(pc.r + "/bad-module", "w").close()
+open(pc.r + "/bad-hook", "w").close()
+r = pc.run("on", "atom")
+assert r.returncode == 1 and "WHY binary not found: 'plymouthd'\nSTOP " in r.stdout and {k: v for k, v in pc.all().items() if "/themes/darkshadow/" not in k} == pc.was and not big(pc, here), r.stdout
+# told beforehand, nothing touched: no image of this kernel, /boot not mounted, OpenRC without its part, Plymouth without systemd
+for k, pc in {"did not find the file": gentoo(images=("/boot/initramfs-4.4.img",)), "/boot partition is not mounted": gentoo({"/etc/fstab": "UUID=1 /boot vfat noauto 0 2\n", "/proc/mounts": "/dev/a / ext4 rw 0 0\n"}),
+              "plymouth-openrc-plugin": gentoo(systemd=False), "USE flag systemd": gentoo(hooks=HOOKS)}.items():
+    r = pc.run("on", "atom")
+    assert r.returncode == 1 and k in r.stdout and pc.all() == pc.was and pc.ran() == [], (k, r.stdout, r.stderr)
+pc = gentoo({"/usr/lib64/rc/plugins/plymouth.so": ""}, systemd=False)
+pc.on()
+pc.off()
+
 # where it keeps its hands off
 no = {
     "nixos": Pc(("nixos", ""), [], {}),
@@ -203,4 +288,20 @@ d = pc.r + "/usr/share/plymouth/themes/nice"
 assert "DONE" in r.stdout and sorted(os.listdir(d)) == [".darkshadow", "a.png", "nice.plymouth", "nice.script"], r.stdout + r.stderr
 with open(d + "/nice.plymouth") as f:
     assert "ImageDir=/usr/share/plymouth/themes/nice\nScriptFile=/usr/share/plymouth/themes/nice/nice.script\n" in f.read()
+
+# every style: its script is whole, every picture it asks for is there, it is small, and Settings has the same ones
+import re  # noqa: E402
+with open(root + "/quickshell/rice-settings/BootPage.qml") as f:
+    assert tuple(re.findall(r'\{ k: "(\w+)", n: "', f.read())) == m.STYLES
+for st in m.STYLES[:-1]:
+    r = subprocess.run([sys.executable, ME, "draw", st], env=dict(os.environ, HOME=home, RICE_BOOT_ROOT=""), capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    d = r.stdout.strip()
+    with open(d + "/darkshadow.script") as f:
+        t = f.read()
+    assert not re.search(r"@[A-Z]+@", t) and t.count("{") == t.count("}") and t.count("(") == t.count(")"), st
+    have = os.listdir(d)
+    for a in re.findall(r'(?:put|Image|ground)\("(\w+?)(?:"\s*\+[^"]*"|)(?:\.png)"', t):
+        assert a + ".png" in have or a + "0.png" in have, (st, a)
+    assert sum(os.path.getsize(d + "/" + f) for f in have) < 2 * 2 ** 20, st
 print("boot: ok")

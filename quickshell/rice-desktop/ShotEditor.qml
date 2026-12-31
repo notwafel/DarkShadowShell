@@ -4,7 +4,8 @@ import QtQuick
 
 // V6.55: the shell's own screenshot editor (Snip: E, or Edit on the preview card). Pen, highlighter, arrow, box,
 // blur (pixels), numbered steps and text, in five colors and three sizes; Ctrl+Z takes the last one back.
-// Save (Enter or Ctrl+S) writes the picture at its full size over the file and copies it; Esc closes.
+// Save (Enter or Ctrl+S) writes the picture at its full size over the file and copies it, Copy (Ctrl+C) does the same without a message.
+// Both close it; Esc closes it too.
 // rice-hotcorner writes "TIME PATH" to ~/.cache/rice/shot-edit.
 PanelWindow {
     id: ed
@@ -54,6 +55,18 @@ PanelWindow {
     function undo() { if (shapes.length > 0) { shapes = shapes.slice(0, shapes.length - 1); base.requestPaint() } }
     function steps() { return shapes.filter(function(s) { return s.t === "step" }).length }
     function close() { open = false; typing = null }
+    function copy() {
+        if (saving || file === "") return
+        commitText()
+        saving = true
+        Qt.callLater(function() {
+            if (base.save(ed.file)) {
+                Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < \"$1\"", "_", ed.file])
+                Sfx.play("select")
+                ed.close()
+            } else ed.saving = false
+        })
+    }
     function save() {
         if (saving || file === "") return
         commitText()
@@ -74,8 +87,11 @@ PanelWindow {
         txt.text = ""
     }
 
-    function arrowHead(c, x1, y1, x2, y2, w) {
-        const a = Math.atan2(y2 - y1, x2 - x1), h = Math.max(12, w * 4)
+    // the head ends in a point: the line stops inside it (its round end stood out in front of the point, like a little ball)
+    function arrow(c, x1, y1, x2, y2, w) {
+        const a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1), h = Math.min(Math.max(12, w * 4), Math.max(1, len))
+        const d = Math.min(h * 0.75, len)
+        if (len > h) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - d * Math.cos(a), y2 - d * Math.sin(a)); c.stroke() }
         c.beginPath()
         c.moveTo(x2, y2)
         c.lineTo(x2 - h * Math.cos(a - 0.45), y2 - h * Math.sin(a - 0.45))
@@ -94,8 +110,7 @@ PanelWindow {
             for (let i = 1; i < p.length; i++) c.lineTo(p[i].x, p[i].y)
             c.stroke()
         } else if (s.t === "arrow") {
-            c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke()
-            arrowHead(c, s.x1, s.y1, s.x2, s.y2, s.w)
+            arrow(c, s.x1, s.y1, s.x2, s.y2, s.w)
         } else if (s.t === "box") {
             const x = Math.min(s.x1, s.x2), y = Math.min(s.y1, s.y2), w = Math.abs(s.x2 - s.x1), h = Math.abs(s.y2 - s.y1)
             const r = Math.min(w, h, s.w * 3)
@@ -283,7 +298,7 @@ PanelWindow {
             }
             Rectangle { width: 1; height: 30; color: pal.line; anchors.verticalCenter: parent.verticalCenter }
             Tool { icon: "undo"; onHit: ed.undo() }
-            Tool { icon: "content_copy"; onHit: { ed.commitText(); Qt.callLater(function() { if (base.save(ed.file)) Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < \"$1\"", "_", ed.file]) }) } }
+            Tool { icon: "content_copy"; onHit: ed.copy() }
             Rectangle {
                 width: svRow.implicitWidth + 32; height: 46; radius: Look.sq ? 0 : (svM.pressed ? 14 : 23)
                 anchors.verticalCenter: parent.verticalCenter
@@ -300,7 +315,7 @@ PanelWindow {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 12
         opacity: 0.7 * ed.t
-        text: Tr.t("Enter saves  ·  Ctrl+Z undo  ·  1-7 the tools  ·  Esc closes")
+        text: Tr.t("Enter saves  ·  Ctrl+Z undo  ·  1-7 the tools  ·  Esc closes") + "  ·  " + Tr.t("Ctrl+C copies")
         color: "white"; font.family: Fonts.main; font.pixelSize: 12
     }
 
@@ -312,6 +327,7 @@ PanelWindow {
             if (ed.typing) return
             if (k === Qt.Key_Escape) ed.close()
             else if (k === Qt.Key_Return || k === Qt.Key_Enter || (k === Qt.Key_S && (e.modifiers & Qt.ControlModifier))) ed.save()
+            else if (k === Qt.Key_C && (e.modifiers & Qt.ControlModifier)) ed.copy()
             else if (k === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) ed.undo()
             else if (k >= Qt.Key_1 && k <= Qt.Key_7) ed.tool = ["pen", "mark", "arrow", "box", "blur", "step", "text"][k - Qt.Key_1]
             else return

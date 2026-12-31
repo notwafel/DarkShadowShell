@@ -25,7 +25,6 @@ local CONF = HOME .. "/.config/rice/infinite.conf"
 local LAYOUT = HOME .. "/.config/rice/infinite-layout"
 local RUN = os.getenv("XDG_RUNTIME_DIR")
 if not RUN or RUN == "" then RUN = HOME .. "/.cache/rice" end
-local LIVE = RUN .. "/rice-infinite.live"      -- current offset during pointer-driven moves
 local MARK = RUN .. "/rice-infinite.poll"      -- "this config follows the pointer itself": rice-infinite state
 -- Full mouse support needs the Lua input and timer APIs available from Hyprland 0.56.
 local CAN_POLL = type(hl.is_key_down) == "function" and type(hl.timer) == "function"
@@ -75,9 +74,11 @@ end
 local function write_atomic(path, text)
     local f = io.open(path .. ".tmp", "w")
     if not f then return end
-    f:write(text)
-    f:close()
-    os.rename(path .. ".tmp", path)
+    local written = f:write(text)
+    local closed = f:close()
+    if not (written and closed and os.rename(path .. ".tmp", path)) then
+        os.remove(path .. ".tmp")
+    end
 end
 
 local function save()
@@ -117,10 +118,8 @@ end
 -- fullscreen one), so every other window of that monitor was dropped from the canvas: turning Infinite Desktop on
 -- with a stream fullscreen left that screen out. A fullscreen window's own workspace is the monitor's real
 -- workspace, so it is used for that monitor.
-local function fullscreen_ws()
+local function fullscreen_ws(list)
     local out = {}
-    local ok, list = pcall(hl.get_windows)
-    if not ok or type(list) ~= "table" then return out end
     for _, w in pairs(list) do
         local m = w.monitor
         if m and m.name and w.workspace and (tonumber(w.fullscreen) or 0) ~= 0 then
@@ -147,10 +146,10 @@ local function wins()
     local ok, list = pcall(hl.get_windows)
     if not ok or type(list) ~= "table" then return out end
     local all = shared()
-    local fs = all and fullscreen_ws() or nil
+    local fs = all and fullscreen_ws(list) or nil
     for _, w in pairs(list) do
         local wsid = w.workspace and w.workspace.id
-        if wsid ~= nil and ((all and shown(w, wsid, fs)) or wsid == RI.ws) and w.mapped ~= false and not w.hidden and (tonumber(w.fullscreen) or 0) == 0
+        if wsid ~= nil and ((all and shown(w, wsid, fs)) or (not all and wsid == RI.ws)) and w.mapped ~= false and not w.hidden and (tonumber(w.fullscreen) or 0) == 0
             and not w.pinned and not overlay(w) and w.at and w.size then
             out[#out + 1] = w
         end
@@ -178,7 +177,7 @@ local function place(w, s, resize)
     if resize then
         run(hl.dsp.window.resize({ x = math.max(60, math.floor(s.w * RI.z + 0.5)), y = math.max(40, math.floor(s.h * RI.z + 0.5)), window = sel(w) }))
     end
-    run(hl.dsp.window.move({ x = math.floor(RI.ox + s.x * RI.z + 0.5), y = math.floor(RI.oy + s.y * RI.z + 0.5), window = sel(w) }))
+    run(hl.dsp.window.move({ x = s.tx, y = s.ty, window = sel(w) }))
 end
 
 -- the usable part of a monitor in screen pixels (logical, without the bar): a monitor is an object, not a table
@@ -309,14 +308,7 @@ function RI.zoom(dir)
     RI.zoom_to(dir > 0 and RI.z * f or RI.z / f)
 end
 
--- V7.44: the drag keeps Hyprland's windowMove animation on, only very short: each 4 ms target is interpolated over
--- 10 ms, so the windows glide instead of stepping from whole pixel to whole pixel. It is put back when the drag ends.
-local liveMove = false
-local function live_anim(on)
-    pcall(hl.animation, { leaf = "windowsMove", enabled = true, speed = on and 1 or 3, bezier = "quick" })
-end
-
--- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end (RI.save)
+-- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end
 function RI.pan(dx, dy, live)
     if not here() then return end
     local list = wins()
@@ -324,43 +316,6 @@ function RI.pan(dx, dy, live)
     RI.ox, RI.oy = RI.ox + dx, RI.oy + dy
     for _, w in ipairs(list) do place(w, RI.world[w.address], false) end
     if not live then save() end
-end
-
-function RI.save()
-    if liveMove then liveMove = false; live_anim(false) end
-    save()
-end
-
--- the floating windows of the workspace you are on (for SUPER + ALT while Infinite Desktop is off)
-local function floats_here()
-    local out, ws = {}, active_ws()
-    local ok, list = pcall(hl.get_windows)
-    if not ok or type(list) ~= "table" or ws == nil then return out end
-    for _, w in pairs(list) do
-        if w.floating and w.workspace and w.workspace.id == ws and w.mapped ~= false and not w.hidden
-            and (tonumber(w.fullscreen) or 0) == 0 and not w.pinned and not overlay(w) and w.at then
-            out[#out + 1] = w
-        end
-    end
-    return out
-end
-
-local function nudge(list, dx, dy, skip)
-    for _, w in ipairs(list) do
-        if w.address ~= skip then
-            run(hl.dsp.window.move({ x = math.floor(w.at.x + dx), y = math.floor(w.at.y + dy), window = sel(w) }))
-        end
-    end
-end
-
--- Move the canvas or the floating windows on the current workspace.
-function RI.slide(dx, dy)
-    if here() then
-        if not liveMove then liveMove = true; live_anim(true) end
-        RI.pan(dx, dy, true)
-    else
-        nudge(floats_here(), dx, dy)
-    end
 end
 
 -- ---------- the mouse without the input group (Hyprland 0.56+) ----------
@@ -419,15 +374,9 @@ end
 -- the pointer stays near the edge (the movement past the edge is lost, nothing else)
 local BAND = 24
 local function warp_target(p, dx, dy)
-    if not CAN_WARP then return nil end
-    local ok, m = pcall(hl.get_monitor_at, p.x, p.y)
-    if not ok or not (m and m.width) then return nil end
-    local sc = tonumber(m.scale) or 1
-    if sc <= 0 then sc = 1 end
-    local l, t = tonumber(m.x) or 0, tonumber(m.y) or 0
-    local w, h = tonumber(m.width) or 1920, tonumber(m.height) or 1080
-    if (tonumber(m.transform) or 0) % 2 == 1 then w, h = h, w end     -- turned by 90°: the sides swap
-    local r, b = l + w / sc, t + h / sc
+    if not CAN_WARP or (dx == 0 and dy == 0) then return nil end
+    local l, t, r, b = screen_box(hl.get_monitor_at(p.x, p.y), true)
+    if not l then return nil end
     local x, y = p.x, p.y
     if dx > 0 and x > r - BAND and r - BAND > l then x = r - BAND
     elseif dx < 0 and x < l + BAND and l + BAND < r then x = l + BAND end
@@ -435,23 +384,6 @@ local function warp_target(p, dx, dy)
     elseif dy < 0 and y < t + BAND and t + BAND < b then y = t + BAND end
     if x ~= p.x or y ~= p.y then return x, y end
     return nil
-end
-
--- hold 1 + where the canvas is (absolute: a write the shell misses loses nothing), or hold 0
-local function live_write(held)
-    if held and not RI.on then return end
-    local f = io.open(LIVE, "w")
-    if not f then return end
-    if held then
-        f:write(string.format("hold 1\nox=%.2f\noy=%.2f\n", RI.ox, RI.oy))
-    else
-        f:write("hold 0\n")
-    end
-    f:close()
-end
-
-local function live_off()
-    live_write(false)
 end
 
 local poll = { last = nil, held = false, ax = 0, ay = 0 }
@@ -463,28 +395,30 @@ local poll = { last = nil, held = false, ax = 0, ay = 0 }
 local TICK_IDLE, TICK_FAST = 16, 4
 local TIMER = nil
 
-local function tick_rate(ms)
-    if TIMER then pcall(TIMER.set_timeout, TIMER, ms) end
+local function reset_poll()
+    poll.last, poll.ax, poll.ay, poll.held = nil, 0, 0, false
+    if TIMER and TIMER:is_enabled() then TIMER:set_timeout(TICK_IDLE) end
 end
 
 local function cursor_pos()
     local ok, p = pcall(hl.get_cursor_pos)
-    if ok and type(p) == "table" and p.x and p.y then return { x = p.x, y = p.y } end
+    if ok and type(p) == "table" and p.x and p.y then return p end
     return nil
 end
 
 local function tick()
-    local down = RI.on and hold_down()
+    local down = here() and hold_down()
     if down ~= poll.held then
         poll.held = down
         poll.last, poll.ax, poll.ay = nil, 0, 0
         if down then poll.last = cursor_pos() end
-        tick_rate(down and TICK_FAST or TICK_IDLE)
-        live_write(down)
-        if not down then pcall(RI.save) end     -- the place is written down once, at the end
+        TIMER:set_timeout(down and TICK_FAST or TICK_IDLE)
+        if not down then pcall(save) end     -- the place is written down once, at the end
         return
     end
     if not poll.held then return end
+    -- Hyprland 0.56 rearms repeating timers at their original timeout before each callback.
+    TIMER:set_timeout(TICK_FAST)
 
     local p = cursor_pos()
     if not p then return end
@@ -510,23 +444,19 @@ local function tick()
     local cy = math.max(-160, math.min(160, iy))
     poll.ax, poll.ay = poll.ax + (ix - cx), poll.ay + (iy - cy)
     if cx ~= 0 or cy ~= 0 then
-        RI.slide(cx * sign, cy * sign)
-        pcall(live_write, true)
+        RI.pan(cx * sign, cy * sign, true)
     end
 end
 
 -- the middle of the usable part of the screen (logical pixels, without the bar)
-local function middle()
-    -- the screen the pointer is on (a window opens where the mouse is), or else the one you are working on
-    local c = hl.get_cursor_pos()
-    local m = c and hl.get_monitor_at(c.x, c.y) or hl.get_active_monitor()
-    if not m then return 960, 540, 1920, 1080 end
-    local sc = (tonumber(m.scale) or 1)
-    if sc <= 0 then sc = 1 end
-    local W, H = (m.width or 1920) / sc, (m.height or 1080) / sc
-    local r = m.reserved or {}
-    local l, t, rr, b = tonumber(r.left) or 0, tonumber(r.top) or 0, tonumber(r.right) or 0, tonumber(r.bottom) or 0
-    return (m.x or 0) + l + (W - l - rr) / 2, (m.y or 0) + t + (H - t - b) / 2, W - l - rr, H - t - b
+local function middle(m)
+    if not m then
+        local c = cursor_pos()
+        m = c and hl.get_monitor_at(c.x, c.y) or hl.get_active_monitor()
+    end
+    local l, t, r, b = screen_box(m)
+    if not l then return 960, 540, 1920, 1080 end
+    return (l + r) / 2, (t + b) / 2, r - l, b - t
 end
 
 local function focus(w)
@@ -623,8 +553,10 @@ end
 -- a window that opened on the canvas: float it, give it its own room next to the last one, glide there
 function RI.opened(w)
     if not RI.on then return end
-    if not (w and w.workspace and (shared() or w.workspace.id == RI.ws)) then return end
-    if overlay(w) then return end
+    local wsid = w and w.workspace and w.workspace.id
+    local all = shared()
+    if wsid == nil or not ((all and shown(w, wsid)) or (not all and wsid == RI.ws)) then return end
+    if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) then return end
     if not w.floating then
         -- it would have been tiled: it tiles again when Infinite Desktop is turned off
         RI.tiled[w.address] = true
@@ -645,7 +577,7 @@ function RI.opened(w)
     for _, o in ipairs(wins()) do
         if o.address ~= w.address then canvas(o) end
     end
-    local mx, my, W, H = middle()
+    local mx, my, W, H = middle(w.monitor)
     local nw, nh = (W * 0.6) / RI.z, (H * 0.7) / RI.z
     local x, y = (mx - RI.ox) / RI.z - nw / 2, (my - RI.oy) / RI.z - nh / 2
     RI.world[w.address] = { x = x, y = y, w = nw, h = nh }
@@ -657,23 +589,9 @@ function RI.opened(w)
 end
 
 -- Move the other windows while a dragged window stays at the screen edge.
-function RI.edge_push(dx, dy)
+local function edge_push(px, py)
     local a = hl.get_active_window()
-    if not (a and a.at and a.floating) then return end
-    -- only when the pointer is at the edge of the screen and the mouse goes on that way: the window you hold
-    -- cannot go further, so the others come towards it
-    local c = cursor_pos()
-    if not c then return end
-    local l, t, r, b = screen_box(hl.get_monitor_at(c.x, c.y), true)
-    if not l then return end
-    local px, py = 0, 0
-    if (dx < 0 and c.x <= l + 2) or (dx > 0 and c.x >= r - 3) then px = -dx end
-    if (dy < 0 and c.y <= t + 2) or (dy > 0 and c.y >= b - 3) then py = -dy end
-    if px == 0 and py == 0 then return end
-    if not here() then
-        nudge(floats_here(), px, py, a.address)
-        return
-    end
+    if not (a and a.at and a.floating and RI.world[a.address]) then return end
     local list = wins()
     for _, w in ipairs(list) do canvas(w) end
     RI.ox, RI.oy = RI.ox + px, RI.oy + py
@@ -687,20 +605,22 @@ end
 
 -- SUPER + the left button held with the pointer on the edge of the screen: the same push, a step at a time
 local PUSH_STEP, PUSH_EVERY = 6, 40
-local wait_timer
+local push_timer, pushing
 
 local function stop_wait()
-    if wait_timer then
-        pcall(wait_timer.stop, wait_timer)
-        wait_timer = nil
+    if pushing then
+        pushing = false
+        push_timer:set_enabled(false)
         save()
     end
 end
 
 local function start_push()
-    if not RI.on or RI.cfg.push ~= 1 or wait_timer then return end
-    wait_timer = hl.timer(function()
-        if not RI.on or RI.cfg.push ~= 1 or not key_down("SUPER") then stop_wait(); return end
+    if not here() or RI.cfg.push ~= 1 or pushing then return end
+    pushing = true
+    if push_timer then push_timer:set_enabled(true); return end
+    push_timer = hl.timer(function()
+        if not here() or RI.cfg.push ~= 1 or not key_down("SUPER") then stop_wait(); return end
         local c = cursor_pos()
         if not c then return end
         local m = hl.get_monitor_at(c.x, c.y)
@@ -709,7 +629,7 @@ local function start_push()
         if not l then return end
         local dx = (c.x <= l + 2 and -PUSH_STEP) or (c.x >= r - 3 and PUSH_STEP) or 0
         local dy = (c.y <= t + 2 and -PUSH_STEP) or (c.y >= b - 3 and PUSH_STEP) or 0
-        if dx ~= 0 or dy ~= 0 then RI.edge_push(dx, dy) end
+        if dx ~= 0 or dy ~= 0 then edge_push(-dx, -dy) end
     end, { timeout = PUSH_EVERY, type = "repeat" })
 end
 
@@ -775,14 +695,13 @@ end
 
 -- after Settings changed something
 function RI.reload()
-    if liveMove then liveMove = false; live_anim(false) end
     if RI.on then for _, key in ipairs(KEYS) do pcall(hl.unbind, key) end end
     local was = shared()
     pcall(RI.load_cfg)
     pcall(hold_parse)
     -- the keys may be other ones now: a hold from before is not one
-    poll.last, poll.ax, poll.ay, poll.held, poll.wait = nil, 0, 0, false, 0
-    tick_rate(TICK_IDLE)
+    reset_poll()
+    stop_wait()
     pcall(bind_toggle)
     if RI.on then bind_keys() end
     -- every screen <-> this workspace: the windows of a screen that joins float too (the ones that leave are still
@@ -904,7 +823,7 @@ pcall(read_layouts)
 
 function RI.set(on)
     on = on and true or false
-    if on == RI.on or not CAN_POLL then return end
+    if on == RI.on or not TIMER then return end
     if on then
         RI.ws = active_ws()
         if RI.ws == nil then return end
@@ -918,6 +837,7 @@ function RI.set(on)
             end
         end
         RI.on = true
+        TIMER:set_enabled(true)
         -- it had a canvas before (every screen, or this workspace): everything back where you left it
         if not bring_back() then
             -- floating gives a window another size: put each one back where it was
@@ -931,8 +851,9 @@ function RI.set(on)
         bind_keys()
         notify("Infinite Desktop on")
     else
+        reset_poll()
+        TIMER:set_enabled(false)
         stop_wait()
-        if liveMove then liveMove = false; live_anim(false) end
         if RI.ws ~= nil then
             pcall(remember)
             -- back to 100 % where everything started
@@ -943,8 +864,9 @@ function RI.set(on)
             local jobs = {}
             each_window(function(w)
                 pcall(function()
-                    if overlay(w) then return end
+                    if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) then return end
                     if not (w.at and w.size and w.at.x and w.at.y and w.size.x and w.size.y) then return end
+                    if not (shared() or RI.tiled[w.address] or (w.workspace and w.workspace.id == RI.ws)) then return end
                     local s = RI.world[w.address]
                     if s and (shared() or (w.workspace and w.workspace.id == RI.ws)) then
                         jobs[#jobs + 1] = { w = w, s = s }
@@ -978,7 +900,6 @@ function RI.set(on)
         end
         RI.on = false
         unbind_keys()
-        pcall(live_off)
         notify("Infinite Desktop off")
     end
     save()
@@ -1014,26 +935,25 @@ end
 
 pcall(RI.load_cfg)
 pcall(hold_parse)
-if CAN_POLL then pcall(restore) end
-
-if CAN_POLL then pcall(bind_toggle) end
-
--- Settings reads this to know the mouse needs no input group here (the file names this Hyprland, so a leftover of
--- another session does not count)
-pcall(function()
-    if not CAN_POLL then os.remove(MARK); return end
-    local f = io.open(MARK, "w")
-    if f then f:write(os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""); f:close() end
-end)
-pcall(live_off)     -- a stale hold of a session that ended is not a hold now
--- the pointer itself (Hyprland 0.56+): a timer, not a process, and no permission
 if CAN_POLL then
-    local ok, t = pcall(hl.timer, function() pcall(tick) end, { timeout = TICK_IDLE, type = "repeat" })
-    if ok then TIMER = t end
+    local ok, timer = pcall(hl.timer, function() pcall(tick) end, { timeout = TICK_IDLE, type = "repeat" })
+    if ok then TIMER = timer end
 end
 
+if TIMER then
+    pcall(restore)
+    TIMER:set_enabled(RI.on)
+    pcall(bind_toggle)
+end
+
+-- Scope readiness to the compositor instance that initialized the timer.
+pcall(function()
+    if not TIMER then os.remove(MARK); return end
+    write_atomic(MARK, os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "")
+end)
+
 -- Observe the button alongside the regular window drag binding; wheel events are separate.
-if CAN_POLL then
+if TIMER then
     pcall(hl.bind, "SUPER + mouse:272", start_push, { non_consuming = true, transparent = true })
     pcall(hl.bind, "mouse:272", stop_wait, { release = true, ignore_mods = true, non_consuming = true, transparent = true })
 end

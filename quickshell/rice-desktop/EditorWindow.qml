@@ -39,11 +39,19 @@ PanelWindow {
     property real pv: ready && !leaving && mode !== "dock" ? 1 : 0
     Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
-    readonly property int sideW: 360
-    readonly property real k1: Math.min((width - sideW - 28 * 3) / Math.max(1, root ? root.sw : 1920), (height - 84 - 100) / Math.max(1, root ? root.sh : 1080))
+    // V9.8.2 (#105): a narrow screen (one that stands on its side): the picture above, the panel below it. Beside each other
+    // the picture was tiny, and the buttons under it began outside of the screen
+    readonly property bool tall: width < 1000 && height > width
+    readonly property int sideW: tall ? Math.min(width - 56, 460) : 360
+    readonly property real pw: Math.max(1, root ? root.sw : 1920)
+    readonly property real ph: Math.max(1, root ? root.sh : 1080)
+    readonly property real k1: tall ? Math.min((width - 56) / pw, (height - 184) * 0.52 / ph) : Math.min((width - sideW - 28 * 3) / pw, (height - 84 - 100) / ph)
+    readonly property real sideX: tall && mode !== "dock" ? Math.round((width - sideW) / 2) : width - sideW - 28
+    readonly property real sideY: tall && mode !== "dock" ? Math.round(84 + ph * k1 + 18) : 84
+    readonly property real sideEnd: tall ? 92 : 28               // (the buttons at the bottom stay free)
     readonly property real k: 1 - (1 - k1) * pv
-    readonly property real ox: pv * (28 + (width - sideW - 84 - (root ? root.sw : 1920) * k1) / 2)
-    readonly property real oy: pv * (84 + (height - 184 - (root ? root.sh : 1080) * k1) / 2)
+    readonly property real ox: pv * (tall ? (width - pw * k1) / 2 : 28 + (width - sideW - 84 - pw * k1) / 2)
+    readonly property real oy: pv * (tall ? 84 : 84 + (height - 184 - ph * k1) / 2)
     readonly property bool solid: pv > 0.001
     function leave() { if (leaving) return; ld.flush(); if (pv < 0.002) { root.finishEditing(); return } sel = ""; leaving = true; leaveT.start() }
     Timer { id: leaveT; interval: 900; onTriggered: ed.root.finishEditing() }
@@ -516,7 +524,7 @@ PanelWindow {
         readonly property real fw: ed.selWin ? ed.selWin.dispW * ed.k : 0
         readonly property real fh: ed.selWin ? ed.selWin.dispH * ed.k : 0
         readonly property bool below: fy + fh + 16 + height < ed.height - 96
-        x: Math.max(12, Math.min(ed.width - ed.sideW - 50 - width, fx + fw / 2 - width / 2))
+        x: Math.max(12, Math.min(ed.width - (ed.tall ? 12 : ed.sideW + 50) - width, fx + fw / 2 - width / 2))
         y: below ? fy + fh + 16 : Math.max(12, fy - height - 16)
         Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
@@ -672,7 +680,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: 200 } }
     }
     Text {
-        x: 34; y: 58 - (1 - ed.ui) * 30; width: ed.width - 520; elide: Text.ElideRight; opacity: ed.ui * (ed.mode === "dock" ? 0 : 1)
+        x: 34; y: 58 - (1 - ed.ui) * 30; width: ed.width - (ed.tall ? 430 : 520); elide: Text.ElideRight; opacity: ed.ui * (ed.mode === "dock" ? 0 : 1)
         text: ed.mode === "lock" ? Tr.t("Drag a widget or the clock  ·  a corner makes it bigger  ·  arrows nudge  ·  Ctrl+Z undoes") : ed.sel === "clock" && ed.clockPull ? Tr.t("Pull the upper or lower edge of the clock: it gets taller  ·  a corner makes it bigger") : Tr.t("Drag to move, pull a corner  ·  arrows nudge  ·  Ctrl+Z undoes  ·  Alt: no magnets"); color: pal.dim; font.family: Fonts.main; font.pixelSize: 12
     }
     Row {
@@ -727,8 +735,8 @@ PanelWindow {
         ed: ed
         mode: ed.mode
         width: ed.sideW
-        x: ed.width - width - 28 - ed.rightRoom; y: 84 + ed.topRoom + ed.tabsH
-        maxH: ed.height - y - 28
+        x: ed.sideX - ed.rightRoom; y: ed.sideY + ed.topRoom + ed.tabsH
+        maxH: ed.height - y - ed.sideEnd
         shown: ed.ready && !ed.leaving && (ed.mode !== "lock" || ed.part === "widgets") && !ed.clockPanel
         z: 30
     }
@@ -741,7 +749,7 @@ PanelWindow {
         property real p: ed.ready && !ed.leaving && ed.mode === "lock" ? 1 : 0
         Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.width - width - 28 + 60 * (1 - p); y: 84; width: ed.sideW; height: 52; radius: Look.sq ? 0 : 26; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.sideX + 60 * (1 - p); y: ed.sideY; width: ed.sideW; height: 52; radius: Look.sq ? 0 : 26; color: pal.surface; border.width: 1; border.color: pal.line
         readonly property int at: { for (let i = 0; i < all.length; i++) if (all[i][0] === ed.part) return i; return 0 }
         readonly property real small: 46
         readonly property real big: width - 12 - small * (all.length - 1)
@@ -771,7 +779,7 @@ PanelWindow {
         property real p: shown ? 1 : 0
         Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.width - width - 28 + 60 * (1 - p); y: 84 + ed.tabsH; width: ed.sideW; height: Math.min(ed.height - 112 - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.height - ed.sideY - ed.sideEnd - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
         Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Frame { visible: Look.sq && Look.frameIn > 0 }
         MouseArea { anchors.fill: parent }

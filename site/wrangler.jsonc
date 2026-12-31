@@ -1,0 +1,6 @@
+{
+  // the website: only files, no code runs on Cloudflare
+  "name": "darkshadowshell",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "not_found_handling": "404-page" }
+}

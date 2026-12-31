@@ -11,8 +11,11 @@ import QtQuick
 // files in your home show after three letters ("/" in front: only files), anything else can be searched on the web. The apps you open most come first.
 // V5.03: ":" in front finds emoji (":fire", ":heart", ":kot"): Enter copies it and pastes it where you were typing.
 PanelWindow {
-    screen: Mon.screen
     id: ln
+    // V9.8.2 (#105): on the screen you are working on, not always on the main one (it stays where it is until it is gone)
+    property var at: null
+    readonly property bool other: at !== null && at !== Mon.screen && Mon.has(at)
+    screen: other ? at : Mon.screen
     property bool open: false
     onOpenChanged: if (!open) { ctx = null; qs = false; restT.restart() } else restT.stop()
     property var bar: null                    // the bar it can pour out of (shell.qml)
@@ -289,6 +292,7 @@ PanelWindow {
 
     // ---------- opening and closing ----------
     function show() {
+        if (!visible) at = Mon.here()
         hoverAt = Qt.point(-1, -1)
         settle()
         rest()
@@ -452,7 +456,7 @@ PanelWindow {
     readonly property Item box: m3.card
     color: "transparent"
     // V9.1.2: one piece with the bar (Flow, Floating, Notch; Settings > Launcher > Grows out of the bar): it starts right at the bar's edge
-    readonly property bool onFlow: !!bar && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false && lay !== "side"
+    readonly property bool onFlow: !other && !!bar && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false && lay !== "side"
                                    && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
     // (it does not change its mind while it is on the screen)
     property bool hug: false

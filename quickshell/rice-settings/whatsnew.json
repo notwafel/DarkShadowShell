@@ -1,38 +1,33 @@
 {
- "version": "9.8.1",
+ "version": "9.8.6",
  "slides": [
   {
-   "kind": "New features",
+   "kind": "Fixes",
    "art": "scroll",
-   "title": "A terminal on your desktop",
-   "body": "fastfetch, btop, cava, any command of your own, or your shell: click it and type.",
+   "title": "The screenshot editor",
+   "body": "Arrows end in a sharp point, and Copy closes the editor",
    "points": [
-    "Super + Alt + W, then Terminal",
-    "Up to three, each with its own program"
+    "Ctrl+C copies"
    ],
-   "page": 12
-  },
-  {
-   "kind": "New features",
-   "art": "scroll",
-   "title": "An animation while it starts",
-   "body": "The atom, planets, or your own picture, GIF or video, before you even sign in.",
-   "points": [
-    "Off until you put it in",
-    "Windows and other systems stay as they are"
-   ],
-   "page": 66
+   "page": 17
   },
   {
    "kind": "Fixes",
    "art": "scroll",
-   "title": "Keys on your screen, fixed",
-   "body": "\"Allow\" works at once now, without a new login. And the Liquid visualizer is back.",
+   "title": "The boot animation says what is wrong",
+   "body": "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it",
+   "points": [],
+   "page": 66
+  },
+  {
+   "kind": "New features",
+   "art": "scroll",
+   "title": "More boot animations",
+   "body": "Night, Aurora, Bloom, Morph, Galaxy and Drops: six new pictures for the start of your computer, in your colors. The disk password works in each of them",
    "points": [
-    "It worked on no Ubuntu before, and a gamepad fooled it",
-    "Liquid: Settings, Widgets, Visualizer"
+    "Every letter of the disk password shows"
    ],
-   "page": 44
+   "page": 66
   }
  ]
 }

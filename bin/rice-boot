@@ -3,7 +3,8 @@
 
   rice-boot state                 JSON: what this computer starts with, what is on now
   rice-boot plan                  what "on" would change here, in words. It changes nothing
-  rice-boot on [STYLE]            put it in (asks for your password). STYLE: atom, orbit, own, or theme:NAME (a Plymouth theme you have)
+  rice-boot on [STYLE]            put it in (asks for your password). STYLE: atom, orbit, night, aurora, bloom, morph,
+                                  galaxy, drops, own, or theme:NAME (a Plymouth theme you have)
   rice-boot own FILE [SIZE]       your own: a picture, a GIF, a video, or a folder with a Plymouth theme. SIZE: 10-100 % of the screen height
   rice-boot size N                how big your own is, in % of the screen height
   rice-boot find                  JSON: pictures, GIFs, videos and Plymouth themes in your folders, the newest first
@@ -19,7 +20,6 @@ import hashlib
 import json
 import math
 import os
-import pwd
 import re
 import shutil
 import struct
@@ -38,7 +38,7 @@ NAME = "darkshadow"
 ROOT = os.environ.get("RICE_BOOT_ROOT", "")
 THEMES = "/usr/share/plymouth/themes"
 KEEP = "/var/lib/darkshadow-boot"
-STYLES = ("atom", "orbit", "own")
+STYLES = ("atom", "orbit", "night", "aurora", "bloom", "morph", "galaxy", "drops", "own")
 MAXIMUM = 24 * 1024 * 1024                  # what a theme of your own may weigh: it is loaded on every start
 
 
@@ -147,6 +147,15 @@ class Pic:
     def save(self, path, rgb, light=None):
         """light: (x, y) where the light comes from, 0-1: a ball instead of a flat disc"""
         raw = bytearray()
+        if not light:
+            row = bytearray(self.w * 4)
+            for i in range(3):
+                row[i::4] = bytes((rgb[i],)) * self.w
+            for y in range(self.h):
+                row[3::4] = self.a[y * self.w:(y + 1) * self.w]
+                raw.append(0)
+                raw += row
+            return png(path, self.w, self.h, bytes(raw))
         for y in range(self.h):
             raw.append(0)
             for x in range(self.w):
@@ -156,6 +165,32 @@ class Pic:
                     k = max(0.45, 1.15 - 0.62 * math.hypot(x / self.w - light[0], y / self.h - light[1]))
                 raw += bytes((min(255, int(rgb[0] * k)), min(255, int(rgb[1] * k)), min(255, int(rgb[2] * k)), a))
         png(path, self.w, self.h, bytes(raw))
+
+
+    def shape(self, cx, cy, far, soft=1.0, z=255, inner=None):
+        """far(angle): how far its edge is from the middle. inner: the same for a hole in it"""
+        for y in range(self.h):
+            for x in range(self.w):
+                dx, dy = x + 0.5 - cx, y + 0.5 - cy
+                d, a = math.hypot(dx, dy), math.atan2(dy, dx)
+                v = min(1.0, max(0.0, (far(a) - d) / soft + 0.5))
+                if inner and v > 0:
+                    v = min(v, max(0.0, (d - inner(a)) / soft + 0.5))
+                if v > 0:
+                    i = y * self.w + x
+                    self.a[i] = max(self.a[i], int(z * v))
+        return self
+
+
+def mix(a, b, k):
+    return tuple(round(x + (y - x) * k) for x, y in zip(a, b))
+
+
+def turn(c, by, light, full):
+    """the same color a little further round the wheel, as light as that and at least so full"""
+    import colorsys
+    h, l, s = colorsys.rgb_to_hls(*[v / 255 for v in c])
+    return tuple(round(v * 255) for v in colorsys.hls_to_rgb((h + by) % 1, light, max(s, full)))
 
 
 def png(path, w, h, raw):
@@ -171,7 +206,7 @@ SCRIPT = r"""
 W = Window.GetWidth(); H = Window.GetHeight();
 u = H / 1000; if (W < H) u = W / 1000;
 cx = Window.GetX() + W / 2; cy = Window.GetY() + H / 2;
-Window.SetBackgroundTopColor(@GROUND@); Window.SetBackgroundBottomColor(@GROUND@);
+Window.SetBackgroundTopColor(@GROUND@); Window.SetBackgroundBottomColor(@LOW@);
 t = 0; asked = 0; fade = 0;
 
 fun put(name, size) {
@@ -293,6 +328,169 @@ fun draw() {
 }
 """
 
+# (what glows or drifts is large: it only moves in steps you do not see, so that drawing it costs next to nothing while the system starts)
+SKY = r"""
+fun part(v) { return v - Math.Int(v); }
+fun step(v) { return Math.Int(v * 32) / 32; }
+star = put("dot.png", 5); star2 = put("dot.png", 8);
+STARS = 46;
+for (i = 0; i < STARS; i++) {
+    st[i] = Sprite(star); if (i % 5 == 0) st[i].SetImage(star2);
+    st[i].SetX(Math.Int(Window.GetX() + W * part(0.13 + i * 0.6180340))); st[i].SetY(Math.Int(Window.GetY() + H * 0.7 * part(0.31 + i * 0.7548777))); st[i].SetZ(1); st[i].SetOpacity(0);
+}
+fun stars() { for (local.i = 0; i < STARS; i++) st[i].SetOpacity(step(fade * (0.34 + 0.3 * Math.Sin(t * (0.7 + (i % 7) * 0.2) + i * 1.7)))); }
+spark = put("spark.png", 54);
+for (i = 0; i < 12; i++) { mo[i] = Sprite(spark); mo[i].SetOpacity(0); mid(mo[i], spark, (-330 + i * 60) * u, (-250 - 90 * Math.Sin(i * 0.571) + 34 * Math.Sin(i * 2.4)) * u, 7); }
+fun letters() { for (local.i = 0; i < 12; i++) { if (i < bul) mo[i].SetOpacity(step(0.86 + 0.14 * Math.Sin(t * 3 + i))); else mo[i].SetOpacity(0); } }
+fun ground(name, z, high) {
+    local.k = Image(name); local.m = k.Scale(Math.Int(W), Math.Int(high * u)); local.s = Sprite(m);
+    s.SetX(Math.Int(Window.GetX())); s.SetY(Math.Int(Window.GetY() + H - high * u)); s.SetZ(z); s.SetOpacity(0); return s;
+}
+"""
+
+# the moon comes up behind the mountains while the system starts; every letter of your password is a star
+NIGHT = SKY + r"""
+moon = put("moon.png", 200); halo = put("glow.png", 620); fall = put("fall.png", 210);
+ms = Sprite(moon); hs = Sprite(halo); fs2 = Sprite(fall); fs2.SetZ(1.1); fs2.SetOpacity(0); hs.SetOpacity(0); ms.SetOpacity(0);
+g0 = ground("hill0.png", 2, 520); g1 = ground("hill1.png", 3, 400); g2 = ground("hill2.png", 4, 270);
+up = 0;
+fun draw() {
+    stars(); letters();
+    local.goal = 0.3 + 0.7 * far; up += (goal - up) * 0.012;
+    mid(ms, moon, 230 * u, (330 - 560 * up) * u, 1.5); mid(hs, halo, 230 * u, (330 - 560 * up) * u, 1.2);
+    // (only when the mountains stand: they would let it shine through)
+    local.late = (t - 0.8) * 1.4; if (late < 0) late = 0; if (late > 1) late = 1;
+    ms.SetOpacity(late); hs.SetOpacity(step(late * (0.6 + 0.12 * Math.Sin(t))));
+    g0.SetOpacity(fade); g1.SetOpacity(fade); g2.SetOpacity(fade);
+    local.p = (t + 3) / 6.5; p = part(p) * 6.5;
+    if (p < 0.9) { mid(fs2, fall, (-470 + p * 460) * u, (-400 + p * 230) * u, 1.1); fs2.SetOpacity(fade * Math.Sin(p * 3.49)); }
+    else fs2.SetOpacity(0);
+}
+"""
+
+# northern lights over a quiet land
+AURORA = SKY + r"""
+CURT = 6;
+for (i = 0; i < CURT; i++) {
+    ci[i] = put("light" + (i % 3) + ".png", 640); c1[i] = Sprite(ci[i]); c1[i].SetOpacity(0);
+}
+g0 = ground("hill1.png", 3, 300); g1 = ground("hill2.png", 4, 210);
+tick = 0;
+fun draw() {
+    letters();
+    g0.SetOpacity(fade); g1.SetOpacity(fade);
+    tick++; if (tick < 3) return; tick = 0;
+    stars();
+    for (local.i = 0; i < CURT; i++) {
+        mid(c1[i], ci[i], (W / u * (i - 2.5) / 6.2) * u + 90 * u * Math.Sin(t * 0.31 + i * 1.9), (-110 + 46 * Math.Sin(i * 2.3) + 26 * Math.Sin(t * 0.43 + i)) * u, 2);
+        c1[i].SetOpacity(step(fade * (0.68 + 0.32 * Math.Sin(t * 0.55 + i * 2.2))));
+    }
+}
+"""
+
+# a flower that opens while the system starts
+BLOOM = r"""
+glow = put("glow.png", 600); core = put("core.png", 104); seed = put("dot.png", 13); drop = put("ball.png", 26);
+gs = Sprite(glow); mid(gs, glow, 0, 0 - 60 * u, 1); cs = Sprite(core); mid(cs, core, 0, 0 - 60 * u, 6);
+open = 0;
+for (i = 0; i < 16; i++) {
+    pi[i] = put("petal" + i + ".png", 236); ps[i] = Sprite(pi[i]); ps[i].SetOpacity(0);
+    pa[i] = i * 0.7853982; if (i > 7) pa[i] += 0.3926991;
+}
+for (i = 0; i < 14; i++) { ss[i] = Sprite(seed); ss[i].SetOpacity(0); }
+for (i = 0; i < 12; i++) { mo[i] = Sprite(drop); mo[i].SetOpacity(0); }
+fun draw() {
+    local.goal = 0.45 + 0.55 * far; open += (goal - open) * 0.02;
+    gs.SetOpacity(Math.Int(fade * (18 + 5 * Math.Sin(t * 1.6))) / 32); cs.SetOpacity(fade);
+    for (local.i = 0; i < 16; i++) {
+        local.v = (t - 0.2 - (i % 8) * 0.09 - Math.Int(i / 8) * 0.35) * 1.6; if (v < 0) v = 0; if (v > 1) v = 1; v = 1 - (1 - v) * (1 - v) * (1 - v);
+        local.b = 0.92 + 0.08 * Math.Sin(t * 1.5 - (i % 8) * 0.785);
+        local.d = 84; local.z = 4; if (i < 8) { d = 146; z = 2; }
+        d = d * v * b * (0.55 + 0.45 * open) * u;
+        mid(ps[i], pi[i], d * Math.Cos(pa[i]), d * Math.Sin(pa[i]) - 60 * u, z); ps[i].SetOpacity(v * fade);
+    }
+    for (i = 0; i < 14; i++) {
+        local.q = t * (0.09 + (i % 5) * 0.012) + i * 0.0714 * 3; q = q - Math.Int(q);
+        mid(ss[i], seed, (-430 + i * 66 + 34 * Math.Sin(t * 0.8 + i)) * u, (330 - 760 * q) * u, 1); ss[i].SetOpacity(fade * 0.5 * Math.Sin(q * 3.1416));
+    }
+    for (i = 0; i < 12; i++) {
+        if (i < bul) { local.a = t * 0.5 + i * 0.5235988; mid(mo[i], drop, 318 * u * Math.Cos(a), 318 * u * Math.Sin(a) - 60 * u, 7); mo[i].SetOpacity(1); }
+        else mo[i].SetOpacity(0);
+    }
+}
+"""
+
+# one shape after the other, as Material 3 waits
+MORPH = r"""
+plate = put("plate.png", 400); ring = put("halo.png", 540); drop = put("ball.png", 26);
+bs = Sprite(plate); mid(bs, plate, 0, 0 - 60 * u, 2); rs = Sprite(ring); mid(rs, ring, 0, 0 - 60 * u, 1);
+for (i = 0; i < @COUNT@; i++) m[i] = put("m" + i + ".png", 250);
+ss = Sprite(m[0]); mid(ss, m[0], 0, 0 - 60 * u, 3);
+for (i = 0; i < 12; i++) { mo[i] = Sprite(drop); mo[i].SetOpacity(0); }
+fun draw() {
+    bs.SetOpacity(fade); rs.SetOpacity(Math.Int(fade * (9 + 7 * Math.Sin(t * 1.9))) / 32); ss.SetOpacity(fade);
+    ss.SetImage(m[Math.Int(t * 25) % @COUNT@]);
+    for (local.i = 0; i < 12; i++) {
+        if (i < bul) { local.a = i * 0.5235988 - 1.5707963 + t * 0.3; mid(mo[i], drop, 248 * u * Math.Cos(a), 248 * u * Math.Sin(a) - 60 * u, 4); mo[i].SetOpacity(1); }
+        else mo[i].SetOpacity(0);
+    }
+}
+"""
+
+# two arms of stars that turn round a bright middle
+GALAXY = r"""
+glow = put("glow.png", 520); gs = Sprite(glow); mid(gs, glow, 0, 0 - 60 * u, 1);
+bright = put("heart.png", 190); hs = Sprite(bright); mid(hs, bright, 0, 0 - 60 * u, 3);
+di[0] = put("dot.png", 6); di[1] = put("dot.png", 9); di[2] = put("ball.png", 15); drop = put("ball.png", 28);
+ALL = 150; CT = Math.Cos(-0.36); ST = Math.Sin(-0.36);
+for (i = 0; i < ALL; i++) {
+    k = Math.Int(i / 2) / (ALL / 2);
+    ga[i] = 0 - k * 4.6 + (i % 2) * 3.1415927 + (0.1 + 0.16 * k) * Math.Sin(i * 7.3); gr[i] = (60 + 370 * k + 16 * Math.Sin(i * 12.9)) * u;
+    gk[i] = 0; if (i % 3 == 0) gk[i] = 1; if (i % 11 == 0) gk[i] = 2;
+    go[i] = 0.95 - 0.55 * k; gl[i] = Sprite(di[gk[i]]); gl[i].SetOpacity(0);
+}
+for (i = 0; i < 12; i++) { mo[i] = Sprite(drop); mo[i].SetOpacity(0); }
+fun at(s, image, a, r, z, o) {
+    local.x = r * Math.Cos(a); local.y = r * Math.Sin(a) * 0.5;
+    mid(s, image, x * CT - y * ST, x * ST + y * CT - 60 * u, z); s.SetOpacity(o);
+}
+fun draw() {
+    gs.SetOpacity(Math.Int(fade * (20 + 4 * Math.Sin(t * 1.3))) / 32); hs.SetOpacity(fade);
+    for (local.i = 0; i < ALL; i++) { local.v = (t * 1.1 - i * 0.009) ; if (v < 0) v = 0; if (v > 1) v = 1; at(gl[i], di[gk[i]], ga[i] + t * 0.42, gr[i] * (0.5 + 0.5 * v), 2, go[i] * v * (0.74 + 0.26 * Math.Sin(t * 2 + i))); }
+    for (i = 0; i < 12; i++) { if (i < bul) at(mo[i], drop, t * 0.6 + i * 0.5235988, 470 * u, 5, 1); else mo[i].SetOpacity(0); }
+}
+"""
+
+# drops on still water; every letter of your password is one more
+DROPS = r"""
+ball = put("tear.png", 34); LAST = @COUNT@;
+for (i = 0; i < LAST; i++) ri[i] = put("wave" + i + ".png", 90 + 620 * i / (LAST - 1));
+WAVES = 10;
+for (i = 0; i < WAVES; i++) { wv[i] = Sprite(ri[0]); wv[i].SetOpacity(0); wt[i] = 9; wx[i] = 0; wy[i] = 0; }
+for (i = 0; i < 3; i++) { dr[i] = Sprite(ball); dr[i].SetOpacity(0); dl[i] = 0; }
+PX[0] = 0; PX[1] = -300; PX[2] = 290; PY[0] = 60; PY[1] = 150; PY[2] = -10; PT[0] = 0.4; PT[1] = 1.5; PT[2] = 2.35;
+next = 0; seen = 0;
+fun hit(x, y, late) { wx[next] = x; wy[next] = y; wt[next] = 0 - late; next++; if (next >= WAVES) next = 0; }
+fun draw() {
+    for (local.i = 0; i < 3; i++) {
+        local.p = t - PT[i]; if (p < 0) { continue; }
+        local.n = Math.Int(p / 3.2); p = p - n * 3.2;
+        if (p < 0.62) { mid(dr[i], ball, PX[i] * u, (PY[i] - 640 * (1 - (p / 0.62) * (p / 0.62))) * u, 5); dr[i].SetOpacity(fade * Math.Min(1, p * 5)); }
+        else { dr[i].SetOpacity(0); if (dl[i] <= n) { dl[i] = n + 1; hit(PX[i], PY[i], 0); hit(PX[i], PY[i], 0.36); } }
+    }
+    if (bul > seen) hit(-300 + (bul * 137) % 600, 120 - (bul * 61) % 190, 0);
+    seen = bul;
+    for (i = 0; i < WAVES; i++) {
+        wt[i] += 0.02; local.v = wt[i] / 2.3;
+        if (v <= 0 || v >= 1) wv[i].SetOpacity(0);
+        else {
+            local.k = Math.Int((1 - (1 - v) * (1 - v)) * (LAST - 1)); wv[i].SetImage(ri[k]);
+            mid(wv[i], ri[k], wx[i] * u, wy[i] * u, 2); wv[i].SetOpacity(fade * 0.9 * (1 - v));
+        }
+    }
+}
+"""
+
 # your own picture, GIF or video: @COUNT@ pictures, @EVERY@ of the 50 steps a second for each
 OWN = r"""
 room = H * @SIZE@ / 100;
@@ -318,8 +516,9 @@ fun draw() {
 def script(style, c, **k):
     s = shades(accent())
     col = lambda v: ", ".join("%.3f" % (x / 255) for x in v)
-    t = SCRIPT.replace("@STYLE@", {"atom": ATOM, "orbit": ORBIT, "own": OWN}[style].strip())
+    t = SCRIPT.replace("@STYLE@", {"atom": ATOM, "orbit": ORBIT, "night": NIGHT, "aurora": AURORA, "bloom": BLOOM, "morph": MORPH, "galaxy": GALAXY, "drops": DROPS, "own": OWN}[style].strip())
     t = t.replace("@GROUND@", col((0, 0, 0) if style == "own" else s["ground"])).replace("@PALE@", col(s["pale"]))
+    t = t.replace("@LOW@", col((0, 0, 0) if style == "own" else mix(s["ground"], s["deep"], 0.26) if style in ("night", "aurora") else s["ground"]))
     for a, b in k.items():
         t = t.replace("@%s@" % a, str(b))
     return t.strip() + "\n"
@@ -343,8 +542,11 @@ def draw(style, c=None):
     k.pill(36, 21, 6, 13)
     k.save(d + "/key.png", s["pale"])
     more = {}
-    if style in ("atom", "orbit"):
+    if style in ("atom", "orbit", "night", "bloom", "galaxy"):
         Pic(360, 360).glow(180, 180, 178, 120).save(d + "/glow.png", s["main"])
+    if style in ("bloom", "morph", "galaxy"):
+        Pic(48, 48).disc(24, 24, 22).save(d + "/ball.png", s["pale"], (0.35, 0.3))
+    if style in ("atom", "orbit", "bloom"):
         # the nucleus: a cookie with soft petals, as everywhere in the shell
         n, core = 160, Pic(160, 160)
         for y in range(n):
@@ -371,6 +573,73 @@ def draw(style, c=None):
             Pic(q, q).line(pts, 1.2).save(d + "/ring%d.png" % i, s["main"])
             z = (36, 52, 76)[i]
             Pic(z, z).disc(z / 2, z / 2, z / 2 - 1.5).save(d + "/planet%d.png" % i, (s["pale"], s["main"], s["pale"])[i], (0.32, 0.28))
+    elif style in ("night", "aurora"):
+        land(d, s)
+        # a star of four rays
+        k = Pic(96, 96).glow(48, 48, 40, 130).disc(48, 48, 7)
+        for i in range(-44, 45):
+            w = 3.4 * (1 - abs(i) / 45) ** 1.6 + 0.3
+            k.disc(48 + i, 48, w).disc(48, 48 + i, w)
+        k.save(d + "/spark.png", s["pale"])
+        if style == "night":
+            k = Pic(240, 240).disc(120, 120, 118)
+            for x, y, w in ((84, 88, 26), (150, 74, 14), (160, 142, 30), (98, 168, 16), (62, 134, 10), (126, 120, 9)):
+                for yy in range(int(y - w), int(y + w) + 1):
+                    for xx in range(int(x - w), int(x + w) + 1):
+                        v = min(1.0, max(0.0, (w - math.hypot(xx + 0.5 - x, yy + 0.5 - y)) / 5))
+                        k.a[yy * 240 + xx] = min(k.a[yy * 240 + xx], int(255 - 38 * v))
+            k.save(d + "/moon.png", s["pale"], (0.36, 0.3))
+            k = Pic(260, 150)
+            for i in range(230):
+                k.disc(10 + i * 1.0, 10 + i * 0.5, 0.5 + 2.0 * (i / 230) ** 2, int(255 * (i / 230) ** 1.5))
+            k.save(d + "/fall.png", s["pale"])
+        else:
+            for i in range(3):
+                curtain(i).save(d + "/light%d.png" % i, turn(s["main"], (0, 0.12, -0.15)[i], 0.7, 0.62))
+    elif style == "bloom":
+        for i in range(16):
+            a = (i % 8 + (0.5 if i > 7 else 0)) * math.pi / 4
+            lo, wi = (92, 58) if i < 8 else (68, 42)
+            k = Pic(210, 210)
+            for y in range(210):
+                for x in range(210):
+                    dx, dy = x + 0.5 - 105, y + 0.5 - 105
+                    m, n = (dx * math.cos(a) + dy * math.sin(a)) / lo, (dy * math.cos(a) - dx * math.sin(a)) / wi
+                    if -1 < m < 1:
+                        # a leaf: widest beyond its middle, pointed towards the heart
+                        w = math.sqrt(1 - m * m) * (0.72 + 0.28 * m)
+                        v = min(1.0, max(0.0, (w - abs(n)) * wi + 0.5))
+                        k.a[y * 210 + x] = int((70 + 130 * (m + 1) / 2 if i < 8 else 110 + 130 * (m + 1) / 2) * v)
+            k.save(d + "/petal%d.png" % i, mix(s["deep"], s["main"], 0.6) if i < 8 else s["main"])
+    elif style == "morph":
+        Pic(400, 400).disc(200, 200, 198).save(d + "/plate.png", mix(s["ground"], s["deep"], 0.62))
+        Pic(540, 540).disc(270, 270, 268).save(d + "/halo.png", mix(s["ground"], s["deep"], 0.5))
+        more = {"COUNT": morph(d, s["main"])}
+    elif style == "galaxy":
+        Pic(240, 240).glow(120, 120, 118, 235).disc(120, 120, 15, 255, 14).save(d + "/heart.png", s["pale"])
+    elif style == "drops":
+        k = Pic(56, 84)
+        for y in range(84):
+            v = y / 60                                   # pointed above, round below
+            w = 22 * math.sin(min(1.0, v) * math.pi / 2) ** 1.9 if v < 1 else math.sqrt(max(0, 22 * 22 - (y + 0.5 - 60) ** 2))
+            for x in range(56):
+                k.a[y * 56 + x] = int(255 * min(1.0, max(0.0, w - abs(x + 0.5 - 28) + 0.5)))
+        k.save(d + "/tear.png", s["pale"], (0.3, 0.6))
+        n = 34
+        for i in range(n):
+            w = round((90 + 620 * i / (n - 1)) * 1.1)
+            h, rx = round(w * 0.32), w / 2 - 4
+            k, ry = Pic(w, h), h / 2 - 4
+            th = 4.6 - 2.2 * i / n
+            for y in range(h):
+                for x in range(w):
+                    q = math.hypot((x + 0.5 - w / 2) / rx, (y + 0.5 - h / 2) / ry)
+                    if 0.6 < q < 1.4:
+                        nx, ny = (x + 0.5 - w / 2) / rx ** 2, (y + 0.5 - h / 2) / ry ** 2
+                        off = abs(q - 1) * q / max(1e-6, math.hypot(nx, ny))
+                        k.a[y * w + x] = int(255 * min(1.0, max(0.0, th - off)))
+            k.save(d + "/wave%d.png" % i, s["main"])
+        more = {"COUNT": n}
     elif style == "own":
         n, every = frames(c["file"], d, c["size"])
         more = {"COUNT": n, "EVERY": every, "SIZE": c["size"]}
@@ -380,6 +649,53 @@ def draw(style, c=None):
         f.write("[Plymouth Theme]\nName=DarkShadowShell\nDescription=The boot animation of DarkShadowShell (rice-boot)\nModuleName=script\n\n"
                 "[script]\nImageDir=%s/%s\nScriptFile=%s/%s/%s.script\nConsoleLogBackgroundColor=0x00000000\n" % (THEMES, NAME, THEMES, NAME, NAME))
     return d
+
+
+def land(d, s):
+    """three rows of mountains, the nearest the darkest"""
+    for i, (f, rough, c) in enumerate(((1.15, 0.36, 0.78), (1.9, 0.3, 0.46), (2.7, 0.22, 0.13))):
+        w, h = 1600, 300
+        k = Pic(w, h)
+        ys = []
+        for x in range(w):
+            v = x / w * math.pi * 2 * f + i * 2.1
+            peak = 0.5 * (1 - abs(math.sin(v * 0.5 + 0.6))) + 0.3 * (1 - abs(math.sin(v * 1.27 + 1.9))) + 0.2 * (0.5 + 0.5 * math.sin(v * 0.61))
+            small = 0.5 * abs(math.sin(v * 3.1 + 0.4)) + 0.3 * abs(math.sin(v * 7.3)) + 0.2 * abs(math.sin(v * 15.7 + 1))
+            ys.append(h * (0.96 - (1 - rough * 0.4) * peak - rough * 0.32 * small))
+        for x in range(w):
+            for y in range(max(0, int(ys[x])), h):
+                k.a[y * w + x] = int(255 * min(1.0, max(0.0, y + 0.5 - ys[x])))
+        k.save(d + "/hill%d.png" % i, mix(s["ground"], s["deep"], c))
+
+
+def curtain(n):
+    """a curtain of northern light: bright at its lower edge, fading upwards in rays"""
+    w, h = 480, 380
+    k = Pic(w, h)
+    for x in range(w):
+        v = x / w
+        side = math.sin(math.pi * v) ** 1.4
+        low = h * 0.8 + 26 * math.sin(v * 6.1 + n * 1.9) + 9 * math.sin(v * 14 + n)
+        ray = 0.62 + 0.2 * math.sin(v * 41 + n * 2) + 0.12 * math.sin(v * 97 + n) + 0.06 * math.sin(v * 173)
+        long = h * (0.2 + 0.1 * math.sin(v * 9 + n * 3) + 0.05 * math.sin(v * 31))
+        for y in range(h):
+            g = math.exp((y - low) / long) if y < low else math.exp((low - y) / 11)
+            k.a[y * w + x] = int(250 * side * ray * g * min(1, y / 60))
+    return k
+
+
+def morph(d, rgb, n=100, q=200):
+    """a circle of pictures, one shape turning into the next: (waves round the edge, how deep they are)"""
+    kinds = ((9, 0.075), (4, 0.13), (6, 0.12), (2, 0.17), (5, 0.11))
+    for i in range(n):
+        v = i / n * len(kinds)
+        a, b = kinds[int(v)], kinds[(int(v) + 1) % len(kinds)]
+        k = max(0.0, min(1.0, (v - int(v) - 0.42) / 0.58))
+        k = 1 - (1 - k) ** 3 * (1 + 3 * k) if k else 0.0
+        turned = 2 * math.pi * (int(v) + k) / len(kinds) + 0.25 * math.sin(2 * math.pi * i / n)
+        f = lambda th: q * 0.4 * (1 + a[1] * (1 - k) * math.cos(a[0] * (th - turned)) + b[1] * k * math.cos(b[0] * (th - turned)))
+        Pic(q, q).shape(q / 2, q / 2, f).save(d + "/m%d.png" % i, rgb)
+    return n
 
 
 def weigh(d):
@@ -481,6 +797,131 @@ def add_hook(text):
     return text[:m.start(2)] + new + text[m.end(2):]
 
 
+# Plymouth's part for mkinitcpio comes with Arch's package, not with Plymouth itself: Gentoo, for one, has none, and mkinitcpio stops at
+# "Hook 'plymouth' cannot be found". Then these two are put into /etc/initcpio, where mkinitcpio looks first; "off" takes them away.
+MARK = "# Written by DarkShadowShell (rice-boot): the Plymouth of this system brings no hook for mkinitcpio. \"rice-boot off\" takes it away\n"
+HOOK_BUILD = "#!/bin/bash\n" + MARK + r"""
+build() {
+    local plug theme='' dir='' mod images f font
+
+    plug="$(plymouth --get-splash-plugin-path)"
+    plug="${plug%/}"
+    for f in /etc/plymouth/plymouthd.conf /usr/share/plymouth/plymouthd.defaults; do
+        [[ -z "$theme" && -f "$f" ]] && theme="$(sed -n 's/^[[:space:]]*Theme[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' "$f" | head -n 1)"
+    done
+    dir="/usr/share/plymouth/themes/$theme"
+    if [[ -z "$theme" || ! -f "$dir/$theme.plymouth" ]]; then
+        error "Plymouth has no theme '%s'" "$theme"
+        return 1
+    fi
+    mod="$(sed -n 's/^[[:space:]]*ModuleName[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' "$dir/$theme.plymouth" | head -n 1)"
+    images="$(sed -n 's/^[[:space:]]*ImageDir[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' "$dir/$theme.plymouth" | head -n 1)"
+    if [[ ! -f "$plug/$mod.so" ]]; then
+        error "Plymouth has no plugin '%s'" "$mod"
+        return 1
+    fi
+
+    add_dir /dev/pts
+    add_dir /run/plymouth
+    # (mkinitcpio does not look into sbin by itself)
+    f="$(PATH=/usr/sbin:/usr/bin:/sbin:/bin type -P plymouthd)"
+    add_binary "${f:-plymouthd}"
+    add_binary plymouth
+    for f in "$plug"/{"$mod",text,details,label,label-pango,label-freetype}.so "$plug"/renderers/{drm,frame-buffer}.so \
+        {/usr/libexec,/usr/lib}/plymouth/plymouthd-fd-escrow; do
+        if [[ -f "$f" ]]; then
+            add_binary "$f"
+        fi
+    done
+    for f in "$dir" /usr/share/plymouth/themes/{text,details} "$images"; do
+        if [[ "$f" == /usr/share/plymouth/themes/* && -d "$f" ]]; then
+            add_full_dir "$f"
+        fi
+    done
+    for f in /etc/plymouth/plymouthd.conf /usr/share/plymouth/plymouthd.defaults /etc/os-release /etc/vconsole.conf /etc/fonts/fonts.conf; do
+        if [[ -f "$f" ]]; then
+            add_file "$f"
+        fi
+    done
+
+    # one font, for the question of an encrypted disk
+    font="$(fc-match -f '%{file}' sans 2>/dev/null)"
+    if [[ -f "$font" ]]; then
+        add_file "$font"
+        if [[ -f "$plug/label-freetype.so" && ! -e "$BUILDROOT/usr/share/fonts/Plymouth.ttf" ]]; then
+            add_symlink /usr/share/fonts/Plymouth.ttf "$font"
+        fi
+    fi
+
+    # Plymouth reads the keyboard itself only when it knows its layout. Without one it takes what the console gives it, in the console's layout
+    if grep -qs '^[[:space:]]*XKBLAYOUT=' /etc/vconsole.conf; then
+        for f in /usr/share/X11/xkb/{compat,keycodes,rules,symbols,types}; do
+            if [[ -d "$f" ]]; then
+                add_full_dir "$f"
+            fi
+        done
+    fi
+
+    # the graphics card is only taken when udev says that it belongs to the seat
+    for f in 70-uaccess.rules 71-seat.rules; do
+        if [[ -f "/usr/lib/udev/rules.d/$f" || -f "/etc/udev/rules.d/$f" || -f "/lib/udev/rules.d/$f" ]]; then
+            add_udev_rule "$f"
+        fi
+    done
+
+    # started by systemd (HOOKS has systemd), or by the script beside this one (HOOKS has udev)
+    if [[ -e "$BUILDROOT/usr/lib/systemd/systemd" ]] && declare -F add_systemd_unit >/dev/null; then
+        for f in plymouth-start.service plymouth-switch-root.service systemd-ask-password-plymouth.path systemd-ask-password-plymouth.service; do
+            if [[ -f "/usr/lib/systemd/system/$f" ]]; then
+                add_systemd_unit "$f"
+            fi
+        done
+    else
+        add_runscript
+    fi
+    return 0
+}
+
+help() {
+    cat <<HELPEOF
+The boot animation (Plymouth). It has to stand after udev or systemd, and before
+anything that asks for a password.
+HELPEOF
+}
+"""
+HOOK_RUN = "#!/usr/bin/ash\n" + MARK + r"""
+run_earlyhook() {
+    case " $(cat /proc/cmdline) " in
+        *" plymouth.enable=0 "*) return 0 ;;
+        *" splash "* | *" splash="* | *" rhgb "*) ;;
+        *) return 0 ;;
+    esac
+    mkdir -p /dev/pts /run/plymouth
+    mountpoint -q /dev/pts || mount -t devpts -o noexec,nosuid,gid=5,mode=0620 devpts /dev/pts
+    plymouthd --mode=boot --pid-file=/run/plymouth/pid --attach-to-session
+    plymouth show-splash
+}
+
+run_emergencyhook() {
+    if plymouth --ping 2>/dev/null; then plymouth quit; fi
+}
+
+run_latehook() {
+    local new=/new_root
+    if [ -d /sysroot ]; then new=/sysroot; fi
+    if plymouth --ping 2>/dev/null; then plymouth update-root-fs --new-root-dir="$new"; fi
+}
+"""
+HOOK_FILES = {"/etc/initcpio/install/plymouth": HOOK_BUILD, "/etc/initcpio/hooks/plymouth": HOOK_RUN}
+
+
+def own_hook():
+    """mkinitcpio here has no hook for Plymouth, or the one it has is ours"""
+    if MARK in read("/etc/initcpio/install/plymouth"):
+        return True
+    return not any(os.path.exists(P(d + "/plymouth")) for d in ("/etc/initcpio/install", "/usr/lib/initcpio/install", "/usr/local/lib/initcpio/install"))
+
+
 def drop_hook(text):
     return HOOKS.sub(lambda m: m.group(1) + re.sub(r"(^|\s)plymouth(?=\s|$)", "", m.group(2)) + m.group(3), text)
 
@@ -488,11 +929,16 @@ def drop_hook(text):
 def initramfs():
     """(tool, why it cannot be done)"""
     if have("mkinitcpio") and read("/etc/mkinitcpio.conf"):
-        if have("dracut") and not glob.glob(P("/etc/mkinitcpio.d/*.preset")):
+        # both are here: the one that kernel-install is told to use (Gentoo), or the one that knows what to build
+        said = re.search(r"^\s*initrd_generator\s*=\s*(\S+)", read("/etc/kernel/install.conf"), re.M) or re.search(r"^\s*initrd_generator\s*=\s*(\S+)", read("/usr/lib/kernel/install.conf"), re.M)
+        said = said.group(1) if said else ""
+        if have("dracut") and said != "mkinitcpio" and (said == "dracut" or not glob.glob(P("/etc/mkinitcpio.d/*.preset"))):
             return "dracut", ""
         f = hooks_file()
         if not f or add_hook(read(f)) is None:
             return "mkinitcpio", "The HOOKS line of mkinitcpio is written in a way this does not know"
+        if own_hook() and "systemd" in HOOKS.findall(read(f))[-1][1].split() and plugin() and not os.path.exists(P("/usr/lib/systemd/system/plymouth-start.service")):
+            return "mkinitcpio", "Your Plymouth was built without its systemd part. Build it with that first (Gentoo: the USE flag systemd)"
         return "mkinitcpio", ""
     if family() == "debian" and have("update-initramfs"):
         return "update-initramfs", ""
@@ -611,6 +1057,18 @@ def secure_boot():
     return False
 
 
+def boot_away():
+    """/boot is a partition of its own, and it is not mounted now (often so on Gentoo): what is written there would never be started"""
+    f = lambda p: [ln.split()[1] for ln in read(p).splitlines() if len(ln.split()) > 2 and not ln.lstrip().startswith("#")]
+    return "/boot" in f("/etc/fstab") and "/boot" not in f("/proc/mounts")
+
+
+def openrc_alone():
+    """Gentoo with OpenRC, without the part of it that ends the animation: it would stay on the screen"""
+    return family() == "gentoo" and not os.path.isdir(P("/run/systemd/system")) and not os.path.exists(P(KEEP + "/state.json")) \
+        and not any(glob.glob(P(d + "/rc/plugins/plymouth.so")) for d in ("/lib", "/lib64", "/usr/lib", "/usr/lib64"))
+
+
 def look():
     """all of it, and why it cannot be done (why: "" = it can)"""
     fam = family()
@@ -624,6 +1082,10 @@ def look():
         why = why or "Install Plymouth first (with its script plugin)"
     elif fam == "gentoo" and not plugin():
         why = why or "Install Plymouth first: emerge sys-boot/plymouth"
+    elif openrc_alone():
+        why = why or "OpenRC needs its own part of Plymouth, or the animation never ends. Install it first: emerge sys-boot/plymouth-openrc-plugin"
+    elif boot_away():
+        why = why or "Your /boot partition is not mounted. Mount it first (mount /boot), then try again"
     elif not ROOT and not glob.glob("/usr/lib/modules/%s/*" % os.uname().release) and not glob.glob("/lib/modules/%s/*" % os.uname().release):
         why = why or "The kernel was updated. Restart first, then try again"
     elif kind == "uki" and secure_boot() and not (glob.glob(P("/usr/lib/initcpio/post/*sbctl*")) or glob.glob(P("/etc/initcpio/post/*")) or glob.glob(P("/usr/lib/kernel/install.d/*sbctl*"))):
@@ -675,6 +1137,8 @@ def plan():
     o.append("Put the theme into " + THEMES + "/" + NAME)
     if l["tool"] == "mkinitcpio":
         o.append("Add plymouth to HOOKS in " + hooks_file())
+        if l["plymouth"] and own_hook():
+            o.append("Add the hook itself, your Plymouth has none for mkinitcpio: /etc/initcpio/install/plymouth, /etc/initcpio/hooks/plymouth")
     o.append("Build this system's early boot picture again (%s), first in a temporary place" % l["tool"])
     if l["splash"]:
         o.append("The kernel gets \"splash\" already")
@@ -688,7 +1152,9 @@ def plan():
 
 # ==================== as root ====================
 class Stop(Exception):
-    pass
+    def __init__(self, text, why=""):
+        super().__init__(text)
+        self.why = why                                   # what the program itself said, as it said it
 
 
 def sh(cmd, say=True, **k):
@@ -715,6 +1181,29 @@ def write(path, text):
     except OSError:
         pass                                             # (the EFI partition has no owners)
     os.replace(tmp, p)
+
+
+def told(cmd):
+    """run it, pass on what it says, and keep what it calls an error: (how it ended, [those lines])"""
+    if ROOT:
+        cmd = [P("/usr/bin/" + cmd[0])] + cmd[1:]
+    print("$ " + " ".join(cmd), flush=True)
+    env = dict(os.environ, PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8")
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
+    bad, last = [], ""
+    for ln in p.stdout:
+        print(ln, end="", flush=True)
+        last = ln.strip() or last
+        m = re.search(r"(?:==> ERROR|dracut\S*: (?:FAILED|ERROR)|dracut\[[EF]\]|^E|(?i:fatal|error)):\s*(.+)", re.sub(r"\x1b\[[0-9;]*m", "", ln))
+        if m and m.group(1).strip() not in bad:
+            bad.append(m.group(1).strip())
+    r = p.wait()
+    if r != 0:
+        TOLD[:] = [e for e in bad if e not in KNOWN] or bad or [last]
+    return r, bad
+
+
+TOLD = []                                                # what the last one that failed gave as its reason
 
 
 class Book:
@@ -796,22 +1285,83 @@ def set_theme(b, name):
             raise Stop("The theme could not be chosen (update-alternatives)")
 
 
+KNOWN = []                                               # errors that this system's mkinitcpio reports also without Plymouth
+
+
+def made(img):
+    return os.path.exists(img) and os.path.getsize(img) >= 100000
+
+
 def build_try(tool):
     """the early boot picture in a temporary place: does it work, and how big is it?"""
     d = tempfile.mkdtemp(prefix="darkshadow-boot-", dir=P("/var/tmp"))
     img, kv = d + "/test.img", os.uname().release
     try:
         if tool == "mkinitcpio":
-            r = sh(["mkinitcpio", "-k", kv, "-g", img])
+            r, bad = told(["mkinitcpio", "-k", kv, "-g", img])
+            if r != 0 and bad and made(img):
+                # it is written, but something was missing. Was that so before (a module your own kernel does not have)? Then it is as good as yours
+                print("It reports errors. The same once more without Plymouth, to see whose they are:", flush=True)
+                r2, was = told(["mkinitcpio", "-k", kv, "-g", d + "/before.img", "-S", "plymouth"])
+                if r2 != 0 and not [e for e in bad if e not in was]:
+                    KNOWN[:] = was
+                    r = 0
+                bad = [e for e in bad if e not in was] or bad
         elif tool == "update-initramfs" and have("mkinitramfs"):
-            r = sh(["mkinitramfs", "-o", img, kv])
+            r, bad = told(["mkinitramfs", "-o", img, kv])
         else:
-            r = sh(["dracut", "--force", img, kv])
-        if r != 0 or not os.path.exists(img) or os.path.getsize(img) < 100000:
-            raise Stop("The new boot picture could not be built. Nothing on your boot partition was changed")
+            r, bad = told(["dracut", "--force", img, kv])
+        if r != 0 or not made(img):
+            raise Stop("The new boot picture could not be built. Nothing on your boot partition was changed", bad[0] if bad else "")
         return os.path.getsize(img)
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def kernels():
+    """the kernels this system has modules for"""
+    return sorted({os.path.basename(os.path.dirname(f)) for d in ("/usr/lib/modules", "/lib/modules") for f in glob.glob(P(d + "/*/modules.dep"))}, key=len, reverse=True)
+
+
+def own_images():
+    """[(image, kernel)] of a mkinitcpio that has no presets (Gentoo): the files that are there, made for a kernel that is there"""
+    ks, o = kernels(), []
+    more_ = [p for g in ("/boot/initrd-*", "/boot/initramfs*", "/boot/*/initr*", "/boot/EFI/*/initr*", "/efi/EFI/*/initr*", "/boot/efi/EFI/*/initr*", "/boot/efi/*/*/initrd*") for p in glob.glob(P(g))]
+    for p in sorted(set(images() + [p for p in more_ if os.path.isfile(p) and not os.path.islink(p)])):
+        name = p[len(ROOT):]
+        if name.endswith((".efi", ".old", ".bak", ".sig")) or "ucode" in name:
+            continue
+        inside = []
+        if have("lsinitcpio"):
+            r = subprocess.run([P("/usr/bin/lsinitcpio") if ROOT else "lsinitcpio", p], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+            inside = r.stdout.split("\n")
+            if r.returncode == 0 and "buildconfig" not in inside:
+                continue                                 # another program made this one
+        kv = next((k for k in ks if re.search(r"(^|[/_-])%s($|/|\.img$|-fallback)" % re.escape(k), name)), "") \
+            or next((k for k in ks if any(("lib/modules/%s/" % k) in f for f in inside)), "")
+        if kv:
+            o.append((p, kv))
+    return o
+
+
+def build_images():
+    """each of them beside the old one first, then it takes its place in one step"""
+    for p, kv in own_images():
+        new = os.path.join(os.path.dirname(p), ".darkshadow-new.img")
+        try:
+            r, bad = told(["mkinitcpio", "-k", kv, "-g", new] + (["-S", "autodetect"] if "fallback" in os.path.basename(p) else []))
+            if not made(new) or r != 0 and not (bad and all(e in KNOWN for e in bad)):
+                return r or 1
+            st = os.stat(p)
+            os.chmod(new, st.st_mode & 0o7777)
+            fd = os.open(new, os.O_RDONLY)
+            os.fsync(fd)
+            os.close(fd)
+            os.replace(new, p)
+        finally:
+            if os.path.exists(new):
+                os.remove(new)
+    return 0
 
 
 def images():
@@ -834,23 +1384,59 @@ def room(size):
         raise Stop("Your boot partition is too full: %d MB free, %d MB needed. Nothing was changed there" % (st.f_bavail * st.f_frsize >> 20, need >> 20))
 
 
+def before_us():
+    """what the presets report without Plymouth, in a temporary place: one of a kernel that is long gone, or a module that the big "fallback"
+    picture does not find. mkinitcpio -P ends with an error then, after every update too, and the pictures that matter are there"""
+    o = []
+    ask = '. "$1" || exit 0; for p in "${PRESETS[@]}"; do k="${p}_kver"; c="${p}_config"; declare -n n="${p}_options"; printf "%s\\t%s\\t%s\\n" "${!k:-$ALL_kver}" "${!c:-$ALL_config}" "${n[*]}"; unset -n n; done'
+    d = tempfile.mkdtemp(prefix="darkshadow-boot-", dir=P("/var/tmp"))
+    try:
+        for f in sorted(glob.glob(P("/etc/mkinitcpio.d/*.preset"))):
+            r = subprocess.run(["bash", "-c", ask, "_", f], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+            for ln in r.stdout.splitlines():
+                k, c, more_ = (ln.split("\t") + ["", ""])[:3]
+                if k:
+                    o += told(["mkinitcpio", "-k", k] + (["-c", c] if c else []) + ["-g", d + "/before.img"] + more_.split() + ["-S", "plymouth"])[1]
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return o
+
+
 def build(tool, kind):
+    TOLD.clear()
+    r = build_all(tool, kind)
+    if r == 0:
+        TOLD.clear()
+    return r
+
+
+def build_all(tool, kind):
     if kind == "limine-tool":
         c = ["limine-mkinitcpio"] if have("limine-mkinitcpio") else ["limine-dracut"] if have("limine-dracut") else None
         if c:
-            return sh(c)
+            r, bad = told(c)
+            return 0 if r != 0 and bad and all(e in KNOWN for e in bad) else r
+    if tool == "mkinitcpio" and not glob.glob(P("/etc/mkinitcpio.d/*.preset")):
+        return build_images()
     if tool == "mkinitcpio":
-        r = sh(["mkinitcpio", "-P"])
+        r, bad = told(["mkinitcpio", "-P"])
+        if r != 0 and bad and not all(e in KNOWN for e in bad):
+            why = list(TOLD)
+            print("It reports errors. The same once more without Plymouth, to see whose they are:", flush=True)
+            KNOWN.extend(e for e in before_us() if e not in KNOWN)
+            TOLD[:] = [e for e in bad if e not in KNOWN] or why
+        if r != 0 and bad and all(e in KNOWN for e in bad):
+            r = 0
     elif tool == "update-initramfs":
-        r = sh(["update-initramfs", "-u", "-k", "all"])
+        r = told(["update-initramfs", "-u", "-k", "all"])[0]
     elif have("reinstall-kernels"):
-        r = sh(["reinstall-kernels"])
+        r = told(["reinstall-kernels"])[0]
     elif have("dracut-rebuild"):
-        r = sh(["dracut-rebuild"])
+        r = told(["dracut-rebuild"])[0]
     else:
-        r = sh(["dracut", "--force", "--regenerate-all"])
+        r = told(["dracut", "--force", "--regenerate-all"])[0]
     if r == 0 and kind == "uki" and secure_boot() and have("sbctl"):
-        r = sh(["sbctl", "sign-all"])
+        r = told(["sbctl", "sign-all"])[0]
     return r
 
 
@@ -906,6 +1492,9 @@ def root_on(src, theme):
         l = look()
         if not l["plymouth"]:
             raise Stop("Plymouth is there, but not the plugin that draws the animation")
+    if l["tool"] == "mkinitcpio" and l["loader"] != "limine-tool" and not glob.glob(P("/etc/mkinitcpio.d/*.preset")) \
+            and os.uname().release not in [kv for _, kv in own_images()]:
+        raise Stop("It did not find the file your kernel starts with (mkinitcpio has no presets here, and no initramfs in /boot is of this kernel). Nothing was changed")
     b = Book()
     was = theme_now()
     done = False
@@ -923,6 +1512,9 @@ def root_on(src, theme):
             if n != t:
                 b.change(f, n)
                 b.new["hook"] = f
+            if own_hook():
+                for p, t in HOOK_FILES.items():
+                    b.change(p, t)
         elif l["tool"] == "dracut" or l["tool"] == "update-initramfs" and not have("mkinitramfs"):
             b.change("/etc/dracut.conf.d/90-darkshadow-boot.conf", '# the boot animation (Settings > Lock & login > Boot animation)\nadd_dracutmodules+=" plymouth "\n')
         elif os.path.isdir(P("/etc/initramfs-tools/conf.d")):
@@ -946,8 +1538,9 @@ def root_on(src, theme):
                 b.new["words"].setdefault(p, did.get("w", add))
             hand = not b.new["words"]
         if build(l["tool"], l["loader"]) != 0:
-            raise Stop("The boot picture could not be built. Everything is being put back")
+            raise Stop("The boot picture could not be built. Everything is being put back", TOLD[0] if TOLD else "")
         done = True
+        b.new["known"] = list(KNOWN)
         b.save()
         print("HAND" if hand else "DONE", flush=True)
     finally:
@@ -997,6 +1590,11 @@ def root_off():
     for f in ("/etc/dracut.conf.d/90-darkshadow-boot.conf", "/etc/initramfs-tools/conf.d/darkshadow-boot"):
         if os.path.exists(P(f)):
             os.remove(P(f))
+    w = HOOKS.findall(read(hooks_file())) if hooks_file() else []
+    if not w or "plymouth" not in w[-1][1].split():          # (it was in HOOKS before us, without a hook: then ours stays, or nothing can be built)
+        for f in HOOK_FILES:
+            if MARK in read(f):
+                os.remove(P(f))
     for f, w in d.get("words", {}).items():
         if f == "grubby":
             sh(["grubby", "--update-kernel=ALL", "--remove-args=" + " ".join(w)])
@@ -1006,9 +1604,10 @@ def root_off():
             if n and n != read(f):
                 write(f, n)
     shutil.rmtree(P(THEMES + "/" + NAME), ignore_errors=True)
+    KNOWN[:] = d.get("known", [])
     r = build(l["tool"], l["loader"]) if l["tool"] else 0
     if r != 0:
-        raise Stop("The settings are back, but the boot picture could not be built again")
+        raise Stop("The settings are back, but the boot picture could not be built again", TOLD[0] if TOLD else "")
     shutil.rmtree(P(KEEP), ignore_errors=True)
     print("DONE", flush=True)
 
@@ -1034,6 +1633,16 @@ def admin(args):
     last = ""
     env = dict(os.environ) if ROOT else None
     with open(OUT + "/log", "w") as log:
+        # whoever helps you needs to know this first
+        l = look()
+        v = ""
+        try:
+            with open(HOME + "/.config/rice/version") as f:
+                v = f.read().strip()
+        except OSError:
+            pass
+        log.write("DarkShadowShell %s, %s, kernel %s, %s, %s, style %s\n" % (v or "?", " ".join(os_ids()).strip(), os.uname().release, l["tool"], l["loader"] or "no known boot loader", conf()["style"]))
+        log.flush()
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
         for ln in p.stdout:
             log.write(ln)
@@ -1144,7 +1753,7 @@ def main(a):
         c = conf()
         s = a[2] if len(a) > 2 else c["style"]
         if s not in STYLES:
-            sys.exit("rice-boot draw atom|orbit|own")
+            sys.exit("rice-boot draw " + "|".join(STYLES))
         print(draw(s, c))
     elif cmd == "own" and len(a) > 2:
         own(a[2], a[3] if len(a) > 3 else None)
@@ -1167,7 +1776,7 @@ def main(a):
         elif s.startswith("folder:") and conf()["style"] == s:
             args = ["root-on", conf()["file"], "folder:" + s[7:]]
         else:
-            sys.exit("rice-boot on atom|orbit|own|theme:NAME")
+            sys.exit("rice-boot on %s|theme:NAME" % "|".join(STYLES))
         return admin(args)[0]
     elif cmd == "off":
         return admin(["root-off"])[0]
@@ -1184,6 +1793,8 @@ def main(a):
                     root_folder(src, theme)
                 root_on(src, theme)
         except Stop as e:
+            if e.why:
+                print("WHY " + e.why[:300], flush=True)
             print("STOP " + str(e), flush=True)
             return 1
         except OSError as e:

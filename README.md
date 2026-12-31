@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="assets/banner-dark.svg" alt="DarkShadowShell Reimagined: a calm, moving desktop for Hyprland, niri and MangoWM, made with Quickshell" width="100%">
+  <a href="https://darkshadowshell.shadowww-dev.workers.dev"><img src="assets/banner-dark.svg" alt="DarkShadowShell Reimagined: a calm, moving desktop for Hyprland, niri and MangoWM, made with Quickshell" width="100%"></a>
 </p>
+
+<h3 align="center">🌐 <a href="https://darkshadowshell.shadowww-dev.workers.dev">Official DarkShadowShell website</a></h3>
 
 <p align="center">
   <a href="#supported-systems"><img src="https://img.shields.io/badge/Arch_Linux-2a2140?style=for-the-badge&logo=archlinux&logoColor=1793D1" alt="Arch Linux"></a>
@@ -21,6 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/shadowww-dev/DarkShadowShell/releases/latest"><img src="https://img.shields.io/github/v/release/shadowww-dev/DarkShadowShell?style=flat-square&labelColor=2a2140&color=f3c3b4&label=release" alt="Latest release"></a>
+  <a href="https://discord.gg/S3Ss9s99r"><img src="https://img.shields.io/badge/Discord-join-f3c3b4?style=flat-square&labelColor=2a2140&logo=discord&logoColor=white" alt="Join the Discord server"></a>
   <a href="https://github.com/shadowww-dev/DarkShadowShell/stargazers"><img src="https://img.shields.io/github/stars/shadowww-dev/DarkShadowShell?style=flat-square&labelColor=2a2140&color=f3c3b4" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Hyprland-0.55%2B-a88fd8?style=flat-square&labelColor=2a2140&logo=hyprland&logoColor=white" alt="Hyprland">
   <img src="https://img.shields.io/badge/niri-25.05%2B-a88fd8?style=flat-square&labelColor=2a2140&logo=wayland&logoColor=white" alt="niri">
@@ -36,6 +39,8 @@
   <a href="#keybinds">Keys</a> ·
   <a href="CHANGELOG.md">Changes</a> ·
   <a href="docs/INSTALL.md">Docs</a> ·
+  <a href="https://darkshadowshell.shadowww-dev.workers.dev"><b>Website</b></a> ·
+  <a href="https://discord.gg/S3Ss9s99r"><b>Discord</b></a> ·
   <a href="https://www.tiktok.com/@shadoww.dev">TikTok</a>
 </p>
 
@@ -229,7 +234,7 @@ The installer (full screen, with arrows, Enter or the mouse; `--classic` for the
 | **Bar modules** | Settings > Bar & launcher > Bar: drag and drop the modules between left, center and right: launcher, workspaces, window title, music, the island (your clock), tray (right-click an app: its menu and Close app; long menus scroll), volume, Bluetooth, Wi-Fi, battery, notifications, power, a music visualizer; the window title with its app icon on the left or right |
 | **Dock** | bottom, left or right edge, its own app menu with search, pinned favourite apps (also in Settings > Dock), open apps, hover to reveal, media player, tinted icons; windows keep away from it while it stays out |
 | **Window rules** | Settings > Desktop > Window rules: your own rules for any app (workspace, floating, centered, size, on every workspace, fullscreen, see-through), picked from the windows open now; kept in `~/.config/rice/rules.json`, so updates never touch them. An optional **gaming workspace**: games (Steam, Proton, Wine, gamescope, Minecraft) and their launchers open on their own workspace |
-| **Boot animation** | what you see while the computer starts (Plymouth): the atom, planets, or your own picture, GIF or video, also for the password of an encrypted disk. Off until you put it in; it never touches Windows, other systems or the boot order, and one click takes it all back |
+| **Boot animation** | what you see while the computer starts (Plymouth): the atom, planets, a moonrise, northern lights, a flower, a galaxy and more, or your own picture, GIF or video, also for the password of an encrypted disk. Off until you put it in; it never touches Windows, other systems or the boot order, and one click takes it all back |
 | **Login screen** | five looks as an SDDM theme (Depth, Atom, Orbit, Horizon, Poster): your wallpaper, the drawn clock behind the person in it, your picture in your shape and shapes for what you type; users, desktops, keyboard layout and power. It follows your wallpaper, colors and lock screen clock by itself. SDDM on Qt 5 gets the look before it, with five clocks to pick (Settings > Lock & login). `rice-sddm install`; NixOS: `programs.shadows-shell.sddm = true;` |
 | **Hyprland, niri & MangoWM** | gaps, borders, rounding, blur, shadows and animations from sliders, no config editing, on each of them |
 | **Theme** | 21 color schemes: Auto and Grey from your wallpaper, six monochrome (Mono, Slate, Stone, Steel, Ash, Ink) and thirteen colors (Navy, Ocean, Sky, Teal, Mint, Forest, Lime, Gold, Sunset, Ember, Rose, Orchid, Violet). They recolor the bar, borders, notifications and the lock screen |
@@ -256,7 +261,7 @@ The installer (full screen, with arrows, Enter or the mouse; `--classic` for the
 | **Welcome intro** | once after installing: night falls over the desktop, a few words, the atom draws itself in, and "Take a look" opens it up again and Settings starts a short tour (it lights up one part at a time). Play it again with `rice-welcome show`, only the tour: `rice-welcome tour` |
 | **Performance & gaming** | Gaming mode turns off blur, transparency, animations, shadows and gaps while you play, with options to keep any of them, and Do Not Disturb (Settings > Gaming) |
 | **Your settings everywhere** | `./sync.sh` saves your Settings choices to `settings/`, `./install.sh` puts them on your other computers (files you changed there are kept) |
-| **Languages** | English and Polish (Settings and the desktop) |
+| **Languages** | English, Polish and Russian (Settings and the desktop); a few words in 17 more |
 | **Installer** | interactive (Install, Update, Choose, Restore), backs up everything, supports Arch, CachyOS, Artix, Fedora, Gentoo and NixOS, warns when Hyprland is too old; a wallpaper is put on right after installing |
 
 </details>
@@ -316,6 +321,7 @@ The installer (full screen, with arrows, Enter or the mouse; `--classic` for the
 | `config/` | dotfiles installed to `~/.config` (Hyprland, kitty, ...); the niri config is written by `bin/rice-niri`, MangoWM's by `bin/rice-mango` |
 | `install/` | installer UI and distro detection |
 | `lua/` | Hyprland add-ons: keybinds, widgets autostart |
+| `site/` | [the website](https://darkshadowshell.shadowww-dev.workers.dev) (only files, served by Cloudflare Workers); not part of the installation |
 | `wallpapers/` | original wallpapers, copied to `~/Pictures/Wallpapers` |
 | `sounds/` | notification sounds (made by `install/tools/make-sounds.py`, CC0) |
 | `VERSION` | the current version, used by the update check |

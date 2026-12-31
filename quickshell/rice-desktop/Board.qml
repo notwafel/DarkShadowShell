@@ -109,7 +109,7 @@ PanelWindow {
             Gap { }
             B { icon: "undo"; tip: Tr.t("Undo") + "  ·  Ctrl+Z"; can: pad.canUndo; onHit: pad.undo() }
             B { icon: "redo"; tip: Tr.t("Redo"); can: pad.canRedo; onHit: pad.redo() }
-            B { icon: "delete"; tip: Tr.t("Clear"); can: pad.canUndo; onHit: pad.clear() }
+            B { icon: "delete"; tip: Tr.t("Wipe it"); can: pad.canUndo; onHit: pad.clear() }
             Gap { }
             B { icon: bd.paper === "glass" ? "layers" : bd.paper === "dark" ? "dark_mode" : "light_mode"; tip: bd.paper === "glass" ? Tr.t("Over your apps") : bd.paper === "dark" ? Tr.t("Dark paper") : Tr.t("White paper"); onHit: bd.set("paper", ({ glass: "dark", dark: "light", light: "glass" })[bd.paper]) }
             B { icon: bd.grid === "lines" ? "grid_4x4" : bd.grid === "dots" ? "grain" : "grid_off"; tip: Tr.t("Grid"); on: bd.grid !== "off"; onHit: bd.set("grid", ({ off: "dots", dots: "lines", lines: "off" })[bd.grid]) }

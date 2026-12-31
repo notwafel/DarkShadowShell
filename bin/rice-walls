@@ -1123,27 +1123,30 @@ def cmd_next():
         sys.exit("rice-walls: no pictures in your wallpaper folders")
 
 
-def watch():
+LOOKED = [0.0]
+
+
+def turn():
     """rice-watch: another wallpaper every so often (Settings > Wallpaper). The time of the last one is kept, so a restart does not start over"""
-    mark = CACHE + "/walls-every"
-    while True:
-        try:
-            c = load()
-            e = c.get("every") or {}
-            if e.get("on") is True and managed(c) and not gaming_suspends_video():
-                try:
-                    old = time.time() - os.stat(mark).st_mtime
-                except OSError:
-                    open(mark, "w").close()
-                    old = 0
-                if old >= max(1, int(e.get("min") or 30)) * 60:
-                    open(mark, "w").write("x")
-                    subprocess.run([HOME + "/.local/bin/rice-walls", "next"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=200)
-            elif os.path.exists(mark):
-                os.remove(mark)
-        except Exception as x:
-            sys.stderr.write("rice-walls: %s\n" % x)
-        time.sleep(15)
+    if time.time() - LOOKED[0] < 14:
+        return
+    LOOKED[0] = time.time()
+    mark, c = CACHE + "/walls-every", load()
+    e = c.get("every") or {}
+    if e.get("on") is not True:
+        if os.path.exists(mark):
+            os.remove(mark)
+        return
+    if not managed(c) or gaming_suspends_video():
+        return
+    try:
+        old = time.time() - os.stat(mark).st_mtime
+    except OSError:
+        open(mark, "w").close()
+        return
+    if old >= max(1, int(e.get("min") or 30)) * 60:
+        open(mark, "w").write("x")
+        subprocess.run([HOME + "/.local/bin/rice-walls", "next"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=200)
 
 
 def shown_picture():

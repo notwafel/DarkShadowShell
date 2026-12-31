@@ -19,8 +19,10 @@ import importlib.machinery
 import importlib.util
 import os
 import signal
+import subprocess
 import sys
 import threading
+import time
 
 BIN = os.path.dirname(os.path.abspath(__file__))
 
@@ -44,6 +46,29 @@ def run(name, call):
         sys.stderr.write("rice-watch: %s: %s\n" % (name, e))
 
 
+def slow():
+    """V10: what only has to look now and then takes turns in one thread: modes, the next wallpaper, what you changed"""
+    try:
+        if os.path.isfile(BIN + "/rice-startup"):
+            subprocess.Popen([sys.executable, BIN + "/rice-startup", "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+    mods = []
+    for name in ("rice-modes", "rice-changes", "rice-walls"):
+        if os.path.isfile(os.path.join(BIN, name)):
+            try:
+                mods.append((name, load(name)))
+            except Exception as e:
+                sys.stderr.write("rice-watch: %s: %s\n" % (name, e))
+    while True:
+        for name, m in mods:
+            try:
+                m.turn()
+            except Exception as e:
+                sys.stderr.write("rice-watch: %s: %s\n" % (name, e))
+        time.sleep(4)
+
+
 def main():
     sys.dont_write_bytecode = True
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
@@ -57,10 +82,10 @@ def main():
     if os.getppid() != parent:
         return
     for name, call in (("rice-ws-watch", lambda m: m.main()), ("rice-rules", lambda m: m.watch()),
-                       ("rice-modes", lambda m: m.watch()), ("rice-walls", lambda m: m.watch()), ("rice-changes", lambda m: m.watch()),
-                       ("rice-startup", lambda m: m.run()), ("rice-update", lambda m: m.watch())):
+                        ("rice-update", lambda m: m.watch())):
         if os.path.isfile(os.path.join(BIN, name)):
             threading.Thread(target=run, args=(name, call), daemon=True, name=name).start()
+    threading.Thread(target=slow, daemon=True, name="slow").start()
     if "--no-coverage" in sys.argv:
         # Wm.qml already owns the compositor event stream.
         threading.Event().wait()

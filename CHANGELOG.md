@@ -1,5 +1,19 @@
 # Changelog
 
+## V10: modes, a gallery for widgets and wallpapers, and tools
+- **Modes** (SUPER + SHIFT + M, Settings > Modes & tools): one click for how you use the computer right now. **Work, Game, Movie and Night** are there, and you make your own: name, sign, shape, and what it does (Do Not Disturb, gaming mode, screen stays on, night light, the bar hides, no dock, no widgets, power mode, volume, a theme of its own). A mode can start by itself at a time of day or while an app is open. When it ends, everything goes back to how it was, except what you changed yourself meanwhile.
+- **Widget gallery** in Edit mode (the + or the key A): every widget lies in a fan of cards, alive, with its looks on both sides of the picture. Drag one onto the desktop and it stands there. **Ready-made** desktops change everything with one click, and you can keep your own.
+- **The wallpaper menu has a gallery** (SUPER + W): the pictures turn around the middle, all about the one you look at stands beside it, and a strip of every one runs along the bottom. Colors are in the toolbar. **Change by itself:** another wallpaper every 10 minutes to 12 hours.
+- **Steam Workshop:** live wallpapers of Wallpaper Engine are in the wallpaper menu. You need to own Wallpaper Engine on Steam; you subscribe there, Steam downloads them. Videos just play, scenes need linux-wallpaperengine.
+- **Tools at the edge of the screen** (SUPER + SHIFT + A): calculator, converter, notes, timer and stopwatch, sketch, system.
+- **Auto clicker** (SUPER + SHIFT + K): speed, button, how often, where. Online games often ban accounts for one.
+- **The board** (SUPER + SHIFT + D): draw over everything you have open, or on a sheet of paper. Leave the drawing there and work on under it.
+- **Phone** (Settings > System): battery, files, clipboard and notifications of an Android phone, with KDE Connect; its screen with scrcpy.
+- **Changes** (Settings > System): what you changed in the settings lately, one click back, or a whole day back.
+- **Apps and startup:** which app opens what, what starts with your desktop, what the launcher hides, and the rows of the right-click menu.
+- **Ease of use:** more contrast, less motion, a magnifier (Hyprland), a keyboard on the screen (SUPER + ALT + K), a sound with every key, the side buttons of the mouse, muted apps, pop-ups without their text while you present, lights in your color (OpenRGB).
+- **Fixed:** the editor did not know the size of a screen that stands on its side.
+
 ## V9.8.8: a video at the start no longer slows it down
 - **Fixed: your own video or GIF as the boot animation made the start of the computer 1 to 6 seconds longer** (much more on a 4K screen at full size). Plymouth made all its pictures ready before it showed the first one, and the system waited. Now they come one at a time: measured with Plymouth's own code, 5.5 seconds became 0.06.
 - It needs much less memory while the system starts, too. **Morph** loads the same way.

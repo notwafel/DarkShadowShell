@@ -6,6 +6,13 @@ import QtQuick
 // Live (video) wallpapers and the folders they come from (yours, Waypaper's): rice-walls.
 Item {
     id: page
+    // V10
+    readonly property string shopBin: Quickshell.env("HOME") + "/.local/bin/rice-workshop"
+    property var shop: ({ steam: true, engine: false, player: false, scenes: true, items: [] })
+    Process { command: [page.shopBin, "list"]; running: page.part === "live"; stdout: StdioCollector { onStreamFinished: { try { page.shop = JSON.parse(text) } catch (e) { } } } }
+    property var every: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/rice/wallpapers.json"; watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { try { page.every = JSON.parse(text()).every || {} } catch (e) { } } }
+    function ev(k, v) { const n = Object.assign({}, every); n[k] = v; every = n; Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-walls", "every", k === "on" ? (v ? "on" : "off") : String(v)]) }
     property var ctl: Prefs.win
     // V9.2.7: this file is several pages (Settings > Wallpaper and what is under it): the window says which part it wants, and only
     // that one is made
@@ -287,6 +294,19 @@ Item {
                         text: I18n.t("Stop it"); sym: "stop"; icon: ""
                         onClicked: if (page.w.still) page.walls(["set", page.w.still], I18n.t("A still picture of it stays")) }
                 }
+                // V10: another wallpaper by itself
+                SectionTitle { topPadding: 14; sym: "autoplay"; text: I18n.t("Change by itself"); sub: I18n.t("Another wallpaper every so often, with its colors.") }
+                ToggleRow { sym: "autoplay"; label: I18n.t("Change by itself"); checked: page.every.on === true; onToggled: function(v) { page.ev("on", v) } }
+                SegRow { visible: page.every.on === true; sym: "timer"; label: I18n.t("Every"); options: [{ label: "10 min", value: "10" }, { label: "30 min", value: "30" }, { label: "1 h", value: "60" }, { label: "3 h", value: "180" }, { label: "12 h", value: "720" }]; current: String(page.every.min || 30); onChosen: function(v) { page.ev("min", Number(v)) } }
+                SegRow { visible: page.every.on === true; sym: "photo_library"; label: I18n.t("Out of"); options: [{ label: I18n.t("Pictures"), value: "pics" }, { label: I18n.t("Favourites"), value: "favs" }, { label: I18n.t("Live"), value: "live" }]; current: page.every.what || "pics"; onChosen: function(v) { page.ev("what", v) } }
+                // V10: Wallpaper Engine's, from Steam (rice-workshop)
+                SectionTitle { topPadding: 14; sym: "storefront"; text: I18n.t("Steam Workshop"); sub: I18n.t("Live wallpapers of Wallpaper Engine. You need to own it on Steam.") }
+                SettingRow { sym: "storefront"; label: page.shop.items.length > 0 ? I18n.t("%1 from the Workshop on this computer").replace("%1", page.shop.items.length) : !page.shop.steam ? I18n.t("Steam is not on this computer") : I18n.t("Nothing from the Workshop yet"); desc: I18n.t("Subscribe in Steam, and they are in the menu (Super + W, Workshop)"); reserved: 330
+                    Row { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                        Btn { text: I18n.t("The menu"); sym: "wallpaper"; onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-dashboard", "wallpaper"]) }
+                        Btn { text: I18n.t("Open the Workshop"); sym: "open_in_new"; onClicked: Quickshell.execDetached([page.shopBin, "open"]) } } }
+                ToggleRow { sym: "deployed_code"; label: I18n.t("Show scenes too"); desc: page.shop.player ? I18n.t("linux-wallpaperengine is here: scenes and pages play") : I18n.t("Videos just work. Scenes need the program linux-wallpaperengine (Arch: AUR)"); checked: page.shop.scenes !== false
+                    onToggled: function(v) { const n = Object.assign({}, page.shop); n.scenes = v; page.shop = n; Quickshell.execDetached([page.shopBin, "scenes", v ? "on" : "off"]) } }
                 SectionTitle { visible: page.lives.length > 0; text: I18n.t("Your videos"); sym: "movie"; sub: I18n.t("Click one and it plays as your wallpaper") }
                 Walls { list: page.lives }
                 Btn { visible: page.lives.length > page.cap; anchors.horizontalCenter: parent.horizontalCenter

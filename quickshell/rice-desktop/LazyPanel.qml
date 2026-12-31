@@ -10,16 +10,19 @@ Scope {
     property string name: ""
     property int keep: 120000                  // closed this long (ms): it is let go
     default property Component panel
-    readonly property var item: ld.item
-    function load() { ld.active = true; idle.restart() }
+    // V10: or its file: then not even its code is read before the first time
+    property string file: ""
+    readonly property var item: file !== "" ? lf.item : ld.item
+    function load() { if (file !== "") lf.active = true; else ld.active = true; idle.restart() }
     // made by itself a few seconds after the start, and kept (what has to be there at once)
     property bool ready: false
     property bool retain: false
     Timer { interval: 5000; running: lp.ready && !ld.active; onTriggered: ld.active = true }
     Trigger { name: lp.name; onFired: lp.load() }
     LazyLoader { id: ld; active: false; component: lp.panel }
+    LazyLoader { id: lf; active: false; source: lp.file }
     Timer {
-        id: idle; interval: lp.keep; repeat: true; running: ld.active && !lp.ready
-        onTriggered: { const it = ld.item; if (it && !lp.retain && it.open !== true && it.visible !== true) ld.active = false }
+        id: idle; interval: lp.keep; repeat: true; running: (ld.active || lf.active) && !lp.ready
+        onTriggered: { const it = lp.item; if (it && !lp.retain && it.open !== true && it.visible !== true) ld.active = lf.active = false }
     }
 }

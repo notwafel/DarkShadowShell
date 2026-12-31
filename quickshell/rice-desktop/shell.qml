@@ -821,13 +821,13 @@ ShellRoot {
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // V10: the wheel of modes (SUPER + SHIFT + M)
-    LazyPanel { name: "modes-open"; keep: 20000; Modes { } }
+    LazyPanel { name: "modes-open"; keep: 20000; file: "Modes.qml" }
     // V10: the tools at the edge (SUPER + SHIFT + A), the board to draw on (SUPER + SHIFT + D)
     ToolsPanel { }
     KeySound { }
     // V10: the keyboard on the screen (SUPER + ALT + K)
-    LazyPanel { name: "osk-open"; keep: 60000; ScreenKeys { } }
-    LazyPanel { name: "board-open"; keep: 3600000; Board { } }
+    LazyPanel { name: "osk-open"; keep: 60000; file: "ScreenKeys.qml" }
+    LazyPanel { name: "board-open"; keep: 3600000; file: "Board.qml" }
     // the clipboard history (SUPER + V)
     LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: dockObj.bottomClearance } }
     LazyPanel { name: "walls-open"; WallPicker { } }

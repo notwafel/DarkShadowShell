@@ -786,7 +786,14 @@ PanelWindow {
                         Text { anchors.verticalCenter: parent.verticalCenter; text: sg.modelData[2]; color: sg.on ? pal.inkPrimary : pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); ed.go(sg.modelData[0]) } } } } }
     }
-    WidgetShelf { id: shelfV; anchors.fill: parent; z: 25; ed: ed; pal: ed.epal; t: ed.sh * ed.ui }
+    Loader {
+        id: shelfV
+        anchors.fill: parent; z: 25
+        readonly property bool want: ed.shelf || ed.sh > 0.001
+        onWantChanged: if (want) { if (source == "") setSource("WidgetShelf.qml", { ed: ed, pal: ed.epal }) } else source = ""
+        onLoaded: { item.t = Qt.binding(function() { return ed.sh * ed.ui }); item.focusIn() }
+        function focusIn() { if (item) item.focusIn() }
+    }
     // the side: the widgets (or the dock), the clock, the lock screen's parts
     readonly property bool clockPanel: (mode === "desktop" && sel === "clock") || (mode === "lock" && part === "clock")
     EditPanel {

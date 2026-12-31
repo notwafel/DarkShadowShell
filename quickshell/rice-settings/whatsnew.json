@@ -1,29 +1,45 @@
 {
- "version": "9.8.8",
+ "version": "10",
  "slides": [
   {
-   "kind": "Fixes",
+   "kind": "New features",
    "art": "scroll",
-   "title": "A video at the start no longer slows it down",
-   "body": "Your own video or GIF as the boot animation is loaded bit by bit now. If you have one in, press Use this one once",
+   "title": "Modes",
+   "body": "Work, Game, Movie, Night and your own. One click changes the desktop, and everything goes back when it ends. Super + Shift + M",
    "points": [],
-   "page": 66
+   "page": 68
   },
   {
    "kind": "New features",
    "art": "scroll",
-   "title": "Panels grow out of the bar",
-   "body": "The player, the calendar, the tray, the game bar and the control center share one shape with the bar, and one turns into the next. The control center opens under the bell",
+   "title": "A gallery for your widgets",
+   "body": "Every widget as a card, alive. Drag it onto the desktop, or take a ready-made one. Edit the desktop, then +",
    "points": [],
-   "page": 6
+   "page": 12
   },
   {
-   "kind": "Fixes",
+   "kind": "New features",
    "art": "scroll",
-   "title": "Less work for the graphics card",
-   "body": "What nobody sees rests, and the blur is lighter. An update keeps your settings, your files and your language",
+   "title": "A new wallpaper menu",
+   "body": "The gallery, all about a picture beside it, and live wallpapers from the Steam Workshop. Super + W",
    "points": [],
-   "page": 13
+   "page": 51
+  },
+  {
+   "kind": "New features",
+   "art": "scroll",
+   "title": "Tools at the edge",
+   "body": "Calculator, converter, notes, timer, sketch, auto clicker, and a board to draw over everything. Super + Shift + A",
+   "points": [],
+   "page": 69
+  },
+  {
+   "kind": "New features",
+   "art": "scroll",
+   "title": "Undo for the settings",
+   "body": "What you changed lately, one click back. And: your phone, startup apps, a magnifier and more under System",
+   "points": [],
+   "page": 73
   }
  ]
 }

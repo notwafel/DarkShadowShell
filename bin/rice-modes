@@ -296,20 +296,18 @@ def end(c):
     jwrite(NOW, {"key": "", "skip": skip})
 
 
-def watch():
-    """rice-watch: the time is looked at twice a minute, open windows every four seconds and only when a mode asks for one"""
-    last = 0
-    while True:
-        try:
-            c, n = load(), now()
-            apps = c["auto"] and any(m["auto"]["apps"] for m in c["modes"])
-            if time.time() - last >= (4 if apps else 30):
-                last = time.time()
-                if (c["auto"] and (apps or any(m["auto"]["from"] for m in c["modes"]))) or (n and n.get("by") != "hand"):
-                    check()
-        except Exception as e:                   # (a broken file: the next look may be fine again)
-            sys.stderr.write("rice-modes: %s\n" % e)
-        time.sleep(4)
+LAST = [0.0]
+
+
+def turn():
+    """rice-watch, every four seconds: the time is looked at twice a minute, open windows only when a mode asks for one"""
+    c, n = load(), now()
+    apps = c["auto"] and any(m["auto"]["apps"] for m in c["modes"])
+    if time.time() - LAST[0] < (3 if apps else 25):
+        return
+    LAST[0] = time.time()
+    if (c["auto"] and (apps or any(m["auto"]["from"] for m in c["modes"]))) or (n and n.get("by") != "hand"):
+        check()
 
 
 # ==================== the command ====================
@@ -331,8 +329,6 @@ def main(a):
         with open(CACHE + "/modes-open", "w") as f:
             f.write("%.4f %s\n" % (time.time(), a[1] if len(a) > 1 else "toggle"))
         return 0
-    if cmd == "watch":
-        watch()
     if cmd == "check":
         check()
         return 0

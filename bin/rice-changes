@@ -252,13 +252,24 @@ def main(a):
     return 0
 
 
-def watch():
-    while True:
+LAST = [0, None]
+
+
+def turn():
+    """rice-watch, every few seconds: only the times of the files, and a real look when one of them changed"""
+    if time.time() - LAST[0] < 7:
+        return
+    at = []
+    for f in FILES:
         try:
-            look()
-        except Exception as e:
-            sys.stderr.write("rice-changes: %s\n" % e)
-        time.sleep(8)
+            at.append(os.stat(DIR + "/" + f).st_mtime_ns)
+        except OSError:
+            at.append(0)
+    at.append(time.strftime("%d"))
+    LAST[0] = time.time()
+    if at != LAST[1]:
+        LAST[1] = at
+        look()
 
 
 if __name__ == "__main__":

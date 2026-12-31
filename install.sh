@@ -12,6 +12,7 @@ HAVE_VERSION="$(tr -d ' \r\n' 2>/dev/null <"$HOME/.config/rice/version" || true)
 # never hear of the update; bin/rice-update label does the same)
 vlabel() {
   case "$1" in
+    [1-9][0-9].00) printf '%s' "${1%.00}" ;;
     9.[1-9]0|[1-9][0-9].[1-9]0) printf '%s' "${1%0}" ;;
     9.0[1-9]|9.[1-9][1-9]|[1-9][0-9].0[1-9]|[1-9][0-9].[1-9][1-9]) printf '%s.%s' "${1%?}" "${1#"${1%?}"}" ;;
     *) printf '%s' "$1" ;;

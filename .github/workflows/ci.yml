@@ -47,6 +47,7 @@ jobs:
           python3 tests/lockwidgets.py
           python3 tests/extras.py
           python3 tests/walls.py
+          python3 tests/v10.py
           python3 tests/screens-walls.py
           python3 tests/solar.py
           python3 tests/moments.py

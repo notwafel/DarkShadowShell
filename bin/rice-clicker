@@ -6,7 +6,7 @@
   rice-clicker set KEY VALUE         every MS (20 .. 600000), button left|right|middle, double on|off, count N (0: until you stop it),
                                      jitter 0 .. 50 (%, not quite evenly), wait SECONDS before the first click, where pointer|spot
   rice-clicker spot                  in three seconds: the place your pointer is on then
-  rice-clicker do move X Y | down | up | click | drag X1 Y1 X2 Y2   one thing now (the tests use it)
+  rice-clicker do move X Y | down | up | click | drag X1 Y1 X2 Y2 | rest X Y SECONDS   one thing now (the tests use it)
 
 It asks the window manager for a second pointer (wlr-virtual-pointer: Hyprland, niri, MangoWM, sway), so it needs no other
 program and no root. Many online games forbid auto clickers and block accounts for them.
@@ -257,6 +257,11 @@ def main(a):
                 p.move(*n[:2])
                 time.sleep(0.15)
             p.click(0x110)
+        elif a[1] == "rest" and len(n) == 3:          # (the pointer is gone with this program: stay for a while)
+            p.move(n[0], n[1])
+            for i in range(n[2] * 5):
+                time.sleep(0.2)
+                p.move(n[0], n[1] + i % 2)
         elif a[1] == "drag" and len(n) == 4:
             p.move(*n[:2])
             time.sleep(0.2)

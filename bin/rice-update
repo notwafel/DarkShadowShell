@@ -151,6 +151,8 @@ def label(v):
     """how a version is shown. Since V9.1.2 there are three numbers, but the file VERSION (and what is installed) says 9.12 for
     it: every shell before that only reads numbers with one dot, and would never hear of the update. 9.12 -> 9.1.2, 9.20 -> 9.2.0"""
     m = re.match(r"^(\d+)\.(\d)(\d)$", (v or "").strip())
+    if m and int(m.group(1)) > 9 and m.group(2) + m.group(3) == "00":
+        return m.group(1)                                 # V10
     if not m or int(m.group(1)) < 9 or m.group(2) + m.group(3) == "00":
         return (v or "").strip()
     return m.group(1) + "." + m.group(2) + "." + m.group(3)
@@ -413,6 +415,8 @@ BEFORE = DIR + "/version-before"
 def raw(v):
     """a version as the file VERSION says it: 9.1.2 or V9.1.2 -> 9.12, 9.2 -> 9.20"""
     v = clean(v or "")
+    if re.match(r"^[1-9]\d$", v):
+        return v + ".00"
     m = re.match(r"^(\d+)\.(\d)(?:\.(\d))?$", v)
     return m.group(1) + "." + m.group(2) + (m.group(3) or "0") if m and int(m.group(1)) >= 9 else v
 

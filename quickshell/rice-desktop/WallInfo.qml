@@ -39,7 +39,7 @@ Rectangle {
         }
         o.push([Tr.t("Kind"), w.live === true ? Tr.t("Video") : Tr.t("Picture")])
         if (w.w > 0) o.push([Tr.t("Size"), w.w + " × " + w.h])
-        if (w.w > 0) { const r = w.w / w.h; let b = "", d = 9; for (const x of [[16, 9], [16, 10], [21, 9], [32, 9], [4, 3], [3, 2], [1, 1], [9, 16]]) if (Math.abs(x[0] / x[1] - r) < d) { d = Math.abs(x[0] / x[1] - r); b = x[0] + ":" + x[1] } if (d < 0.06) o.push([Tr.t("Shape"), b]) }
+        if (w.w > 0) { const r = w.w / w.h; let b = "", d = 9; for (const x of [[16, 9], [16, 10], [21, 9], [32, 9], [4, 3], [3, 2], [1, 1], [9, 16]]) if (Math.abs(x[0] / x[1] - r) < d) { d = Math.abs(x[0] / x[1] - r); b = x[0] + ":" + x[1] } if (d < 0.06) o.push([Tr.t("Ratio"), b]) }
         if (size !== "") o.push([Tr.t("File"), size])
         if (!w.net) { const p = w.path.replace(Quickshell.env("HOME"), "~"); o.push([Tr.t("Folder"), p.slice(0, p.lastIndexOf("/"))]) }
         return o

@@ -42,11 +42,6 @@ Item {
 
     // ---------- opening and closing: t runs evenly, the shape eases on its own ----------
     property real t: 0
-    property bool snowRevealed: false
-    onTChanged: {
-        if (t >= 0.8) snowRevealed = true
-        else if (t <= 0) snowRevealed = false
-    }
     SampledMotion { id: tA; target: m3; property: "t"; easing.type: Easing.Linear }
     function run(v, ms) { tA.stop(); tA.from = t; tA.to = v; tA.duration = Math.max(1, ms * Math.abs(v - t)); tA.start(); Look.hush(ms + 80) }
     Connections {
@@ -110,10 +105,10 @@ Item {
             anchors.fill: parent
             clip: true
             Loader {
-                active: Fest.launcher && Fest.snow !== "" && ln.visible && m3.snowRevealed
+                active: Fest.launcher && Fest.snow !== ""
                 asynchronous: true
                 anchors.fill: parent
-                sourceComponent: Snowfall { strong: 0.42; speed: 0.8; running: ln.open }
+                sourceComponent: Snowfall { strong: 0.42; speed: 0.8; running: ln.visible }
             }
             // everything is as big as the shape has room for, so nothing is ever cut off
             Item {

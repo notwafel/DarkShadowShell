@@ -207,9 +207,9 @@ ok("running: sp.visible" in snow and "if (desk && !blind)" in snow
    and "it.visible = !(to && to.wid)" in snow
    and "sp.go && !Look.calm" not in snow and "running: !Look.calm" not in read("DeskMenu.qml"),
    "widget accumulation tracks window occlusion and uses the desktop snowfall")
-ok('ln.visible && m3.snowRevealed' in m3 and 'if (t >= 0.8) snowRevealed = true' in m3
+ok('active: Fest.launcher && Fest.snow !== ""\n' in m3 and 'speed: 0.8; running: ln.visible' in m3
    and 'busy = alive' in snow and 'if (Look.calm) return' in snow.split("busy = alive", 1)[1],
-   "launcher snow loads near the end of the reveal and desktop flakes keep moving while pile redraws wait")
+   "launcher snow moves throughout the visible transition and desktop flakes keep moving while pile redraws wait")
 shadow = read("Shadow.qml")
 ok("sh.radius + spread" in shadow,
    "the bar shadow follows the rounded painted edges")

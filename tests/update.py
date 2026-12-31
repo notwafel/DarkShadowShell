@@ -195,6 +195,7 @@ if [ "$1" = apply ]; then echo '{}' >"$HOME/.config/rice/settings-app.json"; fi
 """, True)
 refresh = src[src.index("retire_scene() {"):src.index("# the quiet version of those tasks")]
 refresh += src[src.index("refresh_look() {"):src.index("step_finish() {")]
+refresh += "\nwith_old_parts() { return 1; }\n"        # (an update from a version that is not old)
 subprocess.run(["bash", "-c", 'DRY_RUN=0; t() { [ ! -x "$1" ] || "$@"; }; pkill() { :; };\n'
                 + refresh + '\nrefresh_look\n"$BIN/rice-extras" migrate-askpass'],
                env=dict(os.environ, HOME=H, BIN=fake_bin), check=True, stdout=subprocess.DEVNULL)

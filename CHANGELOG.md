@@ -8,6 +8,8 @@
 - **Island glass draws as one outline.** The player can give way to the clicked panel without first collapsing.
 - **Wallpaper effects rest when covered.** Holiday snowfall uses exposed strips on Hyprland. Gaming mode stops the shell’s video wallpaper players by default and resumes them afterward.
 - **The dock menu and editor have Spanish labels** (#49).
+- **An update from before V8.50** still clears away what those versions left behind (the old Infinite Desktop, Security, Waybar).
+- Most of this version is the work of **notwafel** (#107). Thank you!
 
 ## V9.8.6: the screenshot editor, and a boot animation that says what is wrong
 - **Screenshot editor:** the arrow ends in a sharp point. The round end of its line used to stand out in front of it.

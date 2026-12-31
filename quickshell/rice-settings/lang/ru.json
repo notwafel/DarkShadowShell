@@ -2622,5 +2622,9 @@
  "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it": "Если её не удаётся собрать, вы видите настоящую причину и можете скопировать журнал. Остатки удалённого ядра больше ей не мешают",
  "Ctrl+C copies": "Ctrl+C копирует",
  "Keep live wallpaper": "Оставить живые обои",
- "Keep video wallpapers playing in Gaming Mode": "Продолжать воспроизведение видеообоев в игровом режиме"
+ "Keep video wallpapers playing in Gaming Mode": "Продолжать воспроизведение видеообоев в игровом режиме",
+ "Panels grow out of the bar": "Панели вырастают из бара",
+ "The player, the calendar, the tray, the game bar and the control center share one shape with the bar, and one turns into the next. The control center opens under the bell": "Плеер, календарь, трей, игровая панель и центр управления образуют с баром одну форму и плавно сменяют друг друга. Центр управления открывается под колокольчиком",
+ "Less work for the graphics card": "Меньше работы для видеокарты",
+ "What nobody sees rests, and the blur is lighter. An update keeps your settings, your files and your language": "То, чего не видно, отдыхает, а размытие стало легче. Обновление сохраняет ваши настройки, файлы и язык"
 }

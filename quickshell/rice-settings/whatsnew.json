@@ -1,33 +1,21 @@
 {
- "version": "9.8.6",
+ "version": "9.8.7",
  "slides": [
-  {
-   "kind": "Fixes",
-   "art": "scroll",
-   "title": "The screenshot editor",
-   "body": "Arrows end in a sharp point, and Copy closes the editor",
-   "points": [
-    "Ctrl+C copies"
-   ],
-   "page": 17
-  },
-  {
-   "kind": "Fixes",
-   "art": "scroll",
-   "title": "The boot animation says what is wrong",
-   "body": "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it",
-   "points": [],
-   "page": 66
-  },
   {
    "kind": "New features",
    "art": "scroll",
-   "title": "More boot animations",
-   "body": "Night, Aurora, Bloom, Morph, Galaxy and Drops: six new pictures for the start of your computer, in your colors. The disk password works in each of them",
-   "points": [
-    "Every letter of the disk password shows"
-   ],
-   "page": 66
+   "title": "Panels grow out of the bar",
+   "body": "The player, the calendar, the tray, the game bar and the control center share one shape with the bar, and one turns into the next. The control center opens under the bell",
+   "points": [],
+   "page": 6
+  },
+  {
+   "kind": "Fixes",
+   "art": "scroll",
+   "title": "Less work for the graphics card",
+   "body": "What nobody sees rests, and the blur is lighter. An update keeps your settings, your files and your language",
+   "points": [],
+   "page": 13
   }
  ]
 }

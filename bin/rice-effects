@@ -3,7 +3,7 @@
 
   rice-effects state                    JSON: {gaming, flat, opts}
   rice-effects gaming on|off|toggle     gaming mode (hot corner, Settings > Gaming)
-  rice-effects set KEY on|off           gaming mode options: keep_blur keep_anim keep_gaps keep_shadows dnd edge
+  rice-effects set KEY on|off           gaming mode options: keep_blur keep_anim keep_gaps keep_shadows keep_wallpaper dnd edge
   rice-effects apply                    write everything again (the installer runs this)
   rice-effects flat                     exit 0 when blur and transparency are off right now
   rice-effects kitty                    the terminal's see-through again (Minimal mode calls it)
@@ -39,8 +39,8 @@ KITTY_LINE = "globinclude rice-flat.conf"
 BIN = HOME + "/.local/bin"
 
 DEFAULTS = {"keep_blur": False, "keep_anim": False, "keep_gaps": False,
-            "keep_shadows": False, "dnd": False, "edge": False}
-OPTS = ("keep_blur", "keep_anim", "keep_gaps", "keep_shadows", "dnd", "edge")
+            "keep_shadows": False, "keep_wallpaper": False, "dnd": False, "edge": False}
+OPTS = ("keep_blur", "keep_anim", "keep_gaps", "keep_shadows", "keep_wallpaper", "dnd", "edge")
 
 
 def load():
@@ -251,6 +251,8 @@ def main(argv):
         kitty(flat(c))
     elif cmd == "apply":
         apply(c, reload_hypr="--no-reload" not in argv)
+        if gaming_on() and not c["keep_wallpaper"]:
+            bg([BIN + "/rice-walls", "gaming"])
     elif cmd == "gaming":
         if arg not in ("on", "off", "toggle"):
             sys.exit("usage: rice-effects gaming on|off|toggle")
@@ -261,6 +263,7 @@ def main(argv):
         elif os.path.exists(GAMING_ON):
             os.remove(GAMING_ON)
         apply(c)
+        bg([BIN + "/rice-walls", "gaming"])
         if c["dnd"] or not on:
             set_dnd(on and c["dnd"])
         off = []
@@ -283,6 +286,8 @@ def main(argv):
             apply(c)
             if arg == "dnd":
                 set_dnd(c["dnd"])
+            elif arg == "keep_wallpaper":
+                bg([BIN + "/rice-walls", "gaming"])
     else:
         print(__doc__)
         sys.exit(2)

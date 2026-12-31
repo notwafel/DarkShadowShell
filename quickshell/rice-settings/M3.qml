@@ -116,7 +116,7 @@ Singleton {
     // your wallpaper (every group had a hue of its own)
     property int group: 0
     readonly property var tone: ({ c: primary, ink: inkPrimary, box: primaryContainer, inkBox: inkPrimaryC })
-    readonly property var tones: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function(i) { return m.tone })
+    readonly property var tones: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(function(i) { return m.tone })
 
     // shape: corner sizes
     readonly property real shapeK: Prefs.cornerScale

@@ -6,6 +6,7 @@ Rectangle {
     required property var picker
     required property var colors
     implicitWidth: Math.max(240, picker.shown.length * 124 + 12); height: 86
+    Behavior on width { NumberAnimation { duration: Look.ms(320); easing.type: Easing.OutCubic } }
     radius: Look.sq ? 0 : 26; color: colors.surface
     visible: picker.shown.length > 1
     Frame { }

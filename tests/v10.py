@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""V10: modes (what they change comes back, but not what you changed yourself), undo of settings, startup apps, the Workshop, the
+"""V10: undo of settings, startup apps, the Workshop, the
 calculator"""
 import importlib.machinery
 import importlib.util
@@ -43,72 +43,6 @@ def load(name):
     l.exec_module(m)
     return m
 
-
-# ---------------- modes: the switches are a file here ----------------
-sw = {"dnd": False, "awake": False, "nightlight": False, "gaming": False, "power": "balanced", "bar_hide": False, "dock_hide": False, "quiet": False, "volume": 70, "look": "darkshadow"}
-m = load("rice-modes")
-m.get = lambda k: sw.get(k)
-m.put = lambda k, v: sw.__setitem__(k, v)
-real = m.run
-m.run = lambda a, t=20: sw.__setitem__("look", a[2]) if a[:2] == ["rice-theme", "apply"] else sw.__setitem__("look", "darkshadow") if a[:2] == ["rice-theme", "back"] else ""
-first = dict(sw)
-c = m.load()
-ok([x["key"] for x in c["modes"]] == ["work", "game", "movie", "night"], "the four that come with it")
-m.change(c, m.find(c, "movie"), "hand")
-ok(sw["dnd"] and sw["awake"] and sw["bar_hide"] and sw["dock_hide"] and sw["quiet"], "Movie switches its things", sw)
-m.change(c, m.find(c, "night"), "hand")
-ok(sw["nightlight"] and sw["dnd"] and not sw["awake"] and not sw["bar_hide"] and sw["power"] == "power-saver", "straight to Night: what Movie did is gone", sw)
-m.change(c, None, "")
-ok(sw == first, "ending it: everything as before", sw)
-m.change(c, m.find(c, "work"), "hand")
-sw["dnd"] = False                                    # you, while it is on
-m.change(c, None, "")
-ok(sw == first, "what you changed back yourself stays", sw)
-sw["dnd"] = True
-m.change(c, m.find(c, "work"), "hand")
-m.change(c, None, "")
-ok(sw["dnd"] is True, "what was on before stays on")
-sw["dnd"] = False
-sw["power"] = None                                   # a computer without power modes
-m.change(c, m.find(c, "game"), "hand")
-ok(sw["power"] is None and sw["gaming"], "what this computer does not have is left alone")
-m.change(c, None, "")
-sw["power"] = "balanced"
-mine = m.clean({"key": "a", "name": "  Reading  ", "icon": "x y", "shape": "?", "acts": {"look": "nord", "volume": 900, "dnd": "yes", "evil": 1}, "auto": {"from": "9:05", "to": "25:00", "days": [6, 0, 9, True], "apps": ["  mpv "]}})
-ok(mine["name"] == "Reading" and mine["icon"] == "tune" and mine["acts"] == {"look": "nord", "volume": 100} and mine["auto"] == {"from": "09:05", "to": "", "days": [0, 6], "apps": ["mpv"]}, "a mode keeps only what makes sense", mine)
-m.change(c, mine, "hand")
-ok(sw["look"] == "nord" and sw["volume"] == 100, "a look and the volume")
-m.change(c, None, "")
-ok(sw == first, "... and back", sw)
-T = lambda s: time.strptime(s, "%Y-%m-%d %H:%M")     # 2026-12-28 is a Monday
-late = {"from": "22:00", "to": "06:00", "days": [0], "apps": []}
-ok(m.in_time(late, T("2026-12-28 23:00")) and m.in_time(late, T("2026-12-29 05:59")) and not m.in_time(late, T("2026-12-29 06:00")) and not m.in_time(late, T("2026-12-29 23:00"))
-   and not m.in_time(late, T("2026-12-28 05:00")), "over midnight the day it began on counts")
-ok(m.is_open(["steam"], ["steam_app_730"]) and m.is_open(["Firefox"], ["org.mozilla.firefox"]) and not m.is_open(["code"], ["barcode", "codeblocks"]), "an app by the name of its window")
-c["modes"][3]["auto"].update({"from": "22:00", "to": "06:00"})
-c["modes"][2]["auto"]["apps"] = ["mpv"]
-m.jwrite(m.CFG, c)
-night, day = T("2026-12-28 23:00"), T("2026-12-28 12:00")
-m.check(night, [])
-ok(m.now()["key"] == "night" and m.now()["by"] == "time", "it starts by the clock")
-m.check(night, ["mpv"])
-ok(m.now()["key"] == "movie", "an open app goes before the clock")
-m.check(night, [])
-ok(m.now()["key"] == "night", "... and then the clock again")
-m.due = (lambda f: lambda cc, t=None, wins=None: f(cc, t or night, wins if wins is not None else []))(m.due)
-m.end(m.load())
-m.check(night, [])
-ok(m.now() is None and sw == first, "ended by hand: it does not come right back", sw)
-m.check(day, [])
-m.check(night, [])
-ok(m.now() is not None, "the next evening it does")
-m.check(day, [])
-ok(m.now() is None and sw == first, "and it ends by itself", sw)
-m.change(m.load(), m.find(m.load(), "work"), "hand")
-m.check(night, ["mpv"])
-ok(m.now()["key"] == "work", "one you started by hand is never changed")
-m.change(m.load(), None, "")
-os.remove(m.NOW)
 
 # ---------------- undo of settings ----------------
 ch = load("rice-changes")

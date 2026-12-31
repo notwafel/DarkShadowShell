@@ -977,6 +977,12 @@ step_configs() {
     fi
   fi
 }
+# V10: is this file one of the shell's own, from any version up to now? (install/lua.sums, written by tests/luasums.py)
+# An update knew only the files it had noted down itself or could look up in git: with neither (you got the shell as a .tar.gz)
+# an old rice-keymap.lua counted as yours and stayed for good, and no key of a newer version ever worked
+own_lua() { # own_lua NAME SHA256
+  [ -n "$2" ] && [ -f "$ROOT/install/lua.sums" ] && grep -Fxq -- "$2  $1" "$ROOT/install/lua.sums"
+}
 copy_lua() {
   local f d rel prior current shipped
   for f in "$ROOT"/lua/*.lua; do
@@ -998,7 +1004,16 @@ copy_lua() {
         [ "$prior" = "$current" ] || rec_sum "$d" || return 1
         continue
       fi
-      [ "$current" = "$prior" ] || continue
+      if [ "$current" != "$prior" ] && ! own_lua "${f##*/}" "$current"; then
+        # Your own keys are in keys.conf, not in rice-keymap.lua: the new one goes in, yours lies next to it
+        if [ "${f##*/}" = rice-keymap.lua ]; then
+          [ "$prior" = "$shipped" ] && continue
+          set_aside "$d" || return 1
+        else
+          mkdir -p "$(dirname "$KEPTF")"; printf '%s\n' "$rel" >>"$KEPTF.lua"
+          continue
+        fi
+      fi
     fi
     put "$f" "$d" && rec_sum "$d" || return 1
   done
@@ -1102,6 +1117,14 @@ retire_first() {
   if [ -x "$BIN/waybar-set" ]; then pkill -f "\.local/bin/waybar-autohide"; pkill -f "\.local/bin/ws-watch"; grep -q '"enabled": *false' "$HOME/.config/rice/bar.json" 2>/dev/null && { pkill -x waybar; pkill -x .waybar-wrapped; }; fi
   return 0
 }
+# the modes (Work, Game, Movie, Night) of the first V10 copies: the one that is on ends (it gives back what it changed), then they go
+retire_modes() {
+  [ "$DRY_RUN" = 1 ] && return 0
+  [ -e "$HOME/.config/rice/mode-now.json" ] && T=30 t "$BIN/rice-modes" off
+  rm -f "$BIN/rice-modes" "$HOME/.config/quickshell/rice-desktop/Modes.qml" "$HOME/.config/quickshell/rice-desktop/ModeSvc.qml" "$HOME/.config/quickshell/rice-settings/ModesPage.qml" \
+    "$HOME/.config/rice/modes.json" "$HOME/.config/rice/mode-now.json" "$HOME/.config/rice/mode-look.json" "$HOME/.cache/rice/modes-open"
+  return 0
+}
 # the accent color of your wallpaper has a file of its own now (it was in Waybar's folder), and matugen writes there
 accent_home() {
   [ "$DRY_RUN" = 1 ] && return 0
@@ -1137,6 +1160,7 @@ PY
 step_apps() {
   local d n
   with_old_parts && task "Turning off what is gone" retire_first
+  [ -e "$BIN/rice-modes" ] && task "Taking out the modes (Work, Game, Movie, Night)" retire_modes
   task "The accent color of your wallpaper" accent_home
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"
   task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins
@@ -1423,8 +1447,8 @@ remove_old_parts() {
   [ "$DRY_RUN" = 1 ] && return 0
   reimagined_cleanup
   # V4.92: the toolbox (SUPER + X) is gone: its program, its panels, its Settings page and its settings (the chat's
-  # address and key in ai.json too). The launcher's file search and currency rates moved to rice-find
-  rm -f "$HOME/.config/rice/tools.json" "$HOME/.config/rice/ai.json" "$HOME/.cache/rice/tools-open" \
+  # address and key in ai.json; tools.json belongs to the tools of V10 now, and an update must not touch it). The launcher's file search and currency rates moved to rice-find
+  rm -f "$HOME/.config/rice/ai.json" \
     "$HOME/.config/quickshell/rice-settings/ToolboxPage.qml"
   local tq
   for tq in Tools ToolBtn ToolChat ToolConvert ToolField ToolNote ToolSystem ToolTasks ToolTimer; do
@@ -1684,7 +1708,7 @@ if [ "$MODE" = update ] && [ -d "$ROOT/.git" ] && command -v git >/dev/null 2>&1
   PREV_REV="$(git -C "$ROOT" rev-parse -q --verify "v${HAVE_VERSION:-0}^{commit}" 2>/dev/null || git -C "$ROOT" rev-parse -q --verify "v${HAVE_LABEL:-0}^{commit}" 2>/dev/null || true)"
   [ -n "$PREV_REV" ] || PREV_REV="${RICE_PREV_REV:-}"
 fi
-rm -f "$KEPTF" "$KEPTF.removed"
+rm -f "$KEPTF" "$KEPTF.removed" "$KEPTF.lua"
 
 if [ "$MODE" = update ]; then
   if ver_newer "$RICE_VERSION" "${HAVE_VERSION:-2.01}"; then
@@ -1844,6 +1868,11 @@ if [ -s "$KEPTF" ] && [ "$DRY_RUN" != 1 ]; then
   warn "You had changed these files, and this version changes them too. The new ones are in; yours are next to them (.rice-mine):"
   sed 's/^/        ~\//' "$KEPTF" | head -20
   note "To have your change again, copy it from FILE.rice-mine into FILE."
+fi
+if [ -s "$KEPTF.lua" ] && [ "$DRY_RUN" != 1 ]; then
+  warn "You changed these files, so they stay as they are. What this version adds to them is missing until you take its own:"
+  sort -u "$KEPTF.lua" | sed 's/^/        ~\//'
+  note "To take the shell's own: move yours away (mv FILE FILE.mine) and run ./install.sh --update again."
 fi
 if [ -f "$HOME/.cache/rice/gpu-env-fixed" ] && [ "$DRY_RUN" != 1 ]; then
   warn "Log out and back in once: videos in Brave, Chrome and Discord (and GIFs) play again after that."

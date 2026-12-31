@@ -71,10 +71,14 @@ Item {
                 id: mockDock
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 14
-                width: icons.width + 20
+                readonly property bool grown: page.dv("style", "floating") === "edge"
+                readonly property bool flush: grown || page.dv("style", "floating") === "full"
+                anchors.bottomMargin: flush ? 0 : 14
+                Behavior on anchors.bottomMargin { NumberAnimation { duration: M3.d(320); easing.type: Easing.OutBack } }
+                width: page.dv("style", "floating") === "full" ? parent.width : icons.width + 20
                 height: 52
-                radius: M3.sq ? 0 : (20)
+                radius: M3.sq || (flush && !grown) ? 0 : (20)
+                bottomLeftRadius: flush ? 0 : radius; bottomRightRadius: flush ? 0 : radius
                 visible: page.dv("enabled", false) === true
                 color: page.dv("background", true) === false ? "transparent"
                      : Qt.rgba(0.1, 0.1, 0.11, Number(page.dv("opacity", 0.78)))
@@ -127,7 +131,7 @@ Item {
         SegRow {
             label: I18n.t("Style")
             desc: I18n.t("Sizes, spacing and icons: Edit mode, Dock and Icons tabs (right click on the dock)")
-            options: [{ label: I18n.t("Floating"), value: "floating" }, { label: I18n.t("Pills"), value: "pills" }, { label: I18n.t("Full"), value: "full" }]
+            options: [{ label: I18n.t("Floating"), value: "floating" }, { label: I18n.t("Edge"), value: "edge" }, { label: I18n.t("Pills"), value: "pills" }, { label: I18n.t("Full"), value: "full" }]
             dflt: "floating"; current: page.dv("style", "floating")
             onChosen: function(x) { page.ctl.dset("dock", "style", x) }
         }

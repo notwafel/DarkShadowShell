@@ -14,7 +14,7 @@ env = dict(os.environ, HOME=home)
 read = lambda p: open(root + "/" + p).read()
 run = lambda *a: subprocess.run([sys.executable] + list(a), env=env, capture_output=True, text=True)
 
-want = ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid"]
+want = ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid", "hills", "stems", "steps"]
 assert json.loads(re.search(r'STYLES = \{"visualizer": (\[.*?\])', read("bin/desktop-set")).group(1)) == want
 for f in ("quickshell/rice-desktop/shell.qml", "quickshell/rice-desktop/EditPanel.qml"):
     got = re.search(r'\[\["rounded", "Rounded"\].*?\]\]', read(f)).group(0)

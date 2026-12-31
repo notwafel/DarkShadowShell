@@ -30,14 +30,14 @@ Scope {
         const w = Mon.screen.width, h = Mon.screen.height
         const full = style === "full"
         const length = full ? (vert ? h : w) : list.restLength + 20
-        const margin = full ? 0 : 10
+        const margin = off
         const x = edge === "left" ? margin : edge === "right" ? w - thick - margin : (w - length) / 2
         const y = vert ? (h - length) / 2 : h - thick - margin
         const r = x + (vert ? thick : length), b = y + (vert ? length : thick)
         return windowRects.some(win => win[0] <= r + 10 && win[0] + win[2] >= x - 10
             && win[1] <= b + 10 && win[1] + win[3] >= y - 10)
     }
-    readonly property real bottomClearance: on && !vert ? thick + (style === "full" ? 0 : 10) : 0
+    readonly property real bottomClearance: on && !vert ? thick + off : 0
     readonly property bool reveal: on && (!autoHide || (smartHide && !windowNear) || pinned
         || hovering || apps.open || edit.open || editing)
     // Settings > Dock > Keep room for it: while the dock stays out (no hover-to-reveal, or held open with its pin),
@@ -55,7 +55,15 @@ Scope {
     }
     // V4.87: its look (right click on the dock > Edit dock): floating, pills (every app on a tile of its own) or full
     // (the whole edge); the icon size, the room between apps and a shape each app sits on
-    readonly property string style: dc.style === "pills" || dc.style === "full" ? dc.style : "floating"
+    readonly property string style: ["pills", "full", "edge"].indexOf(dc.style) >= 0 ? dc.style : "floating"
+    // V10: "edge": one piece with the edge of the screen, like the tools at the side: it grows out of it, with soft corners where
+    // the two meet
+    readonly property bool grown: style === "edge"
+    readonly property int off: style === "full" || grown ? 0 : 10       // its room to the edge
+    readonly property real t1: Math.max(0, Math.min(1, t))
+    property real rise: grown ? 0 : 1                                    // the apps come out of the edge one after the other
+    NumberAnimation { id: riseA; target: dock; property: "rise"; to: 1; duration: Look.ms(720) }
+    function up(i) { return !grown ? 1 : 1 - Math.pow(1 - Math.max(0, Math.min(1, (rise * 720 - 60 - Math.min(i, 12) * 28) / 320)), 3) }
     // the shape every app sits on: Edit mode > Icons (V4.89), else the dock's own (V4.87)
     readonly property color filledColor: ic && /^#[0-9a-f]{6}$/i.test(ic.fill || "") ? Qt.color(ic.fill) : "transparent"
     readonly property real symbolScale: Math.max(0.7, Math.min(1.25, Number(ic.symbolSize || 100) / 100))
@@ -78,16 +86,18 @@ Scope {
     property real t: 0
     onRevealChanged: if (slide) {
         slide.to = reveal ? 1 : 0
-        slide.duration = Look.ms(reveal ? (dc.showMs ?? 210) : (dc.hideMs ?? 450))
+        slide.duration = Look.ms(reveal ? (dc.showMs ?? 210) * (grown ? 2.2 : 1) : (dc.hideMs ?? 450) * (grown ? 0.7 : 1))
+        if (reveal && grown) { if (t < 0.05) rise = 0; riseA.restart() }
         slide.start()
     }
-    Component.onCompleted: if (reveal && !slide.running) t = 1
+    Component.onCompleted: if (reveal && !slide.running) { t = 1; rise = 1 }
+    onGrownChanged: if (!riseA.running) rise = 1
     SampledMotion {
         id: slide
         target: dock
         property: "t"
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: dock.reveal ? Look.decel : Look.accel
+        easing.bezierCurve: dock.grown ? (dock.reveal ? Look.spatial : Look.away) : (dock.reveal ? Look.decel : Look.accel)
     }
 
     property bool initDone: false
@@ -337,8 +347,8 @@ Scope {
         readonly property real grow: dock.mag > 0 ? Math.ceil(dock.range * dock.mag) : 0
         readonly property real restWidth: dock.vert ? dock.thick : list.restLength + 20
         readonly property real restHeight: dock.vert ? list.restLength + 20 : dock.thick
-        implicitWidth: dock.style === "full" ? (dock.vert ? panel.width + popOut : 0) : (dock.vert ? panel.width + 18 + popOut : restWidth + 24 + grow)
-        implicitHeight: dock.style === "full" ? (dock.vert ? 0 : panel.height + popOut) : (dock.vert ? restHeight + 24 + grow : panel.height + 18 + popOut)
+        implicitWidth: dock.style === "full" ? (dock.vert ? panel.width + popOut : 0) : (dock.vert ? dock.thick + 18 + popOut : restWidth + (dock.grown ? 64 : 24) + grow)
+        implicitHeight: dock.style === "full" ? (dock.vert ? 0 : panel.height + popOut) : (dock.vert ? restHeight + (dock.grown ? 64 : 24) + grow : dock.thick + 18 + popOut)
         // Keep the edge-to-dock corridor interactive throughout the reveal.
         mask: Region {
             x: dock.vert ? 0 : Math.max(0, Math.floor(panel.x))
@@ -348,11 +358,11 @@ Scope {
         }
         exclusionMode: dock.reserve ? ExclusionMode.Normal : ExclusionMode.Ignore
         // the panel's width across and its 10 px from the edge
-        exclusiveZone: dock.reserve ? dock.thick + (dock.style === "full" ? 0 : 10) : 0
+        exclusiveZone: dock.reserve ? dock.thick + dock.off : 0
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "rice-dock"
         // niri: blur behind the dock while it is out (Hyprland blurs this layer with its own rule)
-        NiriBlur { win: dockWin; items: [panel]; on: dock.dc.background !== false }
+        NiriBlur { win: dockWin; items: dock.grown ? [panel, earA, earB] : [panel]; on: dock.dc.background !== false }
 
         MouseArea {
             id: dockMouse
@@ -391,24 +401,33 @@ Scope {
                     else if (dock.autoHide && !edit.open && !dockMouse.containsMouse) hideTimer.restart()
                 }
             }
-            Loader { z: 6; width: parent.width; active: Fest.caps && !panel.bare && !Look.sq && !dock.vert; sourceComponent: SnowCap { r: panel.radius; size: 0.76 } }
+            Loader { z: 6; width: parent.width; active: Fest.caps && !panel.bare && !Look.sq && !dock.vert; sourceComponent: SnowCap { r: panel.rr; size: 0.76 } }
             // sits 10 px from its edge; hidden = slid out over that edge
-            readonly property real away: (dock.vert ? width : height) + 14
+            readonly property real away: dock.grown ? dock.thick + 2 : dock.thick + 14
+            // grown out of the edge: it goes on past it, so its spring never shows a gap there
+            readonly property real bleed: dock.grown ? 40 : 0
+            readonly property real tight: dock.grown ? 0.72 + 0.28 * dock.t1 : 1
             readonly property bool full: dock.style === "full"
-            readonly property real m: full ? 0 : 10
+            readonly property real m: dock.off - bleed
             x: dock.vert ? (dock.edge === "left" ? m : parent.width - width - m) : (full ? 0 : (parent.width - width) / 2)
             y: dock.vert ? (full ? 0 : (parent.height - height) / 2) : parent.height - height - m
             transform: Translate {
                 x: dock.edge === "left" ? -panel.away * (1 - dock.t) : (dock.edge === "right" ? panel.away * (1 - dock.t) : 0)
                 y: dock.edge === "bottom" ? panel.away * (1 - dock.t) : 0
             }
-            opacity: 0.4 + 0.6 * dock.t
-            width: dock.vert ? dock.thick : (full ? parent.width : list.implicitWidth + 20)
-            height: dock.vert ? (full ? parent.height : list.implicitHeight + 20) : dock.thick
-            radius: Look.sq ? 0 : (full ? 0 : Math.min(dock.thick / 2, 26))
+            opacity: dock.grown ? 1 : 0.4 + 0.6 * dock.t
+            width: dock.vert ? dock.thick + bleed : (full ? parent.width : (list.implicitWidth + 20) * tight)
+            height: dock.vert ? (full ? parent.height : (list.implicitHeight + 20) * tight) : dock.thick + bleed
+            clip: dock.grown && dock.t < 0.98
+            readonly property real rr: Look.sq ? 0 : (full ? 0 : Math.min(dock.thick / 2, 26))
+            radius: rr
+            topLeftRadius: dock.grown && dock.edge === "left" ? 0 : radius
+            topRightRadius: dock.grown && dock.edge === "right" ? 0 : radius
+            bottomLeftRadius: dock.grown && dock.edge !== "right" ? 0 : radius
+            bottomRightRadius: dock.grown && dock.edge !== "left" ? 0 : radius
             readonly property bool bare: dock.dc.background === false || dock.style === "pills"
             color: bare ? "transparent" : pal.surface
-            border.width: bare || full ? 0 : 1
+            border.width: bare || full || dock.grown ? 0 : 1
             border.color: pal.line
             Behavior on radius { NumberAnimation { duration: 240 } }
             // a right click on the dock: its menu (Edit dock, Add apps)
@@ -425,6 +444,9 @@ Scope {
             Grid {
                 id: list
                 anchors.centerIn: parent
+                scale: panel.tight
+                anchors.horizontalCenterOffset: dock.edge === "left" ? panel.bleed / 2 : (dock.edge === "right" ? -panel.bleed / 2 : 0)
+                anchors.verticalCenterOffset: dock.edge === "bottom" ? -panel.bleed / 2 : 0
                 spacing: dock.gap
                 readonly property var restLayout: {
                     let end = 0, appsStart = 0, count = 0
@@ -467,6 +489,9 @@ Scope {
                         // a module that has nothing to show (the song while nothing plays) takes no room
                         visible: modelData !== "music" || dock.showMedia
                         property string kind: modelData
+                        readonly property real k: modelData === "apps" ? 1 : dock.up(index < dock.layout.indexOf("apps") ? index : dock.items.length + index)
+                        opacity: k
+                        transform: Translate { x: dock.edge === "left" ? -26 * (1 - part.k) : (dock.edge === "right" ? 26 * (1 - part.k) : 0); y: dock.vert ? 0 : 26 * (1 - part.k) }
                     }
                 }
             }
@@ -557,6 +582,9 @@ Scope {
                         width: dock.vert ? dock.thick - 12 : len
                         height: dock.vert ? len : dock.thick - 12
                         z: k > 0.01 ? 2 : 1
+                        readonly property real risen: dock.up(index)
+                        opacity: risen
+                        transform: Translate { x: dock.edge === "left" ? -26 * (1 - app.risen) : (dock.edge === "right" ? 26 * (1 - app.risen) : 0); y: dock.vert ? 0 : 26 * (1 - app.risen) }
                         readonly property bool running: modelData.running
                         readonly property bool act: modelData.act
                         AppIcon {
@@ -615,6 +643,12 @@ Scope {
                 }
             }
         }
+
+        // the soft corners where it meets the edge of the screen (its "edge" style)
+        Ear { id: earA; r: dock.grown && !panel.bare ? 22 * dock.t1 : 0; fill: pal.surface; turn: dock.edge === "left" ? 3 : 2
+            x: dock.vert ? (dock.edge === "left" ? 0 : parent.width - r) : panel.x - r; y: dock.vert ? panel.y - r : parent.height - r }
+        Ear { id: earB; r: earA.r; fill: pal.surface; turn: dock.edge === "bottom" ? 3 : (dock.edge === "left" ? 0 : 1)
+            x: dock.vert ? (dock.edge === "left" ? 0 : parent.width - r) : panel.x + panel.width; y: dock.vert ? panel.y + panel.height : parent.height - r }
 
         // a soft click on the dock's buttons (Settings > Sfx & sounds)
         SfxTap {}

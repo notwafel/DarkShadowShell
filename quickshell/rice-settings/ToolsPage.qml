@@ -2,7 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// V10, Settings > Modes & tools > Tools: what comes out at the edge of the screen (rice-tools), the board and the auto clicker.
+// V10, Settings > Tools: what comes out at the edge of the screen (rice-tools), the board and the auto clicker.
 Item {
     id: page
     property var ctl: Prefs.win

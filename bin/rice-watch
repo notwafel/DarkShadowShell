@@ -7,7 +7,6 @@ What runs in it, each in a thread:
   rice-busy        prints 1 while windows cover the screen MONITOR, 0 when the desktop is empty (the shell reads it)
   rice-ws-watch    the wallpaper's border colors after a reload, leaving Edit mode
   rice-rules       window rules for windows that say what they are too late, and the gaming workspace
-  rice-modes       starts and ends the modes that have a time or an app (Settings > Modes)
   rice-walls       another wallpaper every so often (Settings > Wallpaper)
   rice-changes     remembers what you change in the settings, so it can be undone (Settings > Changes)
   rice-startup     starts your apps, once per login (Settings > Apps and startup)
@@ -47,14 +46,14 @@ def run(name, call):
 
 
 def slow():
-    """V10: what only has to look now and then takes turns in one thread: modes, the next wallpaper, what you changed"""
+    """V10: what only has to look now and then takes turns in one thread: the next wallpaper, what you changed"""
     try:
         if os.path.isfile(BIN + "/rice-startup"):
             subprocess.Popen([sys.executable, BIN + "/rice-startup", "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         pass
     mods = []
-    for name in ("rice-modes", "rice-changes", "rice-walls"):
+    for name in ("rice-changes", "rice-walls"):
         if os.path.isfile(os.path.join(BIN, name)):
             try:
                 mods.append((name, load(name)))

@@ -88,7 +88,6 @@ Scope {
         ["wallpaper", "Change the wallpaper", "\"$HOME/.local/bin/rice-dashboard\" wallpaper"],
         ["shuffle", "Next wallpaper", "\"$HOME/.local/bin/rice-walls\" next"],
         [""],
-        ["tune", "Modes", "\"$HOME/.local/bin/rice-modes\" open"],
         ["ink_pen", "Draw on the screen", "sleep 0.3; \"$HOME/.local/bin/rice-tools\" board"],
         [""],
         ["folder", "Files", "\"$HOME/.local/bin/rice-app\" files"],

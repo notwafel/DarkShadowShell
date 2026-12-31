@@ -205,7 +205,7 @@ ok(all(read(rice_conf + "/" + name) == data for name, data in settings_before.it
    "the update refresh and shell startup preserve Shapes, bar, dock and existing password preferences")
 
 # A normal update can update known shell modules while preserving locally modified or unknown Lua.
-a, b = src.index("copy_lua() {"), src.index("# ------------------------------------------------------------------ your saved settings")
+a, b = src.index("own_lua() {"), src.index("# ------------------------------------------------------------------ your saved settings")
 lua = T + "/src/lua"
 put(lua + "/rice-current.lua", "old shipped add-on\n")
 put(lua + "/rice-edited.lua", "old shipped add-on\n")
@@ -223,6 +223,21 @@ ok(read(hypr_dir + "/rice-current.lua") == "new shipped add-on\n"
    and read(hypr_dir + "/rice-edited.lua") == "my keybinds\n"
    and read(hypr_dir + "/rice-unknown.lua") == "unknown local add-on\n",
    "the update copies known unmodified Lua add-ons and preserves local ones")
+# V10: an old rice-keymap.lua of the shell with no record of it and no git (it came as a .tar.gz) is not "yours": no new key worked
+import hashlib
+put(T + "/src/install/lua.sums", hashlib.sha256(b"keys of an old version\n").hexdigest() + "  rice-keymap.lua\n")
+put(lua + "/rice-keymap.lua", "the new keys\n")
+put(hypr_dir + "/rice-keymap.lua", "keys of an old version\n")
+subprocess.run(["bash", p], check=True)
+ok(read(hypr_dir + "/rice-keymap.lua") == "the new keys\n" and not os.path.exists(hypr_dir + "/rice-keymap.lua.rice-mine"), "the shell's own old key file is replaced, also without a record of it")
+os.remove(hypr_dir + "/rice-keymap.lua")
+put(H + "/.config/rice/installed.sums", "".join(l for l in open(H + "/.config/rice/installed.sums") if "rice-keymap" not in l))
+put(hypr_dir + "/rice-keymap.lua", "written by me\n")
+subprocess.run(["bash", p], check=True)
+ok(read(hypr_dir + "/rice-keymap.lua") == "the new keys\n" and read(hypr_dir + "/rice-keymap.lua.rice-mine") == "written by me\n", "one you changed lies next to the new one")
+put(hypr_dir + "/rice-keymap.lua", "written by me again\n")
+subprocess.run(["bash", p], check=True)
+ok(read(hypr_dir + "/rice-keymap.lua") == "written by me again\n", "... and stays while the shell's own does not change")
 
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"

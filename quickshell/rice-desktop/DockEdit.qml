@@ -67,7 +67,7 @@ PanelWindow {
         Frame { }      // V4.98 Minimal mode
         readonly property real fullH: mcol.implicitHeight + 16
         // just off the dock: above it at the bottom, beside it on a side; along it, where you clicked
-        readonly property real gap: de.dock ? de.dock.thick + (de.dock.style === "full" ? 0 : 10) + 12 : 80
+        readonly property real gap: de.dock ? de.dock.thick + de.dock.off + 12 : 80
         readonly property real baseX: Math.max(12, Math.min(de.sw - width - 12, !de.dock || !de.vert ? de.mx - width / 2
                                        : (de.dock.edge === "left" ? gap : de.sw - gap - width)))
         readonly property real baseY: Math.max(12, Math.min(de.sh - fullH - 12, de.fromBottom ? de.sh - gap - fullH : de.my - 24))

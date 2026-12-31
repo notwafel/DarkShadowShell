@@ -4,16 +4,8 @@
   {
    "kind": "New features",
    "art": "scroll",
-   "title": "Modes",
-   "body": "Work, Game, Movie, Night and your own. One click changes the desktop, and everything goes back when it ends. Super + Shift + M",
-   "points": [],
-   "page": 68
-  },
-  {
-   "kind": "New features",
-   "art": "scroll",
    "title": "A gallery for your widgets",
-   "body": "Every widget as a card, alive. Drag it onto the desktop, or take a ready-made one. Edit the desktop, then +",
+   "body": "12 new widgets and many new looks, all as cards, alive. Drag one onto the desktop. Super + Alt + W",
    "points": [],
    "page": 12
   },
@@ -24,6 +16,14 @@
    "body": "The gallery, all about a picture beside it, and live wallpapers from the Steam Workshop. Super + W",
    "points": [],
    "page": 51
+  },
+  {
+   "kind": "New features",
+   "art": "scroll",
+   "title": "A dock that grows out of the edge",
+   "body": "One piece with the screen, like the tools at the side. Edit mode, Dock and icons, Style: Edge",
+   "points": [],
+   "page": 14
   },
   {
    "kind": "New features",

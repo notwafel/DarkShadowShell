@@ -31,6 +31,7 @@ PanelWindow {
         past = []; future = []; settled = look(book)
         if (m === "lock") lockIn.restart()
         if (m === "dock") root.editSec = "dock"
+        shelf = home
         keys.forceActiveFocus()
     }
     // ---------- the picture: 0 the whole screen .. 1 in its frame ----------
@@ -61,25 +62,37 @@ PanelWindow {
     readonly property real desktopH: Math.max(1, outputGeometry ? outputGeometry.height : screen ? screen.height : height)
     readonly property real pw: width > 1 ? Math.min(width, desktopW) : desktopW
     readonly property real ph: height > 1 ? Math.min(height, desktopH) : desktopH
-    readonly property real previewW: Math.max(1, pw - (tall ? 56 : sideW + 84))
+    // V10: the desktop is the gallery's: the picture, and every widget around it. The panel at the side is there only for something
+    // that has more to set (the clock, the visualizer, a terminal). sd: 1 while there is room for it beside the picture
+    readonly property bool home: !tall && mode === "desktop"
+    readonly property string more: !home || sel === "" ? "" : sel === "clock" ? "clock" : sel === "visualizer" ? "visualizer" : ["term", "term2", "term3"].indexOf(sel) >= 0 ? "terminal" : ""
+    property real sd: !home || more !== "" ? 1 : 0
+    Behavior on sd { NumberAnimation { duration: Look.ms(480); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    readonly property real previewW: Math.max(1, pw - 56 - (tall ? 0 : (sideW + 28) * sd))
     readonly property real portraitPanelH: Math.min(420, Math.max(220, ph * 0.25))
     readonly property real previewH: Math.max(1, tall && mode === "desktop" ? ph - 214 - portraitPanelH : (ph - 184) * (tall ? 0.52 : 1))
     // V10: the widget gallery (WidgetShelf.qml): the picture makes room for it. sh: 0 without .. 1 with it
     property bool shelf: false
     readonly property bool canShelf: !tall && mode !== "dock"
     onModeChanged: if (mode === "dock") shelf = false
-    onShelfChanged: { if (shelf) { sel = ""; if (mode === "lock") part = "widgets"; shelfV.focusIn() } else keys.forceActiveFocus() }
+    onCanShelfChanged: if (!canShelf) shelf = false; else if (home) shelf = true
+    onSelChanged: if (sel === "" && home && shelf) shelfV.focusIn()
+    onShelfChanged: { if (shelf) { if (!home) sel = ""; if (mode === "lock") part = "widgets"; shelfV.focusIn() } else keys.forceActiveFocus() }
     property real sh: shelf ? 1 : 0
     Behavior on sh { NumberAnimation { duration: Look.ms(520); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     readonly property real kOld: Math.min(1, previewW / desktopW, previewH / desktopH)
     readonly property real kShelf: Math.min(1, (pw - 2 * 270) / desktopW, (ph * 0.52) / desktopH)
     readonly property real k1: kOld + (kShelf - kOld) * sh
+    // beside the gallery the panel is as wide as its column of looks
+    readonly property real panelW: home && shelf ? Math.max(280, Math.min(sideW, (pw - desktopW * kShelf) / 2 - 44)) : sideW
+    readonly property real panelX: home && shelf ? pw - panelW - 28 : sideX
+    readonly property real panelH: home && shelf ? desktopH * kShelf : sideHeight
     readonly property real sideX: tall && mode === "lock" ? Math.round((pw - sideW) / 2) : pw - sideW - 28
     readonly property real sideY: tall && mode !== "dock" ? (mode === "desktop" ? ph - sideEnd - portraitPanelH : Math.round(84 + desktopH * k1 + 18)) : 84
     readonly property real sideHeight: tall && mode === "desktop" ? portraitPanelH : ph - sideY - sideEnd
     readonly property real sideEnd: tall ? 92 : 28               // (the buttons at the bottom stay free)
     readonly property real k: 1 - (1 - k1) * pv
-    readonly property real ox: pv * (tall ? (pw - desktopW * k1) / 2 : (28 + (pw - sideW - 84 - desktopW * k1) / 2) * (1 - sh) + (pw - desktopW * k1) / 2 * sh)
+    readonly property real ox: pv * (tall ? (pw - desktopW * k1) / 2 : (28 + (previewW - desktopW * k1) / 2) * (1 - sh) + (pw - desktopW * k1) / 2 * sh)
     readonly property real oy: pv * (tall ? 84 : 84 + (ph - 184 - desktopH * k1) / 2 * (1 - sh))
     readonly property bool solid: pv > 0.001
     // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
@@ -510,7 +523,7 @@ PanelWindow {
     }
     Timer { id: settleT; interval: 600; onTriggered: if (ed.selWin && ed.selWin.dragging) restart(); else ed.settle() }
     Connections { target: ed.book; function onCfgChanged() { settleT.restart() } }
-    Component.onCompleted: { settled = look(root); first = settled; byTab(root.editSec !== "" ? root.editSec : root.editTab) }
+    Component.onCompleted: { settled = look(root); first = settled; byTab(root.editSec !== "" ? root.editSec : root.editTab); shelf = home }
     function put(text, d) {
         const root = d || book
         const l = JSON.parse(text), c = JSON.parse(JSON.stringify(root.cfg))
@@ -550,7 +563,7 @@ PanelWindow {
             const step = (e.modifiers & Qt.ShiftModifier) ? 10 : 1
             if ((e.modifiers & Qt.ControlModifier) && e.key === Qt.Key_Z) { if (e.modifiers & Qt.ShiftModifier) ed.redo(); else ed.undo(); e.accepted = true }
             else if ((e.modifiers & Qt.ControlModifier) && e.key === Qt.Key_Y) { ed.redo(); e.accepted = true }
-            else if (e.key === Qt.Key_Escape) { if (ed.shelf) ed.shelf = false; else if (ed.sel !== "") ed.sel = ""; else if (ed.mode === "lock" && ed.part !== "widgets") ed.part = "widgets"; else ed.leave(); e.accepted = true }
+            else if (e.key === Qt.Key_Escape) { if (ed.shelf && !ed.home) ed.shelf = false; else if (ed.sel !== "") ed.sel = ""; else if (ed.mode === "lock" && ed.part !== "widgets") ed.part = "widgets"; else ed.leave(); e.accepted = true }
             else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && ed.sel !== "") { ed.book.removeWidget(ed.sel); ed.sel = ""; e.accepted = true }
             else if (e.key === Qt.Key_A && ed.canShelf && e.modifiers === Qt.NoModifier) { ed.shelf = !ed.shelf; e.accepted = true }
             else if (e.key === Qt.Key_Left) { ed.nudge(-step, 0); e.accepted = true }
@@ -564,7 +577,7 @@ PanelWindow {
     // click on empty space: nothing selected
     MouseArea {
         anchors.fill: parent; z: -1
-        onClicked: { ed.sel = ""; if (ed.mode === "lock") ed.part = "widgets"; keys.forceActiveFocus() }
+        onClicked: { ed.sel = ""; if (ed.mode === "lock") ed.part = "widgets"; if (ed.home && ed.shelf) shelfV.focusIn(); else keys.forceActiveFocus() }
     }
 
     // the line a widget caught on
@@ -574,15 +587,15 @@ PanelWindow {
     // ---------- toolbar under the selected widget ----------
     Column {
         id: tb
-        visible: ed.selWin !== null && !ed.shelf && ed.mode !== "dock" && ed.book.enabledOf(ed.sel) && !ed.leaving
+        visible: ed.selWin !== null && (!ed.shelf || ed.home) && ed.mode !== "dock" && ed.book.enabledOf(ed.sel) && !ed.leaving
         spacing: 8
-        z: 20
+        z: ed.shelf ? 28 : 20
         readonly property real fx: ed.selWin ? ed.ox + ed.selWin.px * ed.k : 0
         readonly property real fy: ed.selWin ? ed.oy + ed.selWin.py * ed.k : 0
         readonly property real fw: ed.selWin ? ed.selWin.dispW * ed.k : 0
         readonly property real fh: ed.selWin ? ed.selWin.dispH * ed.k : 0
-        readonly property bool below: fy + fh + 16 + height < ed.height - 96
-        x: Math.max(12, Math.min(ed.width - (ed.tall ? 12 : ed.sideW + 50) - width, fx + fw / 2 - width / 2))
+        readonly property bool below: fy + fh + 16 + height < (ed.shelf ? ed.oy + ed.desktopH * ed.k + 4 : ed.height - 96)
+        x: Math.max(12, Math.min(ed.width - (ed.tall || ed.home ? 12 + (ed.more !== "" ? ed.panelW + 28 : 0) : ed.sideW + 50) - width, fx + fw / 2 - width / 2))
         y: below ? fy + fh + 16 : Math.max(12, fy - height - 16)
         Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
@@ -738,14 +751,17 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: 200 } }
     }
     Text {
-        x: 34; y: 58 - (1 - ed.ui) * 30; width: ed.width - (ed.tall ? 430 : 520); elide: Text.ElideRight; opacity: ed.ui * (ed.mode === "dock" ? 0 : 1)
+        x: 34; y: 58 - (1 - ed.ui) * 30; width: Math.min(ed.width - (ed.tall ? 430 : 520), ed.home || ed.sh > 0.5 ? ed.swX - 60 : 100000); elide: Text.ElideRight; opacity: ed.ui * (ed.mode === "dock" ? 0 : 1)
         text: ed.mode === "lock" ? Tr.t("Drag a widget or the clock  ·  a corner makes it bigger  ·  arrows nudge  ·  Ctrl+Z undoes") : ed.sel === "clock" && ed.clockPull ? Tr.t("Pull the upper or lower edge of the clock: it gets taller  ·  a corner makes it bigger") : Tr.t("Drag to move, pull a corner  ·  arrows nudge  ·  Ctrl+Z undoes  ·  Alt: no magnets"); color: pal.dim; font.family: Fonts.main; font.pixelSize: 12
     }
+    // with the gallery the three stand at the top, between the title and the buttons
+    readonly property real swX: Math.round(Math.min((pw - sw.width) / 2, topRow.x - sw.width - 20))
     Row {
+        id: topRow
         anchors.right: parent.right; anchors.rightMargin: 28 + ed.rightRoom; y: 22 + ed.topRoom - (1 - ed.ui) * 30; opacity: ed.ui; spacing: 8; z: 31
         layoutDirection: Qt.RightToLeft
         Repeater {
-            model: [["done", "check", Tr.t("Done")], ["cancel", "close", Tr.t("Cancel")], ["shelf", ed.shelf ? "keyboard_arrow_down" : "add", ed.shelf ? Tr.t("Close the gallery") : Tr.t("Widget gallery")], ["redo", "redo", ""], ["undo", "undo", ""]]
+            model: [["done", "check", Tr.t("Done")], ["cancel", "close", Tr.t("Cancel")], ["shelf", ed.home ? (ed.shelf ? "open_in_full" : "widgets") : ed.shelf ? "keyboard_arrow_down" : "add", ed.shelf ? (ed.home ? Tr.t("Bigger picture") : Tr.t("Close the gallery")) : Tr.t("Widget gallery")], ["redo", "redo", ""], ["undo", "undo", ""]]
             delegate: Rectangle {
                 id: hb
                 required property var modelData
@@ -767,9 +783,10 @@ PanelWindow {
     Rectangle {
         id: sw
         z: 31
-        x: Math.round(ed.mode === "dock" ? 32 : ed.ox + (stage.width * ed.k - width) / 2); y: ed.mode === "dock" ? 22 + ed.topRoom : ed.ph - 74 + (1 - ed.ui) * 40; opacity: ed.ui * (1 - ed.sh); visible: opacity > 0.01
-        Behavior on x { enabled: ed.ui > 0.98; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
-        Behavior on y { enabled: ed.ui > 0.98; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+        x: Math.round(ed.mode === "dock" ? 32 : (ed.ox + (stage.width * ed.k - width) / 2) * (1 - ed.sh) + ed.swX * ed.sh)
+        y: ed.mode === "dock" ? 22 + ed.topRoom : (ed.ph - 74 + (1 - ed.ui) * 40) * (1 - ed.sh) + (18 - (1 - ed.ui) * 40) * ed.sh; opacity: ed.ui; visible: opacity > 0.01
+        Behavior on x { enabled: ed.ui > 0.98 && (ed.sh === 0 || ed.sh === 1); NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+        Behavior on y { enabled: ed.ui > 0.98 && (ed.sh === 0 || ed.sh === 1); NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
         width: swr.width + 12; height: 54; radius: Look.sq ? 0 : 27; color: pal.card
         readonly property var modes: [["desktop", "desktop_windows", Tr.t("Desktop")], ["lock", "lock", Tr.t("Lock screen")], ["dock", "dock_to_bottom", Tr.t("Dock and icons")]]
         property Item cur: null
@@ -789,9 +806,11 @@ PanelWindow {
     Loader {
         id: shelfV
         anchors.fill: parent; z: 25
-        readonly property bool want: ed.shelf || ed.sh > 0.001
+        readonly property bool want: (ed.shelf || ed.sh > 0.001) && (ed.pv > 0.7 || (item !== null && ed.pv > 0.01))
+        property real come: 0
+        NumberAnimation { id: comeA; target: shelfV; property: "come"; from: 0; to: 1; duration: Look.ms(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
         onWantChanged: if (want) { if (source == "") setSource("WidgetShelf.qml", { ed: ed, pal: ed.epal }) } else source = ""
-        onLoaded: { item.t = Qt.binding(function() { return ed.sh * ed.ui }); item.focusIn() }
+        onLoaded: { item.t = Qt.binding(function() { return ed.sh * ed.ui * shelfV.come }); comeA.restart(); item.focusIn() }
         function focusIn() { if (item) item.focusIn() }
     }
     // the side: the widgets (or the dock), the clock, the lock screen's parts
@@ -800,11 +819,12 @@ PanelWindow {
         id: panel
         ed: ed
         mode: ed.mode
-        width: ed.sideW
-        x: ed.sideX - ed.rightRoom
+        only: ed.more === "visualizer" || ed.more === "terminal" ? ed.more : ""
+        width: ed.panelW
+        x: ed.panelX - ed.rightRoom
         y: ed.widePicker ? ed.ph - ed.sideEnd - height : ed.sideY + ed.topRoom + ed.tabsH
-        maxH: ed.sideHeight - ed.topRoom - ed.tabsH
-        shown: ed.ready && !ed.leaving && !ed.shelf && (ed.mode !== "lock" || ed.part === "widgets") && !ed.clockPanel
+        maxH: ed.panelH - ed.topRoom - ed.tabsH
+        shown: ed.ready && !ed.leaving && (ed.home ? ed.more === "visualizer" || ed.more === "terminal" : !ed.shelf) && (ed.mode !== "lock" || ed.part === "widgets") && !ed.clockPanel
         z: 30
     }
     // V9.1.7: the lock screen: its widgets, its clock, the music, you and the picture, one tab each
@@ -846,7 +866,7 @@ PanelWindow {
         property real p: shown ? 1 : 0
         Behavior on p { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.sideHeight - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.panelX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.panelW; height: Math.min(ed.panelH - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
         Behavior on height { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Frame { visible: Look.sq && Look.frameIn > 0 }
         MouseArea { anchors.fill: parent }
@@ -980,15 +1000,18 @@ PanelWindow {
             visible: dd.open
             y: dd.up ? -height - 6 : parent.height + 6
             width: parent.width
-            height: optCol.implicitHeight + 8
+            height: Math.min(optCol.implicitHeight + 8, 9 * 30 + 8)
+            clip: true
             radius: Look.sq ? 0 : (10)
             color: pal.surface
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.1)
+            // (many looks: it scrolls)
+            Flickable { id: optF; anchors.fill: parent; anchors.margins: 4; contentHeight: optCol.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
+                SmoothWheel { flick: optF }
             Column {
                 id: optCol
-                x: 4; y: 4
-                width: parent.width - 8
+                width: optF.width
                 Repeater {
                     model: dd.options
                     delegate: Rectangle {
@@ -1000,7 +1023,8 @@ PanelWindow {
                             onClicked: { dd.open = false; dd.chosen(modelData[0]) } }
                     }
                 }
-            }
+            } }
+            Rectangle { visible: optF.contentHeight > optF.height + 1; anchors.right: parent.right; anchors.rightMargin: 3; width: 3; radius: 1.5; color: pal.dim; height: Math.max(20, optF.height * optF.height / Math.max(1, optF.contentHeight)); y: 4 + (optF.height - height) * optF.contentY / Math.max(1, optF.contentHeight - optF.height) }
         }
     }
 

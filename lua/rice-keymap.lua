@@ -36,7 +36,6 @@ RK.actions = {
     widgets   = { "SUPER + ALT + W",   exec(BIN .. "desktop-set edit toggle") },
     taskview  = { "SUPER + TAB",       exec(BIN .. "rice-taskview overview") },
     switcher  = { "ALT + TAB",         exec(BIN .. "rice-taskview switch") },
-    modes     = { "SUPER + SHIFT + M", exec(BIN .. "rice-modes open"), true },
     tools     = { "SUPER + SHIFT + A", exec(BIN .. "rice-tools open"), true },
     board     = { "SUPER + SHIFT + D", exec(BIN .. "rice-tools board"), true },
     clicker   = { "SUPER + SHIFT + K", exec(BIN .. "rice-clicker toggle"), true },

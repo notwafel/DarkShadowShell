@@ -27,6 +27,10 @@ Singleton {
     readonly property real tiles: glassBlur && !flat && !Ease.contrast ? 0.7 : 1          // the cards that lie on them
     // V9.1.7: this is the lock screen: its widgets may show things and play music, but change no setting
     property bool locked: false
+    // V10: the apps pinned to the dock and how their icons look (the widget Apps)
+    property var pins: []
+    property string iconLook: "original"
+    property string iconShape: ""
     // no blur and no transparency at all (gaming mode, or Minimal mode with solid windows)
     property bool flat: false
     // windows cover the desktop (rice-busy): the widgets' decorative motion pauses (nobody sees it, and the

@@ -1,4 +1,5 @@
 import QtQuick
+import "Looks.js" as Looks
 
 // V8.10: Edit mode, a clock is chosen (the desktop's or the lock screen's): its styles as live little clocks, its colors, its
 // size. The panel only asks (get) and tells (set): the editor knows which clock it is.
@@ -109,6 +110,13 @@ Item {
                     Column { visible: tt.k === "stacked" || tt.k === "shape"; anchors.centerIn: parent; spacing: tt.k === "shape" ? -7 : -12
                         Text { text: ic.hh; color: tt.k === "shape" ? ic.pal.inkPrimary : ic.pal.primary; font.family: Fonts.numbers; font.pixelSize: tt.k === "shape" ? 20 : 34; font.weight: Font.Black }
                         Text { text: ic.mm; color: tt.k === "shape" ? ic.pal.inkPrimary : ic.pal.fg; font.family: Fonts.numbers; font.pixelSize: tt.k === "shape" ? 20 : 34; font.weight: Font.Black } } } } }
+        Head { visible: !ic.lock; text: Tr.t("Shapes and rings") }
+        WPal { id: wp }
+        Grid { visible: !ic.lock; columns: 2; spacing: 8
+            Repeater { model: ic.lock || !ic.visible ? [] : Looks.more("clock")
+                delegate: Tile { id: nt; required property var modelData; width: (ic.width - 8) / 2; on: ic.sty === modelData[0]; name: Tr.t(modelData[1]); onHit: ic.set("style", modelData[0], false)
+                    Loader { anchors.centerIn: parent; anchors.verticalCenterOffset: 4; asynchronous: true; scale: item ? Math.min(66 / Math.max(1, item.natH), (nt.width - 26) / Math.max(1, item.natW)) : 1; width: item ? item.natW : 0; height: item ? item.natH : 0
+                        sourceComponent: ClockWidget { clockStyle: nt.modelData[0]; pal: wp; behind: false; bw: 1920; bh: 1080 } } } } }
     }
     Column {
         id: cl

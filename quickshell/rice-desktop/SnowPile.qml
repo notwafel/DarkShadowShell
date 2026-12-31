@@ -51,7 +51,7 @@ PanelWindow {
         stdout: SplitParser { onRead: function(l) { let j; try { j = JSON.parse(l) } catch (e) { return } sp.take(j) } }
         onRunningChanged: if (!running) sp.take({ ws: sp.ws, full: false, wins: [] })
     }
-    readonly property real dockRoom: dock && dock.on && dock.reserve && dock.edge === "bottom" ? dock.thick + 10 : 0
+    readonly property real dockRoom: dock && dock.on && dock.reserve && dock.edge === "bottom" ? dock.thick + dock.off : 0
     readonly property real sideL: bar && bar.ghostOnly && bar.bc.position === "left" ? sideW : 0
     readonly property real sideR: bar && bar.ghostOnly && bar.bc.position === "right" ? sideW : 0
     readonly property real sideW: bar ? (bar.bc.height ? bar.bc.height + 4 : 42) + (["flow", "notch", "flat"].indexOf(bar.bc.style) >= 0 ? 0 : 16) : 0

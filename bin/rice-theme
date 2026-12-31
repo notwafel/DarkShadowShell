@@ -691,24 +691,6 @@ def set_prefs(kv):
     os.replace(tmp, APPPREFS)
 
 
-def keep(path):
-    """V10: how everything looks now, in a file (a mode with a look of its own gives it back when it ends)"""
-    with open(path + ".tmp", "w") as f:
-        json.dump({"conf": load(), "theme": capture("before")}, f)
-    os.replace(path + ".tmp", path)
-
-
-def back(path):
-    j = jread(path)
-    t, c = j.get("theme"), j.get("conf")
-    if not isinstance(t, dict) or not isinstance(c, dict):
-        sys.exit("nothing was kept in " + path)
-    t["user"] = True                                     # its wallpaper comes back too
-    apply(c.get("theme") or "darkshadow", t)
-    save(c)
-    os.remove(path)
-
-
 def apply(key, t=None):
     t = t or all_themes()[key]
     c = load()
@@ -1038,8 +1020,6 @@ def main(a):
         state()
     elif cmd == "apply" and arg in all_themes():
         apply(arg)
-    elif cmd in ("keep", "back") and arg.startswith("/"):
-        (keep if cmd == "keep" else back)(arg)
     elif cmd == "save" and arg:
         save_user(" ".join(a[2:]))
     elif cmd == "delete" and arg.startswith("user-"):

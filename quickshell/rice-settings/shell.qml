@@ -519,7 +519,7 @@ FloatingWindow {
         { name: "Boot animation", icon: "\uf011" },         // 66 (V9.8.1, BootPage.qml)
         { name: "Shapes", icon: "\uf5fd" },
         // V10
-        { name: "Modes", icon: "\uf205" },                 // 68
+        { name: "Tools", icon: "\uf0ad" },                 // 68 (free: the pages after it keep their number)
         { name: "Tools", icon: "\uf0ad" },                 // 69
         { name: "Apps and startup", icon: "\uf135" },      // 70
         { name: "Phone", icon: "\uf10b" },                 // 71
@@ -541,7 +541,7 @@ FloatingWindow {
         51: "Videos as your wallpaper", 52: "Where your pictures come from", 53: "How a new wallpaper comes in", 54: "Who sets the wallpaper, SUPER + W and the login",
         55: "How this window moves", 56: "Stiffness and damping, the way things bounce", 57: "For changes with a fixed duration", 58: "From a quick tap to a whole screen", 59: "Throw the shape and let go",
         60: "Blur, color and the card on top", 61: "One click writes the report", 62: "Copies, packages and the way back", 63: "Lights, snow and a wallpaper for the season", 64: "A moving picture first, then the lock, then sleep", 65: "Where you sign in, before your desktop", 66: "The very first thing you see when the computer starts", 67: "Pick the shape used across the shell",
-        68: "One click for how you use the computer right now", 69: "At the edge of the screen: calculator, timer, notes, drawing and more", 70: "What opens your files, and what starts with the computer", 71: "Its notifications, files, battery and screen",
+        69: "At the edge of the screen: calculator, timer, notes, drawing and more", 70: "What opens your files, and what starts with the computer", 71: "Its notifications, files, battery and screen",
         72: "Contrast, less motion, a magnifier and keys that make a sound", 73: "What you changed lately, and one click back" })
     function subOf(i) { return pageSubs[i] ? I18n.t(pageSubs[i]) : (rail[railOf(i)].caption || "") }
     readonly property var pageSyms: ({ 0: "home", 1: "volume_up", 2: "toolbar", 4: "select_window", 5: "videocam", 6: "smart_display", 7: "apps", 8: "palette", 9: "arrow_selector_tool", 10: "notifications", 11: "lock", 12: "widgets",
@@ -560,7 +560,7 @@ FloatingWindow {
         { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: [29, 12, 25, 36, 4, 42], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
         { group: "lock", name: "Lock & login", icon: "\uf023", sym: "lock", pages: [11, 64, 65, 66], caption: I18n.t("The lock screen, the picture while you're away, the login screen and the boot animation") },
         { group: "bar", name: "Bar & launcher", icon: "\uf0c9", sym: "toolbar", pages: [2, 6, 7, 48], caption: I18n.t("The bar, the dynamic island and the launcher") },
-        { group: "mode", name: "Modes & tools", icon: "\uf205", sym: "tune", pages: [68, 69], caption: I18n.t("Work, Game, Movie, Night, and tools at the edge of the screen") },
+        { group: "tools", name: "Tools", icon: "\uf0ad", sym: "construction", pages: [69], caption: I18n.t("At the edge of the screen: calculator, timer, notes, drawing and more") },
         { group: "snd", name: "Sound & language", icon: "\uf028", sym: "graphic_eq", pages: [1, 10, 26], caption: I18n.t("Sounds, notifications, language and region") },
         { group: "sys", name: "System", icon: "\uf013", sym: "settings", pages: [41, 73, 49, 70, 71, 72, 46, 45, 30, 31, 28, 5, 23, 50], caption: I18n.t("Care, keybinds, languages, monitors, recording and keyboard") },
         { group: "game", name: "Gaming", icon: "\uf11b", sym: "sports_esports", pages: [16, 43, 44], caption: I18n.t("Play without distractions") },
@@ -1027,7 +1027,6 @@ FloatingWindow {
             PageSlot { nav: win; idx: 12; cur: win.page; file: "DesktopPage.qml" }
             PageSlot { nav: win; idx: 13; cur: win.page; file: "BlurPage.qml" }
             PageSlot { nav: win; idx: 60; cur: win.page; file: "SettingsLookPage.qml" }
-            PageSlot { nav: win; idx: 68; cur: win.page; file: "ModesPage.qml" }
             PageSlot { nav: win; idx: 69; cur: win.page; file: "ToolsPage.qml" }
             PageSlot { nav: win; idx: 70; cur: win.page; file: "StartupPage.qml" }
             PageSlot { nav: win; idx: 71; cur: win.page; file: "PhonePage.qml" }

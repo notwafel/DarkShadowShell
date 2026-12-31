@@ -74,7 +74,8 @@ CHOICES = {"d_look": DIGITS, "d_color": ["accent", "full", "white"], "d_side": [
 
 # V9.1.7: the desktop's widgets on the lock screen, each with a place and a look of its own (LockWidgets.qml)
 LOCK_WIDGETS = ("visualizer", "media", "resources", "battery", "focus", "date", "sky", "player", "storage", "trio", "forecast", "music",
-                "datepill", "week", "month", "count", "photo", "world", "net", "words", "solar", "cradle")
+                "datepill", "week", "month", "count", "photo", "world", "net", "words", "solar", "cradle",
+                "hello", "day", "year", "timer", "sun", "moon", "meteo", "art", "pet")
 W_NUM = {"x": (-4000, 16000), "y": (-4000, 16000), "w": (40, 16000), "h": (20, 16000), "scale": (0.2, 4), "opacity": (0.05, 1), "bg": (0, 1),
          "focus": (1, 240), "every": (0, 1440)}
 W_BOOL = ("enabled", "flip", "words")
@@ -624,8 +625,10 @@ SHARED_WIDGETS = ["LockWidgets", "LockWidget", "WidgetBody", "WPal", "LumGrid", 
                   "LyricLine", "Lyrics", "LyricsUser", "Player", "Sfx", "SfxBank", "SlowSpin", "SampledMotion", "SmoothWheel", "Sparkline", "Stats", "StatsHold",
                   "WxIcon", "MediaWidget", "ResourcesWidget", "BatteryWidget", "FocusWidget", "SkyWidget", "PlayerWidget", "StorageWidget",
                   "TrioWidget", "ForecastWidget", "MusicCardWidget", "DatePillWidget", "WeekWidget", "MonthWidget", "PhotoPic", "CountWidget", "PhotoWidget", "WorldWidget",
-                  "NetWidget", "WordsWidget", "DateWidget", "VizWidget", "LiquidWave", "SolarWidget", "CradleWidget"]
-SHARED_JS = ["solar.js"]                 # what those import
+                  "NetWidget", "WordsWidget", "DateWidget", "VizWidget", "LiquidWave", "SolarWidget", "CradleWidget",
+                  # V10: the new looks and what they need
+                  "WidgetLook", "LookBase", "LookBtn", "LooksTime", "LooksMusic", "LooksSys", "LooksInfo", "LooksFun", "TimerSvc", "Bright", "Vol", "AppIcon", "Icons", "BarSvc"]
+SHARED_JS = ["solar.js", "Looks.js"]                 # what those import
 
 
 def sync_shared(widgets=False):

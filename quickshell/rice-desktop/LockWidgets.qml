@@ -18,7 +18,8 @@ Item {
     property var kids: []
     function scan() { glassOn = live && kids.some(function(x) { return x && x.glassOn === true }) }
     onLiveChanged: scan()
-    readonly property var ids: ["visualizer", "media", "resources", "battery", "focus", "date", "sky", "player", "storage", "trio", "forecast", "music", "datepill", "week", "month", "count", "photo", "world", "net", "words", "solar", "cradle"]
+    readonly property var ids: ["visualizer", "media", "resources", "battery", "focus", "date", "sky", "player", "storage", "trio", "forecast", "music", "datepill", "week", "month", "count", "photo", "world", "net", "words", "solar", "cradle",
+        "hello", "day", "year", "timer", "sun", "moon", "meteo", "art", "pet"]
     readonly property real bw: base && base[0] > 0 ? base[0] : width
     readonly property real bh: base && base[1] > 0 ? base[1] : height
     LumGrid { visible: lw.book === null && Look.adapt; path: visible ? lw.wall : ""; sw: lw.width; sh: lw.height }

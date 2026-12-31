@@ -1,4 +1,5 @@
 import QtQuick
+import "Looks.js" as Looks
 
 // V9.1.7: what is in a desktop widget, by its name, for the lock screen (LockWidget.qml). natW, natH: its natural size, the same
 // as on the desktop (shell.qml).
@@ -20,10 +21,13 @@ Item {
     readonly property int natW: ld.item && ld.item.wantW ? Math.max(wid === "datepill" ? 160 : 0, Math.ceil(ld.item.wantW)) : size[0]
     readonly property int natH: ld.item && ld.item.wantH ? Math.ceil(ld.item.wantH) : size[1]
     readonly property string shape: { const s = sty !== "" ? sty : (conf.style || ""); return s === "auto" ? "" : s }
+    // V10: one of the new looks, or a new widget
+    readonly property bool fresh: Looks.has(wid, shape)
+    Component { id: cFresh; WidgetLook { wid: wb.wid; look: wb.shape; pal: wb.pal; bg: wb.bg; running: wb.running; conf: wb.conf } }
     Loader {
         id: ld
         anchors.fill: parent
-        sourceComponent: ({ media: cMedia, resources: cRes, battery: cBat, focus: cFocus, week: cWeek, month: cMonth, count: cCount, photo: cPhoto, world: cWorld, net: cNet, words: cWords, solar: cSolar, cradle: cCradle,
+        sourceComponent: wb.fresh ? cFresh : ({ media: cMedia, resources: cRes, battery: cBat, focus: cFocus, week: cWeek, month: cMonth, count: cCount, photo: cPhoto, world: cWorld, net: cNet, words: cWords, solar: cSolar, cradle: cCradle,
             date: cDate, sky: cSky, player: cPlayer, storage: cStorage, trio: cTrio, forecast: cForecast, music: cMusic, datepill: cPill, visualizer: cViz })[wb.wid] || null
     }
     Component { id: cMedia; MediaWidget { pal: wb.pal; bg: wb.bg; running: wb.running } }

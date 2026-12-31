@@ -129,6 +129,6 @@ assert st["widgets"]["term"] == {"enabled": True, "cmd": "btop", "px": 28} and s
 ds("wset", "term", "cmd", "")
 assert json.loads(ds("state").stdout)["widgets"]["term"]["cmd"] == "", "your shell"
 read = lambda p: open(root + "/" + p, encoding="utf-8").read()
-assert "term" not in re.search(r"readonly property var ids: \[(.*?)\]", read("quickshell/rice-desktop/LockWidgets.qml")).group(1)
+assert "term" not in re.search(r"readonly property var ids: \[(.*?)\]", read("quickshell/rice-desktop/LockWidgets.qml"), re.S).group(1)
 assert '"term"' not in read("bin/rice-lock") and read("quickshell/rice-desktop/LockDesk.qml").count("!w.term") == 2, "no terminal on the lock screen"
 print("termw: ok")

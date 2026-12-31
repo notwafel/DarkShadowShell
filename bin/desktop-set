@@ -17,7 +17,9 @@ SOURCE_LINE = "source = ~/.config/hypr/rice-lock.conf"
 
 WIDGETS = ["media", "resources", "visualizer", "battery", "focus", "date", "sky", "player", "storage", "trio",
            "forecast", "music", "datepill", "week", "month", "count", "photo", "world", "net", "words",
-           "solar", "cradle", "term", "term2", "term3"]
+           "solar", "cradle", "term", "term2", "term3",
+           # V10 (quickshell/rice-desktop/Looks.js; tests/looks.py compares the two)
+           "hello", "day", "year", "timer", "sun", "moon", "meteo", "dials", "switches", "apps", "art", "pet"]
 # widgets that are gone since REIMAGINED, and the one that does their job now ("migrate" swaps one that was on)
 MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "player", "lyrics": "player"}
 FAMILY = {"sky": ("sky", "forecast"), "player": ("media", "music", "player")}
@@ -27,9 +29,34 @@ GEOM = ("output", "x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip",
 # the visualizer's bars (Edit mode > Visualizer)
 VIZ = {"bars": ["16", "32", "48", "64"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
        "edge": ["bottom", "top", "left", "right"]}
-STYLES = {"visualizer": ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid"], "clock": ["expressive", "stacked", "shape", "analog", "pen", "bubble", "glass", "fine", "rail", "beads", "digital", "line", "cookie", "pixel"],
-          "date": ["flower", "cookie", "clover", "sun", "square", "circle"], "words": ["left", "middle"],
-          "count": ["auto", "flower", "cookie", "clover", "sun", "square", "circle"], "photo": ["auto", "whole", "flower", "cookie", "clover", "sun", "square", "circle"]}
+STYLES = {"visualizer": ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid", "hills", "stems", "steps"],
+          "clock": ["expressive", "stacked", "shape", "analog", "pen", "bubble", "glass", "fine", "rail", "beads", "digital", "line", "cookie", "pixel", "flip", "pair", "rings", "orbit", "ruler", "matrix", "binary"],
+          "date": ["flower", "cookie", "clover", "sun", "square", "circle", "leaf", "line", "arc", "heart", "softburst", "gem", "puffy", "arch", "verysunny", "pixelcircle"],
+          "words": ["left", "middle", "line", "stack", "card"],
+          "count": ["auto", "flower", "cookie", "clover", "sun", "square", "circle", "number", "bar", "heart", "softburst", "gem", "puffy", "arch", "verysunny", "pixelcircle"],
+          "photo": ["auto", "whole", "flower", "cookie", "clover", "sun", "square", "circle", "polaroid", "heart", "softburst", "gem", "puffy", "arch", "verysunny", "pixelcircle"],
+          "week": ["card", "dots", "bars", "wide"],
+          "month": ["card", "plain", "dots", "ring"],
+          "world": ["card", "list", "lines"],
+          "focus": ["card", "ring", "bar"],
+          "media": ["card", "vinyl", "cassette", "cover", "ring", "pill"],
+          "resources": ["bars", "tubes", "dials", "graph", "text"],
+          "storage": ["card", "ring", "blocks"],
+          "battery": ["card", "cell", "ring", "number"],
+          "net": ["card", "tides", "big", "pill"],
+          "sky": ["sky", "pill", "big", "hours", "window"],
+          "hello": ["big", "middle", "pill"],
+          "day": ["glass", "line", "ring"],
+          "year": ["dots", "months", "ring", "bar"],
+          "timer": ["ring", "pill", "big"],
+          "sun": ["arc", "bar", "ring"],
+          "moon": ["disc", "card", "strip"],
+          "meteo": ["tiles", "dials", "list"],
+          "dials": ["bars", "knobs", "tall"],
+          "switches": ["tiles", "round", "column"],
+          "apps": ["grid", "row", "shape"],
+          "art": ["bloom", "mosaic", "bubbles", "life"],
+          "pet": ["cat", "ghost", "fish"]}
 CITIES = ["warsaw", "london", "berlin", "paris", "kyiv", "istanbul", "dubai", "delhi", "singapore", "beijing", "seoul", "tokyo", "sydney",
           "newyork", "chicago", "losangeles", "saopaulo"]
 # visualizer colors; clock fonts (the same ones as the lock screen clock, rice-fonts downloads them)
@@ -37,7 +64,7 @@ COLORS = {"visualizer": ["accent", "gradient", "rainbow", "mono"]}
 FONTS = {"default": "", "bebas": "Bebas Neue", "orbitron": "Orbitron", "outfit": "Outfit",
          "grotesk": "Space Grotesk", "unbounded": "Unbounded", "shoulders": "Big Shoulders Display"}
 THEMES = ["shadow", "google", "outline"]
-DOCK_STYLES = ["floating", "pills", "full"]
+DOCK_STYLES = ["floating", "edge", "pills", "full"]
 # the shapes an app can sit on in the dock ("" = none: the icon alone)
 # V4.92: the modules of the dock (Edit mode > Dock > Modules), like the icons of a phone's status bar
 # V4.94: "apps" is where your apps are in that row, "pin" the keep-it-out pin, "launcher" the all-apps button

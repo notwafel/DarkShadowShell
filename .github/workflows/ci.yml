@@ -45,6 +45,8 @@ jobs:
           python3 tests/eq.py
           python3 tests/usage.py
           python3 tests/lockwidgets.py
+          python3 tests/looks.py
+          python3 tests/luasums.py
           python3 tests/extras.py
           python3 tests/walls.py
           python3 tests/v10.py

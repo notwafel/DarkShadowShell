@@ -52,7 +52,8 @@ ok("broken text changes nothing", r.returncode != 0 and "sky" in state()["widget
 src = open(ROOT + "/bin/rice-lock").read()
 names = [set(re.findall(r'"(\w+)"', re.search(k + r" = \[(.*?)\]", src, re.S).group(1))) for k in ("SHARED", "SHARED_WIDGETS")]
 files = {f[:-4]: open(DESK + f).read() for f in os.listdir(DESK) if f.endswith(".qml")}
-seen, todo = set(), ["LockWidgets"]
+# (WidgetLook.qml reads its Looks files by name)
+seen, todo = set(), ["LockWidgets"] + [f for f in files if f.startswith("Looks")]
 while todo:
     f = todo.pop()
     if f in seen:
@@ -68,10 +69,11 @@ ok("none has the name of a file of its own: " + " ".join(names[1] & own), not na
 
 # every widget of the desktop, as big as there
 ids = re.search(r"WIDGETS = \[(.*?)\]", open(ROOT + "/bin/desktop-set").read(), re.S).group(1)
-ids = {i for i in re.findall(r'"(\w+)"', ids) if not i.startswith("term")}          # (a terminal never stands on a locked screen)
+ids = {i for i in re.findall(r'"(\w+)"', ids) if not i.startswith("term")} - {"dials", "switches", "apps"}      # (what runs or changes something never stands on a locked screen)
+fresh = set(re.findall(r'\{ id: "(\w+)", name:', open(DESK + "Looks.js").read()))
 body, shell = files["WidgetBody"], files["shell"]
 sizes = {k: (int(a), int(b)) for k, a, b in re.findall(r"(\w+): \[(\d+), (\d+)\]", body)}
-ok("every widget of the desktop can stand there", ids == set(sizes) and ids == set(re.findall(r'"(\w+)"', re.search(r"readonly property var ids: \[(.*?)\]", files["LockWidgets"]).group(1))))
+ok("every widget of the desktop can stand there", ids - fresh == set(sizes) and ids == set(re.findall(r'"(\w+)"', re.search(r"readonly property var ids: \[(.*?)\]", files["LockWidgets"], re.S).group(1))))
 ok("rice-lock knows the same", ids == set(re.findall(r'"(\w+)"', re.search(r"LOCK_WIDGETS = \((.*?)\)", src, re.S).group(1))))
 wrong = [w for w, a, b in re.findall(r'wid: "(\w+)"; wc:[^\n]*\n(?:[^\n]*//[^\n]*\n)?[^\n]*cw: (\d+); ch: (\d+)', shell) if sizes[w] != (int(a), int(b))]
 ok("as big as on the desktop: " + " ".join(wrong), not wrong)

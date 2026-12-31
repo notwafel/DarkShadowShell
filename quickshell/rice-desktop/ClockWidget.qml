@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "Looks.js" as Looks
 
 // The clock of the desktop (V4.93: new, Material 3 Expressive). Its styles (Edit mode, the clock's style):
 //   pen, bubble, fine, rail, beads   V8.10: drawn digits (Digits.qml) of any height, which can stand behind the person
@@ -54,8 +55,11 @@ Item {
     property real oy: 0
     property real osc: 1
     property real gone: 0                     // on its way in: 1 .. 0 (WidgetWindow)
-    readonly property int natW: drawn ? Math.ceil(dgt.implicitWidth) : sty === "shape" || sty === "analog" ? 290 : (sty === "stacked" ? 250 : 470)
-    readonly property int natH: drawn ? Math.ceil(dgt.implicitHeight) + 44 : sty === "shape" || sty === "analog" ? 290 : (sty === "stacked" ? Math.round(360 + (lift - 1) * 288) : sty === "expressive" ? Math.round(220 + (lift - 1) * 157) : 220)
+    // V10: flip, pair, rings ... (Looks.js)
+    readonly property bool fresh: Looks.has("clock", sty)
+    Loader { id: frL; active: ck.fresh; anchors.fill: parent; sourceComponent: WidgetLook { wid: "clock"; look: ck.sty; pal: ck.pal; running: ck.visible } }
+    readonly property int natW: fresh ? (frL.item ? Math.ceil(frL.item.wantW) : 400) : drawn ? Math.ceil(dgt.implicitWidth) : sty === "shape" || sty === "analog" ? 290 : (sty === "stacked" ? 250 : 470)
+    readonly property int natH: fresh ? (frL.item ? Math.ceil(frL.item.wantH) : 240) : drawn ? Math.ceil(dgt.implicitHeight) + 44 : sty === "shape" || sty === "analog" ? 290 : (sty === "stacked" ? Math.round(360 + (lift - 1) * 288) : sty === "expressive" ? Math.round(220 + (lift - 1) * 157) : 220)
     readonly property var fonts: ({ bebas: "Bebas Neue", orbitron: "Orbitron", outfit: "Outfit", grotesk: "Space Grotesk",
                                     unbounded: "Unbounded", shoulders: "Big Shoulders Display" })
     readonly property string fam: fonts[fontKey] !== undefined ? fonts[fontKey] : Fonts.family("number")

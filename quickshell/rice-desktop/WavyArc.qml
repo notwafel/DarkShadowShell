@@ -31,8 +31,8 @@ Item {
         renderStrategy: Canvas.Cooperative
         onPaint: {
             const c = getContext("2d"); c.reset()
-            const t = wa.thick, amp = wa.wavy ? 1.6 + t * 0.35 : 0
-            const cx = width / 2, cy = height / 2, r = Math.min(width, height) / 2 - t / 2 - amp - 1
+            const t = wa.thick, amp = (wa.wavy ? 1.6 + t * 0.35 : 0) * Math.max(0, Math.min(1, (wa.value - 0.03) / 0.07))      // (a very short one has no waves: it looked like a drop)
+            const cx = width / 2, cy = height / 2, r = Math.min(width, height) / 2 - t / 2 - (wa.wavy ? 1.6 + t * 0.35 : 0) - 1
             const f = Math.max(0.004, Math.min(1, wa.value)), s = -Math.PI / 2, len = Math.PI * 2 * f
             c.lineCap = "round"; c.lineWidth = t
             if (f < 0.99) {

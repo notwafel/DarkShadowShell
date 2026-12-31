@@ -30,7 +30,6 @@ Item {
         case "nightlight": case "awake": case "airplane": case "vpn": return cc.sv[k] === true
         case "record": return cc.recording
         case "tone": return Look.light
-        case "mode": return ModeSvc.on !== ""
         case "profile": return cc.sv.profile === "performance"
         }
         return false
@@ -42,7 +41,6 @@ Item {
         case "wifi": return on ? "wifi" : "wifi_off"
         case "bluetooth": return on ? (cc.btDev !== "" ? "bluetooth_connected" : "bluetooth") : "bluetooth_disabled"
         case "tone": return on ? "light_mode" : "dark_mode"
-        case "mode": return ModeSvc.cur ? ModeSvc.cur.icon : def[1]
         case "record": return on ? "stop_circle" : def[1]
         case "profile": return cc.sv.profile === "performance" ? "bolt" : (cc.sv.profile === "power-saver" ? "eco" : "balance")
         case "battery": return cc.charging ? "battery_charging_full" : (cc.battPct < 20 ? "battery_1_bar" : cc.battPct < 50 ? "battery_3_bar" : cc.battPct < 85 ? "battery_5_bar" : "battery_full")
@@ -56,7 +54,6 @@ Item {
         case "record": return on ? cc.recTime : Tr.t("Record")
         case "vpn": return on && cc.sv.vpn_name ? cc.sv.vpn_name : "VPN"
         case "battery": return cc.battPct + "%"
-        case "mode": return ModeSvc.cur ? ModeSvc.nameOf(ModeSvc.cur) : Tr.t("Modes")
         case "weather": return cc.wx ? cc.wx.temp + "°" : Tr.t("Weather")
         }
         return Tr.t(def[0])
@@ -68,7 +65,6 @@ Item {
         case "profile": return cc.sv.profile === "performance" ? Tr.t("Performance") : (cc.sv.profile === "power-saver" ? Tr.t("Power saver") : Tr.t("Balanced"))
         case "battery": return cc.charging ? Tr.t("Charging") : Tr.t("On battery")
         case "weather": return cc.wx ? Tr.wx(cc.wx.cond) : ""
-        case "mode": return ModeSvc.cur ? Tr.t("Mode is on") : Tr.t("Pick one")
         case "vpn": return on ? Tr.t("Connected") : (cc.sv.have && cc.sv.have.vpn === false ? Tr.t("Add one") : Tr.t("Off"))
         case "dnd": case "nightlight": case "awake": case "airplane": case "tone": return on ? Tr.t("On") : Tr.t("Off")
         }
@@ -85,7 +81,6 @@ Item {
         switch (k) {
         case "record": cc.bin(["rice-hotcorner", "record", cc.recording ? "stop" : "full"]); if (cc.recording) cc.recording = false; else cc.hide(); break
         case "tone": cc.bin(["rice-tone", "toggle"]); break
-        case "mode": cc.hide(); cc.bin(["rice-modes", "open"]); break
         case "shot": cc.hide(); cc.shotSoon(); break
         case "profile": cc.nextProfile(); break
         case "battery": cc.hide(); cc.bin(["rice-battery", "menu", String(Math.round(cc.sw - 230))]); break
@@ -118,24 +113,6 @@ Item {
         Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.8 } }
         Behavior on color { ColorAnimation { duration: 180 } }
         Behavior on scale { NumberAnimation { duration: 130 } }
-        // V10: wide enough: every mode is a shape you can start right here
-        Row {
-            id: modeRow
-            visible: t.k === "mode" && t.w > 3 && t.h === 1; z: 2
-            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-            Repeater {
-                model: modeRow.visible ? ModeSvc.list.slice(0, Math.floor((t.width - 190) / 50)) : []
-                delegate: Item {
-                    id: mo
-                    required property var modelData
-                    readonly property bool lit: modelData.key === ModeSvc.on
-                    width: 44; height: 44
-                    Blob { anchors.fill: parent; kind: mo.modelData.shape; color: mo.lit ? t.cc.inkPrimary : t.cc.container }
-                    MIcon { anchors.centerIn: parent; size: 20; name: mo.modelData.icon; glyph: ""; color: mo.lit ? t.cc.primary : t.cc.inkContainer }
-                    MouseArea { anchors.fill: parent; enabled: t.live; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play(mo.lit ? "switch-off" : "switch-on"); ModeSvc.flip(mo.modelData.key) } }
-                }
-            }
-        }
         MouseArea { id: ma; anchors.fill: parent; enabled: t.live; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.go() }
         // 1 x 1: the icon over its name
         Column {

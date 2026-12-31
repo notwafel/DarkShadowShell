@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/shadowww-dev/DarkShadowShell/main/i
   </tr>
   <tr>
     <td><b>A lock screen with depth.</b> A big drawn clock stands behind what is in front in your wallpaper. The login screen (SDDM) looks the same.</td>
-    <td><b>Sixteen widgets and Edit mode.</b> Drag, stretch, undo: the week, a world clock, a countdown, your photos, the words of the song, a visualizer and more.</td>
+    <td><b>Thirty widgets and Edit mode.</b> A gallery of them, drag, stretch, undo: the week, a world clock, a countdown, your photos, the words of the song, a visualizer and more.</td>
   </tr>
   <tr>
     <td><img src="assets/shots/glass.webp" alt="Settings: Glass and blur"></td>

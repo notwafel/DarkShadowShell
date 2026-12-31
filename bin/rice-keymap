@@ -24,7 +24,7 @@ DEFAULTS = {
     "hud": "SUPER + SHIFT + G", "emoji": "SUPER + period", "lens": "SUPER + SHIFT + T",
     "dashboard": "SUPER + ALT + D", "lock": "SUPER + L", "close": "SUPER + Q", "float": "SUPER + SHIFT + V", "clipboard": "SUPER + V",
     "shot": "Print", "shotfull": "SHIFT + Print", "record": "SUPER + SHIFT + R", "replay": "SUPER + SHIFT + X", "widgets": "SUPER + ALT + W",
-    "fullscreen": "SUPER + SHIFT + F", "maximize": "SUPER + CTRL + F", "browser": "SUPER + B", "taskview": "SUPER + TAB", "switcher": "ALT + TAB", "keys": "SUPER + slash", "modes": "SUPER + SHIFT + M", "tools": "SUPER + SHIFT + A", "board": "SUPER + SHIFT + D", "clicker": "SUPER + SHIFT + K", "zoom": "SUPER + SHIFT + Z", "zoom_in": "SUPER + ALT + equal", "zoom_out": "SUPER + ALT + minus", "osk": "SUPER + ALT + K",
+    "fullscreen": "SUPER + SHIFT + F", "maximize": "SUPER + CTRL + F", "browser": "SUPER + B", "taskview": "SUPER + TAB", "switcher": "ALT + TAB", "keys": "SUPER + slash", "tools": "SUPER + SHIFT + A", "board": "SUPER + SHIFT + D", "clicker": "SUPER + SHIFT + K", "zoom": "SUPER + SHIFT + Z", "zoom_in": "SUPER + ALT + equal", "zoom_out": "SUPER + ALT + minus", "osk": "SUPER + ALT + K",
     "minimize": "SUPER + H", "restore": "SUPER + SHIFT + H", "stack": "SUPER + T", "stack_next": "SUPER + CTRL + right", "stack_prev": "SUPER + CTRL + left", "join_left": "SUPER + CTRL + SHIFT + left", "join_right": "SUPER + CTRL + SHIFT + right",
 }
 # niri: the same actions, its keys (the launcher is SUPER + D there)
@@ -79,7 +79,7 @@ APPS = [
     ["Super + N", "Control center and notifications", "cc"], ["Super + G", "Game bar", "gamebar"],
     ["Super + Shift + G", "Performance overlay and keys on screen", "hud"], ["Super + .", "Emoji", "emoji"],
     ["Super + Alt + D", "The calendar", "dashboard"], ["Super + L", "Lock the screen", "lock"],
-    ["Super + V", "Clipboard: everything you copied", "clipboard"], ["Super + B", "Web browser", "browser"], ["Super + Shift + M", "Modes: Work, Game, Movie, Night and your own", "modes"], ["Super + Shift + A", "Tools: calculator, converter, notes, timer", "tools"],
+    ["Super + V", "Clipboard: everything you copied", "clipboard"], ["Super + B", "Web browser", "browser"], ["Super + Shift + A", "Tools: calculator, converter, notes, timer", "tools"],
     ["Super + Shift + D", "Draw on the screen", "board"], ["Super + Shift + K", "Auto clicker on / off", "clicker"], ["Super + Alt + K", "Keyboard on the screen", "osk"],
     ["Super + /", "These keys", "keys"]]
 SHEET_HYPR = [

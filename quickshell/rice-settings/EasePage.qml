@@ -15,7 +15,7 @@ Item {
     // keys: is this account allowed to read them
     property bool canKeys: true
     Process { command: [Quickshell.env("HOME") + "/.local/bin/rice-hud", "state"]; running: true; stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); page.canKeys = j.keys_ok !== false } catch (e) { } } } }
-    readonly property var acts: [["", "Nothing"], ["launcher", "Launcher"], ["cc", "Control center"], ["taskview", "Task view"], ["modes", "Modes"], ["tools", "Tools"], ["board", "Draw on the screen"], ["shot", "Screenshot"], ["clipboard", "Clipboard"], ["terminal", "Terminal"], ["close", "Close the window"], ["zoom", "Magnifier"], ["clicker", "Auto clicker"]]
+    readonly property var acts: [["", "Nothing"], ["launcher", "Launcher"], ["cc", "Control center"], ["taskview", "Task view"], ["tools", "Tools"], ["board", "Draw on the screen"], ["shot", "Screenshot"], ["clipboard", "Clipboard"], ["terminal", "Terminal"], ["close", "Close the window"], ["zoom", "Magnifier"], ["clicker", "Auto clicker"]]
     component Pick: Rectangle { id: pk; property string text: ""; property bool on: false; signal clicked()
         width: pt.implicitWidth + 26; height: 34; radius: M3.sq ? 0 : on ? 12 : 17; color: on ? M3.primary : pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh; Behavior on radius { NumberAnimation { duration: 180 } }
         T { id: pt; anchors.centerIn: parent; text: pk.text; font.pixelSize: 13; color: pk.on ? M3.inkPrimary : M3.ink } MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pk.clicked() } }

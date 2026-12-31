@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Services.UPower
 import QtQuick
+import "Looks.js" as Looks
 
 ShellRoot {
     id: root
@@ -38,9 +39,9 @@ ShellRoot {
     // ---------------- widget editor ----------------
     readonly property bool editing: cfg.editing === true
     // every widget there is (one frame each in Edit mode); free = free width and height instead of scaling
-    readonly property var allWidgets: [
+    readonly property var ownWidgets: [
         { id: "visualizer", name: "Visualizer", icon: "\udb85\udc7d", free: true,
-          styles: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"]],
+          styles: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"], ["hills", "Hills"], ["stems", "Stems"], ["steps", "Steps"]],
           optKey: "color", opts: [["accent", "Theme color"], ["gradient", "Gradient"], ["rainbow", "Rainbow"], ["mono", "White / black"]], optDefault: "accent" },
         { id: "clock", name: "Clock", icon: "\uf017", styles: [["pen", "Line"], ["bubble", "Bubble"], ["glass", "Glass"], ["fine", "Hair"], ["rail", "Rail"], ["beads", "Beads"], ["expressive", "Expressive"], ["stacked", "Stacked"], ["shape", "Shape"], ["analog", "Analog"]],
           optKey: "font", opts: [["default", "Font: Default"], ["bebas", "Bebas Neue"], ["orbitron", "Orbitron"], ["outfit", "Outfit"],
@@ -58,8 +59,8 @@ ShellRoot {
         { id: "datepill", name: "Date & time", icon: "\uf017", card: true },
         { id: "week", name: "Week", icon: "\uf073", card: true },
         { id: "month", name: "Month", icon: "\uf073", card: true },
-        { id: "count", name: "Countdown", icon: "\uf252", card: true, styles: [["auto", "Your shape"], ["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"]] },
-        { id: "photo", name: "Photo", icon: "\uf03e", card: true, styles: [["auto", "Your shape"], ["whole", "Whole picture"], ["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"]] },
+        { id: "count", name: "Countdown", icon: "\uf252", card: true, styles: [["auto", "Your shape"], ["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"], ["heart", "Heart"], ["softburst", "Burst"], ["gem", "Gem"], ["puffy", "Puffy"], ["arch", "Arch"], ["verysunny", "Big sun"], ["pixelcircle", "Pixels"]] },
+        { id: "photo", name: "Photo", icon: "\uf03e", card: true, styles: [["auto", "Your shape"], ["whole", "Whole picture"], ["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"], ["heart", "Heart"], ["softburst", "Burst"], ["gem", "Gem"], ["puffy", "Puffy"], ["arch", "Arch"], ["verysunny", "Big sun"], ["pixelcircle", "Pixels"]] },
         { id: "world", name: "World clock", icon: "\uf0ac", card: true },
         { id: "net", name: "Internet", icon: "\uf1eb", card: true },
         { id: "words", name: "Big words", icon: "\uf001", styles: [["left", "Left"], ["middle", "Middle"]] },
@@ -69,17 +70,30 @@ ShellRoot {
         { id: "term2", name: "Terminal 2", icon: "\uf120", card: true, free: true, term: true },
         { id: "term3", name: "Terminal 3", icon: "\uf120", card: true, free: true, term: true },
         { id: "date", name: "Date", icon: "\uf073", card: true,
-          styles: [["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"]] }
+          styles: [["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"], ["heart", "Heart"], ["softburst", "Burst"], ["gem", "Gem"], ["puffy", "Puffy"], ["arch", "Arch"], ["verysunny", "Big sun"], ["pixelcircle", "Pixels"]] }
     ]
+    // V10: with the looks that came then, and the new widgets (Looks.js). acts: it runs or changes something (not on the lock screen)
+    readonly property var allWidgets: ownWidgets.map(function(w) {
+        const m = Looks.more(w.id)
+        return m.length ? Object.assign({}, w, { styles: (w.styles || [["card", w.id === "week" ? "Pills" : "Card"]]).concat(m) }) : w
+    }).concat(Looks.NEW.map(function(w) { return { id: w.id, name: w.name, icon: w.icon, card: true, styles: w.looks, acts: ["dials", "switches", "apps"].indexOf(w.id) >= 0 } }))
     // V4.93: widgets that were nearly the same are one widget with styles now (its style is which of them shows):
     // [style, widget, name]. A widget of a family that was on stays on; changing the style swaps it in place.
     readonly property var families: ({
-        media: [["card", "media", "Card"], ["big", "music", "Big card"], ["player", "player", "Player"]],
-        weather: [["sky", "sky", "Now"], ["forecast", "forecast", "Forecast"]],
-        resources: [["bars", "resources", "Bars"], ["rings", "trio", "Rings"]],
+        media: [["card", "media", "Card"], ["big", "music", "Big card"], ["player", "player", "Player"]].concat(famMore("media", "media")),
+        weather: [["sky", "sky", "Now"], ["forecast", "forecast", "Forecast"]].concat(famMore("sky", "sky")),
+        resources: [["bars", "resources", "Bars"], ["rings", "trio", "Rings"]].concat(famMore("resources", "resources")),
         date: [["flower", "date", "Flower"], ["cookie", "date", "Cookie"], ["clover", "date", "Clover"], ["sun", "date", "Sun"], ["square", "date", "Square"],
-               ["circle", "date", "Circle"], ["pill", "datepill", "Pill"]]
+               ["circle", "date", "Circle"], ["heart", "date", "Heart"], ["softburst", "date", "Burst"], ["gem", "date", "Gem"], ["puffy", "date", "Puffy"], ["arch", "date", "Arch"], ["verysunny", "date", "Big sun"], ["pixelcircle", "date", "Pixels"], ["pill", "datepill", "Pill"]].concat(famMore("date", "date"))
     })
+    function famMore(id, wid) { return Looks.more(id).map(function(l) { return [l[0], wid, l[1]] }) }
+    // a widget of a family that has several looks of its own: which one it is in
+    function many(f, wid) { return families[f].filter(function(x) { return x[1] === wid }).length > 1 }
+    function famStyle(f, wid, sty) { const l = families[f].filter(function(x) { return x[1] === wid }); if (!l.length) return families[f][0][0]; return (l.filter(function(x) { return x[0] === sty })[0] || l[0])[0] }
+    function firstStyle(id) { const n = Looks.first(id); if (n !== "") return n; const w = rawInfo(id); return w && w.styles && Looks.more(id).length ? w.styles[0][0] : "" }
+    // drawn by WidgetLook.qml (one of the looks of V10, or a new widget), else by a widget of its own below
+    function fresh(id) { return id !== "clock" && Looks.has(id, wc(id).style || "") }
+    function plain(id) { return on(id) && !fresh(id) }
     function famOf(id) { for (const k in families) for (let i = 0; i < families[k].length; i++) if (families[k][i][1] === id || k === id) return k; return "" }
     function rawInfo(id) { for (let i = 0; i < allWidgets.length; i++) if (allWidgets[i].id === id) return allWidgets[i]; return null }
     function famEntry(k, name, icon) { return { id: k, name: name, icon: icon, card: true, styles: families[k].map(function(f) { return [f[0], f[2]] }) } }
@@ -87,7 +101,7 @@ ShellRoot {
     readonly property var catalog: [rawInfo("visualizer"), rawInfo("clock"), famEntry("media", "Music", "\uf001"),
         famEntry("weather", "Weather", "\uf0c2"), famEntry("date", "Date", "\uf073"), famEntry("resources", "System", "\uf2db"),
         rawInfo("week"), rawInfo("month"), rawInfo("count"), rawInfo("photo"), rawInfo("world"), rawInfo("net"), rawInfo("words"), rawInfo("solar"), rawInfo("cradle"),
-        rawInfo("storage"), rawInfo("battery"), rawInfo("focus"), rawInfo("term")]
+        rawInfo("storage"), rawInfo("battery"), rawInfo("focus")].concat(Looks.NEW.map(function(w) { return root.rawInfo(w.id) })).concat([rawInfo("term")])
         .concat(on("term") || on("term2") ? [rawInfo("term2")] : []).concat(on("term2") || on("term3") ? [rawInfo("term3")] : [])     // (one more when you have one)
     // what a widget is in the editor (a member of a family: the family, with its styles)
     function infoOf(id) { const f = famOf(id); if (f !== "") return catalog.filter(function(c) { return c.id === f })[0]; return rawInfo(id) }
@@ -95,7 +109,7 @@ ShellRoot {
     function memberOn(k) { const l = families[k] || []; for (let i = 0; i < l.length; i++) if (on(l[i][1])) return l[i][1]; return "" }
     property var wins: ({})
     function reg(id, w) { const n = Object.assign({}, wins); n[id] = w; wins = n }
-    function unreg(id) { if (!wins[id]) return; const n = Object.assign({}, wins); delete n[id]; wins = n }
+    function unreg(id, w) { if (!wins[id] || (w && wins[id] !== w)) return; const n = Object.assign({}, wins); delete n[id]; wins = n }
     function ds(args) { Quickshell.execDetached([home + "/.local/bin/desktop-set"].concat(args.map(function(a) { return String(a) }))) }
     function enabledOf(id) {
         const target = families[id] ? memberOn(id) : id
@@ -106,15 +120,14 @@ ShellRoot {
         const f = famOf(id)
         if (f !== "") {
             const mid = families[id] ? memberOn(id) : id
-            if (mid !== "date") { const m = families[f].filter(function(x) { return x[1] === mid })[0]; return m ? m[0] : families[f][0][0] }
-            id = "date"                 // the date: its shape is its own style
+            return famStyle(f, mid, (wins[mid] && wins[mid].sty) || wc(mid).style)
         }
         const w = wins[id]
         // (a style of before V9.4.0 is drawn as Rounded: VizWidget.qml)
         if (id === "visualizer") { const v = (w && w.sty) || wc(id).style; return rawInfo(id).styles.some(function(s) { return s[0] === v }) ? v : "rounded" }
         if (w && w.sty) return w.sty
         if (id !== "clock" && wc(id).style) return wc(id).style
-        return id === "clock" ? (cfg.clock && cfg.clock.style ? cfg.clock.style : "expressive") : (id === "visualizer" ? "rounded" : (id === "date" ? "flower" : (id === "words" ? "left" : (id === "count" || id === "photo" ? "auto" : ""))))
+        return id === "clock" ? (cfg.clock && cfg.clock.style ? cfg.clock.style : "expressive") : (id === "visualizer" ? "rounded" : (id === "date" ? "flower" : (id === "words" ? "left" : (id === "count" || id === "photo" ? "auto" : firstStyle(id)))))
     }
     // the second choice of a widget (visualizer color, clock font)
     function optOf(id, key, dflt) {
@@ -163,7 +176,7 @@ ShellRoot {
                 if (x !== undefined && y !== undefined) args.push(x, y)
                 ds(args)
             } else if (cur === "") addWidget(to[1], true)
-            if (to[1] === "date") { const dw = wins.date; if (dw) dw.sty = v; patch("date", { style: v }); wset("date", "style", v) }
+            if (many(f, to[1])) { const dw = wins[to[1]]; if (dw) dw.sty = v; patch(to[1], { style: v }); wset(to[1], "style", v) }
             return to[1]
         }
         const w = wins[id]
@@ -213,6 +226,9 @@ ShellRoot {
     onEditingChanged: if (editing && editTab !== "") { editSec = ""; editSec = editTab }
     onEditTabChanged: if (editing && editTab !== "") { editSec = ""; editSec = editTab }
     readonly property var dockRef: dockObj
+    Binding { target: Look; property: "pins"; value: root.cfg.dock && Array.isArray(root.cfg.dock.apps) ? root.cfg.dock.apps : [] }
+    Binding { target: Look; property: "iconLook"; value: dockObj ? dockObj.look : "original" }
+    Binding { target: Look; property: "iconShape"; value: dockObj ? dockObj.shape : "" }
     // how app icons look (Edit mode > Icons): the icon pack goes to Icons, the rest to the dock
     readonly property var iconCfg: cfg.icons ? cfg.icons : ({})
     Binding { target: Icons; property: "theme"; value: root.iconCfg.theme || "" }
@@ -410,7 +426,7 @@ ShellRoot {
     readonly property bool busy: Wm.told ? Wm.busyOn(root.scr ? root.scr.name : "") : busyH
     readonly property bool asked: askedH || (Wm.told && Wm.known)
     Timer { interval: 1500; running: !root.asked; onTriggered: root.askedH = true }
-    Binding { target: Desk; property: "shown"; value: root.asked && !(ModeSvc.restWidgets && !root.editing && !root.locked) && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
+    Binding { target: Desk; property: "shown"; value: root.asked && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
     Binding { target: Desk; property: "edge"; value: mainBar.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
@@ -475,7 +491,7 @@ ShellRoot {
             defY: clk.spot ? Math.round(clk.spot.y * bh - ch / 2) : root.placement === "draggable" || clk.fy < 0 ? Math.round(bh * 0.23) : Math.round(Math.max(60, Math.min(bh - ch - 30, clk.fy * bh - ch / 2)))
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg("clock", clockWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, clockWin)
             ClockWidget {
                 id: clk
                 anchors.fill: parent
@@ -495,50 +511,50 @@ ShellRoot {
 
     // ---- widgets (positions, sizes and looks come from the widget editor)
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("media")
+    LazyLoader { active: root.plain("media")
         WidgetWindow {
             id: mediaWin
             wid: "media"; wc: root.wc("media"); active: root.on("media"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 400; ch: 120; defX: bw - 440; defY: 60
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, mediaWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, mediaWin)
             MediaWidget { anchors.fill: parent; pal: mediaWin.pal; bg: mediaWin.bgv; running: mediaWin.contentActive }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("resources")
+    LazyLoader { active: root.plain("resources")
         WidgetWindow {
             id: resWin
             wid: "resources"; wc: root.wc("resources"); active: root.on("resources"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 160; ch: 380; defX: 40; defY: bh - 440
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, resWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, resWin)
             ResourcesWidget { anchors.fill: parent; pal: resWin.pal; running: resWin.contentActive; bg: resWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("battery")
+    LazyLoader { active: root.plain("battery")
         WidgetWindow {
             id: batWin
             wid: "battery"; wc: root.wc("battery"); active: root.on("battery"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 280; ch: 110; defX: 40; defY: 520
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, batWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, batWin)
             BatteryWidget { anchors.fill: parent; pal: batWin.pal; running: batWin.contentActive; bg: batWin.bgv }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("focus")
+    LazyLoader { active: root.plain("focus")
         WidgetWindow {
             id: focusWin
             wid: "focus"; wc: root.wc("focus"); active: root.on("focus"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 260; ch: 300; defX: 800; defY: 200
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, focusWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, focusWin)
             FocusWidget {
                 anchors.fill: parent; pal: focusWin.pal; bg: focusWin.bgv
                 focusMin: root.wc("focus").focus !== undefined ? root.wc("focus").focus : 25
@@ -547,18 +563,18 @@ ShellRoot {
         }
     }
     // ---------- V8.20: the week, a countdown, a photo, the world clock, the internet, big words ----------
-    LazyLoader { active: root.on("week")
+    LazyLoader { active: root.plain("week")
         WidgetWindow {
             id: weekWin
             wid: "week"; wc: root.wc("week"); active: root.on("week"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 440; ch: 122; defX: 40; defY: 430
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, weekWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, weekWin)
             WeekWidget { anchors.fill: parent; pal: weekWin.pal; bg: weekWin.bgv; running: weekWin.contentActive }
         }
     }
-    LazyLoader { active: root.on("month")
+    LazyLoader { active: root.plain("month")
         WidgetWindow {
             id: monthWin
             wid: "month"; wc: root.wc("month"); active: root.on("month"); editing: root.editingWidget(wid)
@@ -566,62 +582,62 @@ ShellRoot {
             onChChanged: Qt.callLater(monthWin.fit)
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, monthWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, monthWin)
             MonthWidget { id: monthW; anchors.fill: parent; pal: monthWin.pal; bg: monthWin.bgv; running: monthWin.contentActive }
         }
     }
-    LazyLoader { active: root.on("count")
+    LazyLoader { active: root.plain("count")
         WidgetWindow {
             id: countWin
             wid: "count"; wc: root.wc("count"); active: root.on("count"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 210; ch: 210; defX: bw - 280; defY: 90
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, countWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, countWin)
             CountWidget { anchors.fill: parent; pal: countWin.pal; bg: countWin.bgv; running: countWin.contentActive; shape: root.shapeFor("count", countWin.sty); day: root.wc("count").day || ""; title: root.wc("count").title || "" }
         }
     }
-    LazyLoader { active: root.on("photo")
+    LazyLoader { active: root.plain("photo")
         WidgetWindow {
             id: photoWin
             wid: "photo"; wc: root.wc("photo"); active: root.on("photo"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: photoW.wantW; ch: photoW.wantH; defX: bw - 600; defY: 80
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, photoWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, photoWin)
             PhotoWidget { id: photoW; k: Math.max(1, photoWin.sc) * Math.max(1, photoWin.devicePixelRatio || 1); anchors.fill: parent; pal: photoWin.pal; bg: photoWin.bgv; running: photoWin.contentActive; shape: root.shapeFor("photo", photoWin.sty); photo: root.wc("photo").photo || ""; every: root.wc("photo").every !== undefined ? root.wc("photo").every : 10 }
         }
     }
-    LazyLoader { active: root.on("world")
+    LazyLoader { active: root.plain("world")
         WidgetWindow {
             id: worldWin
             wid: "world"; wc: root.wc("world"); active: root.on("world"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: Math.ceil(worldW.wantW); ch: 182; defX: 40; defY: 570
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, worldWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, worldWin)
             WorldWidget { id: worldW; anchors.fill: parent; pal: worldWin.pal; bg: worldWin.bgv; running: worldWin.contentActive; cities: root.wc("world").cities || "london,newyork,tokyo" }
         }
     }
-    LazyLoader { active: root.on("net")
+    LazyLoader { active: root.plain("net")
         WidgetWindow {
             id: netWin
             wid: "net"; wc: root.wc("net"); active: root.on("net"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 330; ch: 150; defX: bw - 370; defY: bh - 220
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, netWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, netWin)
             NetWidget { anchors.fill: parent; pal: netWin.pal; bg: netWin.bgv; running: netWin.contentActive }
         }
     }
-    LazyLoader { active: root.on("words")
+    LazyLoader { active: root.plain("words")
         WidgetWindow {
             id: wordsWin
             wid: "words"; wc: root.wc("words"); active: root.on("words"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 760; ch: 280; defX: 80; defY: 120
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, wordsWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, wordsWin)
             WordsWidget { anchors.fill: parent; pal: wordsWin.pal; bg: wordsWin.bgv; running: wordsWin.contentActive; middle: (wordsWin.sty !== "" ? wordsWin.sty : (root.wc("words").style || "left")) === "middle" }
         }
     }
@@ -633,7 +649,7 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: 320; ch: 372; defX: bw - 380; defY: 90
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, solarWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, solarWin)
             SolarWidget { anchors.fill: parent; pal: solarWin.pal; bg: solarWin.bgv; running: solarWin.contentActive }
         }
     }
@@ -644,33 +660,33 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: 380; ch: 236; defX: bw - 440; defY: bh - 320
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, cradleWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, cradleWin)
             CradleWidget { anchors.fill: parent; pal: cradleWin.pal; bg: cradleWin.bgv; running: cradleWin.contentActive }
         }
     }
     // audio visualizer: see-through, at the bottom of the screen by default, never takes clicks
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("date")
+    LazyLoader { active: root.plain("date")
         WidgetWindow {
             id: dateWin
             wid: "date"; wc: root.wc("date"); active: root.on("date"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 190; ch: 190; defX: 290; defY: 140
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, dateWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, dateWin)
             DateWidget { anchors.fill: parent; pal: dateWin.pal; bg: dateWin.bgv; running: dateWin.contentActive
                 shape: dateWin.sty !== "" ? dateWin.sty : (root.wc("date").style || "flower") }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("sky")
+    LazyLoader { active: root.plain("sky")
         WidgetWindow {
             id: skyWin
             wid: "sky"; wc: root.wc("sky"); active: root.on("sky"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 260; ch: 340; defX: 40; defY: 60
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, skyWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, skyWin)
             SkyWidget { anchors.fill: parent; pal: skyWin.pal; bg: skyWin.bgv; running: skyWin.contentActive }
         }
     }
@@ -682,20 +698,20 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: 320; ch: Math.ceil(plW.wantH); defX: bw - 360; defY: bh - 580
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, playerWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, playerWin)
             PlayerWidget { id: plW; anchors.fill: parent; words: root.wc("player").words !== false; onSetWords: function(v) { root.patch("player", { words: v }); root.wset("player", "words", v ? "on" : "off") }
                 pal: playerWin.pal; bg: playerWin.bgv; running: playerWin.contentActive }
         }
     }
     // made only while it is on (an off widget takes no memory)
-    LazyLoader { active: root.on("storage")
+    LazyLoader { active: root.plain("storage")
         WidgetWindow {
             id: storageWin
             wid: "storage"; wc: root.wc("storage"); active: root.on("storage"); editing: root.editingWidget(wid)
             screen: root.widgetScreen(wid); cw: 330; ch: 76; defX: 660; defY: 440
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, storageWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, storageWin)
             StorageWidget { anchors.fill: parent; pal: storageWin.pal; bg: storageWin.bgv; running: storageWin.contentActive }
         }
     }
@@ -707,7 +723,7 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: 330; ch: 104; defX: 660; defY: 530
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, trioWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, trioWin)
             TrioWidget { anchors.fill: parent; pal: trioWin.pal; bg: trioWin.bgv; running: trioWin.contentActive }
         }
     }
@@ -719,7 +735,7 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: 360; ch: 240; defX: bw - 400; defY: 90
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, forecastWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, forecastWin)
             ForecastWidget { anchors.fill: parent; pal: forecastWin.pal; bg: forecastWin.bgv; running: forecastWin.contentActive }
         }
     }
@@ -732,7 +748,7 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: 420; ch: Math.ceil(musW.wantH); defX: 40; defY: bh - 520
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, musicWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, musicWin)
             MusicCardWidget { id: musW; anchors.fill: parent; pal: musicWin.pal; bg: musicWin.bgv; running: musicWin.contentActive }
         }
     }
@@ -744,8 +760,28 @@ ShellRoot {
             screen: root.widgetScreen(wid); cw: Math.max(160, Math.ceil(dpW.wantW)); ch: 52; defX: 40; defY: 300
             onMoved: function(id, x, y) { root.savePos(id, x, y) }
             Component.onCompleted: root.reg(wid, datepillWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, datepillWin)
             DatePillWidget { id: dpW; anchors.fill: parent; pal: datepillWin.pal; bg: datepillWin.bgv; running: datepillWin.contentActive }
+        }
+    }
+    // ---------- V10: the new looks and the new widgets (WidgetLook.qml) ----------
+    Variants {
+        model: Object.keys(Looks.PACK).filter(function(k) { return k !== "clock" })
+        Scope {
+            id: fv
+            required property string modelData
+            readonly property int nth: Object.keys(Looks.PACK).indexOf(modelData)
+            LazyLoader { active: root.on(fv.modelData) && root.fresh(fv.modelData)
+                WidgetWindow {
+                    id: freshWin
+                    wid: fv.modelData; wc: root.wc(wid); active: root.on(wid); editing: root.editingWidget(wid)
+                    screen: root.widgetScreen(wid); cw: Math.ceil(freshW.wantW); ch: Math.ceil(freshW.wantH); defX: 80 + 60 * (fv.nth % 9); defY: 90 + 40 * (fv.nth % 7)
+                    onMoved: function(id, x, y) { root.savePos(id, x, y) }
+                    Component.onCompleted: root.reg(wid, freshWin)
+                    Component.onDestruction: root.unreg(wid, freshWin)
+                    WidgetLook { id: freshW; anchors.fill: parent; wid: freshWin.wid; look: freshWin.sty !== "" ? freshWin.sty : (root.wc(wid).style || ""); pal: freshWin.pal; bg: freshWin.bgv; running: freshWin.contentActive; conf: root.wc(wid) }
+                }
+            }
         }
     }
     // V9.8.1: terminals: btop, fastfetch, cava, your own command, or your shell (TermWidget.qml)
@@ -763,7 +799,7 @@ ShellRoot {
                     screen: root.widgetScreen(wid); defW: 720; defH: 470; defX: 60 + 40 * tv.nth; defY: 90 + 40 * tv.nth
                     onMoved: function(id, x, y) { root.savePos(id, x, y) }
                     Component.onCompleted: root.reg(wid, termWin)
-                    Component.onDestruction: root.unreg(wid)
+                    Component.onDestruction: root.unreg(wid, termWin)
                     TermWidget { anchors.fill: parent; win: termWin; bg: termWin.bgv; running: termWin.contentActive; editing: termWin.editing; cmd: termWin.wc.cmd !== undefined ? termWin.wc.cmd : "fastfetch"; px: termWin.wc.px || 13 }
                 }
             }
@@ -778,7 +814,7 @@ ShellRoot {
             screen: root.widgetScreen(wid)
             defW: bw; defH: 180; defX: 0; defY: bh - 180
             Component.onCompleted: root.reg(wid, vizWin)
-            Component.onDestruction: root.unreg(wid)
+            Component.onDestruction: root.unreg(wid, vizWin)
             // V6.84: on any screen edge. Left and right are the bottom one turned on its side (the bars grow out of
             // that edge)
             readonly property string edge: root.optOf("visualizer", "edge", vizWin.flp ? "top" : "bottom")
@@ -822,7 +858,6 @@ ShellRoot {
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // V10: the wheel of modes (SUPER + SHIFT + M)
-    LazyPanel { name: "modes-open"; keep: 20000; file: "Modes.qml" }
     // V10: the tools at the edge (SUPER + SHIFT + A), the board to draw on (SUPER + SHIFT + D)
     ToolsPanel { }
     KeySound { }
@@ -834,7 +869,7 @@ ShellRoot {
     LazyPanel { name: "walls-open"; WallPicker { } }
     // V9.00: our own animations of a new wallpaper (made for the moment it takes)
     // V9.1.2: back from the lock screen (the file is there from the start, so the first time is noticed at once too)
-    Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; cd \"$HOME/.cache/rice\"; touch -a arrive modes-open tools-open board-open osk-open"])
+    Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; cd \"$HOME/.cache/rice\"; touch -a arrive tools-open board-open osk-open"])
     LazyPanel { name: "arrive"; keep: 20000; Arrive { wallpaper: root.wallpaper; onLockedNow: { Desk.away(); mainBar.hideAway() } onBack: { Desk.comeBack(); mainBar.comeBack() } } }
     LazyPanel { name: "wall-fx"; keep: 8000; WallFx { } }
     property var cardOwner: null

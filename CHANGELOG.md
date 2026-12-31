@@ -1,9 +1,11 @@
 # Changelog
 
-## V10: modes, a gallery for widgets and wallpapers, and tools
-- **Modes** (SUPER + SHIFT + M, Settings > Modes & tools): one click for how you use the computer right now. **Work, Game, Movie and Night** are there, and you make your own: name, sign, shape, and what it does (Do Not Disturb, gaming mode, screen stays on, night light, the bar hides, no dock, no widgets, power mode, volume, a theme of its own). A mode can start by itself at a time of day or while an app is open. When it ends, everything goes back to how it was, except what you changed yourself meanwhile.
-- **Widget gallery** in Edit mode (the + or the key A): every widget lies in a fan of cards, alive, with its looks on both sides of the picture. Drag one onto the desktop and it stands there. **Ready-made** desktops change everything with one click, and you can keep your own.
-- **The wallpaper menu has a gallery** (SUPER + W): the pictures turn around the middle, all about the one you look at stands beside it, and a strip of every one runs along the bottom. Colors are in the toolbar. **Change by itself:** another wallpaper every 10 minutes to 12 hours.
+## V10: a gallery for widgets and wallpapers, 12 new widgets, and tools
+- **Edit mode is the gallery.** The picture of your desktop, and every widget around it as a card, alive, with its looks on both sides. Drag one onto the desktop and it stands there, click one on the desktop and its looks and settings come. **Ready-made** desktops change everything with one click, and you can keep your own. The long list at the side is gone from the desktop.
+- **12 new widgets:** Greeting, Day, Year, Timer, Sun, Moon, Outside (wind, humidity, UV), Volume and brightness, Switches, Apps, Shapes and a Companion (a cat, a ghost or a fish).
+- **Over 100 new looks:** seven clocks (Flip, Pair, Rings, Orbit, Ruler, Matrix, Binary), a record and a cassette for the music, tubes, dials and graphs for the system, a window onto the weather, a polaroid, seven more shapes for the date, the countdown and the photos, and three flat visualizers (Hills, Stems, Steps).
+- **The dock can grow out of the edge** (Edit mode > Dock and icons > Style > Edge): one piece with the screen, with soft corners where they meet; the apps come out one after the other. At the bottom, left or right.
+- **The wallpaper menu has a gallery** (SUPER + W): the pictures turn around the middle, all about the one you look at stands beside it, and a strip of every one runs along the bottom. Another tab (Live, Internet, Workshop ...): what is there goes out to one side and the new ones come in from the other. Colors are in the toolbar. **Change by itself:** another wallpaper every 10 minutes to 12 hours.
 - **Steam Workshop:** live wallpapers of Wallpaper Engine are in the wallpaper menu. You need to own Wallpaper Engine on Steam; you subscribe there, Steam downloads them. Videos just play, scenes need linux-wallpaperengine.
 - **Tools at the edge of the screen** (SUPER + SHIFT + A): calculator, converter, notes, timer and stopwatch, sketch, system.
 - **Auto clicker** (SUPER + SHIFT + K): speed, button, how often, where. Online games often ban accounts for one.
@@ -14,6 +16,7 @@
 - **Ease of use:** more contrast, less motion, a magnifier (Hyprland), a keyboard on the screen (SUPER + ALT + K), a sound with every key, the side buttons of the mouse, muted apps, pop-ups without their text while you present, lights in your color (OpenRGB).
 - **Material motion** (Settings > Motion, the new default): Material 3 Expressive. Windows grow into place on a soft spring, workspaces slide and fade past each other, a card of the bar grows out of its sign and what is in it comes after it, the sign turns into a filled shape while its card is open. The tools at the edge are one piece that grows out of the screen, and a tool turns into the next one. Every panel follows the style and speed you chose.
 - **On battery everything moves like always.** Until now the shell went over to Feather by itself with the charger out: after an update or a restart nothing seemed to move any more until you picked your style again. "Lighter on battery" now only rests the visualizer and takes less blur.
+- **Fixed: the keys of a new version did not work** (SUPER + SHIFT + K ...) when the shell came as a .tar.gz: an update took its own old `rice-keymap.lua` for a file you had changed, and left it there. If you did change it, yours lies next to the new one now.
 - **Fixed:** the editor did not know the size of a screen that stands on its side. Update Center > Repair could put a file back with a placeholder in it instead of your home folder.
 
 ## V9.8.8: a video at the start no longer slows it down

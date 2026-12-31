@@ -30,6 +30,18 @@ Item {
         { key: "words", label: I18n.t("Big words"), icon: "\uf001", desc: I18n.t("The line being sung, big on the wallpaper") },
         { key: "solar", label: I18n.t("Solar system"), icon: "\uf185", desc: I18n.t("The planets where they are today") },
         { key: "cradle", label: I18n.t("Newton's cradle"), icon: "\uf0ec", desc: I18n.t("Five balls that click with the seconds") },
+        { key: "hello", label: I18n.t("Greeting"), icon: "\uf27a", desc: I18n.t("Good morning, and your name") },
+        { key: "day", label: I18n.t("Day"), icon: "\uf252", desc: I18n.t("How much of today is left") },
+        { key: "year", label: I18n.t("Year"), icon: "\uf073", desc: I18n.t("Every day of the year, one dot each") },
+        { key: "timer", label: I18n.t("Timer"), icon: "\uf017", desc: I18n.t("Minutes that run down, with a sound at the end") },
+        { key: "sun", label: I18n.t("Sun"), icon: "\uf185", desc: I18n.t("When it rises and sets, and where it is now") },
+        { key: "moon", label: I18n.t("Moon"), icon: "\uf186", desc: I18n.t("How it looks tonight, and the next full moon") },
+        { key: "meteo", label: I18n.t("Outside"), icon: "\uf72e", desc: I18n.t("The wind, the humidity, how it feels and the UV") },
+        { key: "dials", label: I18n.t("Volume and brightness"), icon: "\uf028", desc: I18n.t("Turn or slide them right on the desktop") },
+        { key: "switches", label: I18n.t("Switches"), icon: "\uf205", desc: I18n.t("Wi-Fi, Bluetooth, Do Not Disturb and more") },
+        { key: "apps", label: I18n.t("Apps"), icon: "\uf00a", desc: I18n.t("The apps of your dock, on the desktop") },
+        { key: "art", label: I18n.t("Shapes"), icon: "\uf53f", desc: I18n.t("Shapes in your colors that move slowly") },
+        { key: "pet", label: I18n.t("Companion"), icon: "\uf1b0", desc: I18n.t("A cat, a ghost or a fish. Click it") },
         { key: "term", label: I18n.t("Terminal"), icon: "\uf120", desc: I18n.t("btop, fastfetch, cava, any command or your shell") }
     ].concat(page.wOn("term") || page.wOn("term2") ? [{ key: "term2", label: I18n.t("Terminal 2"), icon: "\uf120", desc: I18n.t("One more, with a program of its own") }] : [])
      .concat(page.wOn("term2") || page.wOn("term3") ? [{ key: "term3", label: I18n.t("Terminal 3"), icon: "\uf120", desc: I18n.t("One more, with a program of its own") }] : [])
@@ -338,7 +350,7 @@ Item {
         SegRow {
             label: I18n.t("Style")
             desc: I18n.t("Bars with round tops, pills, blocks, caps that fall, or one liquid shape")
-            options: [["Rounded", "rounded"], ["Bars", "bars"], ["Pills", "pills"], ["Blocks", "blocks"], ["Peaks", "peaks"], ["Echo", "echo"], ["Liquid", "liquid"]].map(function(o) { return { label: I18n.t(o[0]), value: o[1] } })
+            options: [["Rounded", "rounded"], ["Bars", "bars"], ["Pills", "pills"], ["Blocks", "blocks"], ["Peaks", "peaks"], ["Echo", "echo"], ["Liquid", "liquid"], ["Hills", "hills"], ["Stems", "stems"], ["Steps", "steps"]].map(function(o) { return { label: I18n.t(o[0]), value: o[1] } })
             current: page.wv("visualizer", "style", "rounded")
             onChosen: function(v) { page.ctl.dwset("visualizer", "style", v) }
         }

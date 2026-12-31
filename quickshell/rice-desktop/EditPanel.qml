@@ -17,6 +17,8 @@ Item {
     readonly property var root: ed ? (mode === "lock" ? ed.lockDesk : ed.root) : null       // (V9.1.7: the lock screen has widgets of its own)
     property bool shown: false
     property string mode: "desktop"         // desktop: the widgets; dock: the dock and the icons
+    property string only: ""                // V10, beside the gallery: just the part of what you picked (visualizer, terminal)
+    onOnlyChanged: if (only !== "") openSec(only)
     property real maxH: 800
     width: 300
     height: Math.min(maxH, col.implicitHeight + 36)
@@ -26,7 +28,8 @@ Item {
     NumberAnimation { id: tA; target: ep; property: "t"; easing.type: Easing.Linear }
     onShownChanged: {
         tA.stop(); tA.from = t; tA.to = shown ? 1 : 0; tA.duration = Math.max(1, Math.round((shown ? 680 : 240) * Math.abs(tA.to - t))); tA.start()
-        if (shown && root && root.editSec !== "") openSec(root.editSec)
+        if (shown && only !== "") openSec(only)
+        else if (shown && root && root.editSec !== "") openSec(root.editSec)
         if (!shown) { addOpen = false; addField.text = "" }
     }
     function ease(p) { return 1 - Math.pow(1 - p, 4) }
@@ -310,14 +313,19 @@ Item {
                     clip: true
                     readonly property bool v: tl.e !== "bottom"
                     readonly property bool full: tl.st === "full"
+                    readonly property bool grown: tl.st === "edge"
+                    readonly property bool flush: full || grown
                     readonly property color ink: tl.on ? pal.primary : pal.dim
                     Rectangle {
                         readonly property real len: scr.v ? (scr.full ? scr.height : scr.height * 0.7) : (scr.full ? scr.width : scr.width * 0.62)
                         width: scr.v ? 8 : len
                         height: scr.v ? len : 8
-                        x: scr.v ? (tl.e === "left" ? (scr.full ? 0 : 3) : scr.width - width - (scr.full ? 0 : 3)) : (scr.width - width) / 2
-                        y: scr.v ? (scr.height - height) / 2 : scr.height - height - (scr.full ? 0 : 3)
+                        id: mini
+                        x: scr.v ? (tl.e === "left" ? (scr.flush ? 0 : 3) : scr.width - width - (scr.flush ? 0 : 3)) : (scr.width - width) / 2
+                        y: scr.v ? (scr.height - height) / 2 : scr.height - height - (scr.flush ? 0 : 3)
                         radius: Look.sq ? 0 : (scr.full ? 0 : 4)
+                        topLeftRadius: scr.grown && tl.e === "left" ? 0 : radius; topRightRadius: scr.grown && tl.e === "right" ? 0 : radius
+                        bottomLeftRadius: scr.grown && tl.e !== "right" ? 0 : radius; bottomRightRadius: scr.grown && tl.e !== "left" ? 0 : radius
                         color: tl.st === "pills" ? "transparent" : scr.ink
                         Grid {
                             anchors.centerIn: parent
@@ -330,6 +338,8 @@ Item {
                             }
                         }
                     }
+                    Ear { r: scr.grown ? 5 : 0; fill: scr.ink; turn: tl.e === "left" ? 3 : 2; x: scr.v ? (tl.e === "left" ? 0 : scr.width - r) : mini.x - r; y: scr.v ? mini.y - r : scr.height - r }
+                    Ear { r: scr.grown ? 5 : 0; fill: scr.ink; turn: !scr.v ? 3 : (tl.e === "left" ? 0 : 1); x: scr.v ? (tl.e === "left" ? 0 : scr.width - r) : mini.x + mini.width; y: scr.v ? mini.y + mini.height : scr.height - r }
                 }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; y: 56; text: Tr.t(tl.modelData[1])
                     color: tl.on ? pal.inkContainer : pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: tl.on ? Font.DemiBold : Font.Normal }
@@ -392,7 +402,7 @@ Item {
             // ---- widgets
             Section {
                 id: secWidgets
-                key: "widgets"; visible: ep.mode !== "dock"
+                key: "widgets"; visible: ep.mode !== "dock" && ep.only === ""
                 order: 1
                 open: true
                 icon: "widgets"; glyph: ""; title: Tr.t("Widgets")
@@ -449,7 +459,7 @@ Item {
             // ---- the visualizer (cava)
             Section {
                 id: viz
-                key: "visualizer"; visible: ep.mode !== "dock"
+                key: "visualizer"; visible: ep.mode !== "dock" && (ep.only === "" || ep.only === "visualizer")
                 order: 2
                 readonly property var w: ep.root && ep.root.wins["visualizer"] ? ep.root.wins["visualizer"] : null
                 readonly property bool flat: !!ep.root && ep.root.styleOf("visualizer") === "bars"      // the other styles have ends of their own
@@ -479,7 +489,7 @@ Item {
                         viz.place(v, t); ep.root.saveGeom("visualizer")
                     } }
                 Label { text: Tr.t("Style") }
-                Pills { options: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"]]; current: ep.root ? ep.root.styleOf("visualizer") : "rounded"
+                Pills { options: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"], ["hills", "Hills"], ["stems", "Stems"], ["steps", "Steps"]]; current: ep.root ? ep.root.styleOf("visualizer") : "rounded"
                     onChosen: function(v) { ep.root.setStyle("visualizer", v) } }
                 Label { text: Tr.t("Colors") }
                 Pills { options: [["accent", "Theme"], ["gradient", "Gradient"], ["rainbow", "Rainbow"], ["mono", "Mono"]]
@@ -525,7 +535,7 @@ Item {
             // ---- the terminals (V9.8.1): what runs in the one you picked
             Section {
                 id: secTerm
-                key: "terminal"; visible: ep.mode === "desktop" && wid !== ""
+                key: "terminal"; visible: ep.mode === "desktop" && wid !== "" && (ep.only === "" || ep.only === "terminal")
                 order: 2
                 icon: "terminal"; glyph: "\uf120"; title: ep.root && ep.root.rawInfo && wid !== "" ? Tr.t(ep.root.rawInfo(wid).name) : ""
                 readonly property var ids: ep.mode === "desktop" && ep.root ? ["term", "term2", "term3"].filter(function(x) { return ep.root.on(x) }) : []
@@ -583,7 +593,7 @@ Item {
                     current: ep.dk ? ep.dk.edge : "bottom"; edge: current; sty: ep.dk ? ep.dk.style : "floating"
                     onChosen: function(v) { ep.dk.setKey("position", v) } }
                 Label { text: Tr.t("Style") }
-                MiniTiles { kind: "style"; options: [["floating", "Floating"], ["pills", "Pills"], ["full", "Full"]]
+                MiniTiles { kind: "style"; options: [["floating", "Floating"], ["edge", "Edge"], ["pills", "Pills"], ["full", "Full"]]
                     current: ep.dk ? ep.dk.style : "floating"; edge: ep.dk ? ep.dk.edge : "bottom"; sty: current
                     onChosen: function(v) { ep.dk.setKey("style", v) } }
                 Label { text: Tr.t("When it shows") }

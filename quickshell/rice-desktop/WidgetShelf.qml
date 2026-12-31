@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Looks.js" as Looks
 
 // V10, Edit mode: the widget gallery. The picture of the desktop makes room, and every widget there is lies below it as a card
 // in a fan, alive. The card in the middle shows its looks on both sides of the picture. Drag a card or a look onto the picture
@@ -21,21 +22,25 @@ Item {
     readonly property var kinds: [["all", "apps", "All"], ["time", "schedule", "Time"], ["media", "music_note", "Music"], ["sys", "monitoring", "System"], ["info", "partly_cloudy_day", "Info"], ["fun", "interests", "For the eyes"], ["ready", "dashboard_customize", "Ready-made"]]
     readonly property var kindOf: ({ clock: "time", date: "time", week: "time", month: "time", world: "time", count: "time", focus: "time", media: "media", visualizer: "media", words: "media",
         resources: "sys", storage: "sys", battery: "sys", net: "sys", term: "sys", term2: "sys", term3: "sys", weather: "info", photo: "fun", solar: "fun", cradle: "fun" })
+    function kindIs(id) { const n = Looks.info(id); return n ? n.kind : kindOf[id] }
     readonly property bool ready: kind === "ready"
     readonly property var cards: {
         if (!book) return []
         if (ready) return layouts
         const q = query.toLowerCase()
-        return book.catalog.filter(function(c) { return c && (sf.kind === "all" || sf.kindOf[c.id] === sf.kind) && (q === "" || c.name.toLowerCase().indexOf(q) >= 0 || Tr.t(c.name).toLowerCase().indexOf(q) >= 0) })
+        return sorted(book.catalog).filter(function(c) { return c && (sf.kind === "all" || sf.kindIs(c.id) === sf.kind) && (q === "" || c.name.toLowerCase().indexOf(q) >= 0 || Tr.t(c.name).toLowerCase().indexOf(q) >= 0) })
     }
+    // the clock lies in the middle of the fan at the start, with something on both sides of it
+    readonly property var order: ["pet", "photo", "art", "weather", "sun", "moon", "media", "clock", "date", "hello", "month", "week", "timer", "focus", "day", "year", "world", "count", "resources", "battery", "storage", "net", "dials", "switches", "apps", "meteo", "words", "visualizer"]
+    function sorted(l) { const at = function(c) { const i = c ? sf.order.indexOf(c.id) : -1; return i < 0 ? 99 : i }; return l.slice().sort(function(a, b) { return at(a) - at(b) }) }
     onCardsChanged: go(Math.min(at, Math.max(0, cards.length - 1)), true)
-    onKindChanged: { go(ready ? 0 : Math.min(3, Math.max(0, Math.floor((cards.length - 1) / 2))), true); deal.restart() }
-    onQueryChanged: { if (query !== "" && ready) kind = "all"; go(0, true) }
+    onKindChanged: { go(ready ? 0 : Math.min(7, Math.max(0, Math.floor((cards.length - 1) / 2))), true); deal.restart() }
+    onQueryChanged: { if (query === "" && ed.sel !== "") return; if (query !== "" && ready) kind = "all"; go(0, true) }
     property real dealt: 1
     NumberAnimation { id: deal; target: sf; property: "dealt"; from: 0; to: 1; duration: Look.ms(520); easing.type: Easing.OutCubic }
     // where the fan is turned to
-    property int at: 1                         // (the clock)
-    property real pos: 1
+    property int at: 7                         // (the clock)
+    property real pos: 7
     property bool snap: false
     Behavior on pos { enabled: !sf.snap; NumberAnimation { duration: Look.ms(420); easing.type: Easing.OutQuint } }
     function go(i, now) { const n = cards.length; at = n ? Math.max(0, Math.min(n - 1, i)) : 0; snap = now === true; pos = at; snap = false; page = 0 }
@@ -53,7 +58,7 @@ Item {
         const f = book.families[id]
         if (!f) return { wid: id, sty: sty }
         const m = f.find(function(x) { return x[0] === sty }) || f[0]
-        return { wid: m[1], sty: m[1] === "date" ? m[0] : "" }
+        return { wid: m[1], sty: f.filter(function(x) { return x[1] === m[1] }).length > 1 ? m[0] : "" }
     }
 
     // ---------- putting one on the desktop ----------
@@ -86,6 +91,22 @@ Item {
             sf.ed.sel = id
         }
     }
+    // a widget you pick in the picture: its card comes to the middle, on the page with its look
+    function follow() {
+        const id = ed.sel
+        if (!book || id === "" || held !== null) return
+        const f = book.famOf(id) || id, find = function() { return ready ? -1 : cards.findIndex(function(c) { return c.id === f }) }
+        let i = find()
+        if (i < 0) { fi.text = ""; kind = "all"; i = find() }
+        if (i < 0) return
+        if (i !== at) go(i)
+        const n = looks.findIndex(function(l) { return l[0] === book.styleOf(f) })
+        if (n >= 0) page = Math.floor(n / (perSide * 2))
+    }
+    Connections { target: sf.ed; function onSelChanged() { sf.follow() } }
+    // the panel of what you picked stands where the looks on the right are
+    property real aside: ed.home && ed.more !== "" ? 1 : 0
+    Behavior on aside { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     function isOn(id) { return !!book && book.enabledOf(id) }
 
     // ---------- one that is carried ----------
@@ -117,16 +138,18 @@ Item {
         clip: true
         readonly property bool isViz: wid === "visualizer"
         // the visualizer is silent here: a picture of it
-        Row { visible: mn.isViz; anchors.centerIn: parent; spacing: mn.sty === "bars" ? 1 : 3
+        Row { visible: mn.isViz; anchors.centerIn: parent; spacing: mn.sty === "bars" ? 1 : ["steps", "liquid"].indexOf(mn.sty) >= 0 ? 0 : mn.sty === "hills" ? -7 : 3
             Repeater { model: mn.isViz ? 15 : 0
-                Rectangle { width: Math.max(3, (mn.width * 0.86 - 45) / 15); height: Math.max(width, mn.height * 0.75 * (0.25 + 0.75 * Math.abs(Math.sin(index * 1.3) * Math.cos(index * 0.55)))); anchors.bottom: mn.sty === "echo" || mn.sty === "liquid" ? undefined : parent.bottom
-                    anchors.verticalCenter: mn.sty === "echo" || mn.sty === "liquid" ? parent.verticalCenter : undefined
-                    radius: Look.sq || mn.sty === "bars" || mn.sty === "blocks" ? 0 : width / 2; color: mn.sty === "peaks" ? Qt.rgba(sf.pal.fg.r, sf.pal.fg.g, sf.pal.fg.b, 0.4) : sf.pal.fg
+                Rectangle { width: Math.max(3, (mn.width * 0.86 - 45) / 15); height: Math.max(width, mn.height * 0.75 * (0.25 + 0.75 * Math.abs(Math.sin(index * 1.3) * Math.cos(index * 0.55)))); anchors.bottom: mn.sty === "pills" ? undefined : parent.bottom
+                    anchors.verticalCenter: mn.sty === "pills" ? parent.verticalCenter : undefined
+                    radius: Look.sq || ["bars", "blocks", "steps"].indexOf(mn.sty) >= 0 ? 0 : width / 2; color: mn.sty === "peaks" || mn.sty === "hills" ? Qt.rgba(sf.pal.fg.r, sf.pal.fg.g, sf.pal.fg.b, mn.sty === "hills" ? 0.5 : 0.4) : mn.sty === "stems" ? "transparent" : sf.pal.fg
+                    Rectangle { visible: mn.sty === "stems"; anchors.horizontalCenter: parent.horizontalCenter; width: 2; height: parent.height; color: sf.pal.fg }
+                    Rectangle { visible: mn.sty === "stems"; width: parent.width; height: width; radius: Look.sq ? 0 : width / 2; color: sf.pal.fg }
                     Column { visible: mn.sty === "blocks"; anchors.fill: parent; spacing: 3; topPadding: 4; Repeater { model: 12; Rectangle { width: parent.width; height: 2; color: sf.pal.card } } }
                     Rectangle { visible: mn.sty === "peaks"; y: -7; width: parent.width; height: 3; color: sf.pal.fg } } } }
-        Loader { id: body; active: !mn.isViz && !mn.isClock && !mn.isTerm && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
+        Loader { id: body; asynchronous: true; active: !mn.isViz && !mn.isClock && !mn.isTerm && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
             sourceComponent: WidgetBody { wid: mn.wid; sty: mn.sty; pal: wp; bg: 1; conf: sf.book && mn.wid !== "" && sf.book.wc ? sf.book.wc(mn.wid) : ({}); running: mn.run && sf.enabled } }
-        Loader { id: ckL; active: mn.isClock; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k
+        Loader { id: ckL; asynchronous: true; active: mn.isClock; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k
             sourceComponent: ClockWidget { clockStyle: mn.sty !== "" ? mn.sty : (sf.book ? sf.book.styleOf("clock") : "expressive"); pal: wp; behind: false; bw: 1920; bh: 1080 } }
         Rectangle { visible: mn.isTerm; anchors.centerIn: parent; width: parent.width * 0.9; height: width * 0.6; radius: Look.sq ? 0 : 12; color: "#111318"
             Text { x: 12; y: 10; text: "$ btop_"; color: "#9ece6a"; font.family: Fonts.mono; font.pixelSize: 13 } }
@@ -151,7 +174,8 @@ Item {
         scale: (0.86 + 0.14 * sf.dealt) * (lm.pressed ? 0.96 : lm.containsMouse ? 1.04 : 1)
         Behavior on scale { NumberAnimation { duration: 180 } }
         Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 22; color: lc.on ? sf.pal.container : lm.containsMouse ? sf.pal.cardHi : sf.pal.card; border.width: lc.on ? 2 : 0; border.color: sf.pal.primary; Behavior on color { ColorAnimation { duration: 180 } } }
-        Mini { x: 12; y: 12; width: parent.width - 24; height: parent.height - 44; wid: lc.r.wid; sty: lc.r.sty; run: true }
+        Rectangle { x: 7; y: 7; width: parent.width - 14; height: parent.height - 38; radius: Look.sq ? 0 : 16; color: Qt.rgba(sf.pal.surface.r, sf.pal.surface.g, sf.pal.surface.b, 1) }
+        Mini { x: 14; y: 13; width: parent.width - 28; height: parent.height - 50; wid: lc.r.wid; sty: lc.r.sty; run: true }
         Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 9; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: lc.it ? Tr.t(lc.it[1]) : ""; color: lc.on ? sf.pal.inkContainer : sf.pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
         MouseArea { id: lm; anchors.fill: parent; hoverEnabled: true; preventStealing: true; cursorShape: sf.held ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             property real x0: 0; property real y0: 0; property bool moved: false
@@ -168,15 +192,18 @@ Item {
             it: modelData; n: index; east: index >= sf.leftN
             readonly property int row: east ? index - sf.leftN : index
             readonly property int inCol: east ? sf.here.length - sf.leftN : sf.leftN
-            x: east ? sf.width - 28 - width + (1 - sf.t) * 120 : 28 - (1 - sf.t) * 120
+            x: east ? sf.width - 28 - width + (1 - sf.t) * 120 + sf.aside * 80 : 28 - (1 - sf.t) * 120
             y: sf.ed.oy + (sf.ed.desktopH * sf.ed.k1 - (inCol * height + (inCol - 1) * 14)) / 2 + row * (height + 14)
-            opacity: sf.t
+            opacity: sf.t * (east ? 1 - sf.aside : 1); visible: opacity > 0.01
         }
     }
     // more looks than fit: the next ones
+    WheelHandler { enabled: sf.pages > 1; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0
+        onWheel: function(e) { const side = point.position.x < 28 + sf.colW || (point.position.x > sf.width - 28 - sf.colW && sf.aside < 0.5); if (!side || point.position.y > tabs.y) return
+            acc += e.angleDelta.y; while (Math.abs(acc) >= 120) { const s = acc > 0 ? -1 : 1; acc += 120 * s; const p = Math.max(0, Math.min(sf.pages - 1, sf.page + s)); if (p !== sf.page) { sf.page = p; deal.restart() } } } }
     Row {
         visible: sf.pages > 1; spacing: 6; opacity: sf.t
-        x: sf.width - 28 - width; y: sf.ed.oy + sf.ed.desktopH * sf.ed.k1 + 10
+        x: 28 + (sf.colW - width) / 2; y: sf.ed.oy + sf.ed.desktopH * sf.ed.k1 + 38
         Repeater { model: sf.pages
             Rectangle { width: sf.page === index ? 26 : 10; height: 10; radius: 5; color: sf.page === index ? sf.pal.primary : sf.pal.dim; Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                 MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sf.page = index; deal.restart() } } } }
@@ -206,7 +233,8 @@ Item {
     }
     function focusIn() { fi.forceActiveFocus() }
     function key(e) {
-        if (e.key === Qt.Key_Escape) { if (fi.text !== "") fi.text = ""; else ed.shelf = false }
+        if (e.key === Qt.Key_Escape) { if (fi.text !== "") fi.text = ""; else if (ed.sel !== "") ed.sel = ""; else if (ed.home) ed.leave(); else ed.shelf = false }
+        else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && fi.text === "" && ed.sel !== "") { book.removeWidget(ed.sel); ed.sel = "" }
         else if (e.key === Qt.Key_Left) go(at - 1)
         else if (e.key === Qt.Key_Right) go(at + 1)
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) act(at)

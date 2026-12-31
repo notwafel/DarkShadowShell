@@ -8,6 +8,9 @@ import QtQuick
 //   blocks   small round blocks on top of each other
 //   peaks    rounded bars, and a cap that stays up for a moment and then falls
 //   echo     rounded bars with their slower shadow behind them
+//   hills    wide soft hills that overlap (V10)
+//   stems    a thin stem with a round head (V10)
+//   steps    one skyline without gaps, its corners round (V10)
 //   liquid   one soft shape without bars, and its slower shadow behind it (LiquidWave.qml; V9.8.1)
 // colors: accent (your theme color), gradient (it shifts along the bars), rainbow, mono (white, or black on a light wallpaper).
 // flip: grow downwards instead of upwards.
@@ -170,6 +173,37 @@ Item {
                 each(function(i, x) { dome(x, Math.max(4, Math.min(1, (vz.tops[i] || 0) / 100) * H)) })
                 c.globalAlpha = 1
                 each(function(i, x) { dome(x, Math.max(4, L[i] * H * 0.86)) })
+            } else if (sty === "hills") {
+                // every other one, twice as wide and half see-through: where two meet it is denser
+                c.globalAlpha = 0.5
+                const st = n > 32 ? 4 : 2, hw = (vz.bw + vz.gap) * st * 1.15
+                for (let i = 0; i < n; i += st) {
+                    let m = 0
+                    for (let j = i; j < Math.min(n, i + st); j++) m = Math.max(m, L[j])
+                    const h = Math.max(6, m * H), x = X[i] + (vz.bw + vz.gap) * st / 2, y0 = up ? H : 0, y1 = up ? H - h : h
+                    c.fillStyle = cols[one ? 0 : i] || "#fff"; c.beginPath()
+                    if (Look.sq) { c.rect(x - hw / 2, Math.min(y0, y1), hw, h); c.fill(); continue }
+                    c.moveTo(x - hw, y0); c.bezierCurveTo(x - hw * 0.45, y0, x - hw * 0.5, y1, x, y1); c.bezierCurveTo(x + hw * 0.5, y1, x + hw * 0.45, y0, x + hw, y0); c.closePath(); c.fill()
+                }
+                c.globalAlpha = 1
+            } else if (sty === "stems") {
+                const hd = Math.max(6, Math.min(26, w)), sw = Math.max(2, Math.round(hd * 0.22))
+                each(function(i, x) {
+                    const h = Math.max(hd, L[i] * H), m = x + w / 2
+                    if (h > hd) box(m - sw / 2, up ? H - h + hd * 0.7 : 0, sw, h - hd * 0.7, 0)
+                })
+                each(function(i, x) { const h = Math.max(hd, L[i] * H); box(x + w / 2 - hd / 2, up ? H - h : h - hd, hd, hd, hd / 2) })
+            } else if (sty === "steps") {
+                const p = vz.bw + vz.gap, y = function(i) { const h = Math.max(4, i < 0 || i >= n ? 0 : L[i] * H); return up ? H - h : h }, base = up ? H : 0
+                if (one) {
+                    c.fillStyle = cols[0] || "#fff"; c.beginPath(); c.moveTo(0, base); c.lineTo(0, y(0))
+                    for (let i = 0; i < n; i++) {
+                        const xe = i === n - 1 ? W : (i + 1) * p, a = y(i), z = i === n - 1 ? base : y(i + 1), r = Look.sq ? 0 : Math.min(p / 2, 12, Math.abs(z - a) / 2), s = z > a ? 1 : -1
+                        if (r < 0.5) { c.lineTo(xe, a); c.lineTo(xe, z) }
+                        else { c.lineTo(xe - r, a); c.quadraticCurveTo(xe, a, xe, a + s * r); c.lineTo(xe, z - s * r); if (i < n - 1) c.quadraticCurveTo(xe, z, xe + r, z); else c.lineTo(xe, z) }
+                    }
+                    c.closePath(); c.fill()
+                } else for (let i = 0; i < n; i++) { const a = y(i); c.fillStyle = cols[i] || "#fff"; c.fillRect(Math.floor(i * p), Math.min(a, base), Math.ceil(p) + 1, Math.abs(base - a)) }
             } else if (sty === "bars") {
                 const rr = vz.shape === "pill" ? 0.5 : (vz.shape === "rounded" ? 0.3 : 0), r = Math.min(w / 2, w * rr, 14)
                 each(function(i, x) { const h = Math.max(Math.max(2, r * 2), Math.round(L[i] * H)); box(x, up ? H - h : 0, w, h, r) })

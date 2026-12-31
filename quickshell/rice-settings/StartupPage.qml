@@ -59,7 +59,7 @@ Item {
         AppPick { width: parent.width; list: page.s.apps.filter(function(a) { return page.s.hidden.indexOf(a.id) < 0 }); hint: I18n.t("Find an app to hide"); onPicked: function(id) { page.tell(["hide", id]) } }
         SectionTitle { text: I18n.t("Right-click menu"); sub: I18n.t("What a right click on the desktop offers.") }
         Repeater {
-            model: [["edit", "Edit the desktop"], ["wallpaper", "Change the wallpaper"], ["shuffle", "Next wallpaper"], ["tune", "Modes"], ["ink_pen", "Draw on the screen"], ["folder", "Files"], ["terminal", "Terminal"], ["settings", "Settings"], ["lock", "Lock"]]
+            model: [["edit", "Edit the desktop"], ["wallpaper", "Change the wallpaper"], ["shuffle", "Next wallpaper"], ["ink_pen", "Draw on the screen"], ["folder", "Files"], ["terminal", "Terminal"], ["settings", "Settings"], ["lock", "Lock"]]
             delegate: ToggleRow { required property var modelData; sym: modelData[0]; label: I18n.t(modelData[1]); checked: page.off.indexOf(modelData[0]) < 0
                 onToggled: function(v) { page.off = v ? page.off.filter(function(x) { return x !== modelData[0] }) : page.off.concat([modelData[0]]); mf.setText(JSON.stringify(page.off) + "\n") } }
         }

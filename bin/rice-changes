@@ -26,7 +26,7 @@ BIN = HOME + "/.local/bin/"
 FILES = {
     "bar.json": ("Bar", []), "desktop.json": ("Desktop", []), "notify.json": ("Notifications", ["rice-notify apply"]), "effects.json": ("Gaming mode", ["rice-effects apply"]),
     "settings-app.json": ("Look", []), "sfx.json": ("Sounds", []), "hypr.json": ("Windows", ["hypr-set regen", "hypr-set reload"]), "glass.json": ("Glass & blur", ["rice-glass alpha {alpha}"]), "lock.json": ("Lock screen", ["rice-lock apply"]),
-    "rofi.json": ("Launcher", []), "hud.json": ("Over your games", []), "tools.json": ("Tools", []), "modes.json": ("Modes", []), "wallpapers.json": ("Wallpaper", []), "minimal.json": ("Minimal mode", ["rice-minimal apply"]),
+    "rofi.json": ("Launcher", []), "hud.json": ("Over your games", []), "tools.json": ("Tools", []), "wallpapers.json": ("Wallpaper", []), "minimal.json": ("Minimal mode", ["rice-minimal apply"]),
     "performance.json": ("Performance", []), "taskview.json": ("Task view", []), "sound.json": ("Volume", []), "tiles.json": ("Control center", []), "ease.json": ("Ease of use", []), "clicker.json": ("Auto clicker", []),
     "startup.json": ("Apps and startup", []), "hotcorner.json": ("Hot corner", []), "cursor.json": ("Cursor", ["rice-cursor restore"]), "battery.json": ("Battery", []), "cc.json": ("Control center", []), "keys.conf": ("Keys", ["rice-keymap apply"]),
 }
@@ -123,14 +123,6 @@ def day(name=None):
         shutil.rmtree(DAYS + "/" + old, ignore_errors=True)
 
 
-def mode_busy():
-    """a mode switches many things at once, and takes them back itself"""
-    try:
-        return time.time() - os.stat(DIR + "/mode-now.json").st_mtime < 25
-    except OSError:
-        return False
-
-
 def look(quiet=False):
     with Alone():
         seen = jread(SEEN, {})
@@ -153,8 +145,8 @@ def look(quiet=False):
             now = flat(j)
             touched = True
             seen[f] = {"at": at, "v": now}
-            # the first look at a file only learns it; a mode's changes are not yours
-            if not was or quiet or mode_busy():
+            # the first look at a file only learns it
+            if not was or quiet:
                 continue
             for k in sorted(set(now) | set(was["v"])):
                 a, b = was["v"].get(k), now.get(k)

@@ -28,11 +28,22 @@ Singleton {
 
     // V9.1.2: the lock screen: they are gone behind it, and flow in again when you are back
     property bool held: false
-    property var windowRects: []
+    readonly property var noRects: []
     property var outputRects: ({})
+    function updateRects(outputs) {
+        const previous = outputRects
+        let changed = Object.keys(previous).length !== Object.keys(outputs).length
+        for (const name of Object.keys(outputs)) {
+            if (JSON.stringify(previous[name]) === JSON.stringify(outputs[name]))
+                outputs[name] = previous[name]
+            else
+                changed = true
+        }
+        if (changed) outputRects = outputs
+    }
     // Subtract the union of the windows, keeping the exposed pieces in widget-local coordinates.
     // null means fully exposed, so the widget can draw directly without a mask texture.
-    function visibleParts(x, y, w, h, scale, windows = windowRects) {
+    function visibleParts(x, y, w, h, scale, windows) {
         let parts = null
         for (const window of windows) {
             const l = (window[0] - x) / scale, t = (window[1] - y) / scale

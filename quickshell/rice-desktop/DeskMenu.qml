@@ -113,6 +113,7 @@ Scope {
             // V8.20: with a hole for every widget. Which window of one layer is on top is up to the compositor: where this one
             // came out over the widgets, their buttons did nothing
             Item { id: deskAll; anchors.fill: parent }
+            readonly property var outputRects: Desk.outputRects[modelData.name] || Desk.noRects
             // Christmas: it snows on the empty desktop, under the widgets, and stops while windows cover it (Fest.qml)
             Loader {
                 anchors.fill: parent
@@ -121,7 +122,7 @@ Scope {
                 sourceComponent: Snowfall {
                     exposed: {
                         if (Wm.told && Wm.taken(desktop.modelData.name)) return []
-                        const windows = Desk.outputRects[desktop.modelData.name] || []
+                        const windows = desktop.outputRects
                         const cards = dm.holes.filter(w => w.screen === desktop.modelData && w.contentActive
                             && w.fk > 0.95 && w.bgv > 0.05 && w.blurCards && w.blurCards.length > 0)
                             .map(w => [w.px, w.py, w.dispW, w.dispH])

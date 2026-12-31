@@ -209,7 +209,7 @@ PanelWindow {
             id: wallImg
             anchors.fill: parent; visible: ed.solid
             source: ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.desktopWallpaper) ? "file://" + ed.desktopWallpaper : ""
-            sourceSize.width: ed.tall ? -1 : Math.min(1920, ed.desktopW); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
+            sourceSize: stage.layer.textureSize; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
         Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }

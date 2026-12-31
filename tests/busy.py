@@ -106,6 +106,11 @@ try:
     time.sleep(0.35)
     check(len(updates) == 1 and not updates[0]["busy"] and updates[0]["rects"] == [[10, 50, 400, 300]]
           and updates[0]["dockRects"] == [], "floating windows report individual widget coverage")
+    time.sleep(0.3)
+    before = queries.count("j/clients")
+    time.sleep(0.4)
+    check(2 <= queries.count("j/clients") - before <= 6 and len(updates) == 1,
+          "stationary windows use the idle interval and do not republish geometry")
     window["at"] = [450, 200]
     time.sleep(0.45)
     check(not updates[-1]["busy"] and updates[-1]["rects"] == [[450, 200, 400, 300]] and updates[-1]["dockRects"] == [],

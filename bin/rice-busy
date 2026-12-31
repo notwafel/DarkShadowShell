@@ -302,12 +302,12 @@ def main():
             if geometry != last_boxes:
                 last_move = now
             last_boxes = geometry
-            value = json.dumps(report, separators=(",", ":"))
+            value = report
         else:
-            value = "1" if tiled else "0"
+            value = int(tiled)
         if value != last:
             last = value
-            print(value, flush=True)
+            print(json.dumps(value, separators=(",", ":")), flush=True)
 
     say()
     while True:
@@ -326,8 +326,9 @@ def main():
                 # including tiled windows that still report floating=false.
                 recent = now - last_move < 0.25
                 if track_rects and (has_coverage or recent) and next_poll is None:
-                    idle_interval = 1 / 60 if clients_direct else 1 / 30
-                    move_interval = 1 / 90 if clients_direct else 1 / 45
+                    # shortcut: IPC has no drag events, so the first move can take one idle sample to detect.
+                    idle_interval = 0.1 if clients_direct else 0.2
+                    move_interval = 1 / 90 if clients_direct else 1 / 30
                     next_poll = sampled_at + (move_interval if recent else idle_interval)
                 deadline = min(checks + ([next_poll] if next_poll is not None else []), default=now + 30)
                 s.settimeout(max(0.001, deadline - now))

@@ -436,15 +436,15 @@ ShellRoot {
                 try {
                     const state = JSON.parse(line)
                     root.busyH = state === 1 || state.busy === true
-                    Desk.outputRects = state.outputs || ({})
-                    Desk.windowRects = state.rects || []
-                    root.dockRects = state.dockRects || Desk.windowRects
+                    Desk.updateRects(state.outputs || ({}))
+                    const rects = state.dockRects || state.rects || []
+                    if (JSON.stringify(root.dockRects) !== JSON.stringify(rects)) root.dockRects = rects
                     root.dockGeometryReady = true
                     if (!Wm.told) root.askedH = true
                 } catch (e) { }
             }
         }
-        onRunningChanged: if (!running) { root.busyH = false; root.dockRects = []; root.dockGeometryReady = false; Desk.windowRects = []; Desk.outputRects = {}; watchT.restart() }
+        onRunningChanged: if (!running) { root.busyH = false; root.dockRects = []; root.dockGeometryReady = false; Desk.updateRects({}); watchT.restart() }
     }
     Timer { id: watchT; interval: 3000; onTriggered: busyProc.running = true }
 

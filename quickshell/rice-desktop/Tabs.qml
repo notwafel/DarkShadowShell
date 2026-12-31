@@ -17,7 +17,7 @@ Item {
     readonly property real big: width - (tabs.length - 1) * (small + 6)
     // V8.40: one number moves and everything follows from it, so the pill, the names and the icons never pass through each other
     property real ap: at
-    Behavior on ap { enabled: ts.moves; NumberAnimation { duration: 400; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on ap { enabled: ts.moves; NumberAnimation { duration: Look.ms(440); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     clip: true
     Repeater {
         model: ts.tabs

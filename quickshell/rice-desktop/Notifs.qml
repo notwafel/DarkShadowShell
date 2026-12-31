@@ -215,7 +215,7 @@ Scope {
             width: parent.width - 40
             spacing: 10
             // the others slide softly to make room
-            move: Transition { NumberAnimation { properties: "y"; duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+            move: Transition { NumberAnimation { properties: "y"; duration: Look.ms(460); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
             Repeater {
                 model: nfy.pops
                 delegate: NotifCard {

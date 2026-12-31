@@ -1424,7 +1424,7 @@ remove_old_parts() {
   reimagined_cleanup
   # V4.92: the toolbox (SUPER + X) is gone: its program, its panels, its Settings page and its settings (the chat's
   # address and key in ai.json too). The launcher's file search and currency rates moved to rice-find
-  rm -f "$HOME/.local/bin/rice-tools" "$HOME/.config/rice/tools.json" "$HOME/.config/rice/ai.json" "$HOME/.cache/rice/tools-open" \
+  rm -f "$HOME/.config/rice/tools.json" "$HOME/.config/rice/ai.json" "$HOME/.cache/rice/tools-open" \
     "$HOME/.config/quickshell/rice-settings/ToolboxPage.qml"
   local tq
   for tq in Tools ToolBtn ToolChat ToolConvert ToolField ToolNote ToolSystem ToolTasks ToolTimer; do

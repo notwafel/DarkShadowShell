@@ -2096,8 +2096,6 @@
  "The new styles are there sooner and only take their time for the last bit, so there is less to draw.": "Nowe style są szybciej na miejscu i zwalniają dopiero przy samym końcu, więc jest mniej do rysowania.",
  "The Speed slider now works for the springy ones too": "Suwak Prędkość działa teraz też dla sprężystych stylów",
  "Lighter on battery": "Lżej na baterii",
- "Unplugged: Feather motion, no visualizer, less blur. Your settings come back with the charger": "Bez ładowarki: ruch Piórko, bez wizualizera, mniej rozmycia. Twoje ustawienia wracają po podłączeniu",
- "You are on battery: until you plug in, everything moves like Feather (System > Care > Lighter on battery).": "Laptop działa na baterii: do podłączenia ładowarki wszystko rusza się jak Piórko (System > Dbanie > Lżej na baterii).",
  "A lighter bar": "Lżejszy pasek",
  "The cards of the bar have a window of their own that is only there while one is open. The bar itself is small again, so whatever moves on it costs much less.": "Karty paska mają własne okno, które istnieje tylko, gdy któraś jest otwarta. Sam pasek jest znów mały, więc to, co się na nim rusza, kosztuje dużo mniej.",
  "What a closed panel used goes back to the system sooner": "Pamięć po zamkniętym panelu szybciej wraca do systemu",
@@ -3145,5 +3143,7 @@
  "Every widget as a card, alive. Drag it onto the desktop, or take a ready-made one. Edit the desktop, then +": "Każdy widżet jako żywa karta. Przeciągnij go na pulpit albo weź gotowy układ. Edytuj pulpit, potem +",
  "The gallery, all about a picture beside it, and live wallpapers from the Steam Workshop. Super + W": "Galeria, wszystko o zdjęciu obok i żywe tapety z Warsztatu Steam. Super + W",
  "Calculator, converter, notes, timer, sketch, auto clicker, and a board to draw over everything. Super + Shift + A": "Kalkulator, przelicznik, notatki, minutnik, szkic, auto clicker i tablica do rysowania po wszystkim. Super + Shift + A",
- "What you changed lately, one click back. And: your phone, startup apps, a magnifier and more under System": "Co ostatnio zmieniłeś, jeden klik wstecz. Do tego telefon, autostart, lupa i więcej w System"
+ "What you changed lately, one click back. And: your phone, startup apps, a magnifier and more under System": "Co ostatnio zmieniłeś, jeden klik wstecz. Do tego telefon, autostart, lupa i więcej w System",
+ "Material 3 Expressive: everything grows on a soft spring": "Material 3 Expressive: wszystko rośnie na miękkiej sprężynie",
+ "Unplugged: no visualizer and less blur. How things move stays the same": "Bez ładowarki: bez wizualizera i mniej rozmycia. Animacje zostają takie same"
 }

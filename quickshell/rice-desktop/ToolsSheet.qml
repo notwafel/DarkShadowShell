@@ -4,91 +4,196 @@ import Quickshell.Wayland
 import QtQuick
 import "calc.js" as Calc
 
-// V10: the tools themselves: the row of signs and the open one beside it. Made when you ask for it (ToolsPanel.qml), its state is in ToolSvc.qml.
+// V10: the tools themselves. The row of signs grows out of the edge of the screen, and an open tool is the same piece grown
+// wider: one surface, like Material's containers that turn into each other. Made when you ask for it (ToolsPanel.qml), its state
+// is in ToolSvc.qml.
 PanelWindow {
     readonly property var tp: ToolSvc
     id: w
     screen: Mon.screen
-    property real t: tp.shown ? 1 : 0
-    property real o: tp.tool !== "" ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Look.ms(tp.shown ? 360 : 200); easing.type: Easing.BezierSpline; easing.bezierCurve: tp.shown ? Look.decel : Look.accel } }
-    Behavior on o { NumberAnimation { duration: Look.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
-    Component.onCompleted: { ToolSvc.up = true; t = Qt.binding(function() { return tp.shown ? 1 : 0 }) }
-    onTChanged: if (t < 0.005 && !tp.shown) ToolSvc.up = false
     color: "transparent"
     anchors { right: !tp.left; left: tp.left; top: true; bottom: true }
-    implicitWidth: 520
+    implicitWidth: 560
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "rice-control-center"      // (the same glass: config/hypr/rice-rofi.lua)
+    WlrLayershell.namespace: "rice-tools"      // (its glass: config/hypr/rice-rofi.lua, bin/rice-rofi)
     WlrLayershell.keyboardFocus: tp.tool !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    mask: Region { item: catcher }
-    Item { id: catcher; x: tp.left ? 0 : parent.width - width; width: rail.width + 12 + (tp.tool !== "" ? sheet.width + 10 : 0); y: tp.tool !== "" ? Math.min(rail.y, sheet.y) - 12 : rail.y - 12; height: (tp.tool !== "" ? Math.max(rail.height, sheet.height) : rail.height) + 24
-        HoverHandler { id: hv; onHoveredChanged: if (hovered) outT.stop(); else outT.restart() } }
-    // the pointer went away: the row goes too (an open tool stays until you close it)
-    Timer { interval: 2600; running: true; onTriggered: if (!hv.hovered) outT.restart() }        // (it was opened without coming to it)
-    Timer { id: outT; interval: 550; onTriggered: if (!hv.hovered && tp.tool === "" && tp.shown) tp.hide() }
-    NPal { id: pal; theme: "shell"; alpha: Look.panel; cardAlpha: Look.tiles }
-    NiriBlur { win: w; items: tp.tool !== "" ? [rail, sheet] : [rail]; radius: 28 }
 
-    // ---------- the row of signs ----------
-    Rectangle {
-        id: rail
-        width: 56; height: rc.implicitHeight + 16; radius: Look.sq ? 0 : 28
-        x: tp.left ? 10 - (1 - w.t) * 80 : w.width - width - 10 + (1 - w.t) * 80
-        y: (parent.height - height) / 2
-        color: pal.surface; opacity: w.t
-        Frame { }
-        Column {
-            id: rc
-            x: 6; y: 8; spacing: 4
-            Repeater {
-                model: tp.conf.order.filter(function(k) { return !!tp.defs[k] }).concat(["board"])
-                delegate: Rectangle {
-                    id: rb
-                    required property var modelData
-                    readonly property bool on: tp.tool === modelData
-                    width: 44; height: 44; radius: Look.sq ? 0 : on ? 15 : 22; color: on ? pal.primary : rm.containsMouse ? pal.container : "transparent"
-                    Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
-                    scale: rm.pressed ? 0.92 : 1; Behavior on scale { NumberAnimation { duration: 120 } }
-                    MIcon { anchors.centerIn: parent; size: 22; name: rb.modelData === "board" ? "ink_pen" : tp.defs[rb.modelData][0]; glyph: ""; color: rb.on ? pal.inkPrimary : pal.fg }
-                    // the timer runs: how much is left
-                    Rectangle { visible: rb.modelData === "timer" && !rb.on && TimerSvc.runs; anchors.horizontalCenter: parent.horizontalCenter; y: 32; width: tT.implicitWidth + 8; height: 15; radius: 7; color: pal.primary
-                        Text { id: tT; anchors.centerIn: parent; text: TimerSvc.clock(TimerSvc.rest, true); color: pal.inkPrimary; font.family: Fonts.numbers; font.pixelSize: 9; font.weight: Font.Bold } }
-                    MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { Sfx.play("click"); if (rb.modelData === "board") { tp.hide(); Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-tools", "board"]) } else if (rb.on) tp.tool = ""; else tp.show(rb.modelData) } }
-                    // its name beside it
-                    Rectangle { visible: rm.containsMouse && tp.tool === ""; x: tp.left ? 54 : -width - 10; anchors.verticalCenter: parent.verticalCenter; width: nm.implicitWidth + 22; height: 30; radius: Look.sq ? 0 : 15; color: pal.surface
-                        Text { id: nm; anchors.centerIn: parent; text: rb.modelData === "board" ? Tr.t("Draw on the screen") : Tr.t(tp.defs[rb.modelData][1]); color: pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium } }
+    // ---------- how it moves ----------
+    // t: how much of the row is out of the edge, o: how far the tool is open. It starts with the second frame: the first one takes
+    // longer (everything is made in it), and the way in was over before it could be seen
+    property bool here: false
+    FrameAnimation { property int n: 0; running: !w.here; onTriggered: if (++n >= 2) w.here = true }
+    readonly property bool out: tp.shown && here
+    readonly property bool wide: out && tp.tool !== ""
+    property real t: 0
+    property real o: 0
+    onOutChanged: { tA.stop(); tA.to = out ? 1 : 0; tA.duration = Look.ms(out ? 460 : 260); tA.easing.bezierCurve = out ? Look.spatial : Look.away; tA.start() }
+    onWideChanged: { oA.stop(); oA.to = wide ? 1 : 0; oA.duration = Look.ms(wide ? 520 : 300); oA.easing.bezierCurve = wide ? Look.spatial : Look.emph; oA.start() }
+    NumberAnimation { id: tA; target: w; property: "t"; easing.type: Easing.BezierSpline; onFinished: if (!tp.shown) ToolSvc.up = false }
+    NumberAnimation { id: oA; target: w; property: "o"; easing.type: Easing.BezierSpline }
+    Component.onCompleted: ToolSvc.up = true
+    Connections { target: tp; function onShownChanged() { if (!tp.shown && !w.here) ToolSvc.up = false } }
+    readonly property real t1: Math.max(0, Math.min(1, t))
+    readonly property real o1: Math.max(0, Math.min(1, o))
+    function part(v, from, to) { return Math.max(0, Math.min(1, (v - from) / (to - from))) }
+
+    mask: Region { item: catcher }
+    Item { id: catcher; x: tp.left ? 0 : parent.width - width; width: Math.max(24, shell.seen + 16); y: shell.y - 26; height: shell.height + 52 }
+    NPal { id: pal; theme: "shell"; alpha: Look.panel; cardAlpha: Look.tiles }
+    NiriBlur { win: w; items: [shell, earA, earB]; radius: 30 }
+
+    Item {
+        id: all
+        anchors.fill: parent
+        // the pointer went away: the row goes too (an open tool stays until you close it). It is on the item that holds everything:
+        // a sign under the pointer takes the pointer for itself, and a sibling below it was told that it had left
+        HoverHandler { id: hv; onHoveredChanged: if (hovered) outT.stop(); else outT.restart() }
+        Timer { interval: 2600; running: true; onTriggered: if (!hv.hovered) outT.restart() }        // (it was opened without coming to it)
+        Timer { id: outT; interval: 800; onTriggered: if (!hv.hovered && tp.tool === "" && tp.shown) tp.hide() }
+
+        // ---------- the one surface ----------
+        Rectangle {
+            id: shell
+            readonly property real bleed: 60                     // it goes on past the edge, so a spring never shows a gap there
+            readonly property real railW: 60
+            readonly property real railH: rc.implicitHeight + 20
+            readonly property real sheetW: 412
+            property real sheetH: Math.min(all.height - 80, head.height + (ld.item ? ld.item.implicitHeight : 300) + 42)
+            Behavior on sheetH { enabled: w.o > 0.9; NumberAnimation { duration: Look.ms(440); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+            readonly property real openW: railW + sheetW * w.o
+            readonly property real seen: Math.max(0, openW * (0.2 + 0.8 * w.t) - (railW + 14) * (1 - w.t))      // how much of it is on the screen
+            width: seen + bleed; height: (railH + (Math.max(railH, sheetH) - railH) * w.o) * (0.5 + 0.5 * w.t)
+            x: tp.left ? -bleed : all.width - seen
+            y: Math.round((all.height - height) / 2)
+            readonly property real rr: Look.sq ? 0 : 30
+            topLeftRadius: tp.left ? 0 : rr; bottomLeftRadius: tp.left ? 0 : rr; topRightRadius: tp.left ? rr : 0; bottomRightRadius: tp.left ? rr : 0
+            color: pal.surface
+            visible: seen > 0.5
+            clip: true
+            Frame { }
+            MouseArea { anchors.fill: parent }
+
+            // ---------- the row of signs ----------
+            Item {
+                id: rail
+                width: shell.railW; height: shell.railH
+                x: tp.left ? shell.bleed + Math.min(0, shell.seen - shell.openW) : shell.seen - Math.min(shell.seen, shell.openW) + Math.max(0, shell.openW - width)
+                y: (shell.height - height) / 2
+                // the mark of the open one runs to the next sign: the front edge first, the back edge after it
+                readonly property int at: rc.list.indexOf(tp.tool)
+                property int was: 0
+                property real y0: 0
+                property real y1: 0
+                onAtChanged: if (at >= 0) { const down = at >= was, first = w.o < 0.1; mA.stop(); mB.stop(); mA.to = at * 48; mB.to = at * 48 + 44; mA.duration = first ? 1 : Look.ms(down ? 460 : 280); mB.duration = first ? 1 : Look.ms(down ? 280 : 460); mA.start(); mB.start(); was = at }
+                NumberAnimation { id: mA; target: rail; property: "y0"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial }
+                NumberAnimation { id: mB; target: rail; property: "y1"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial }
+                Rectangle { x: 8 + (1 - k) * 12; width: 44 - (1 - k) * 24; y: 10 + rail.y0 + (1 - k) * 12; height: Math.max(8, rail.y1 - rail.y0 - (1 - k) * 24); radius: Look.sq ? 0 : 15; color: pal.primary
+                    property real k: tp.tool !== "" ? 1 : 0; opacity: Math.min(1, k * 1.6); visible: k > 0.01
+                    Behavior on k { NumberAnimation { duration: Look.ms(340); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+                Column {
+                    id: rc
+                    readonly property var list: tp.conf.order.filter(function(k) { return !!tp.defs[k] }).concat(["board"])
+                    x: 8; y: 10; spacing: 4
+                    Repeater {
+                        model: rc.list
+                        delegate: Item {
+                            id: rb
+                            required property var modelData
+                            required property int index
+                            readonly property bool on: tp.tool === modelData
+                            width: 44; height: 44
+                            // one after the other out of the edge
+                            property real k: 0
+                            SequentialAnimation { running: w.here; PauseAnimation { duration: Look.ms(70 + rb.index * 26) } NumberAnimation { target: rb; property: "k"; to: 1; duration: Look.ms(430); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+                            Item {
+                                anchors.fill: parent
+                                opacity: Math.max(0, Math.min(1, rb.k * 1.3)); scale: 0.55 + 0.45 * rb.k
+                                transform: Translate { x: (tp.left ? -1 : 1) * (1 - rb.k) * 26 }
+                                // under the pointer: a round layer that turns into a square one while you press
+                                Rectangle { anchors.centerIn: parent; width: 44; height: 44; color: rb.on ? pal.inkPrimary : pal.fg
+                                    opacity: rm.pressed ? 0.16 : rm.containsMouse ? 0.1 : 0; scale: rm.containsMouse ? 1 : 0.6; radius: Look.sq ? 0 : rb.on || rm.pressed ? 14 : 22
+                                    Behavior on opacity { NumberAnimation { duration: Look.ms(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.effects } }
+                                    Behavior on scale { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
+                                    Behavior on radius { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+                                MIcon { anchors.centerIn: parent; size: 22; name: rb.modelData === "board" ? "ink_pen" : tp.defs[rb.modelData][0]; glyph: ""; color: rb.on ? pal.inkPrimary : pal.fg
+                                    Behavior on color { ColorAnimation { duration: Look.ms(200) } }
+                                    scale: rm.pressed ? 0.84 : rm.containsMouse ? 1.14 : 1
+                                    Behavior on scale { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } } }
+                                // the timer runs: how much is left
+                                Rectangle { visible: rb.modelData === "timer" && !rb.on && TimerSvc.runs; anchors.horizontalCenter: parent.horizontalCenter; y: 32; width: tT.implicitWidth + 8; height: 15; radius: 7; color: pal.primary
+                                    Text { id: tT; anchors.centerIn: parent; text: TimerSvc.clock(TimerSvc.rest, true); color: pal.inkPrimary; font.family: Fonts.numbers; font.pixelSize: 9; font.weight: Font.Bold } }
+                            }
+                            MouseArea { id: rm; anchors.fill: parent; anchors.margins: -2; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onContainsMouseChanged: if (containsMouse) tip.at = rb.index
+                                onClicked: { Sfx.play("click"); if (rb.modelData === "board") { tp.hide(); Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-tools", "board"]) } else if (rb.on) tp.tool = ""; else tp.show(rb.modelData) } }
+                        }
+                    }
+                }
+                readonly property bool over: rh.hovered
+                HoverHandler { id: rh }
+            }
+            // ---------- the open one ----------
+            Item {
+                id: sheet
+                readonly property real k: w.part(w.o, 0.25, 0.85) * w.t1
+                width: shell.sheetW; height: shell.height
+                x: (tp.left ? rail.x + rail.width : rail.x - width) + (tp.left ? -1 : 1) * (1 - w.o1) * 44
+                opacity: k; visible: w.o > 0.01
+                Item { id: head; x: 22; y: 16; width: parent.width - 38; height: 38
+                    Text { anchors.verticalCenter: parent.verticalCenter; opacity: ld.opacity; text: ld.now !== "" ? Tr.t(tp.defs[ld.now][1]) : ""; color: pal.fg; font.family: Fonts.title; font.pixelSize: 20; font.weight: Font.Bold }
+                    Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: Look.sq ? 0 : xm.pressed ? 11 : 18; color: xm.containsMouse ? pal.cardHi : pal.card
+                        Behavior on radius { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 160 } }
+                        MIcon { anchors.centerIn: parent; size: 18; name: "close"; glyph: ""; color: pal.fg; rotation: xm.containsMouse ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Look.ms(400); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+                        MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); tp.hide() } } } }
+                FocusScope {
+                    id: body
+                    x: 18; y: head.y + head.height + 10; width: parent.width - 32; height: Math.max(0, shell.sheetH - y - 16); focus: true
+                    Keys.onEscapePressed: tp.hide()
+                    // from one tool to the next: the old one leaves up or down, the new one comes after it from the other side
+                    Loader { id: ld; width: parent.width; height: parent.height; focus: true
+                        property string now: ""
+                        property int way: 1
+                        function go() {
+                            if (tp.tool === "" || tp.tool === now) return
+                            if (now === "" || w.o < 0.5) { sw.stop(); y = 0; opacity = 1; now = tp.tool; return }
+                            way = rc.list.indexOf(tp.tool) >= rc.list.indexOf(now) ? 1 : -1
+                            sw.restart()
+                        }
+                        Connections { target: tp; function onToolChanged() { ld.go() } }
+                        Component.onCompleted: go()
+                        sourceComponent: ({ calc: cCalc, convert: cConv, notes: cNotes, timer: cTimer, draw: cDraw, system: cSys, clicker: cClick })[now] || null
+                        onLoaded: item.forceActiveFocus()
+                        SequentialAnimation { id: sw
+                            ParallelAnimation {
+                                NumberAnimation { target: ld; property: "opacity"; to: 0; duration: Look.ms(100) }
+                                NumberAnimation { target: ld; property: "y"; to: -24 * ld.way; duration: Look.ms(100); easing.type: Easing.InQuad } }
+                            ScriptAction { script: { if (tp.tool !== "") ld.now = tp.tool; ld.y = 40 * ld.way } }
+                            ParallelAnimation {
+                                NumberAnimation { target: ld; property: "opacity"; to: 1; duration: Look.ms(240) }
+                                NumberAnimation { target: ld; property: "y"; to: 0; duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } } }
                 }
             }
         }
-    }
-    // ---------- the open one ----------
-    Rectangle {
-        id: sheet
-        width: 400; height: Math.min(parent.height - 80, head.height + (ld.item ? ld.item.implicitHeight : 200) + 40)
-        Behavior on height { enabled: w.o > 0.9; NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
-        x: (tp.left ? rail.x + rail.width + 10 : rail.x - width - 10) + (tp.left ? -1 : 1) * (1 - w.o) * 60
-        y: (parent.height - height) / 2
-        radius: Look.sq ? 0 : 30; color: pal.surface; opacity: w.o * w.t; visible: opacity > 0.01; clip: true
-        Frame { }
-        MouseArea { anchors.fill: parent }
-        Item { id: head; x: 20; y: 16; width: parent.width - 32; height: 38
-            Text { anchors.verticalCenter: parent.verticalCenter; text: tp.tool !== "" ? Tr.t(tp.defs[tp.tool][1]) : ""; color: pal.fg; font.family: Fonts.title; font.pixelSize: 20; font.weight: Font.Bold }
-            Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: Look.sq ? 0 : 18; color: xm.containsMouse ? pal.cardHi : pal.card
-                MIcon { anchors.centerIn: parent; size: 18; name: "close"; glyph: ""; color: pal.fg } MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); tp.hide() } } } }
-        FocusScope {
-            id: body
-            x: 16; y: head.y + head.height + 10; width: parent.width - 32; height: parent.height - y - 14; focus: true
-            Keys.onEscapePressed: tp.hide()
-            Loader { id: ld; anchors.fill: parent; focus: true
-                property string now: ""
-                Connections { target: tp; function onToolChanged() { if (tp.tool !== "") ld.now = tp.tool } }
-                Component.onCompleted: now = tp.tool
-                sourceComponent: ({ calc: cCalc, convert: cConv, notes: cNotes, timer: cTimer, draw: cDraw, system: cSys, clicker: cClick })[now] || null
-                onLoaded: { item.forceActiveFocus(); inA.restart() }
-                NumberAnimation { id: inA; target: ld; property: "opacity"; from: 0; to: 1; duration: Look.ms(240) } }
+        // the soft corners where it leaves the edge
+        Ear { id: earA; r: Look.sq ? 0 : 24 * w.t1; turn: tp.left ? 3 : 2; fill: pal.surface; x: tp.left ? 0 : all.width - width; y: shell.y - height }
+        Ear { id: earB; r: Look.sq ? 0 : 24 * w.t1; turn: tp.left ? 0 : 1; fill: pal.surface; x: tp.left ? 0 : all.width - width; y: shell.y + shell.height }
+
+        // the name of the sign under the pointer: one label that glides along
+        Rectangle {
+            id: tip
+            property int at: 0
+            readonly property bool on: rail.over && tp.tool === "" && w.t > 0.8
+            property real k: on ? 1 : 0
+            Behavior on k { NumberAnimation { duration: Look.ms(tip.on ? 320 : 160); easing.type: Easing.BezierSpline; easing.bezierCurve: tip.on ? Look.spatial : Look.accel } }
+            readonly property string say: rc.list[at] === "board" ? Tr.t("Draw on the screen") : tp.defs[rc.list[at]] ? Tr.t(tp.defs[rc.list[at]][1]) : ""
+            width: nm.implicitWidth + 26; height: 34; radius: Look.sq ? 0 : 17; color: pal.surface
+            Behavior on width { enabled: tip.k > 0.5; NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+            y: shell.y + rail.y + 10 + at * 48 + 5
+            Behavior on y { enabled: tip.k > 0.5; NumberAnimation { duration: Look.ms(340); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+            x: tp.left ? shell.seen + 12 - (1 - k) * 18 : all.width - shell.seen - 12 - width + (1 - k) * 18
+            opacity: Math.max(0, Math.min(1, k)); scale: 0.8 + 0.2 * k; transformOrigin: tp.left ? Item.Left : Item.Right; visible: k > 0.01
+            Text { id: nm; anchors.centerIn: parent; text: tip.say; color: pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
         }
     }
 
@@ -102,7 +207,8 @@ PanelWindow {
         property real px: 19
         signal hit()
         height: 52; radius: Look.sq ? 0 : km.pressed ? 13 : Math.min(26, height / 2); color: main ? pal.primary : soft ? pal.container : km.containsMouse ? pal.cardHi : pal.card
-        Behavior on radius { NumberAnimation { duration: 180 } } Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on radius { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 140 } }
+        scale: km.pressed ? 0.95 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
         Text { visible: ky.icon === ""; anchors.centerIn: parent; text: ky.text; color: ky.main ? pal.inkPrimary : ky.soft ? pal.inkContainer : pal.fg; font.family: Fonts.numbers; font.pixelSize: ky.px; font.weight: Font.Medium }
         MIcon { visible: ky.icon !== ""; anchors.centerIn: parent; size: ky.px + 2; name: ky.icon; glyph: ""; color: ky.main ? pal.inkPrimary : ky.soft ? pal.inkContainer : pal.fg }
         MouseArea { id: km; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); ky.hit() } }
@@ -113,7 +219,8 @@ PanelWindow {
         property bool on: false
         signal hit()
         width: ct.implicitWidth + 24; height: 32; radius: Look.sq ? 0 : on ? 11 : 16; color: on ? pal.primary : cm.containsMouse ? pal.cardHi : pal.card
-        Behavior on radius { NumberAnimation { duration: 200 } } Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on radius { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 160 } }
+        scale: cm.pressed ? 0.93 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
         Text { id: ct; anchors.centerIn: parent; text: ch.text; color: ch.on ? pal.inkPrimary : pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); ch.hit() } }
     }

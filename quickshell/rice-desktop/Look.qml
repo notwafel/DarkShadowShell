@@ -40,12 +40,13 @@ Singleton {
     Timer { id: calmT; onTriggered: look.calm = false }
     // V9.1.4: the motion style (Settings > Motion) is the shell's too: how much its cards give when they land, how wide they
     // are when they start (0: as narrow as they get, 1: all of their width) and how long they take
-    property string chosen: "stream"
-    // V9.1.5: on battery (shell.qml; Settings > System > Care > Lighter on battery): the lightest style, no visualizer
+    property string chosen: "material"
+    // V9.1.5: on battery (shell.qml; Settings > System > Care > Lighter on battery): no visualizer, less blur. V10: the motion
+    // stays the one you chose; only "Less motion" (Ease.qml) makes it Feather
     property bool eco: false
-    readonly property string motion: eco ? "feather" : chosen
+    readonly property string motion: Ease.calm ? "feather" : chosen
     property real motionPct: 100
-    readonly property var feel: ({ stream: [1, 0, 1], drop: [1.5, 0, 1.05], bloom: [0.5, 0.85, 1.05], comet: [0.2, 0.3, 0.72], jelly: [1.9, 0, 1.12], feather: [0, 0.9, 0.55] })[motion] || [1, 0, 1]
+    readonly property var feel: ({ material: [1.1, 0, 1.08], stream: [1, 0, 1], drop: [1.5, 0, 1.05], bloom: [0.5, 0.85, 1.05], comet: [0.2, 0.3, 0.72], jelly: [1.9, 0, 1.12], feather: [0, 0.9, 0.55] })[motion] || [1, 0, 1]
     readonly property real give: feel[0]
     readonly property real broad: feel[1]
     function ms(n) { return Math.max(1, Math.round((Ease.calm ? Math.min(n, 160) : n) * feel[2] * 100 / motionPct)) }
@@ -53,7 +54,7 @@ Singleton {
     function moveLike(t) {
         try {
             const a = JSON.parse(t).anim || {}, old = { calm: "stream", emphasized: "stream", fluid: "stream", expressive: "jelly", pop: "jelly", bouncy: "jelly", lively: "jelly", glide: "comet", snappy: "comet", minimal: "feather" }
-            chosen = old[a.style] || a.style || "stream"
+            chosen = old[a.style] || a.style || "material"
             motionPct = a.enabled === false ? 5000 : Math.max(50, Math.min(200, Number(a.speed) || 100))       // off: everything is there at once
         } catch (e) { }
     }
@@ -87,6 +88,12 @@ Singleton {
     readonly property var decel: [0.05, 0.7, 0.1, 1, 1, 1]
     readonly property var accel: [0.3, 0, 0.8, 0.15, 1, 1]
     readonly property var emph: [0.2, 0, 0, 1, 1, 1]
+    // V10: Material 3 Expressive: `spatial` for what moves or grows (a little past its place, and back), `quick` for small things
+    // under the pointer, `effects` for colors and what fades. A style that does not give (Comet, Feather) has none of the first two
+    readonly property var spatial: give > 0.4 ? [0.38, 1.21, 0.22, 1, 1, 1] : emph
+    readonly property var quick: give > 0.4 ? [0.42, 1.67, 0.21, 0.9, 1, 1] : emph
+    readonly property var away: [0.35, 0.05, 0.65, 0.55, 1, 1]           // something big on its way out: seen leaving, not gone at once
+    readonly property var effects: [0.34, 0.8, 0.34, 1, 1, 1]
     // the accent color of your theme (~/.config/rice/colors.css), used by the Google style and the visualizer
     property bool watched: false           // a changed file told us by itself (Trigger.qml)
     property color accent: "#9ec9bd"

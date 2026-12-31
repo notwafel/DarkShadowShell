@@ -25,7 +25,7 @@ PanelWindow {
     implicitHeight: 420
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "rice-control-center"
+    WlrLayershell.namespace: "rice-osk"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region { item: kb }
     NPal { id: pal; theme: "shell"; alpha: Math.max(0.9, Look.panel) }

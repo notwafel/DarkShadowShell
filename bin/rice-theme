@@ -192,7 +192,7 @@ def user_themes():
 # ---------------- V5.03: more of the look in a theme ----------------
 # What a theme saved from your desktop also keeps (each one optional; an old theme simply has none of them):
 # the window animations, Minimal mode, the fonts, the cursor, the notification colors and the lock screen style.
-ANIMS = ["stream", "drop", "bloom", "comet", "jelly", "feather",
+ANIMS = ["material", "stream", "drop", "bloom", "comet", "jelly", "feather",
          "calm", "emphasized", "expressive", "glide", "pop"]      # (the last five: themes from before V9.1.4, hypr-set knows what took their place)
 FRAMES = ["double", "single", "thin"]
 NOTIFY_COLORS = ["shell", "graphite", "black", "slate", "tinted", "white"]

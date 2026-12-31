@@ -786,7 +786,7 @@ PanelWindow {
             id: ip
             property bool shown: true
             width: Math.round(isl.restW); height: bar.barH
-            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+            Behavior on width { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
             // where it is in the bar (follows the slot, the row and the zone as they move)
             readonly property real bx: parent && parent.parent && parent.parent.parent && parent.parent.parent.parent
                 ? x + parent.x + parent.parent.x + parent.parent.parent.x + parent.parent.parent.parent.x : 0
@@ -1172,7 +1172,7 @@ PanelWindow {
                     property bool born: false
                     Timer { running: true; interval: 40 + index * 45; onTriggered: slot.born = true }
                     property real k: born && shown ? 1 : 0
-                    Behavior on k { NumberAnimation { duration: slot.k < 0.5 ? 320 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+                    Behavior on k { NumberAnimation { duration: Look.ms(slot.born && slot.shown ? 460 : 260); easing.type: Easing.BezierSpline; easing.bezierCurve: slot.born && slot.shown ? Look.spatial : Look.emph } }
                     readonly property real full: ld.width + (pill ? 24 : 0) + (lay ? 16 : (bar.goo ? 4 : 0))
                     visible: k > 0.01
                     width: (full + zone.sp) * k
@@ -1181,11 +1181,19 @@ PanelWindow {
                     // or folds away: it showed over the buttons beside it. Clipped while the slot is not full.
                     clip: k < 0.995
                     opacity: Math.min(1, k * 1.4)
-                    scale: 0.7 + 0.3 * k
+                    scale: 0.6 + 0.4 * k
                     HoverHandler { id: sh; enabled: slot.lay }
-                    Rectangle { visible: slot.lay; anchors.centerIn: parent; width: slot.full; height: bar.barH - 8; radius: Look.sq ? 0 : (height / 2)
-                        color: bar.fg; opacity: sh.hovered ? 0.1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 160 } } }
+                    // V10: its card is open: the round layer becomes a filled, squarer one (Material 3 Expressive: a shape that
+                    // changes says what is on), and under the pointer it grows out of the middle
+                    readonly property bool lit: lay && barPop.open && Math.abs(barPop.ax - hx - hw / 2) < Math.max(6, hw / 2)
+                    Rectangle { visible: slot.lay; anchors.centerIn: parent; height: bar.barH - 8
+                        width: slot.full - (sh.hovered || slot.lit ? 0 : Math.min(slot.full * 0.35, 18))
+                        radius: Look.sq ? 0 : slot.lit ? Math.min(9, height / 2) : height / 2
+                        color: slot.lit ? gp.primary : bar.fg; opacity: slot.lit ? 0.26 : sh.hovered ? 0.1 : 0
+                        Behavior on width { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
+                        Behavior on radius { NumberAnimation { duration: Look.ms(400); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+                        Behavior on color { ColorAnimation { duration: Look.ms(200) } }
+                        Behavior on opacity { NumberAnimation { duration: Look.ms(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.effects } } }
                     Shadow {
                         anchors.fill: pbg; radius: pbg.radius; glass: pbg; offsetY: 0
                         on: slot.pill && bar.shadowOn
@@ -1200,7 +1208,9 @@ PanelWindow {
                         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
                         bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
                         Frame { visible: Look.sq && Look.frameIn > 0 && !bar.hostJoined(slot) } }      // V4.98 Minimal mode
-                    Loader { id: ld; anchors.centerIn: parent; sourceComponent: bar.compFor(modelData) }
+                    Loader { id: ld; anchors.centerIn: parent; sourceComponent: bar.compFor(modelData)
+                        scale: slot.lit ? 1.06 : sh.hovered ? 1.1 : 1
+                        Behavior on scale { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } } }
                 }
             }
         }

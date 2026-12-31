@@ -312,10 +312,11 @@ def binds(s):
 
 
 # ---------------------------------------------------------------- how it moves
-# the six styles of Settings > Motion, as mango can do them:
+# the styles of Settings > Motion, as mango can do them:
 # (how a window comes, how it goes, ms {open, move, tag, close}, curves {open, move, tag, close}, how big it starts, how clear)
 SOFT = "0.16,1,0.3,1"
 MOTION = {
+    "material": ("zoom", "zoom", (450, 450, 460, 200), ("0.38,1.21,0.22,1", "0.38,1.21,0.22,1", "0.39,1.29,0.35,0.98", "0.3,0,0.8,0.15"), 0.8, 0.0),
     "stream": ("slide", "slide", (400, 420, 420, 200), (SOFT, SOFT, SOFT, "0.4,0,0.9,0.5"), 0.86, 0.0),
     "drop": ("zoom", "zoom", (460, 480, 460, 230), ("0.3,1.3,0.4,1", "0.3,1.2,0.4,1", "0.22,1,0.3,1", "0.4,0,0.9,0.5"), 0.6, 0.0),
     "bloom": ("zoom", "fade", (420, 440, 420, 230), ("0.22,0.9,0.2,1",) * 3 + ("0.4,0,0.9,0.5",), 0.88, 0.0),
@@ -329,8 +330,8 @@ def animations(s, gaming, fx):
     a = s.get("anim") or {}
     if a.get("enabled") is False or (gaming and not fx["keep_anim"]):
         return ["animations=0", "layer_animations=0"]
-    st = a.get("style") or "stream"
-    op, cl, ms, cv, start, clear = MOTION.get(rn.OLD_STYLES.get(st, st), MOTION["stream"])
+    st = a.get("style") or "material"
+    op, cl, ms, cv, start, clear = MOTION.get(rn.OLD_STYLES.get(st, st), MOTION["material"])
     k = 100.0 / clampf(a.get("speed", 100), 50, 200, 100)
     t = [int(round(x * k)) for x in ms]
     return ["animations=1",

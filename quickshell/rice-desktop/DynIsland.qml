@@ -240,7 +240,7 @@ Item {
     readonly property real restW: ghost ? 0 : heldW > 0 ? heldW : tw
     width: Math.round(restW); height: bh
     // a calm change of width: the modules beside it and the notch move with it, so no bounce here
-    Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on width { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
 
     // the card: which one it shows (kept while it closes)
     property string cardMode: "media"

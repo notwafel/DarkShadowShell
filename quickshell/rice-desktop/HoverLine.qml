@@ -10,6 +10,6 @@ Rectangle {
     width: on ? full : 4
     color: "#F6F5F4"
     opacity: on ? 0.9 : 0
-    Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    Behavior on width { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
     Behavior on opacity { NumberAnimation { duration: 160 } }
 }

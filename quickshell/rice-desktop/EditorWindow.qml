@@ -37,7 +37,7 @@ PanelWindow {
     property bool ready: false                // the wallpaper and the bar's picture are there
     property bool leaving: false
     property real pv: ready && outputsReady && !leaving && mode !== "dock" ? 1 : 0
-    Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on pv { NumberAnimation { duration: Look.ms(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
     // Reserve the lower corner for the widget picker on portrait displays.
     readonly property bool tall: desktopH > desktopW
@@ -729,7 +729,7 @@ PanelWindow {
     // ---------- around the picture ----------
     readonly property real show: ready && !leaving ? 1 : 0
     property real ui: show
-    Behavior on ui { NumberAnimation { duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on ui { NumberAnimation { duration: Look.ms(520); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
 
     // the title, and Cancel / Done
     Text {
@@ -768,13 +768,13 @@ PanelWindow {
         id: sw
         z: 31
         x: Math.round(ed.mode === "dock" ? 32 : ed.ox + (stage.width * ed.k - width) / 2); y: ed.mode === "dock" ? 22 + ed.topRoom : ed.ph - 74 + (1 - ed.ui) * 40; opacity: ed.ui * (1 - ed.sh); visible: opacity > 0.01
-        Behavior on x { enabled: ed.ui > 0.98; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
-        Behavior on y { enabled: ed.ui > 0.98; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+        Behavior on x { enabled: ed.ui > 0.98; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+        Behavior on y { enabled: ed.ui > 0.98; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
         width: swr.width + 12; height: 54; radius: Look.sq ? 0 : 27; color: pal.card
         readonly property var modes: [["desktop", "desktop_windows", Tr.t("Desktop")], ["lock", "lock", Tr.t("Lock screen")], ["dock", "dock_to_bottom", Tr.t("Dock and icons")]]
         property Item cur: null
         Rectangle { visible: sw.cur !== null; x: 6 + (sw.cur ? sw.cur.x : 0); y: 6; width: sw.cur ? sw.cur.width : 0; height: 42; radius: Look.sq ? 0 : 21; color: pal.primary
-            Behavior on x { NumberAnimation { duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } }
+            Behavior on x { NumberAnimation { duration: Look.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on width { NumberAnimation { duration: Look.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
         Row { id: swr; x: 6; y: 6
             Repeater { model: sw.modes
                 delegate: Item { id: sg; required property var modelData; readonly property bool on: ed.mode === modelData[0]
@@ -814,14 +814,14 @@ PanelWindow {
         z: 31
         readonly property var all: [["widgets", "widgets", Tr.t("Widgets")], ["clock", "schedule", Tr.t("Clock")], ["side", "music_note", Tr.t("Music")], ["user", "person", Tr.t("You")], ["back", "wallpaper", Tr.t("Picture")]]
         property real p: ed.ready && !ed.leaving && !ed.shelf && ed.mode === "lock" ? 1 : 0
-        Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+        Behavior on p { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
         x: ed.sideX + 60 * (1 - p); y: ed.sideY; width: ed.sideW; height: 52; radius: Look.sq ? 0 : 26; color: pal.surface; border.width: 1; border.color: pal.line
         readonly property int at: { for (let i = 0; i < all.length; i++) if (all[i][0] === ed.part) return i; return 0 }
         readonly property real small: 46
         readonly property real big: width - 12 - small * (all.length - 1)
         Rectangle { x: 6 + lt.at * lt.small; y: 6; width: lt.big; height: 40; radius: Look.sq ? 0 : 20; color: pal.primary
-            Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } }
+            Behavior on x { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
         Row { x: 6; y: 6
             Repeater { model: lt.all
                 delegate: Item {
@@ -830,7 +830,7 @@ PanelWindow {
                     required property int index
                     readonly property bool on: lt.at === index
                     width: on ? lt.big : lt.small; height: 40; clip: true
-                    Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+                    Behavior on width { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
                     Row { anchors.centerIn: parent; spacing: 7
                         MIcon { anchors.verticalCenter: parent.verticalCenter; size: 19; name: lti.modelData[1]; glyph: ""; color: lti.on ? pal.inkPrimary : (ltm.containsMouse ? pal.fg : pal.dim) }
                         Text { visible: lti.on; anchors.verticalCenter: parent.verticalCenter; text: lti.modelData[2]; color: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold } }
@@ -844,10 +844,10 @@ PanelWindow {
         z: 30
         readonly property bool shown: ed.ready && !ed.leaving && ((ed.mode === "lock" && ed.part !== "widgets") || ed.clockPanel)
         property real p: shown ? 1 : 0
-        Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+        Behavior on p { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
         x: ed.sideX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.sideW; height: Math.min(ed.sideHeight - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
-        Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+        Behavior on height { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Frame { visible: Look.sq && Look.frameIn > 0 }
         MouseArea { anchors.fill: parent }
         Flickable {

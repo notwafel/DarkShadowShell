@@ -144,14 +144,14 @@ Item {
     property real joinSpan: 0
     readonly property bool rooted: hug && !!ownerBar && ownerBar.roots === true
     function turn(out) {
-        if (joinSpan === 0 && !rooted && t > 0) t = P.turn(t, out, give)
+        if (joinSpan === 0 && t > 0) t = P.turn(t, out, give)
     }
     function animateReveal(out) {
         tAnim.stop()
         if (!out && t === 0) return
         turn(out)
         tAnim.to = out ? 1 : 0
-        tAnim.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(280) * t)
+        tAnim.duration = Math.max(1, out ? Look.ms(rooted ? 540 : 480) * (1 - t) : Look.ms(rooted ? 320 : 280) * t)
         tAnim.start()
     }
     function revealWhenReady() {
@@ -180,11 +180,15 @@ Item {
     readonly property real originW: host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
     readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: rooted ? P.smooth(t) : joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
-    readonly property real kw: rooted ? (grows ? part + (1 - part) * kh : 1)
+    readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
+    // (V10: with a bar that is one piece it pours like the others do; its width does not go past the full one, there may be a wall)
+    readonly property real kw: rooted ? Math.min(1, P.wide(Math.min(1, t * 1.5), pours, 0, Math.max(part, 0.5)))
         : joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
+    // V10: what stands in the card comes after the card: first the row of tabs, then the page, each a little way out of the bar.
+    // On the way back it is gone before the card is
+    function comes(from, to) { const v = Math.max(0, Math.min(1, pours ? (t - from) / (to - from) : (t - 0.3) / 0.55)); return pours ? 1 - Math.pow(1 - v, 3) : v }
 
     readonly property int pad: 16
     readonly property int tabH: leaf.tabH

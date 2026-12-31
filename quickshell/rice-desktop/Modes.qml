@@ -14,7 +14,7 @@ PanelWindow {
     NumberAnimation { id: tA; target: w; property: "t"; easing.type: Easing.BezierSpline }
     function go(up) {
         open = up
-        tA.stop(); tA.to = up ? 1 : 0; tA.duration = up ? 520 : 190; tA.easing.bezierCurve = up ? Look.decel : Look.accel; tA.start()
+        tA.stop(); tA.to = up ? 1 : 0; tA.duration = Look.ms(up ? 600 : 280); tA.easing.bezierCurve = up ? Look.decel : Look.away; tA.start()
         if (up) { ModeSvc.read(); sel = Math.max(0, ModeSvc.list.findIndex(function(m) { return m.key === ModeSvc.on })); keys.forceActiveFocus() }
     }
     Trigger { name: "modes-open"; fresh: true; onFired: function(o) { const up = o.indexOf("close") < 0 && !w.open; if (up) Sfx.play("click"); w.go(up) } }
@@ -109,21 +109,23 @@ PanelWindow {
                 readonly property bool lit: modelData.key === ModeSvc.on
                 readonly property bool hot: w.sel === index
                 // one after another out of the middle, turning into their places
-                readonly property real own: Math.max(0, Math.min(1, w.t * (1 + w.n * 0.05) - index * 0.05))
-                readonly property real a: -Math.PI / 2 + 2 * Math.PI * index / Math.max(1, w.n) - (1 - own) * 0.7
+                readonly property real own: Math.max(0, Math.min(1, w.t * (1 + w.n * 0.09) - index * 0.09))
+                // (on a spring: a little past its place and back)
+                readonly property real sp: !w.open ? own : 1 + Look.give * 0.9 * Math.pow(own - 1, 2) * own * 1.6 - Math.pow(1 - own, 3)
+                readonly property real a: -Math.PI / 2 + 2 * Math.PI * index / Math.max(1, w.n) - (1 - own) * 0.9
                 width: w.dot; height: w.dot
-                x: Math.cos(a) * w.ring * (0.35 + 0.65 * own) - width / 2
-                y: Math.sin(a) * w.ring * (0.35 + 0.65 * own) - height / 2
+                x: Math.cos(a) * w.ring * (0.3 + 0.7 * sp) - width / 2
+                y: Math.sin(a) * w.ring * (0.3 + 0.7 * sp) - height / 2
                 opacity: own
-                scale: (0.5 + 0.5 * own) * (ma.pressed ? 0.93 : hot ? 1.08 : 1)
-                Behavior on scale { enabled: w.t === 1; NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+                scale: (0.4 + 0.6 * sp) * (ma.pressed ? 0.93 : hot ? 1.08 : 1)
+                Behavior on scale { enabled: w.t === 1; NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
                 Blob {
                     id: shape
                     anchors.fill: parent
                     kind: d.modelData.shape
                     color: d.lit ? pal.primary : d.hot ? pal.container : pal.surface
                     rotation: d.hot && !d.lit ? 30 : 0
-                    Behavior on rotation { enabled: !d.lit; NumberAnimation { duration: 420; easing.type: Easing.OutBack } }
+                    Behavior on rotation { enabled: !d.lit; NumberAnimation { duration: Look.ms(500); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
                     RotationAnimation on rotation { running: d.lit && w.t === 1; from: 0; to: 360; duration: 24000; loops: Animation.Infinite }
                 }
                 Column {

@@ -19,9 +19,15 @@ before="$(md5sum "$T/.config/rice/hypr.json" "$T/.config/hypr/"* | md5sum)"
 echo 4 >"$T/passes"
 "$P" live off; ok "nothing to put back: nothing is done" "$([ -e "$T/evals" ] && echo done)" ""
 "$P" live on; ok "fewer passes on battery" "$(cat "$T/passes")" 2
-ok "the windows move like Feather" "$(grep -c 'leaf = "windowsIn".*popin 97%' "$T/evals")" 1
+ok "what moves, moves like always (V10)" "$(grep -c 'hl.animation' "$T/evals")" 0
 "$P" live on; "$P" live off; ok "your passes come back" "$(cat "$T/passes")" 4
-ok "and your style" "$(tail -n 20 "$T/evals" | grep -c 'leaf = "windowsIn".*popin 72%')" 1
+"$P" live calm; ok "Less motion: the windows move like Feather" "$(grep -c 'leaf = "windowsIn".*popin 97%' "$T/evals")" 1
+"$P" live on; ok "Less motion off, still on battery: your style" "$(tail -n 20 "$T/evals" | grep -c 'leaf = "windowsIn".*popin 72%')" 1
+ok "... and still fewer passes" "$(cat "$T/passes")" 2
+"$P" live calm; "$P" live off; ok "both off: your style and your passes" "$(tail -n 24 "$T/evals" | grep -c 'leaf = "windowsIn".*popin 72%') $(cat "$T/passes")" "1 4"
+echo '{"passes": 4}' >"$T/.cache/rice/eco.json"; echo 2 >"$T/passes"; : >"$T/evals"; "$P" live on
+ok "an update from V9 while on battery: your style is back" "$(grep -c 'leaf = "windowsIn".*popin 72%' "$T/evals")" 1
+"$P" live off
 "$P" live on; echo 5 >"$T/passes"; "$P" live off; ok "what you change in the meantime stays" "$(cat "$T/passes")" 5
 ok "nothing was saved" "$(md5sum "$T/.config/rice/hypr.json" "$T/.config/hypr/"* | md5sum)" "$before"
 "$P" eco off >/dev/null; "$P" set balanced >/dev/null 2>&1; ok "the switch stays off when the profile changes" "$("$P" state | grep -c '"eco": false')" 1

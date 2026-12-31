@@ -364,7 +364,7 @@
 [41, "Care", "", "Keep the shell light, and the computer up to date and clean. Whatever needs your password opens in a terminal.", "section"],
 [41, "Performance", "", "One switch for how smooth the widgets move. For no blur and no shadows there is Gaming mode.", "section"],
 [41, "Profile", "Performance", "Full: as fast as your screen. Balanced: 30 frames a second, lighter on the graphics card", "row"],
-[41, "Lighter on battery", "Performance", "Unplugged: Feather motion, no visualizer, less blur. Your settings come back with the charger", "row"],
+[41, "Lighter on battery", "Performance", "Unplugged: no visualizer and less blur. How things move stays the same", "row"],
 [41, "Battery", "", "Before it is empty", "section"],
 [41, "Say when it runs low", "Battery", "Once at your number, and once more when it is nearly empty", "row"],
 [41, "Low is", "Battery", "", "row"],

@@ -22,7 +22,7 @@ Item {
         Rectangle {
             id: hero
             width: parent.width; height: BtSvc.radio && bl.now ? 116 : 76; radius: Look.sq ? 0 : 30; color: bl.now && BtSvc.radio ? bl.bp.cont : bl.bp.chip
-            Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } Behavior on color { ColorAnimation { duration: 220 } }
+            Behavior on height { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } Behavior on color { ColorAnimation { duration: 220 } }
             readonly property bool big: BtSvc.radio && !!bl.now
             Item { id: hi; x: hero.big ? 14 : 12; anchors.verticalCenter: parent.verticalCenter; width: hero.big ? 88 : 52; height: width
                 Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutBack } }

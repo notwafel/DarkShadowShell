@@ -12,6 +12,8 @@
 - **Changes** (Settings > System): what you changed in the settings lately, one click back, or a whole day back.
 - **Apps and startup:** which app opens what, what starts with your desktop, what the launcher hides, and the rows of the right-click menu.
 - **Ease of use:** more contrast, less motion, a magnifier (Hyprland), a keyboard on the screen (SUPER + ALT + K), a sound with every key, the side buttons of the mouse, muted apps, pop-ups without their text while you present, lights in your color (OpenRGB).
+- **Material motion** (Settings > Motion, the new default): Material 3 Expressive. Windows grow into place on a soft spring, workspaces slide and fade past each other, a card of the bar grows out of its sign and what is in it comes after it, the sign turns into a filled shape while its card is open. The tools at the edge are one piece that grows out of the screen, and a tool turns into the next one. Every panel follows the style and speed you chose.
+- **On battery everything moves like always.** Until now the shell went over to Feather by itself with the charger out: after an update or a restart nothing seemed to move any more until you picked your style again. "Lighter on battery" now only rests the visualizer and takes less blur.
 - **Fixed:** the editor did not know the size of a screen that stands on its side. Update Center > Repair could put a file back with a placeholder in it instead of your home folder.
 
 ## V9.8.8: a video at the start no longer slows it down

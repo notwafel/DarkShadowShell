@@ -184,6 +184,8 @@ def mon_rate(x):
 # The pictures in Settings play exactly these numbers (quickshell/rice-settings/motion.js; tests/motion.py compares the two).
 # They are short on purpose: what moves is soon at its place, and only the last bit is soft. Fades never use a spring
 SPRINGS = {                             # mass, stiffness, dampening
+    "ds-spatial": (1, 380, 31),         # Material 3 Expressive, spatial: past it by a hair, then there
+    "ds-spatial-slow": (1, 260, 27),    # the same for something as big as a workspace
     "ds-place": (1, 420, 41),           # to its new place, without a wobble
     "ds-drop": (1, 260, 25),            # falls and gives a little when it lands
     "ds-rail": (1, 300, 32),            # a workspace that rolls in
@@ -197,8 +199,18 @@ BEZIERS = {
     "ds-comet": ((0.08, 0.9), (0.1, 1.0)),      # there in a blink, the tail takes its time
     "ds-leave": ((0.4, 0.0), (0.9, 0.5)),       # away
     "ds-fade": ((0.3, 0.0), (0.4, 1.0)),        # in and out of sight
+    "ds-emph": ((0.05, 0.7), (0.1, 1.0)),       # Material 3, emphasized: in ...
+    "ds-emph-out": ((0.3, 0.0), (0.8, 0.15)),   # ... and out
 }
 MOTION = {
+    # Material (V10, the default): Material 3 Expressive. Windows grow into place on a spring, workspaces slide and fade past each other
+    "material": {
+        "windows": (5, "spring", "ds-spatial", "popin 80%"), "windowsIn": (5, "spring", "ds-spatial", "popin 80%"),
+        "windowsOut": (2, "bezier", "ds-emph-out", "popin 88%"), "windowsMove": (5, "spring", "ds-spatial", None),
+        "workspaces": (5, "spring", "ds-spatial-slow", "slidefade 30%"), "specialWorkspace": (5, "spring", "ds-spatial-slow", "slidefadevert 25%"),
+        "fadeIn": (1.5, "bezier", "ds-fade", None), "fadeOut": (1.6, "bezier", "ds-fade", None),
+        "layersIn": (4, "bezier", "ds-emph", "popin 90%"), "layersOut": (2, "bezier", "ds-emph-out", "popin 93%"),
+    },
     # Stream: windows rise out of the desktop and settle like water
     "stream": {
         "windows": (4, "bezier", "ds-stream", "popin 88%"), "windowsIn": (4, "bezier", "ds-stream", "popin 88%"),
@@ -248,7 +260,7 @@ MOTION = {
         "layersIn": (1.6, "bezier", "ds-stream", "fade"), "layersOut": (1.2, "bezier", "ds-leave", "fade"),
     },
 }
-DEF_STYLE = "stream"
+DEF_STYLE = "material"
 # styles that are gone show and play as the one that took their place (up to V9.1.3 and older)
 OLD_STYLES = {"calm": "stream", "emphasized": "stream", "expressive": "jelly", "glide": "comet", "pop": "jelly",
               "bouncy": "jelly", "lively": "jelly", "fluid": "stream", "snappy": "comet", "minimal": "feather"}
@@ -311,13 +323,15 @@ def load():
 
 
 def old_lines():
-    """the animations hyprland.lua was shipped with until V9.1.3, unchanged"""
+    """the animations hyprland.lua was shipped with until V9.8.8, unchanged"""
     try:
         t = open(os.path.expanduser("~/.config/hypr/hyprland.lua")).read()
     except Exception:
         return False
-    return ('leaf = "windowsIn", enabled = true, speed = 4, bezier = "smooth", style = "popin 85%"' in t
-            and 'leaf = "workspaces", enabled = true, speed = 5, bezier = "smooth", style = "slidefade 20%"' in t)
+    return (('leaf = "windowsIn", enabled = true, speed = 4, bezier = "smooth", style = "popin 85%"' in t
+             and 'leaf = "workspaces", enabled = true, speed = 5, bezier = "smooth", style = "slidefade 20%"' in t)
+            or ('leaf = "windowsIn", enabled = true, speed = 4, bezier = "ds-stream", style = "popin 88%"' in t      # (V9.1.4 on: Stream)
+                and 'leaf = "workspaces", enabled = true, speed = 4.5, bezier = "ds-stream", style = "slidefade 35%"' in t))
 
 
 def generate(s):
@@ -332,7 +346,7 @@ def generate(s):
     a = s["anim"]
     if "enabled" in a:
         L.append("pcall(hl.config, { animations = { enabled = %s } })" % lua(bool(a["enabled"])))
-    # nothing chosen: a new hyprland.lua already has Stream. One from before V9.1.4 with the old lines (it stays yours at an
+    # nothing chosen: a new hyprland.lua already has Material. An older one with the old lines (it stays yours at an
     # update) gets it from here; your own lines there are left alone
     if (a.get("speed") and int(a["speed"]) != 100) or a.get("style") or old_lines():
         for ln in anim_lines(int(a.get("speed") or 100), a.get("style")):
@@ -1466,43 +1480,51 @@ def gaming():
 
 
 def cmd_eco(v):
-    """on battery (rice-performance live, called by the shell): fewer blur passes and the Feather style, only in the running
-    Hyprland. Nothing is saved: off, a reload or a new login brings your own settings back"""
-    if TOLD or v not in ("on", "off"):
+    """rice-performance live, called by the shell. on: on battery, fewer blur passes (V10: how things move is yours, on battery
+    too. Until then it went over to Feather by itself, and after an update nothing seemed to move any more). calm: Settings > Ease
+    of use > Less motion, the Feather style as well. Only in the running Hyprland, nothing is saved: off, a reload or a new login
+    brings your own settings back"""
+    if TOLD or v not in ("on", "calm", "off"):
         return
     mark = HOME + "/.cache/rice/eco.json"
     s = load()
     a = s["anim"]
     try:
-        own = "ds-stream" in open(MAIN).read()
+        own = '"ds-' in open(MAIN).read()
     except OSError:
         own = False
     # your own animations in hyprland.lua, with no style chosen in Settings: they are left alone
     mine = a.get("enabled", True) is not False and (bool(a.get("style")) or old_lines() or own)
     pct = int(a.get("speed") or 100)
-    if v == "on":
+
+    def move(style):
+        for ln in anim_lines(pct, style) if mine else []:
+            ev(ln)
+    try:
+        was = json.load(open(mark))
+        was = {"passes": int(was.get("passes") or 0), "calm": was.get("calm", True) is not False}    # (V9 marks: it was Feather)
+    except (OSError, ValueError, TypeError, AttributeError):
+        was = None
+    if v != "off":
         p = None if s.get("blur_profile") else getopt("decoration.blur.passes", "int")
-        if not os.path.exists(mark):
-            os.makedirs(os.path.dirname(mark), exist_ok=True)
-            json.dump({"passes": p if p and p > 2 else 0}, open(mark, "w"))
+        now = {"passes": was["passes"] if was else p if p and p > 2 else 0, "calm": v == "calm"}
+        os.makedirs(os.path.dirname(mark), exist_ok=True)
+        with open(mark, "w") as f:
+            json.dump(now, f)
         if p and p > 2:
             ev("hl.config(%s)" % nest("decoration.blur.passes", 2))
-        if mine:
-            for ln in anim_lines(pct, "feather"):
-                ev(ln)
+        if v == "calm":
+            move("feather")
+        elif was and was["calm"]:
+            move(a.get("style"))
         return
-    if not os.path.exists(mark):
+    if not was:
         return
-    try:
-        was = int(json.load(open(mark)).get("passes") or 0)
-    except (OSError, ValueError, TypeError):
-        was = 0
     # (changed by you in the meantime: that stays)
-    if not s.get("blur_profile") and was > 2 and getopt("decoration.blur.passes", "int") == 2:
-        ev("hl.config(%s)" % nest("decoration.blur.passes", was))
-    if mine:
-        for ln in anim_lines(pct, a.get("style")):
-            ev(ln)
+    if not s.get("blur_profile") and was["passes"] > 2 and getopt("decoration.blur.passes", "int") == 2:
+        ev("hl.config(%s)" % nest("decoration.blur.passes", was["passes"]))
+    if was["calm"]:
+        move(a.get("style"))
     os.remove(mark)
 
 

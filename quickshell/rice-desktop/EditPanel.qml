@@ -20,7 +20,7 @@ Item {
     property real maxH: 800
     width: 300
     height: Math.min(maxH, col.implicitHeight + 36)
-    Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on height { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
 
     property real t: 0
     NumberAnimation { id: tA; target: ep; property: "t"; easing.type: Easing.Linear }
@@ -60,7 +60,7 @@ Item {
             }
         }
     }
-    NumberAnimation { id: scrollA; target: flick; property: "contentY"; duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+    NumberAnimation { id: scrollA; target: flick; property: "contentY"; duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
 
     // ---------- the dock (Dock.qml) and the icons ----------
     readonly property var dk: root ? root.dockRef : null
@@ -160,7 +160,7 @@ Item {
         width: col.width
         height: head.height + (open ? inner.implicitHeight + 14 : 0)
         clip: true
-        Behavior on height { NumberAnimation { duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+        Behavior on height { NumberAnimation { duration: Look.ms(460); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         opacity: ep.stg(sec.order); transform: Translate { x: (1 - ep.stg(sec.order)) * 30 }
         Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (22); color: sec.open ? pal.card : (hm.containsMouse ? pal.card : Look.veil(0.03))
             Behavior on color { ColorAnimation { duration: 200 } } }
@@ -178,7 +178,7 @@ Item {
                 Text { width: parent.width; elide: Text.ElideRight; text: sec.sub; color: pal.dim; font.family: Fonts.main; font.pixelSize: 11 }
             }
             MIcon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "expand_more"; glyph: ""; color: pal.dim
-                rotation: sec.open ? 180 : 0; Behavior on rotation { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } }
+                rotation: sec.open ? 180 : 0; Behavior on rotation { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } }
             MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sec.open = !sec.open }
         }
         Column {

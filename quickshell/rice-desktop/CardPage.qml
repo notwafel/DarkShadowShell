@@ -17,5 +17,5 @@ Item {
     onOnChanged: { a.stop(); if (on) { seen = true; a.to = 0 } else a.to = side(); a.start() }
     Connections { target: pg.bp; ignoreUnknownSignals: true; function onTabChanged() { if (!pg.on && !pg.seen) pg.off = pg.side() } }
     transform: Translate { x: pg.off * (pg.width + 26) }
-    NumberAnimation { id: a; target: pg; property: "off"; duration: 400; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph; onFinished: if (!pg.on) pg.seen = false }
+    NumberAnimation { id: a; target: pg; property: "off"; duration: Look.ms(400); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph; onFinished: if (!pg.on) pg.seen = false }
 }

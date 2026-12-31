@@ -17,7 +17,7 @@ Item {
     signal hit()
     signal act(string key)
     width: parent ? parent.width : 300; height: 56 + extra
-    Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on height { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     property real p: 0
     Component.onCompleted: inA.start()
     SequentialAnimation { id: inA; PauseAnimation { duration: Math.min(r.nth, 8) * 35 } NumberAnimation { target: r; property: "p"; to: 1; duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }

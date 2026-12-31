@@ -15,9 +15,10 @@ Item {
     readonly property var ha: ctl ? ctl.ha : ({})
     readonly property bool niri: Wmk.told
     readonly property bool moves: ha.enabled !== false
-    readonly property string style: styles.some(function(x) { return x.k === ha.style }) ? ha.style : "stream"
+    readonly property string style: styles.some(function(x) { return x.k === ha.style }) ? ha.style : "material"
     // pose: the moment of a window's way in that the still picture shows
     readonly property var styles: [
+        { k: "material", n: "Material", d: "Material 3 Expressive: everything grows on a soft spring", sym: "interests", pose: 70 },
         { k: "stream", n: "Stream", d: "Windows rise and settle like water", sym: "water", pose: 34 },
         { k: "drop", n: "Drop", d: "Windows fall in from above and give a little", sym: "water_drop", pose: 96 },
         { k: "bloom", n: "Bloom", d: "Windows open out of a thin line", sym: "local_florist", pose: 52 },
@@ -25,9 +26,6 @@ Item {
         { k: "jelly", n: "Jelly", d: "Soft: windows swell up and swing once", sym: "bubble_chart", pose: 58 },
         { k: "feather", n: "Feather", d: "Hardly anything moves: the lightest, good for the battery", sym: "air", pose: 60 }
     ]
-    property bool eco: false
-    Process { running: true; command: [Quickshell.env("HOME") + "/.local/bin/rice-performance", "state"]
-        stdout: StdioCollector { onStreamFinished: { try { page.eco = JSON.parse(text).eco === true } catch (e) { } } } }
     property bool byeOn: true
     Process { running: true; command: [Quickshell.env("HOME") + "/.local/bin/rice-moments", "state"]
         stdout: StdioCollector { onStreamFinished: { try { page.byeOn = JSON.parse(text).bye !== false } catch (e) { } } } }
@@ -82,7 +80,6 @@ Item {
                             Icon { anchors.verticalCenter: parent.verticalCenter; name: stage.st.sym; glyph: ""; size: 26; color: M3.primary; filled: true }
                             T { kind: "title"; text: I18n.t(stage.st.n); font.pixelSize: 30; font.weight: Font.Medium; color: M3.ink } }
                         T { kind: "reading"; text: I18n.t(stage.st.d); width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: M3.alpha(M3.ink, 0.9) }
-                        T { kind: "reading"; visible: page.eco && UPower.onBattery && page.style !== "feather"; text: I18n.t("You are on battery: until you plug in, everything moves like Feather (System > Care > Lighter on battery)."); width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.alpha(M3.ink, 0.75) }
                         T { kind: "reading"; visible: page.niri; text: Wmk.mango ? I18n.t("On MangoWM a style is how quick and how springy things move, and whether windows slide, grow or fade in.") : I18n.t("On niri a style is how quick and how springy things move; the ways in are Hyprland's."); width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.alpha(M3.ink, 0.75) }
                         Item { width: 1; height: 4 }
                         // what it is playing right now; a click goes there

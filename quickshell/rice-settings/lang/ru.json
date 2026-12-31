@@ -1974,8 +1974,6 @@
  "Point at one to see it play. Windows, workspaces and the shell's own cards (the launcher, the bar's cards, the control center) move like it.": "Наведите, чтобы увидеть в действии. Окна, рабочие столы и карточки оболочки (лаунчер, карточки панели, центр управления) движутся так же.",
  "Settings itself": "Сами Настройки",
  "Lighter on battery": "Легче от батареи",
- "Unplugged: Feather motion, no visualizer, less blur. Your settings come back with the charger": "Без зарядки: движение «Перо», без визуализатора, меньше размытия. С зарядкой ваши настройки вернутся",
- "You are on battery: until you plug in, everything moves like Feather (System > Care > Lighter on battery).": "Вы работаете от батареи: пока не подключите зарядку, всё движется как «Перо» («Система > Обслуживание > Легче от батареи»).",
  "Screen time": "Экранное время",
  "How long you use each app. Only the names of the apps and the time are kept, on this computer.": "Сколько вы пользуетесь каждым приложением. Хранятся только названия приложений и время, на этом компьютере.",
  "Count the time in apps": "Считать время в приложениях",
@@ -2825,5 +2823,7 @@
  "Every widget as a card, alive. Drag it onto the desktop, or take a ready-made one. Edit the desktop, then +": "Каждый виджет как живая карточка. Перетащите на рабочий стол или возьмите готовый набор. Изменить рабочий стол, затем +",
  "The gallery, all about a picture beside it, and live wallpapers from the Steam Workshop. Super + W": "Галерея, всё о картинке рядом и живые обои из Мастерской Steam. Super + W",
  "Calculator, converter, notes, timer, sketch, auto clicker, and a board to draw over everything. Super + Shift + A": "Калькулятор, конвертер, заметки, таймер, набросок, автокликер и доска для рисования поверх всего. Super + Shift + A",
- "What you changed lately, one click back. And: your phone, startup apps, a magnifier and more under System": "Что вы недавно изменили, один клик назад. А ещё телефон, автозапуск, лупа и другое в разделе Система"
+ "What you changed lately, one click back. And: your phone, startup apps, a magnifier and more under System": "Что вы недавно изменили, один клик назад. А ещё телефон, автозапуск, лупа и другое в разделе Система",
+ "Material 3 Expressive: everything grows on a soft spring": "Material 3 Expressive: всё растёт на мягкой пружине",
+ "Unplugged: no visualizer and less blur. How things move stays the same": "Без зарядки: без визуализатора и меньше размытия. Анимации остаются прежними"
 }

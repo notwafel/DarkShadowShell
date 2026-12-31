@@ -23,10 +23,11 @@ PanelWindow {
     id: wp
     property bool open: false
     property real t: 0
-    Behavior on t { NumberAnimation { duration: Look.ms(wp.open ? 620 : 220); easing.type: Easing.Linear } }
+    Behavior on t { NumberAnimation { duration: Look.ms(wp.open ? 640 : 300); easing.type: Easing.Linear } }
     function ease(p) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 4) }
     function clamp01(p) { return Math.max(0, Math.min(1, p)) }
-    readonly property real et: ease(t)
+    readonly property real et: open ? ease(t) : 1 - Math.pow(1 - clamp01(t), 1.6)      // (on the way out it is seen leaving from the start)
+    readonly property real seen: open ? clamp01(et * 1.4) : et * et
     onOpenChanged: {
         t = open ? 1 : 0
         if (open) { query = ""; search.text = ""; kind = "all"; hue = ""; more = ""; centered = false; tries = 0; list.running = true; prefsP.running = true; focusT.restart() }
@@ -35,7 +36,7 @@ PanelWindow {
 
     visible: open || (t > 0.01 && !closeT.done)
     // if the closing animation ever stalls (the compositor sent no frames for a moment), it still goes away
-    Timer { id: closeT; property bool done: false; interval: 900; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
+    Timer { id: closeT; property bool done: false; interval: Look.ms(300) + 680; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
     // V9.1.3: (the timer is still "done" from the last time: the window went away and came back at the start of every close)
     Connections { target: wp; function onOpenChanged() { if (wp.open) closeT.done = false } }
     NiriBlur { win: wp; items: wp.stage || wp.gallery ? [bar] : wp.grid ? [bar, gridL.item] : [bar] }
@@ -333,7 +334,7 @@ PanelWindow {
     function ry(d) { return flow ? -Math.max(-1, Math.min(1, d)) * (gallery ? 52 : 44) : 0 }
     function zz(d) { return flow ? 50 - Math.abs(d) * 4 : 0 }
     // opening: the hero rises first, the others follow outwards; a new list: the same, quicker
-    function cin(d) { const k = Math.min(Math.abs(d), 6); return Math.min(wp.ease((wp.t - k * 0.06) / 0.6), wp.ease((wp.ft - k * 0.05) / 0.55)) }
+    function cin(d) { if (!wp.open) return wp.clamp01(wp.et * (1 + 0.05 * Math.min(6, Math.abs(d))) - 0.05 * Math.min(6, Math.abs(d))); const k = Math.min(Math.abs(d), 6); return Math.min(wp.ease((wp.t - k * 0.06) / 0.6), wp.ease((wp.ft - k * 0.05) / 0.55)) }
     readonly property int base: Math.round(pos)
     readonly property var slots: { const l = []; if (grid) return l; for (let k = -reach; k <= reach; k++) l.push(k); return l }
 
@@ -350,7 +351,7 @@ PanelWindow {
         readonly property string aim: wp.stage && wp.open && (wp.still || w === null) && pic !== "" ? "file://" + wp.enc(pic) : ""
         // (the same one as before the picker was closed, or another view: it was let go meanwhile, so it is read again)
         onAimChanged: if (aim !== "") { if (want === aim) look(); else want = aim }
-        opacity: there * wp.clamp01(wp.et * 1.25)
+        opacity: there * wp.seen
         visible: opacity > 0.004
         property real there: wp.stage && ready ? 1 : 0
         Behavior on there { NumberAnimation { duration: Look.ms(360); easing.type: Easing.OutCubic } }
@@ -364,7 +365,7 @@ PanelWindow {
         readonly property real from: bar.height + 28 + 22
         width: Math.min(parent.width - 96, 1480); height: Math.max(200, parent.height - from - foot.height - 28 - 34)
         x: (parent.width - width) / 2; y: from + (1 - wp.et) * 50
-        opacity: wp.clamp01(wp.et * 1.4)
+        opacity: wp.seen
         sourceComponent: WallGrid { picker: wp; colors: pal }
     }
 
@@ -373,7 +374,7 @@ PanelWindow {
         visible: !wp.grid
         x: wp.side; width: parent.width - wp.side; height: wp.carH
         y: wp.stage ? parent.height - height - Math.round(parent.height * 0.04) : (parent.height - height) / 2 + (wp.gallery ? -14 : 10)
-        opacity: Math.min(1, wp.et * 1.6)
+        opacity: wp.open ? Math.min(1, wp.et * 1.6) : wp.seen
 
         // what sits on the cards: the one you have, LIVE, the name, the pointer
         Repeater {
@@ -514,20 +515,24 @@ PanelWindow {
     Loader {
         active: wp.gallery && wp.visible
         x: 28 - (1 - wp.et) * 60; y: Math.max(bar.y + bar.height + 24, car.y + (car.height - height) / 2)
-        opacity: wp.clamp01(wp.et * 1.4); z: 60
+        opacity: wp.seen; z: 60
         sourceComponent: WallInfo { picker: wp; colors: pal; width: wp.side - 40 }
     }
     Loader {
         active: wp.gallery && wp.visible
         anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 28 + (1 - wp.et) * 60
-        opacity: wp.clamp01(wp.et * 1.4); z: 60
+        opacity: wp.seen; z: 60
         sourceComponent: WallStrip { picker: wp; colors: pal; width: Math.min(wp.width - 56, implicitWidth) }
     }
     // still reading the list: three soft cards breathe
     Row {
         anchors.centerIn: parent
         spacing: wp.gap
-        visible: !wp.loaded || (wp.net && wp.shown.length === 0 && netP.running) || (wp.shop && wp.shopFind && wp.shown.length === 0 && shopP.running)
+        // (not for a list that is there in a moment: they flashed up before the pictures did)
+        property bool slow: false
+        Timer { interval: 350; running: wp.open && !wp.loaded; onRunningChanged: if (!wp.open) parent.slow = false; onTriggered: parent.slow = true }
+        opacity: wp.et
+        visible: (!wp.loaded && slow) || (wp.net && wp.shown.length === 0 && netP.running) || (wp.shop && wp.shopFind && wp.shown.length === 0 && shopP.running)
         Repeater { model: [0.36, 1, 0.36]
             Rectangle { width: wp.heroW * modelData; height: wp.carH * (modelData === 1 ? 1 : 0.9); anchors.verticalCenter: parent.verticalCenter
                 radius: Look.sq ? 0 : (26); color: pal.card
@@ -563,7 +568,7 @@ PanelWindow {
         scale: Math.min(1, (parent.width - 24) / width)
         z: 5
         color: pal.surface
-        opacity: wp.clamp01(wp.et * 1.4)
+        opacity: wp.seen
         MouseArea { anchors.fill: parent }
         Row {
             id: barRow

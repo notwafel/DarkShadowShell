@@ -499,7 +499,7 @@ PanelWindow {
         z: 1
         readonly property real e: cc.edit ? 1 : 0
         property real p: e
-        Behavior on p { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+        Behavior on p { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01
         opacity: p
         width: 300; height: sc.implicitHeight + 40

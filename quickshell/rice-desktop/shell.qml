@@ -263,9 +263,10 @@ ShellRoot {
     Trigger { path: root.home + "/.config/rice/performance.json"; every: 5000; onContent: function(t) { try { root.ecoOn = JSON.parse(t).eco !== false } catch (e) { root.ecoOn = true } } }
     readonly property bool eco: Ease.calm || ecoOn && UPower.onBattery && !!UPower.displayDevice && UPower.displayDevice.isLaptopBattery
     onEcoChanged: ecoT.restart()
+    Connections { target: Ease; function onCalmChanged() { ecoT.restart() } }
     // (a moment later: a loose plug does not make everything change back and forth. At the start it also puts back what a
     // shell that was stopped on battery left behind)
-    Timer { id: ecoT; interval: 2500; running: true; onTriggered: { Look.eco = root.eco; Quickshell.execDetached([root.home + "/.local/bin/rice-performance", "live", root.eco ? "on" : "off"]) } }
+    Timer { id: ecoT; interval: 2500; running: true; onTriggered: { Look.eco = root.eco; Quickshell.execDetached([root.home + "/.local/bin/rice-performance", "live", Ease.calm ? "calm" : root.eco ? "on" : "off"]) } }
     // V9.2.3: the battery runs low (Settings > Care; rice-battery warn): said once at your number, once more near empty, and again only
     // after the charger was in. Critical ones stay until you read them
     property var bw: ({ on: true, at: 20, saver: false })

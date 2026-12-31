@@ -6,7 +6,7 @@ import "motion.js" as Mo
 // somebody looks. Standing still it shows a window half way, with the place it goes to.
 Item {
     id: sc
-    property string style: "stream"
+    property string style: "material"
     property real pct: 100
     property bool playing: false
     property string wall: ""

@@ -142,7 +142,7 @@ Item {
         }
         ToggleRow {
             label: I18n.t("Lighter on battery")
-            desc: I18n.t("Unplugged: Feather motion, no visualizer, less blur. Your settings come back with the charger")
+            desc: I18n.t("Unplugged: no visualizer and less blur. How things move stays the same")
             checked: page.eco
             onToggled: function(v) { page.eco = v; Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-performance", "eco", v ? "on" : "off"]) }
         }

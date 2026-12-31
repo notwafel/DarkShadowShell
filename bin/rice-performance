@@ -2,9 +2,9 @@
 """rice-performance: how smooth the shell moves (Settings > System > Care > Performance).
   rice-performance state          JSON: {"profile", "profiles"}
   rice-performance set PROFILE    full | balanced
-  rice-performance eco on|off     lighter on battery (V9.1.5): with the charger out the shell and the windows move like Feather,
-                                  the visualizer on the bar and the desktop rests and the blur takes fewer passes
-  rice-performance live on|off    the shell says that this starts or ends now (nothing is saved: your settings stay as they are)
+  rice-performance eco on|off     lighter on battery (V9.1.5): with the charger out the visualizer on the bar and
+                                  the desktop rests and the blur takes fewer passes (V10: what moves, moves like always)
+  rice-performance live on|calm|off   the shell says that this starts or ends now (nothing is saved: your settings stay as they are)
 full: the widgets as fast as the screen can show them. balanced: 30 frames a second, lighter on the graphics card.
 (For no blur and no shadows there is gaming mode: rice-effects gaming.)"""
 import json
@@ -66,7 +66,7 @@ def main(a):
     elif len(a) == 3 and a[1] == "eco" and a[2] in ("on", "off"):
         save(eco=a[2] == "on")
         print(a[2])
-    elif len(a) == 3 and a[1] == "live" and a[2] in ("on", "off"):
+    elif len(a) == 3 and a[1] == "live" and a[2] in ("on", "calm", "off"):
         run(BIN + "hypr-set", "eco", a[2])
     else:
         sys.exit(__doc__)

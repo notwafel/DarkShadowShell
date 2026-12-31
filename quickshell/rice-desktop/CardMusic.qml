@@ -95,7 +95,7 @@ Item {
             onMovementStarted: { held = true; heldT.stop() }
             onMovementEnded: heldT.restart()
             SmoothWheel { id: lvW; flick: lv; step: 100; onUsed: { lv.held = true; heldT.restart(); go.stop() } }
-            NumberAnimation { id: go; target: lv; property: "contentY"; duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+            NumberAnimation { id: go; target: lv; property: "contentY"; duration: Look.ms(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
             function follow() {
                 if (held || !lyr.on || Lyrics.cur < 0) return
                 const at = contentY; go.stop(); lvW.stop(); positionViewAtIndex(Lyrics.cur, ListView.Center); const to = contentY; contentY = at

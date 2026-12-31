@@ -33,6 +33,11 @@ PanelWindow {
     WlrLayershell.namespace: "rice-snow"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     onVisibleChanged: if (!visible) { piles = {}; geo = []; reach.set([]); shown.model = 0; for (let i = 0; i < flakes.count; i++) sp.rest(i) }
+    Connections {
+        target: Fest
+        function onOnWinsChanged() { sp.take({ ws: sp.ws, full: sp.full, blind: sp.blind, wins: sp.geo }) }
+    }
+    onBlindChanged: { cards(); list() }
     onFullChanged: if (full) reach.set([])
     // from "A lot" to "A little" and back: what lies there fits the new height
     onMostChanged: { for (const k in piles) { const p = piles[k]; for (let i = 0; i < p.n; i++) p.h[i] = Math.min(p.h[i], limit(p, i)) } list() }
@@ -41,7 +46,7 @@ PanelWindow {
     readonly property var room: [bar && bar.on && bar.atBottom ? bar.exclusiveZone : 0, 0, 0]
     Process {
         id: whereP
-        running: sp.visible && Fest.onWins
+        running: sp.visible
         command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-snow\" \"$@\"", "_", sp.screen ? sp.screen.name : "", String(sp.dockRoom + sp.room[0]), String(sp.sideL), String(sp.sideR)]
         stdout: SplitParser { onRead: function(l) { let j; try { j = JSON.parse(l) } catch (e) { return } sp.take(j) } }
         onRunningChanged: if (!running) sp.take({ ws: sp.ws, full: false, wins: [] })
@@ -63,6 +68,7 @@ PanelWindow {
         for (const g of geo) had[g[0]] = g
         const now = {}
         for (const g of j.wins) {
+            if (!Fest.onWins) continue
             now[g[0]] = true
             const p = piles[g[0]]
             if (p) {
@@ -74,7 +80,7 @@ PanelWindow {
             const p = piles[k]
             if (p.wid || now[k]) continue
             // gone while its workspace stayed: closed (or moved away), and what lay on it falls
-            if (!turned && had[k]) { shed(p, false); delete piles[k] } else p.on = false
+            if (!turned && had[k]) { shed(p, !Fest.onWins); delete piles[k] } else p.on = false
         }
         geo = j.wins
         for (const k in piles) piles[k].dirty = true
@@ -92,9 +98,9 @@ PanelWindow {
     Timer { interval: 1200; repeat: true; running: sp.go && sp.desk; onTriggered: { sp.cards(); sp.list() } }
     function cards() {
         const now = {}
-        if (desk) for (const k in wins) {
+        if (desk && !blind) for (const k in wins) {
             const w = wins[k]
-            if (!w || w.passive || !w.visible || ["clock", "words", "visualizer", "date"].indexOf(k) >= 0 || !w.blurCards) continue
+            if (!w || w.screen !== sp.screen || w.passive || !w.visible || ["clock", "words", "visualizer", "date"].indexOf(k) >= 0 || !w.blurCards) continue
             for (let i = 0; i < w.blurCards.length && i < 4; i++) {
                 const c = w.blurCards[i]
                 if (!c || !c.visible || c.color.a < 0.05 || c.width < 90 || c.blurRadius !== undefined && k !== "datepill") continue
@@ -112,7 +118,7 @@ PanelWindow {
     // ---------- what is drawn ----------
     property var seen: []                         // the piles that are on the screen now
     function list() {
-        seen = Object.keys(piles).map(k => piles[k]).filter(p => p.on && (p.wid || settled))
+        seen = Object.keys(piles).map(k => piles[k]).filter(p => p.on && (p.wid ? desk && !blind : Fest.onWins && settled))
         if (shown.model !== seen.length) shown.model = seen.length
         for (let i = 0; i < shown.count; i++) { const it = shown.itemAt(i); if (it) it.fit(seen[i]) }
         reachT.restart()
@@ -127,7 +133,7 @@ PanelWindow {
             readonly property int pad: 12
             opacity: sp.full ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 220 } }
-            function fit(q) { p = q; if (!q) return; x = q.x - pad; y = q.y - sp.most - 8; width = q.w + 2 * pad; height = sp.most + 8 + 14; q.dirty = false; requestPaint() }
+            function fit(q) { const changed = p !== q; p = q; if (!q) return; x = q.x - pad; y = q.y - sp.most - 8; width = q.w + 2 * pad; height = sp.most + 8 + 14; if (changed || q.dirty) { q.dirty = false; requestPaint() } }
             Component.onCompleted: fit(sp.seen[index])
             onPaint: {
                 const c = getContext("2d"); c.reset()
@@ -179,14 +185,14 @@ PanelWindow {
         for (let q = 0; q < count; q++) {
             slot = (slot + 1) % count
             // what is swept off or falls down takes the place of a flake that is still on its way
-            if (kind[slot] === 0 || k === 2 && q > 40 && kind[slot] === 1) { const i = slot; const it = flakes.itemAt(i); if (!it) continue; kind[i] = k; aim[i] = to || null; fx[i] = x; fy[i] = y; fvx[i] = vx; fvy[i] = vy; it.x = x; it.y = y; it.opacity = 0.95; it.scale = k === 2 ? 1 + Math.random() * 1.5 : 1; it.visible = true; return }
+            if (kind[slot] === 0 || k === 2 && q > 40 && kind[slot] === 1) { const i = slot; const it = flakes.itemAt(i); if (!it) continue; kind[i] = k; aim[i] = to || null; fx[i] = x; fy[i] = y; fvx[i] = vx; fvy[i] = vy; it.x = x; it.y = y; it.opacity = 0.95; it.scale = k === 2 ? 1 + Math.random() * 1.5 : 1; it.visible = !(to && to.wid); if (hidden(x, y, to)) it.opacity = 0; return }
         }
     }
     // all of it lets go and falls
     function shed(p, quiet) {
         let v = 0
         for (let i = 0; i < p.n; i++) v += p.h[i]
-        if (v > 3 && !quiet && p.on && go) {
+        if (!p.wid && v > 3 && !quiet && p.on && go) {
             const many = Math.min(thick ? 110 : 60, Math.ceil(v / 7))
             for (let q = 0; q < many; q++) {
                 const i = Math.floor((q + Math.random()) / many * p.n)
@@ -208,6 +214,7 @@ PanelWindow {
     function land(x, y0, y1, to) {
         let best = null
         for (const p of to ? [to] : seen) {
+            if (!p.on || (p.wid && (!desk || blind))) continue
             if (x < p.x || x >= p.x + p.w || Date.now() < p.wait) continue
             const i = Math.min(p.n - 1, Math.floor((x - p.x) / step)), lie = p.y - p.h[i]
             if (y1 >= lie && y0 <= p.y + 5 && (!best || lie < best[2]) && !under(p, x)) best = [p, i, lie]
@@ -237,11 +244,11 @@ PanelWindow {
                 due -= 1
                 // most of them are meant for one edge and pass in front of whatever lies behind it (a window that floats over another gets
                 // its snow too); the others just fall
-                const p = blind || Math.random() < 0.72 ? pick() : null
+                const p = !Fest.onWins || blind || Math.random() < 0.72 ? pick() : null
                 const y = (bar && bar.on && !bar.atBottom ? bar.barH + bar.gap : 0) - 4, x = p ? p.x + Math.random() * p.w : Math.random() * width
                 if (p && under(p, x) || !p && blind) continue
                 // (not over windows nobody knows the place of: there it begins just above the edge)
-                start(1, x, p && blind ? Math.max(y, p.y - most - 40) : y, 0, thick ? 150 + Math.random() * 150 : 70 + Math.random() * 70, p)
+                start(1, x, p && (blind || p.wid) ? Math.max(y, p.y - most - 40) : y, 0, thick ? 150 + Math.random() * 150 : 70 + Math.random() * 70, p)
             }
         }
         let alive = 0
@@ -257,11 +264,15 @@ PanelWindow {
                 const l = land(fx[i], y0, fy[i], aim[i])
                 if (l) { pile(l[0], l[1]); rest(i); continue }
             }
+            if (aim[i] && aim[i].wid) continue
             const it = flakes.itemAt(i); if (!it) continue; it.x = fx[i]; it.y = fy[i]
-            if (k === 2) it.opacity = Math.max(0, Math.min(0.95, (height - fy[i]) / 160))
-            else if (hidden(fx[i], fy[i], aim[i])) it.opacity = 0; else it.opacity = 0.9
+            if (hidden(fx[i], fy[i], aim[i])) it.opacity = 0
+            else if (k === 2) it.opacity = Math.max(0, Math.min(0.95, (height - fy[i]) / 160))
+            else it.opacity = 0.9
         }
         busy = alive
+        // Keep flakes moving while the menu animates, and defer rebuilding the piles.
+        if (Look.calm) return
         // a picture that changed is drawn again, a few times a second
         if (tick % 4 === 0) for (let i = 0; i < shown.count; i++) { const it = shown.itemAt(i); if (it && it.p && it.p.dirty) { it.p.dirty = false; it.requestPaint() } }
         if (tick % 14 === 0) reach.look()

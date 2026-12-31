@@ -157,6 +157,7 @@ def gpu():
     return 0, hwmon(("amdgpu", "nouveau", "i915", "xe"))
 
 
+gpu_enabled = "--no-gpu" not in sys.argv[1:]
 every = 2.0
 if len(sys.argv) > 1:
     try:
@@ -177,7 +178,7 @@ while True:
     c = round(100 * (1 - (idle1 - idle0) / dt)) if dt > 0 else 0
     idle0, tot0 = idle1, tot1
     r, ru, rt = ram()
-    if not NV or tick % 3 == 0:
+    if gpu_enabled and (not NV or tick % 3 == 0):
         g, gt = gpu()
     tick += 1
     s, su, stt = swap()

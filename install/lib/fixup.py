@@ -121,6 +121,32 @@ def clamp_json(path):
         changes.append("%s: shadow render_power clamped to 1..4" % os.path.basename(path))
 
 
+def wire_blur_profile(path):
+    try:
+        text = open(path).read()
+    except OSError:
+        return
+    if '"rice-settings"' not in text:
+        return
+    line = 'pcall(require, "rice-blur-profile")'
+    user = r'^[ \t]*(?:pcall\(require,\s*|require\()["\']user["\']\)[ \t]*$'
+    profile = r'^[ \t]*pcall\(require,\s*["\']rice-blur-profile["\']\)[ \t]*\n?'
+    match = re.search(user, text, re.M)
+    existing = re.search(profile, text, re.M)
+    if existing and (not match or existing.start() < match.start()):
+        return
+    new = re.sub(r'^-- The shell applies its four blur tuning values after user overrides\.\n', "", text, flags=re.M)
+    new = re.sub(profile, "", new, flags=re.M)
+    if match:
+        new = re.sub(user, lambda m: line + "\n\n" + m[0], new, count=1, flags=re.M)
+    else:
+        new = new.rstrip() + "\n\n" + line + "\n"
+    if new != text:
+        keep(path)
+        write_atomic(path, new)
+        changes.append("hyprland.lua: shell blur profile before user settings")
+
+
 def migrate_main(path):
     try:
         s = open(path).read()
@@ -163,6 +189,13 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("$HOME/.local/bin/rice-volume do
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("$HOME/.local/bin/rice-volume mute"), { locked = true })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("$HOME/.local/bin/rice-volume mic"),  { locked = true })
 """
+    # V9.9.0: an older update wrote a drag block with an event Hyprland's lua does not have (dragactive): drop it
+    # (its comment and the `do` ... `end` at the same indent), a newer note stays
+    m = re.search(r'^[ \t]*-- V9\.9\.0: dragging a window(?:[^\n]*\n(?:[ \t]*--[^\n]*\n)*)', n, flags=re.M)
+    if m and "dragactive" in m.group(0):
+        e = n.find("\n  end\n", m.end())
+        if e >= 0:
+            n = n[:m.start()] + n[e + 7:]
     # V3.45: SUPER + L and friends lock with the shell's lock screen (rice-lock now; hyprlock is its fallback)
     n = n.replace('hl.dsp.exec_cmd("hyprlock")', 'hl.dsp.exec_cmd("$HOME/.local/bin/rice-lock now")')
     # V3.43: settings this Hyprland does not know are skipped instead of stopping the whole config (rice-guard.lua)
@@ -185,12 +218,15 @@ hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("$HOME/.local/bin/rice-volume mi
         changes.append("hyprland.lua: bar, launcher and volume keys of DarkShadow's Shell (copy: hyprland.lua.bak-bar)")
 
 
-if os.path.isdir(hypr):
+if sys.argv[1:] == ["update"]:
+    wire_blur_profile(os.path.join(hypr, "hyprland.lua"))
+elif os.path.isdir(hypr):
     for f in sorted(os.listdir(hypr)):
         if f.endswith(".lua") and f != "user.lua":
             clamp_lua(os.path.join(hypr, f))
     fix_requires(os.path.join(hypr, "hyprland.lua"))
     migrate_main(os.path.join(hypr, "hyprland.lua"))
+    wire_blur_profile(os.path.join(hypr, "hyprland.lua"))
     for extra in ("hyprland-gui.lua",):
         pth = os.path.join(hypr, extra)
         try:
@@ -202,7 +238,8 @@ if os.path.isdir(hypr):
                 changes.append(extra + ": SUPER + L uses the new lock screen")
         except OSError:
             pass
-clamp_json(home + "/.config/rice/hypr.json")
+if sys.argv[1:] != ["update"]:
+    clamp_json(home + "/.config/rice/hypr.json")
 
 for c in changes:
     print(c)

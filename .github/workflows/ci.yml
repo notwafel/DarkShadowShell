@@ -71,9 +71,13 @@ jobs:
           python3 tests/viz.py
           python3 tests/search-index.py
           python3 tests/update.py
+          python3 tests/update-cancel.py
       - name: Widgets and workspaces
         run: |
           python3 tests/busy.py
+          python3 tests/render-trace.py
+          python3 tests/tray.py
+          dbus-run-session -- python3 tests/tray-native.py
       - name: QML syntax
         run: |
           sudo apt-get install -y qt6-declarative-dev-tools

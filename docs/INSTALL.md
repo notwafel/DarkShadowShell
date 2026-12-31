@@ -88,6 +88,8 @@ Install the programs yourself (the list is in [MANUAL.md](MANUAL.md)), then `./i
 ## Backups and undo
 Every file of yours that the installer replaces or changes is copied to `~/.config/darkshadows-shell-backup-<time>/` first (the end of the install shows the folder). Undo the last run with `./install.sh --restore`.
 
+Before every update (from the Update Center, the notification or `rice-update`) your settings are also saved in `~/DarkShadow-backups/before-updates/`: the last five copies are kept, without the wallpaper. `rice-backup restore ~/DarkShadow-backups/before-updates/<file>.dsbackup` puts one back (Settings > System > Care lists them). The defaults in `config/rice/` are put in only where you have no settings file yet; an update never overwrites or deletes your `~/.config/rice/*.json`.
+
 ## Reinstall
 ```bash
 ./install.sh --reinstall

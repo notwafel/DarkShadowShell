@@ -1953,7 +1953,7 @@
  "Your keys on the screen": "Ваши клавиши на экране",
  "Emoji": "Эмодзи",
  "Grows out of the bar": "Вырастает из панели",
- "With the Flow bar it pours out of its middle, like the battery or the Bluetooth card": "С панелью «Поток» он вытекает из её середины, как карточка батареи или Bluetooth",
+ "The launcher grows from a Flow, Floating or Notch bar at the same screen edge": "Меню выдвигается из панели «Поток», плавающей панели или панели с вырезом у того же края экрана",
  "Edit widgets: pull its lower edge and it gets taller": "Правка виджетов: потяните за нижний край, и он станет выше",
  "Fixed": "Фиксированный",
  "Green while charging": "Зелёная при зарядке",
@@ -2620,5 +2620,7 @@
  "Arrows end in a sharp point, and Copy closes the editor": "У стрелок острый конец, а копирование закрывает редактор",
  "The boot animation says what is wrong": "Анимация запуска сообщает, что не так",
  "When it cannot be built, you see the real reason and can copy the log. A leftover of a kernel that you removed no longer stops it": "Если её не удаётся собрать, вы видите настоящую причину и можете скопировать журнал. Остатки удалённого ядра больше ей не мешают",
- "Ctrl+C copies": "Ctrl+C копирует"
+ "Ctrl+C copies": "Ctrl+C копирует",
+ "Keep live wallpaper": "Оставить живые обои",
+ "Keep video wallpapers playing in Gaming Mode": "Продолжать воспроизведение видеообоев в игровом режиме"
 }

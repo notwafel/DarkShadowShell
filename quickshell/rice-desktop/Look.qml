@@ -95,7 +95,7 @@ Singleton {
     Behavior on accent { enabled: look.accentReady; ColorAnimation { duration: 700; easing.type: Easing.InOutCubic } }
     // frames a second for the moving parts of the widgets (turning shapes, the visualizer): Settings > Desktop >
     // Frame rate. 0 = as fast as the screen (180 Hz: 180)
-    property int fps: 30
+    property int fps: 60
     // the same color made bright enough to stand out on the dark menus (a dark wallpaper gives a dark accent,
     // which looked muddy on switches and sliders): the hue stays, it gets light and a little colorful
     readonly property color accentHi: light ? deep(accent.hslHue < 0 ? 0 : accent.hslHue, accent.hslSaturation < 0.08 ? accent.hslSaturation : Math.max(0.42, Math.min(0.85, accent.hslSaturation))) : Qt.hsla(accent.hslHue < 0 ? 0 : accent.hslHue,

@@ -15,23 +15,34 @@ import "pour.js" as P
 // It closes with Esc, a click outside or the same module again.
 Item {
     id: pop
+    property var ownerBar: null
     property var pal: null
     property string kind: ""
     property real ax: 0
+    property bool firstTrayIcon: false
     property bool down: true
     property real areaW: 1920
     property bool open: false
     property bool hug: false
-    property color hugFill: "#141414"
+    // the surface of the panels (the control center, the clipboard, the desktop menu): the same see-through glass, with
+    // the same tiles on it, everywhere the cards of the bar are made; `cp` is the palette of the bar's cards.
+    // (plain properties: Bar.qml sets them per bar style; a readonly alias cannot be assigned from outside)
+    property color hugFill: pal ? pal.surface : "#141414"
+    property color edge: pal ? pal.line : Look.veil(0.06)
     // V9.1.7: the part of the bar it grows out of (Bar.qml: hostAt), the room between the two, a notch that opens for it, and
     // whether the ends of the bar are the edges of the screen
     property var hostOf: null
     property var host: null
+    property var controlPage: null
     property real neckH: 0
     property bool grows: false
     property bool wall: true
     readonly property alias joint: jt
     readonly property Item look: hug ? jt : bg          // what is drawn behind it (NiriBlur.qml)
+    // the whole card at rest, in the bar's coordinates (the bar puts its blur and its holes there)
+    readonly property var rect: QtObject { readonly property real x: pop.x + shape.x; readonly property real y: pop.y + shape.y; readonly property real width: shape.width; readonly property real height: shape.height }
+    // where the card comes out of the bar: the part of the bar it stands on
+    readonly property var hostItem: QtObject { readonly property real hx: pop.host ? pop.host.hx : pop.ax - pop.fromW / 2; readonly property real hw: pop.host ? pop.host.hw : pop.fromW; readonly property real hr: pop.host ? pop.host.hr : pop.fromW / 2 }
     property var wx: null                       // the weather (the bar fetches it)
     property var st: ({})                       // the numbers (the bar reads them)
     property var sink: null                     // the speakers
@@ -52,69 +63,135 @@ Item {
         battery: [["battery_full", Tr.t("Battery")], ["bolt", Tr.t("Power")], ["mouse", Tr.t("Devices")]],
         power: []
     })
-    function cardW(k) { return k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
+    function cardW(k) { return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
 
     // the two that take turns
     property Item leaf: la
+    readonly property Item controlLeaf: (open || t > 0.01)
+        ? (la.kind === "control" ? la : lb.kind === "control" ? lb : null) : null
     readonly property int glide: Look.ms(420)
     property var later: null                    // [kind, x, fromW]: it folds first and opens there
-    function toggle(k, x) {
-        if (open && (later ? later[0] : kind) === k) { close(); return }
-        if (open && t > 0.25) {
-            if (Math.abs(x - ax) > areaW * 0.4 || (hostOf && hostOf(x) !== host)) { later = [k, x, fromW]; fold.restart(); return }
+    function toggle(k, x, item, first) {
+        const tray = k === "tray"
+        if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item)) { close(); return }
+        const sharedSwitch = tray || kind === "tray" || k === "control" || kind === "control"
+            || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
+        const nextHost = hostOf ? hostOf(x) : null
+        if (open && (t > 0.25 || sharedSwitch || (joinSpan > 0 && nextHost && nextHost === host))) {
+            if (!sharedSwitch && (Math.abs(x - ax) > areaW * 0.4 || nextHost !== host)) {
+                later = [k, x, fromW]; tAnim.stop(); turn(false); folding = true; fold.start(); return
+            }
+            const resume = folding
+            later = null; fold.stop(); folding = false
+            if (sharedSwitch) host = nextHost
             // the next one comes in from the side it is on
-            Look.hush(480)
             const dir = x >= ax ? 1 : -1, was = leaf, next = leaf === la ? lb : la
+            next.trayItem = tray ? item : null
             next.kind = k; next.put(dir)
-            leaf = next; kind = k; ax = x
+            leaf = next; kind = k; firstTrayIcon = !!first; ax = x
             was.slide(-dir); next.slide(0)
+            if (resume && t > 0) animateReveal(true)
+            else revealWhenReady()
             return
         }
-        start(k, x)
+        start(k, x, item, first)
     }
-    function start(k, x) {
+    function start(k, x, item, first) {
         const other = leaf === la ? lb : la
         other.put(1); other.kind = ""
-        leaf.put(0); leaf.kind = k; kind = k
+        moving = false
+        leaf.put(0); leaf.trayItem = k === "tray" ? item : null
+        leaf.kind = k; kind = k; firstTrayIcon = !!first
         host = hostOf ? hostOf(x) : null
-        moving = false; ax = x; moving = true
-        if (open) { tAnim.stop(); folding = false; t = 0; tAnim.to = 1; tAnim.duration = Look.ms(480); tAnim.start() } else open = true
+        ax = x; moving = true
+        if (open) {
+            tAnim.stop(); folding = false; t = 0
+            revealWhenReady()
+        } else open = true
     }
-    function close() { later = null; fold.stop(); open = false; folding = false }
-    SequentialAnimation {
+    property Item embeddedInto: null
+    signal embeddedClosed()
+    readonly property bool pageReady: leaf.ready
+    function showEmbedded(k) {
+        leaf.kind = k
+        kind = k
+        open = true
+    }
+    function close() {
+        if (embeddedInto) { embeddedClosed(); return }
+        later = null; fold.stop(); open = false; folding = false
+    }
+    SampledMotion {
         id: fold
-        ScriptAction { script: { tAnim.stop(); pop.t = P.turn(pop.t, false, pop.give); pop.folding = true } }
-        NumberAnimation { target: pop; property: "t"; to: 0.02; duration: Look.ms(200) }
-        ScriptAction { script: { const l = pop.later; pop.later = null; if (l && pop.open) { pop.fromW = l[2]; pop.start(l[0], l[1]) } } }
+        target: pop
+        property: "t"
+        to: 0.02
+        duration: Look.ms(200)
+        onFinished: {
+            const next = pop.later
+            pop.later = null
+            if (next && pop.open) {
+                pop.fromW = next[2]
+                pop.start(next[0], next[1])
+            }
+        }
     }
 
     // the module it grows out of: its width on the bar and the bar's height
     property real fromW: 60
     property real barH: 38
     property real t: 0
-    onOpenChanged: {
-        Look.hush(open ? 560 : 360); tAnim.stop()
-        if (t > 0.01) t = P.turn(t, open, give)
-        tAnim.to = open ? 1 : 0; tAnim.duration = Math.max(1, open ? Look.ms(480) * (1 - t) : Look.ms(280) * t); tAnim.start()
+    property real joinSpan: 0
+    readonly property bool rooted: hug && !!ownerBar && ownerBar.roots === true
+    function turn(out) {
+        if (joinSpan === 0 && !rooted && t > 0) t = P.turn(t, out, give)
     }
-    NumberAnimation { id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear }
-    visible: t > 0.01
+    function animateReveal(out) {
+        tAnim.stop()
+        if (!out && t === 0) return
+        turn(out)
+        tAnim.to = out ? 1 : 0
+        tAnim.duration = Math.max(1, out ? Look.ms(480) * (1 - t) : Look.ms(280) * t)
+        tAnim.start()
+    }
+    function revealWhenReady() {
+        if (!embeddedInto && open && t === 0 && !tAnim.running && ((joinSpan === 0 && !rooted) || leaf.ready))
+            animateReveal(true)
+    }
+    onOpenChanged: {
+        if (embeddedInto) return
+        if (!open || t > 0) animateReveal(open)
+        else revealWhenReady()
+    }
+    Connections {
+        target: pop.leaf
+        function onReadyChanged() { pop.revealWhenReady() }
+    }
+    SampledMotion {
+        id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear
+        onFinished: if (!pop.open && pop.kind === "tray") pop.leaf.trayItem = null
+    }
+    visible: embeddedInto !== null || t > 0.01
     // it pours (pour.js): down out of the module and out to both sides, and it settles with a little give
     readonly property real give: Math.min(1.3, 0.8 * Look.give)
     property bool folding: false
     readonly property bool pours: open && !folding
-    readonly property real part: Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: P.high(t, pours, give)
-    readonly property real kw: P.wide(t, pours, give, part)          // of its full width
+    readonly property bool startsAtHost: joinSpan > 0 && !!host && host.hw < width
+    readonly property real originW: host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
+    readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
+        : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
+    readonly property real kh: rooted ? P.smooth(t) : joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
+    readonly property real kw: rooted ? (grows ? part + (1 - part) * kh : 1)
+        : joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 
     readonly property int pad: 16
     readonly property int tabH: leaf.tabH
     width: cardW(kind)
-    Behavior on width { enabled: pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on width { enabled: !pop.embeddedInto && pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     height: leaf.want
-    Behavior on height { enabled: pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+    Behavior on height { enabled: !pop.embeddedInto && pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     // near a side of the screen a card of the Flow bar goes right to it (a narrow arch was left between its corner and
     // the bar's): that side has no corner of its own, and the screen's rounding goes on under the card
     property bool moving: true
@@ -124,16 +201,23 @@ Item {
     // nearly in line with its host: in line with it (no step of a few pixels between the two)
     function snap(d) { const a = Math.abs(d); return a < 26 ? 0 : (a < 52 ? (a - 26) * 2 * (d < 0 ? -1 : 1) : d) }
     readonly property real wantX: {
-        let l = gx - width / 2
-        if (!hug) return Math.max(8, Math.min(areaW - width - 8, l))
+        const joined = joinSpan > 0
+        const w = joined ? cardW(kind) : width
+        let l = (joined ? ax : gx) - w / 2
+        if (kind === "tray" && joined && firstTrayIcon && host) l = Math.min(l - 6, host.hx - 6)
+        if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
-            const a = l - host.hx, b = l + width - host.hx - host.hw
-            l = Math.abs(a) <= Math.abs(b) ? host.hx + snap(a) : host.hx + host.hw + snap(b) - width
+            const a = l - host.hx, b = l + w - host.hx - host.hw
+            l = Math.abs(a) <= Math.abs(b) ? host.hx + snap(a) : host.hx + host.hw + snap(b) - w
         }
-        const r = areaW - width - l
-        return l <= r ? pull(l) : areaW - width - pull(r)
+        const r = areaW - w - l
+        return l <= r ? pull(l) : areaW - w - pull(r)
     }
     x: wantX
+    Behavior on x {
+        enabled: pop.joinSpan > 0 && pop.moving && pop.t > 0.25
+        NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+    }
     // how close the shape has come to that side while it pours out (0 .. 1)
     readonly property real nearL: hug && wall && t > 0.01 ? Math.max(0, 1 - Math.max(0, x + shape.x) / 24) : 0
     readonly property real nearR: hug && wall && t > 0.01 ? Math.max(0, 1 - Math.max(0, areaW - x - shape.x - shape.width) / 24) : 0
@@ -147,15 +231,22 @@ Item {
     function gb(v) { return v === undefined ? "?" : (v >= 100 ? Math.round(v) : Number(v).toFixed(1)) }
 
     property real edgeAt: NaN                   // beside a side bar: it grows out of here (within the card)
-    readonly property real cx: isNaN(edgeAt) ? gx - x : edgeAt
+    readonly property real cx: startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
     readonly property real w: Math.max(20, width * kw)
     readonly property real h: Math.max(0, height * kh)
+    readonly property var islandBox: joinSpan <= 0 ? null
+        : P.islandBox(t, width, height, areaW, x + cx, x + width / 2, part, P.joinInset(host, t, joinSpan), host ? host.hw : 0)
     Item {
         id: shape
-        width: pop.w; height: pop.h
-        // under its module at first, and never over the card's own edges
+        visible: pop.embeddedInto === null
+        width: pop.islandBox ? pop.islandBox.width : pop.w
+        height: pop.islandBox ? pop.islandBox.height : pop.h
         readonly property real go: Math.max(0, Math.min(1, (pop.kw - pop.part) / (1 - pop.part)))
-        x: { const x = pop.cx + (pop.width / 2 - pop.cx) * go - width / 2; return width > pop.width ? (pop.width - width) / 2 : Math.max(0, Math.min(pop.width - width, x)) }
+        x: {
+            if (pop.islandBox) return pop.islandBox.x - pop.x
+            const left = pop.cx + (pop.width / 2 - pop.cx) * go - width / 2
+            return width > pop.width ? (pop.width - width) / 2 : Math.max(0, Math.min(pop.width - width, left))
+        }
         y: pop.down ? 0 : pop.height - height
         opacity: pop.hug ? 1 : Math.min(1, pop.t * 5)
         Shadow { anchors.fill: bg; radius: bg.radius; on: !pop.hug && Look.shadows && Look.shadowPanels; size: Look.shadowSize * 0.8; strength: Look.shadowStrength * pop.k1 }
@@ -164,22 +255,35 @@ Item {
             anchors.fill: parent
             visible: !pop.hug
             radius: Look.sq ? 0 : Math.min(height / 2, width / 2, 28)
-            color: pop.pal ? pop.pal.surface : "#141414"
-            border.width: 1; border.color: pop.pal ? pop.pal.line : Look.veil(0.06)
+            color: pop.hugFill
+            border.width: 1; border.color: pop.edge
             Frame { visible: Look.sq && Look.frameIn > 0 }
         }
-        Joint { id: jt; anchors.fill: parent; visible: pop.hug; fill: pop.hugFill; down: pop.down; host: pop.hug ? pop.host : null; at: pop.x + shape.x
-            neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR }
+        Joint { id: jt; anchors.fill: parent;
+            paintRoot: pop.ownerBar ? pop.ownerBar.islandGlass : null; hostHeight: pop.barH
+            visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
+            neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
+            host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
+            stitchShoulders: true
+            revealRounding: pop.joinSpan > 0 ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
-        Item {
-            anchors.fill: parent
-            clip: true
-            // the content is as big as the shape has room for, so nothing of it is ever cut off
+        CardReveal {
+            id: reveal
+            glass: jt
+            settledSize: Qt.size(Math.min(pop.width, pop.areaW), pop.height)
+            rounding: pop.hug && pop.joinSpan > 0 && pop.t < 0.999 && !Look.sq
+            // For an island, reveal the page in its final position at natural size.
+            // Only the growing viewport changes. Other bar styles keep their existing motion.
             Item {
                 id: content
-                x: (shape.width - width) / 2; y: pop.down ? 0 : shape.height - height
+                parent: pop.embeddedInto || reveal.viewportItem
+                x: pop.embeddedInto ? Math.round((parent.width - width) / 2)
+                    : pop.joinSpan > 0 ? -shape.x : (shape.width - width) / 2
+                y: pop.embeddedInto ? (pop.down ? 0 : parent.height - height)
+                    : pop.down ? 0 : shape.height - height
                 width: pop.width; height: pop.height
-                opacity: P.seen(pop.kw, pop.kh, pop.pours, Look.broad); scale: pop.fit
+                opacity: pop.joinSpan > 0 || pop.rooted ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
+                scale: pop.joinSpan > 0 || pop.rooted ? 1 : pop.fit
                 transformOrigin: pop.down ? Item.Top : Item.Bottom
                 CardLeaf { id: la; pop: pop }
                 CardLeaf { id: lb; pop: pop; off: 1 }

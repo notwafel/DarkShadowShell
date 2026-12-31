@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Keep the StatusNotifier registry on the session bus without a Qt process."""
+
+import ctypes as c
+import os
+import sys
+from pathlib import Path
+
+WATCHER = b"org.kde.StatusNotifierWatcher"
+READY = b"org.darkshadowshell.Tray"
+OBJECT = b"/StatusNotifierWatcher"
+BUS = b"org.freedesktop.DBus"
+BUS_OBJECT = b"/org/freedesktop/DBus"
+INTERFACE = b"""<node><interface name="org.kde.StatusNotifierWatcher">
+ <method name="RegisterStatusNotifierItem"><arg type="s" direction="in"/></method>
+ <method name="RegisterStatusNotifierHost"><arg type="s" direction="in"/></method>
+ <property name="RegisteredStatusNotifierItems" type="as" access="read"/>
+ <property name="IsStatusNotifierHostRegistered" type="b" access="read"/>
+ <property name="ProtocolVersion" type="i" access="read"/>
+ <signal name="StatusNotifierItemRegistered"><arg type="s"/></signal>
+ <signal name="StatusNotifierItemUnregistered"><arg type="s"/></signal>
+ <signal name="StatusNotifierHostRegistered"/>
+ <signal name="StatusNotifierHostUnregistered"/>
+</interface></node>"""
+
+P, S, I, U = c.c_void_p, c.c_char_p, c.c_int, c.c_uint
+Method = c.CFUNCTYPE(None, P, S, S, S, S, P, P, P)
+Property = c.CFUNCTYPE(P, P, S, S, S, S, P, P)
+Signal = c.CFUNCTYPE(None, P, S, S, S, S, P, P)
+Tick = c.CFUNCTYPE(I, P)
+
+
+class VTable(c.Structure):
+    _fields_ = [("method", Method), ("get", Property), ("set", P), ("padding", P * 8)]
+
+
+def library(name):
+    if sys.platform == "darwin":
+        from ctypes.util import find_library
+        return c.CDLL(find_library(name) or f"lib{name}.dylib")
+    return c.CDLL(f"lib{name}.so.0")
+
+
+def bind(lib, name, result, *args):
+    func = getattr(lib, name)
+    func.restype = result
+    func.argtypes = args
+    return func
+
+
+def main():
+    gio, glib = library("gio-2.0"), library("glib-2.0")
+    bus_get = bind(gio, "g_bus_get_sync", P, I, P, P)
+    parse = bind(gio, "g_dbus_node_info_new_for_xml", P, S, P)
+    lookup = bind(gio, "g_dbus_node_info_lookup_interface", P, P, S)
+    register = bind(gio, "g_dbus_connection_register_object", U, P, S, P, c.POINTER(VTable), P, P, P)
+    subscribe = bind(gio, "g_dbus_connection_signal_subscribe", U, P, S, S, S, S, S, U, Signal, P, P)
+    call = bind(gio, "g_dbus_connection_call_sync", P, P, S, S, S, S, P, P, U, I, P, P)
+    emit = bind(gio, "g_dbus_connection_emit_signal", I, P, S, S, S, S, P, P)
+    reply = bind(gio, "g_dbus_method_invocation_return_value", None, P, P)
+    is_name = bind(gio, "g_dbus_is_name", I, S)
+    is_path = bind(glib, "g_variant_is_object_path", I, S)
+    string = bind(glib, "g_variant_new_string", P, S)
+    boolean = bind(glib, "g_variant_new_boolean", P, I)
+    integer = bind(glib, "g_variant_new_int32", P, I)
+    uint = bind(glib, "g_variant_new_uint32", P, U)
+    strv = bind(glib, "g_variant_new_strv", P, c.POINTER(S), c.c_ssize_t)
+    tuple_new = bind(glib, "g_variant_new_tuple", P, c.POINTER(P), c.c_size_t)
+    child = bind(glib, "g_variant_get_child_value", P, P, c.c_size_t)
+    get_string = bind(glib, "g_variant_get_string", S, P, P)
+    get_bool = bind(glib, "g_variant_get_boolean", I, P)
+    get_uint = bind(glib, "g_variant_get_uint32", U, P)
+    unref = bind(glib, "g_variant_unref", None, P)
+    loop_new = bind(glib, "g_main_loop_new", P, P, I)
+    loop_run = bind(glib, "g_main_loop_run", None, P)
+    loop_quit = bind(glib, "g_main_loop_quit", None, P)
+    timeout = bind(glib, "g_timeout_add_seconds", U, U, Tick, P)
+
+    conn = bus_get(2, None, None)  # G_BUS_TYPE_SESSION
+    if not conn:
+        raise RuntimeError("session bus unavailable")
+
+    def tuple_of(*values):
+        return tuple_new((P * len(values))(*values), len(values))
+
+    def read(value, index, getter):
+        field = child(value, index)
+        try:
+            return getter(field)
+        finally:
+            unref(field)
+
+    def bus_value(method, args, getter):
+        result = call(conn, BUS, BUS_OBJECT, BUS, method, args, None, 0, 1000, None, None)
+        if not result:
+            return None
+        try:
+            return read(result, 0, getter)
+        finally:
+            unref(result)
+
+    items = {}
+    hosts = set()
+
+    def announce(member, value=None):
+        params = tuple_of(string(value)) if value is not None else None
+        emit(conn, None, OBJECT, WATCHER, member, params, None)
+
+    @Method
+    def method(_conn, sender, _path, _iface, name, params, invocation, _data):
+        value = read(params, 0, lambda field: get_string(field, None))
+        if name == b"RegisterStatusNotifierHost":
+            if value not in hosts and is_name(value) and bus_value(b"NameHasOwner", tuple_of(string(value)), get_bool):
+                hosts.add(value)
+                announce(b"StatusNotifierHostRegistered")
+        else:
+            service, _, suffix = value.partition(b"/")
+            service = service or sender
+            path = b"/" + suffix if b"/" in value else b"/StatusNotifierItem"
+            item = service + path
+            if (item not in items and is_name(service) and is_path(path)
+                    and (service == sender or bus_value(b"NameHasOwner", tuple_of(string(service)), get_bool))):
+                items[item] = service
+                announce(b"StatusNotifierItemRegistered", item)
+        reply(invocation, None)
+
+    @Property
+    def prop(_conn, _sender, _path, _iface, name, _error, _data):
+        if name == b"RegisteredStatusNotifierItems":
+            return strv((S * len(items))(*items), len(items))
+        # The registry stays available while a visual host reloads.
+        if name == b"IsStatusNotifierHostRegistered":
+            return boolean(True)
+        return integer(0)
+
+    @Signal
+    def owner_changed(_conn, _sender, _path, _iface, _name, params, _data):
+        name = read(params, 0, lambda field: get_string(field, None))
+        old = read(params, 1, lambda field: get_string(field, None))
+        if not old:
+            return
+        for item, service in list(items.items()):
+            if service == name:
+                del items[item]
+                announce(b"StatusNotifierItemUnregistered", item)
+        if name in hosts:
+            hosts.remove(name)
+            announce(b"StatusNotifierHostUnregistered")
+
+    table = VTable(method, prop)
+    info = parse(INTERFACE, None)
+    if not info or not register(conn, OBJECT, lookup(info, WATCHER), c.byref(table), None, None, None):
+        raise RuntimeError("cannot export StatusNotifierWatcher")
+    subscribe(conn, BUS, BUS, b"NameOwnerChanged", BUS_OBJECT, None, 0, owner_changed, None, None)
+    # Queue behind an existing watcher so upgrading never steals the name mid-session.
+    if bus_value(b"RequestName", tuple_of(string(WATCHER), uint(0)), get_uint) not in (1, 2, 4):
+        raise RuntimeError("cannot request the tray watcher name")
+    if bus_value(b"RequestName", tuple_of(string(READY), uint(4)), get_uint) not in (1, 4):
+        raise RuntimeError("another tray helper is already active")
+
+    loop = loop_new(None, False)
+    display = os.environ.get("WAYLAND_DISPLAY")
+    socket = Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/" + str(os.getuid()))) / display if display else None
+    if socket and socket.is_socket():
+        inode = socket.stat().st_ino
+
+        @Tick
+        def check_session(_data):
+            try:
+                if socket.stat().st_ino == inode:
+                    return True
+            except FileNotFoundError:
+                pass
+            loop_quit(loop)
+            return False
+
+        timeout(5, check_session, None)
+    loop_run(loop)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError) as error:
+        print(f"rice-trayd: {error}", file=sys.stderr)
+        if len(sys.argv) == 2:
+            os.execlp("qs", "qs", "-n", "-p", sys.argv[1])
+        sys.exit(1)

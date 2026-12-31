@@ -402,10 +402,10 @@ Item {
                     for (let i = 0; i < c.length; i++) if (ep.root.enabledOf(c[i].id)) n++
                     return n + " / " + c.length + Tr.t(" on  ·  click to add, × to remove")
                 }
-                // V4.93: tiles, three in a row (15 widgets: the ones that were nearly the same are one now, with styles)
                 Grid {
+                    id: widgetGrid
                     width: parent.width
-                    columns: 3
+                    columns: ep.ed && ep.ed.widePicker ? Math.max(3, Math.floor((width + spacing) / 104)) : 3
                     spacing: 6
                     Repeater {
                         model: ep.root ? ep.root.catalog : []
@@ -414,7 +414,8 @@ Item {
                             required property var modelData
                             readonly property bool on: ep.root.enabledOf(modelData.id)
                             readonly property bool picked: ep.ed.sel === modelData.id || (ep.ed.sel !== "" && ep.root.famOf(ep.ed.sel) === modelData.id)
-                            width: (parent.width - 12) / 3; height: 70
+                            width: (widgetGrid.width - widgetGrid.spacing * (widgetGrid.columns - 1)) / widgetGrid.columns
+                            height: ep.ed.widePicker ? 62 : 70
                             radius: Look.sq ? 0 : (wc.on ? 20 : 14)
                             color: wc.picked ? pal.primary : (wc.on ? pal.container : (wm.containsMouse ? pal.cardHi : Look.veil(0.05)))
                             Behavior on radius { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
@@ -586,9 +587,9 @@ Item {
                     current: ep.dk ? ep.dk.style : "floating"; edge: ep.dk ? ep.dk.edge : "bottom"; sty: current
                     onChosen: function(v) { ep.dk.setKey("style", v) } }
                 Label { text: Tr.t("When it shows") }
-                Pills { options: [["always", Tr.t("Always")], ["auto", Tr.t("When the pointer comes")]]
-                    current: secDock.d.hover !== false ? "auto" : "always"
-                    onChosen: function(v) { ep.dk.setKey("hover", v === "auto") } }
+                Pills { options: [["always", Tr.t("Always")], ["auto", Tr.t("When the pointer comes")], ["near", Tr.t("When there is room")]]
+                    current: secDock.d.smartHide === true ? "near" : (secDock.d.hover !== false ? "auto" : "always")
+                    onChosen: function(v) { ep.dk.setKey("behavior", v) } }
                 Slide { label: Tr.t("Icon size"); unit: " px"; lo: 24; hi: 64; value: ep.dk ? ep.dk.icon : 34
                     onMoved: function(v) { ep.dk.preview("iconSize", Math.round(v)) }
                     onDone: function(v) { ep.dk.setKey("iconSize", Math.round(v)) } }
@@ -618,7 +619,8 @@ Item {
                             readonly property var cur: ep.dk ? ep.dk.order : []
                             readonly property int at: cur.filter(function(x) { return x !== "apps" }).indexOf(modelData[0])
                             readonly property bool on: at >= 0
-                            width: (parent.width - 12) / 3; height: 70
+                            width: (widgetGrid.width - widgetGrid.spacing * (widgetGrid.columns - 1)) / widgetGrid.columns
+                            height: ep.ed.widePicker ? 62 : 70
                             radius: Look.sq ? 0 : (on ? 20 : 14)
                             color: on ? pal.container : (mtm.containsMouse ? pal.cardHi : Look.veil(0.05))
                             border.width: on ? 2 : 0; border.color: pal.primary
@@ -804,7 +806,8 @@ Item {
                         Repeater {
                             model: ep.samples
                             delegate: AppIcon { size: 40; name: modelData.n; keys: modelData.k; colors: pal
-                                look: ep.dk ? ep.dk.look : "original"; shape: ep.dk ? ep.dk.shape : "" }
+                                look: ep.dk ? ep.dk.look : "original"; shape: ep.dk ? ep.dk.shape : ""
+                                filledColor: ep.dk ? ep.dk.filledColor : "transparent"; symbolScale: ep.dk ? ep.dk.symbolScale : 1 }
                         }
                     }
                 }
@@ -832,21 +835,43 @@ Item {
                                 Repeater {
                                     model: ep.samples.slice(0, 3)
                                     delegate: AppIcon { size: 32; name: modelData.n; keys: modelData.k; colors: pal; look: lt.modelData[0]
-                                        shape: ep.dk && ep.dk.shape !== "" ? ep.dk.shape : (lt.modelData[0] === "themed" || lt.modelData[0] === "filled" || lt.modelData[0] === "mono" ? "circle" : "") }
+                                        filledColor: ep.dk ? ep.dk.filledColor : "transparent"; symbolScale: ep.dk ? ep.dk.symbolScale : 1
+                                        shape: ep.dk && ep.dk.shape !== "" ? ep.dk.shape : (lt.modelData[0] === "themed" || lt.modelData[0] === "filled" || lt.modelData[0] === "mono" ? Look.shape : "") }
                                 }
                             }
                             Text { anchors.horizontalCenter: parent.horizontalCenter; y: 52; text: Tr.t(lt.modelData[1])
                                 color: lt.on ? pal.primary : pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: lt.on ? Font.DemiBold : Font.Normal }
                             MouseArea { id: ltm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    ep.setIcons("look", lt.modelData[0])
-                                    // the themed looks need something to sit on: a circle, unless a shape is chosen
-                                    const sign = lt.modelData[0] === "themed" || lt.modelData[0] === "filled" || lt.modelData[0] === "mono"
-                                    if (sign && ep.dk && ep.dk.shape === "") ep.setIcons("shape", "circle")
-                                } }
+                                onClicked: ep.setIcons("look", lt.modelData[0]) }
                         }
                     }
                 }
+                Label { visible: ep.dk && ep.dk.look === "filled"; text: Tr.t("Fill color") }
+                Rectangle {
+                    visible: ep.dk && ep.dk.look === "filled"
+                    width: parent.width; height: 36; radius: 10; color: pal.card
+                    Rectangle { x: 8; width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter; radius: 5
+                        color: ep.dk && ep.dk.filledColor.a > 0 ? ep.dk.filledColor : pal.primary }
+                    TextInput {
+                        id: fillInput
+                        x: 36; width: parent.width - 92; anchors.verticalCenter: parent.verticalCenter
+                        text: ep.dk && ep.dk.filledColor.a > 0 ? ep.iconCfg.fill : ""
+                        color: pal.fg; font.family: Fonts.mono; font.pixelSize: 13; selectByMouse: true
+                        maximumLength: 7
+                        validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
+                        onEditingFinished: if (acceptableInput) ep.setIcons("fill", text)
+                    }
+                    Text { x: 36; anchors.verticalCenter: parent.verticalCenter; visible: fillInput.text === ""; text: "#RRGGBB"; color: pal.dim }
+                    Text {
+                        anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                        text: Tr.t("Reset"); color: pal.primary
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: { ep.setIcons("fill", "theme"); fillInput.text = "" } }
+                    }
+                }
+                Slide { visible: ep.dk && ep.dk.shape !== ""; label: Tr.t("Icon size inside shape"); unit: " %"; lo: 70; hi: 125
+                    value: Number(ep.iconCfg.symbolSize || 100)
+                    onDone: function(v) { ep.setIcons("symbolSize", Math.round(v)) } }
                 Label { text: Tr.t("Shape") }
                 Flow {
                     width: parent.width

@@ -26,8 +26,8 @@ PanelWindow {
     readonly property bool mic: kind === "mic"
     readonly property bool sun: kind === "bright"
     readonly property real level: sun ? Math.max(0, Bright.pct) / 100 : (mic ? (micMuted ? 0 : micVol) : muted ? 0 : Math.min(1, vol))
-    property real shownLevel: level
-    Behavior on shownLevel { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    property real shownLevel: visible && !islandTakes ? level : 0
+    Behavior on shownLevel { enabled: osd.visible && !osd.islandTakes; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     property bool shown: false
     // V9.1.5: it comes like the cards of the bar (pour.js): a drop that rises and opens to both sides, in the style of Settings >
     // Motion

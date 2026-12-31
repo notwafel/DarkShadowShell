@@ -3,10 +3,10 @@
 Floating windows (Settings, pop-ups, a floating-only layout) do not count: the widgets stay, and neither does
 a window that is not on that screen (a floating one can be far away).
 
-  rice-busy [MONITOR]     MONITOR: name like DP-1 (default: the focused one)
+  rice-busy [MONITOR] [--rects] [--dock MONITOR]
 
-Listens to Hyprland's events (or niri's event stream, or mango's) and prints a line only when the answer changes. The desktop
-widgets use it for "Auto-hide widgets" (Settings > Desktop): they hide while windows are open.
+With --rects, report Hyprland window geometry for widgets as well as tiled occupancy.
+The optional dock output gets its own rectangles from the same client snapshot.
 """
 import json
 import os
@@ -15,12 +15,19 @@ import subprocess
 import sys
 import time
 
-EVENTS = (b"openwindow>>", b"closewindow>>", b"movewindow", b"workspace", b"focusedmon>>", b"activespecial",
-          b"changefloatingmode>>", b"moveworkspace", b"destroyworkspace", b"createworkspace", b"fullscreen>>")
+EVENTS = (b"openwindow>>", b"closewindow>>", b"movewindow", b"workspace", b"activespecial",
+          b"changefloatingmode>>", b"moveworkspace", b"destroyworkspace", b"createworkspace", b"fullscreen>>",
+          b"monitoradded", b"monitorremoved")
+
+
+clients_direct = False
 
 
 def hypr(what):
-    """V4.96: asked over Hyprland's own socket (it started hyprctl twice for every change and every 4 seconds)"""
+    """Query the compositor directly when its command socket is available."""
+    global clients_direct
+    if what == "clients":
+        clients_direct = False
     try:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(3)
@@ -33,7 +40,10 @@ def hypr(what):
                 break
             out += d
         s.close()
-        return json.loads(out.decode(errors="replace"))
+        result = json.loads(out.decode(errors="replace"))
+        if what == "clients":
+            clients_direct = True
+        return result
     except Exception:
         pass
     try:
@@ -62,35 +72,58 @@ def on_screen(c, r):
     return x < r[0] + r[2] and x + w > r[0] and y < r[1] + r[3] and y + h > r[1]
 
 
-def busy(mon_name):
-    mons = hypr("monitors")
-    clients = hypr("clients")
+def workspace_ids(monitor):
+    ids = {monitor.get("activeWorkspace", {}).get("id")}
+    special = (monitor.get("specialWorkspace") or {}).get("id")
+    if special:
+        ids.add(special)
+    return ids
+
+
+def coverage(mon_name, mons, clients=None):
+    if clients is None:
+        clients = hypr("clients")
     if not mons or clients is None:
-        return None                 # no answer this time: what was said last still holds
-    mon = None
-    for m in mons:
-        if (mon_name and m.get("name") == mon_name) or (not mon_name and m.get("focused")):
-            mon = m
+        return None
+    mon = next((m for m in mons if m.get("name") == mon_name or (not mon_name and m.get("focused"))), None)
     if mon is None:
+        if mon_name:
+            return False, False, []
         mon = mons[0]
-    ids = {mon.get("activeWorkspace", {}).get("id")}
-    sp = mon.get("specialWorkspace", {}) or {}
-    if sp.get("id"):
-        ids.add(sp.get("id"))
+    ids = workspace_ids(mon)
+    visible_ids = set().union(*(workspace_ids(m) for m in mons))
     rect = mon_rect(mon)
-    # only tiled (or fullscreen) windows hide the widgets; floating ones leave them alone, and so does one that
-    # is not on the screen at all (a floating window can be anywhere)
+    tiled = False
+    floating = False
+    boxes = []
     for c in clients:
-        if (c.get("workspace", {}) or {}).get("id") not in ids:
+        ws = c.get("workspace", {}).get("id")
+        floats = c.get("floating", False) and not c.get("fullscreen", 0)
+        if ws not in ids and not (floats and ws in visible_ids):
             continue
-        if not c.get("mapped", True) or c.get("hidden", False):
+        if not c.get("mapped", True) or c.get("hidden", False) or not on_screen(c, rect):
             continue
-        if not on_screen(c, rect):
+        floating |= floats
+        tiled |= not floats
+        try:
+            x, y = c["at"]
+            w, h = c["size"]
+            x, y = x - rect[0], y - rect[1]
+            _, _, screen_w, screen_h = rect
+            if c.get("fullscreen") == 2 and ws in ids:
+                boxes.append([0, 0, screen_w, screen_h])
+                continue
+            right, bottom = x + w, y + h
+            # Account for rounding at output edges without swallowing the reveal behind floating windows.
+            if not floats:
+                x = 0 if 0 < x <= 1 else x
+                y = 0 if 0 < y <= 1 else y
+                right = screen_w if 0 < screen_w - right <= 1 else right
+                bottom = screen_h if 0 < screen_h - bottom <= 1 else bottom
+            boxes.append([x, y, right - x, bottom - y])
+        except (KeyError, TypeError, ValueError):
             continue
-        if c.get("floating", False) and not c.get("fullscreen", 0):
-            continue
-        return True
-    return False
+    return tiled, floating, boxes
 
 
 class Niri:
@@ -223,43 +256,109 @@ def main():
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         return mango_main(mon)
     last = None
+    track_rects = "--rects" in sys.argv
+    all_outputs = "--all-outputs" in sys.argv
+    dock_mon = sys.argv[sys.argv.index("--dock") + 1] if "--dock" in sys.argv[:-1] else ""
+    has_coverage = False
+    last_move = float("-inf")
+    last_boxes = None
+    monitors, monitors_at = None, 0
+    closing = {}
+    sampled_at = None
+    # With a fixed output, focus alone cannot change which windows cover it.
+    events = EVENTS if mon else EVENTS + (b"focusedmon>>", b"focusedmonv2>>")
 
-    def say():
-        nonlocal last
-        b = busy(mon)
-        if b is not None and b != last:
-            last = b
-            print("1" if b else "0", flush=True)
+    def say(rects_only=False):
+        nonlocal last, has_coverage, last_move, last_boxes, monitors, monitors_at, sampled_at
+        now = time.monotonic()
+        sampled_at = now
+        if not rects_only or not monitors or now - monitors_at >= 0.8:
+            monitors, monitors_at = hypr("monitors"), now
+        clients = hypr("clients")
+        if clients is None:
+            return
+        if closing:
+            # The close event can arrive before the window disappears from the clients snapshot.
+            present = {c.get("address", "").removeprefix("0x") for c in clients}
+            for addr in tuple(closing):
+                if addr not in present or now - closing[addr] > 1:
+                    del closing[addr]
+            clients = [c for c in clients if c.get("address", "").removeprefix("0x") not in closing]
+        state = coverage(mon, monitors, clients)
+        if state is None:
+            return
+        tiled, _, boxes = state
+        if track_rects:
+            report = {"busy": tiled, "rects": boxes}
+            if dock_mon and dock_mon != mon:
+                _, _, report["dockRects"] = coverage(dock_mon, monitors, clients)
+            if all_outputs:
+                names = [m["name"] for m in monitors if m.get("name")]
+                report["outputs"] = {name: boxes if name == mon else
+                                     report["dockRects"] if name == dock_mon and "dockRects" in report else
+                                     coverage(name, monitors, clients)[2] for name in names}
+            geometry = tuple(report["outputs"].values()) if all_outputs else (boxes, report.get("dockRects"))
+            has_coverage = any(geometry)
+            if geometry != last_boxes:
+                last_move = now
+            last_boxes = geometry
+            value = report
+        else:
+            value = int(tiled)
+        if value != last:
+            last = value
+            print(json.dumps(value, separators=(",", ":")), flush=True)
 
     say()
     while True:
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.connect(sock_path())
+            closing.clear()
             buf = b""
             # V8.60: the answer comes at once, and again a little later, when Hyprland has finished the change. Before, it
             # waited for a moment without any event: a browser that keeps changing its title held the widgets up
             checks = []
+            next_poll = None
             while True:
                 now = time.monotonic()
-                s.settimeout(max(0.005, min(checks) - now) if checks else 30)
+                # Drag and resize can both change coverage without a workspace event,
+                # including tiled windows that still report floating=false.
+                recent = now - last_move < 0.25
+                if track_rects and (has_coverage or recent) and next_poll is None:
+                    # shortcut: IPC has no drag events, so the first move can take one idle sample to detect.
+                    idle_interval = 0.1 if clients_direct else 0.2
+                    move_interval = 1 / 90 if clients_direct else 1 / 30
+                    next_poll = sampled_at + (move_interval if recent else idle_interval)
+                deadline = min(checks + ([next_poll] if next_poll is not None else []), default=now + 30)
+                s.settimeout(max(0.001, deadline - now))
+                event = False
                 try:
                     data = s.recv(65536)
                 except socket.timeout:
-                    checks = [c for c in checks if c > time.monotonic()]
-                    say()          # one of the checks, or one now and then, in case an event was missed
-                    continue
-                if not data:
-                    break
-                lines = (buf + data).split(b"\n")
-                buf = lines.pop()
+                    pass
+                else:
+                    if not data:
+                        break
+                    lines = (buf + data).split(b"\n")
+                    buf = lines.pop()
+                    for line in lines:
+                        kind, _, args = line.partition(b">>")
+                        if kind == b"closewindow" and args:
+                            closing[args.decode("ascii", errors="ignore").removeprefix("0x")] = now
+                        elif kind == b"openwindow":
+                            addr = args.split(b",", 1)[0].decode("ascii", errors="ignore").removeprefix("0x")
+                            closing.pop(addr, None)
+                    event = any(line.startswith(events) for line in lines)
+
                 now = time.monotonic()
-                if any(l.startswith(EVENTS) for l in lines):
-                    say()
-                    checks = [c for c in checks if c > now][:1] + [now + 0.06, now + 0.25]
-                elif checks and min(checks) <= now:
-                    checks = [c for c in checks if c > now]
-                    say()
+                if event:
+                    checks = [now + 0.016, now + 0.06, now + 0.15]
+                if event or now >= deadline:
+                    refresh_monitors = event or any(check <= now for check in checks) or next_poll is None
+                    checks = [check for check in checks if check > now]
+                    say(rects_only=not refresh_monitors)
+                    next_poll = None
         except (OSError, ValueError):
             pass
         time.sleep(2)

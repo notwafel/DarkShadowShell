@@ -33,18 +33,19 @@ def read(p):
     return open(p).read() if os.path.exists(p) else None
 
 
-T = tempfile.mkdtemp()
+T = os.path.realpath(tempfile.mkdtemp())
 # ---------- the installer's copying, taken out of install.sh ----------
 src = open(ROOT + "/install.sh").read()
 a, b = src.index("sum_of() {"), src.index("# V6.83: the files you had before")
-c, d = src.index("was_there() {"), src.index("# V6.80: a file the installer changes in place")
-e, f = src.index("copy_tree() {"), src.index("missing_cmds() {")
+c, d = src.index("was_there() {"), src.index("prune_installed_tree() {")
+e, f = d, src.index("missing_cmds() {")
 H = T + "/home"
-put(T + "/copy.sh", '''set -Euo pipefail
+# bash 3.2 (macOS) trips over an empty array under set -u: the test's own shell leaves it off
+put(T + "/copy.sh", '''set -Eo pipefail
 HOME=%s; ROOT=%s; USER=me; DRY_RUN=0; BK=%s/bk; PREV_REV=""; PRE_LIST=/dev/null
 SUMS="$HOME/.config/rice/installed.sums"; KEPTF="$HOME/.cache/rice/kept-edits"
 warn() { echo "$*"; }
-''' % (H, T + "/src", T) + src[a:b] + src[c:d] + src[e:f] + 'copy_tree "$ROOT/quickshell/rice-desktop" "$HOME/.config/quickshell/rice-desktop"\n')
+''' % (H, T + "/src", T) + src[a:b] + src[c:d] + src[e:f] + 'subdir="${1:-quickshell/rice-desktop}"\ncopy_tree "$ROOT/$subdir" "$HOME/.config/$subdir"\n')
 Q, S = H + "/.config/quickshell/rice-desktop", T + "/src/quickshell/rice-desktop"
 
 
@@ -71,8 +72,156 @@ put(Q + "/Bar.qml", "bar 1\nmine\n")
 put(Q + "/Bar.qml.rice-update", "bar 2\n")
 put(Q + "/shell.qml", "two, changed")
 install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
-ok(read(Q + "/Bar.qml") == "bar 3\n" and not os.path.exists(Q + "/Bar.qml.rice-update"), "a shell that was broken that way is whole again")
+ok(read(Q + "/Bar.qml") == "bar 3\n" and read(Q + "/Bar.qml.rice-update") == "bar 2\n", "the current shell is repaired while the unknown sidecar is preserved")
 ok(read(Q + "/shell.qml") == "three" and read(Q + "/shell.qml.rice-mine") == "two, changed", "shell.qml too")
+
+# Only withdrawn files proven to be installed and unchanged are eligible for removal.
+current = {"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"}
+install(dict(current, **{"Old.qml": "old thing", "OldDir/old theme.conf": "old theme"}))
+put(Q + "/user.qml", "my settings")
+put(Q + "/themes/my custom kitty theme.conf", "my theme")
+put(Q + "/LockCopy.qml", "runtime shared component")
+put(Q + "/Bar.qml.rice-new", "custom sidecar")
+put(Q + "/Gone.qml.rice-mine", "my edit")
+put(Q + "/Gone.qml", "untracked current file with an edit")
+install(current)
+ok(not os.path.exists(Q + "/Old.qml") and not os.path.exists(Q + "/OldDir/old theme.conf"),
+   "unchanged withdrawn installed files are removed even with spaces in their names")
+ok(read(T + "/bk/.config/quickshell/rice-desktop/Old.qml") == "old thing", "removed files have a backup")
+ok(read(Q + "/user.qml") == "my settings" and read(Q + "/themes/my custom kitty theme.conf") == "my theme"
+   and read(Q + "/LockCopy.qml") == "runtime shared component", "unrecorded settings, themes, and runtime copies survive")
+ok(read(Q + "/Gone.qml.rice-mine") == "my edit" and read(Q + "/Bar.qml.rice-new") == "custom sidecar"
+   and read(Q + "/Bar.qml.rice-update") == "bar 2\n", "untracked sidecars survive")
+put(Q + "/Old.qml", "old thing")
+install(current)
+ok(read(Q + "/Old.qml") == "old thing", "a user can reuse a path after an obsolete file is pruned")
+ok(read(Q + "/New.qml") == "new\n", "files this version ships are in")
+put(Q + "/Existing.qml", "same as the shipped file")
+install(dict(current, **{"Existing.qml": "same as the shipped file", "Linked/sub.conf": "old theme"}))
+outside = T + "/outside"
+put(outside + "/sub.conf", "old theme")
+shutil.rmtree(Q + "/Linked")
+os.symlink(outside, Q + "/Linked")
+install(current)
+ok(read(Q + "/Existing.qml") == "same as the shipped file", "an identical file the installer did not write is left alone")
+ok(read(outside + "/sub.conf") == "old theme", "pruning does not follow a linked subdirectory")
+# a file you changed that this version drops stays (you may still want it)
+put(Q + "/Mine.qml", "mine\nmore")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n", "Mine.qml": "mine\n"})
+put(Q + "/Mine.qml", "mine\nmore")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
+ok(read(Q + "/Mine.qml") == "mine\nmore", "a file you changed is not removed")
+put(Q + "/Old.qml", "old thing")
+put(Q + "/Old.qml.rice-mine", "mine next to a gone file")
+install({"shell.qml": "three", "Bar.qml": "bar 3\n", "Look.qml": "look 1 @HOME@\n", "New.qml": "new\n"})
+ok(read(Q + "/Old.qml") == "old thing" and read(Q + "/Old.qml.rice-mine") == "mine next to a gone file", "a gone file you have an edit for keeps both")
+put(T + "/src/hypr/hyprland.lua", "managed Hyprland config")
+put(H + "/.config/hypr/user.lua", "untouched user Lua")
+put(T + "/src/kitty/kitty.conf", "managed Kitty config")
+put(H + "/.config/kitty/themes/my theme.conf", "untouched theme")
+for scope in ("hypr", "kitty"):
+    subprocess.run(["bash", T + "/copy.sh", scope], check=True)
+ok(read(H + "/.config/hypr/user.lua") == "untouched user Lua"
+   and read(H + "/.config/kitty/themes/my theme.conf") == "untouched theme",
+   "a config update leaves user.lua and custom Kitty themes alone")
+# Existing installations retain custom blur settings and respect late user.lua overrides.
+hypr_dir = H + "/.config/hypr"
+hypr_json = H + "/.config/rice/hypr.json"
+hypr_lua = hypr_dir + "/hyprland.lua"
+put(hypr_lua, 'pcall(require, "rice-settings")\npcall(require, "user")\n'
+              '-- The shell applies its four blur tuning values after user overrides.\n'
+              'pcall(require, "rice-blur-profile")\n')
+put(hypr_dir + "/user.lua", "custom user Lua")
+put(hypr_json, json.dumps({"opts": {"decoration.blur.size": 12, "decoration.blur.passes": 7}}))
+hypr_env = dict(os.environ, HOME=H, HYPRLAND_INSTANCE_SIGNATURE="fake")
+for key in ("NIRI_SOCKET", "MANGO_INSTANCE_SIGNATURE"):
+    hypr_env.pop(key, None)
+def migrate_blur():
+    subprocess.run([sys.executable, ROOT + "/bin/hypr-set", "blur-profile"], env=hypr_env, check=True)
+migrate_blur()
+hypr = json.loads(read(hypr_json))
+ok(hypr["opts"]["decoration.blur.size"] == 1 and hypr["opts"]["decoration.blur.passes"] == 7,
+   "only default blur values migrate")
+hypr["opts"]["decoration.blur.size"] = 9
+put(hypr_json, json.dumps(hypr))
+migrate_blur()
+ok(json.loads(read(hypr_json))["opts"]["decoration.blur.size"] == 9, "later updates preserve edited blur")
+subprocess.run([sys.executable, ROOT + "/install/lib/fixup.py", "update"], env=hypr_env, check=True,
+               stdout=subprocess.DEVNULL)
+ok(read(hypr_lua).count('"rice-blur-profile"') == 1 and
+   read(hypr_lua).index('"rice-blur-profile"') < read(hypr_lua).index('"user"') and
+   read(hypr_dir + "/user.lua") == "custom user Lua", "the generated blur profile loads before untouched user Lua")
+# V9.8.0: default settings (config/rice/*.json) go in only where there is none yet; an update never touches yours
+src = open(ROOT + "/install.sh").read()
+a = src.index("default_settings() {")
+b = src.index("apply_settings() {")
+put(T + "/defaults.sh", "set -Eo pipefail\nHOME=%s; ROOT=%s; USER=me\n" % (H, T + "/src") + src[a:b] + "default_settings\n")
+D = T + "/src/config/rice"
+put(D + "/wallpapers-defaults.json", '{"aurora.jpg": {"w": 2560}}')
+put(D + "/desktop.json", '{"widgets": {"clock": {"enabled": true}}}')
+put(H + "/.config/rice/desktop.json", '{"widgets": {"clock": {"enabled": false}}}')
+p = subprocess.run(["bash", T + "/defaults.sh"], capture_output=True, text=True)
+ok(p.returncode == 0 and read(H + "/.config/rice/wallpapers-defaults.json") == '{"aurora.jpg": {"w": 2560}}', "a default setting is put in where it was missing", p.stderr)
+ok(read(H + "/.config/rice/desktop.json") == '{"widgets": {"clock": {"enabled": false}}}', "yours is never overwritten")
+put(D + "/desktop.json", '{"widgets": {}}')
+subprocess.run(["bash", T + "/defaults.sh"], capture_output=True, text=True)
+ok(read(H + "/.config/rice/desktop.json") == '{"widgets": {"clock": {"enabled": false}}}', "an update does not touch it either")
+
+end = src.index("\nelse", src.index("  MENU_CHOICE=99"))
+start = src.rindex('if [ "$MODE" = update ]; then', 0, end)
+plan = 'MODE=update; FAMILY=arch; SKIP_PKGS=1; TAKE_SETTINGS_ARG="$1"\n' + src[start:end] + '\nfi\nprintf "%s" "${WANT[4]}"'
+for flag, label in (("0", "a normal update skips the saved settings"), ("1", "an explicit update can use the saved settings")):
+    p = subprocess.run(["bash", "-c", plan, "_", flag], capture_output=True, text=True)
+    ok(p.returncode == 0 and p.stdout == flag, label, p.stderr)
+
+# Run the update refresh with representative saved settings from older installs.
+rice_conf = H + "/.config/rice"
+settings_before = {
+    "settings-app.json": '{"accentShape":"flower","cornerScale":0.65,"lang":"pl","motion":"standard"}',
+    "desktop.json": '{"dock":{"showMs":140,"hideMs":300},"icons":{"shape":"diamond","fill":"#123456"}}',
+    "bar.json": '{"style":"pills","layout":{"left":["launcher"],"center":["island"],"right":["tray"]}}',
+    "extras.json": '{"askpass":false,"myOtherSetting":true}',
+    "performance.json": '{"profile":"light"}',
+}
+for name, data in settings_before.items():
+    put(rice_conf + "/" + name, data)
+fake_bin = T + "/refresh-bin"
+os.makedirs(fake_bin)
+for name in ("desktop-set", "rice-bar", "rice-extras"):
+    os.symlink(ROOT + "/bin/" + name, fake_bin + "/" + name)
+put(fake_bin + "/rice-theme", """#!/bin/sh
+echo '{"current": "christmas"}'
+if [ "$1" = apply ]; then echo '{}' >"$HOME/.config/rice/settings-app.json"; fi
+""", True)
+refresh = src[src.index("retire_scene() {"):src.index("# the quiet version of those tasks")]
+refresh += src[src.index("refresh_look() {"):src.index("step_finish() {")]
+subprocess.run(["bash", "-c", 'DRY_RUN=0; t() { [ ! -x "$1" ] || "$@"; }; pkill() { :; };\n'
+                + refresh + '\nrefresh_look\n"$BIN/rice-extras" migrate-askpass'],
+               env=dict(os.environ, HOME=H, BIN=fake_bin), check=True, stdout=subprocess.DEVNULL)
+bar_state = json.loads(subprocess.check_output([fake_bin + "/rice-bar", "state"], env=dict(os.environ, HOME=H)))
+ok(all(read(rice_conf + "/" + name) == data for name, data in settings_before.items())
+   and "music" in bar_state["layout"]["available"],
+   "the update refresh and shell startup preserve Shapes, bar, dock and existing password preferences")
+
+# A normal update can update known shell modules while preserving locally modified or unknown Lua.
+a, b = src.index("copy_lua() {"), src.index("# ------------------------------------------------------------------ your saved settings")
+lua = T + "/src/lua"
+put(lua + "/rice-current.lua", "old shipped add-on\n")
+put(lua + "/rice-edited.lua", "old shipped add-on\n")
+put(lua + "/rice-unknown.lua", "new shipped add-on\n")
+put(hypr_dir + "/rice-unknown.lua", "unknown local add-on\n")
+copy_lua_script = (open(T + "/copy.sh").read().split('subdir="', 1)[0] + src[a:b] + '\ncopy_lua\n')
+p = T + "/copy-lua.sh"
+put(p, "MODE=update\n" + copy_lua_script)
+subprocess.run(["bash", p], check=True)
+put(hypr_dir + "/rice-edited.lua", "my keybinds\n")
+put(lua + "/rice-current.lua", "new shipped add-on\n")
+put(lua + "/rice-edited.lua", "new shipped add-on\n")
+subprocess.run(["bash", p], check=True)
+ok(read(hypr_dir + "/rice-current.lua") == "new shipped add-on\n"
+   and read(hypr_dir + "/rice-edited.lua") == "my keybinds\n"
+   and read(hypr_dir + "/rice-unknown.lua") == "unknown local add-on\n",
+   "the update copies known unmodified Lua add-ons and preserves local ones")
 
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"
@@ -136,13 +285,18 @@ ok(up("repair").returncode == 1, "nothing to repair says so")
 # ---------- rice-desktop keep: one that does not load is repaired once, then the window with the way back ----------
 H = T + "/home3"
 env["HOME"] = H
+env["HYPRLAND_INSTANCE_SIGNATURE"] = "test"
 for t in ("rice-desktop", "rice-running"):
     put(H + "/.local/bin/" + t, read(ROOT + "/bin/" + t), True)
 put(H + "/.config/quickshell/rice-desktop/shell.qml", "x")
 put(H + "/.config/quickshell/rice-rescue/shell.qml", "x")
+put(T + "/bin/setsid", '#!/bin/sh\n[ "$1" != -f ] || shift\nexec "$@"\n', True)
 put(T + "/bin/qs", '''#!/bin/bash
 case "$*" in
-  list*) [ -e "$HOME/rescue" ] && [[ "$*" = *rice-rescue* ]] && echo "Process ID: 1"; exit 0 ;;
+  list*)
+    if [[ "$*" = *rice-rescue* ]] && [ -e "$HOME/rescue" ]; then echo "Process ID: 1"; fi
+    if [[ "$*" = *rice-desktop* ]] && [ -e "$HOME/running-pid" ]; then echo "Process ID: $(cat "$HOME/running-pid")"; fi
+    exit 0 ;;
   *rice-rescue*) echo "$RICE_WHY" >"$HOME/rescue"; exit 0 ;;
 esac
 echo x >>"$HOME/starts"
@@ -181,6 +335,9 @@ ok(ed.poll() is None, "and a restart does not close it")
 ed.kill()
 sh = subprocess.Popen(["bash", "-c", 'exec -a /usr/bin/qs python3 -c "import time; time.sleep(20)" -n -p "$0"', H + "/.config/quickshell/rice-desktop"])
 time.sleep(0.5)
+if sys.platform == "darwin":
+    # macOS pgrep examines the executable name rather than the synthetic argv[0].
+    put(H + "/running-pid", str(sh.pid))
 ok(run() == 0, "Quickshell with it is")
 run("kill")
 time.sleep(0.3)

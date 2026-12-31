@@ -1,4 +1,5 @@
 -- starts the desktop widgets, dock, hot corner and welcome screen (DarkShadow's Shell)
+pcall(require, "rice-language")
 hl.on("hyprland.start", function()
     -- without systemd (Void): PipeWire and the password prompt agent are started here
     hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/rice-sys session")
@@ -30,3 +31,4 @@ pcall(hl.layer_rule, { name = "rice-tour-dim-noanim", match = { namespace = "ric
 -- the bar and its island: blurred here too (rice-rofi.lua has the same rule, but it is only wired in once Settings >
 -- Launcher was used: on a fresh install the bar had no blur at all)
 pcall(hl.layer_rule, { name = "rice-bar-blur-desktop", match = { namespace = "rice-bar" }, blur = true, ignore_alpha = 0.25 })
+pcall(hl.layer_rule, { name = "rice-bar-foreground", match = { namespace = "rice-bar-foreground" }, blur = false, no_anim = true })

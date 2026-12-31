@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Summarize layer surface commits from one client's WAYLAND_DEBUG stream."""
+
+import argparse
+from collections import Counter
+import re
+import sys
+import threading
+import time
+
+ANSI_COLOR = re.compile(r"\x1b\[[0-9;]*m")
+PROTOCOL = re.compile(
+    r"^\[\s*(?:\d+(?:\.\d+)?|\d{2}:\d{2}:\d{2}\.\d+)\]\s*"
+    r"(?:TID#\d+\s*)?(?:\{[^}]*\}\s*)?(?P<outgoing>->\s*)?"
+    r"(?P<message>[a-z][a-z0-9_]*[@#]\d+\.[a-z][a-z0-9_]*\(.*\))$"
+)
+LAYER = re.compile(
+    r'zwlr_layer_shell_v1[@#]\d+\.get_layer_surface\('
+    r'new id zwlr_layer_surface_v1[@#](\d+),\s*wl_surface[@#](\d+),\s*'
+    r'(?:wl_output[@#](\d+)|nil|null|\(nil\)),\s*\d+,\s*"(rice-[a-zA-Z0-9_-]+)"'
+)
+SURFACE = re.compile(r"wl_surface[@#](\d+)\.(attach|damage_buffer|damage|commit|destroy)\((.*)\)$")
+LAYER_SIZE = re.compile(r"zwlr_layer_surface_v1[@#](\d+)\.set_size\((\d+),\s*(\d+)\)")
+CONFIGURE = re.compile(
+    r"zwlr_layer_surface_v1[@#](\d+)\.configure\(\d+,\s*(\d+),\s*(\d+)\)"
+)
+BUFFER = re.compile(r"wl_buffer[@#]\d+")
+
+
+class Trace:
+    def __init__(self):
+        self.seen_protocol = False
+        self.seen_layer = False
+        self.layers = {}
+        self.surfaces = {}
+        self.outputs = {}
+        self.sizes = {}
+        self.configured = {}
+        self.drawing = set()
+        self.frames = Counter()
+        self.state = Counter()
+
+    def take(self, line):
+        if "\x1b" in line:
+            line = ANSI_COLOR.sub("", line)
+        event = PROTOCOL.match(line.strip())
+        if not event:
+            return
+
+        self.seen_protocol = True
+        message = event["message"]
+        if not event["outgoing"]:
+            size = CONFIGURE.match(message)
+            if size:
+                surface = self.layers.get(size[1])
+                if surface in self.surfaces:
+                    self.configured[surface] = (size[2], size[3])
+            return
+        layer = LAYER.match(message)
+        if layer:
+            layer_id, surface, output, namespace = layer.groups()
+            self.seen_layer = True
+            self.layers[layer_id] = surface
+            self.surfaces[surface] = namespace
+            self.outputs[surface] = output
+            self.sizes.pop(surface, None)
+            self.configured.pop(surface, None)
+            self.drawing.discard(surface)
+            return
+        size = LAYER_SIZE.match(message)
+        if size:
+            surface = self.layers.get(size[1])
+            if surface in self.surfaces:
+                self.sizes[surface] = (size[2], size[3])
+            return
+        event = SURFACE.match(message)
+        if not event:
+            return
+        surface, operation, args = event.groups()
+        if surface not in self.surfaces:
+            return
+        if operation in ("damage", "damage_buffer") or (operation == "attach" and BUFFER.match(args)):
+            self.drawing.add(surface)
+        elif operation == "commit":
+            key = (self.surfaces[surface], surface, self.outputs[surface],
+                   self.configured.get(surface), self.sizes.get(surface))
+            if surface in self.drawing:
+                self.frames[key] += 1
+                self.drawing.remove(surface)
+            else:
+                self.state[key] += 1
+        elif operation == "destroy":
+            self.drawing.discard(surface)
+            del self.surfaces[surface]
+            self.outputs.pop(surface, None)
+            self.sizes.pop(surface, None)
+            self.configured.pop(surface, None)
+            self.layers = {layer: item for layer, item in self.layers.items() if item != surface}
+
+    def status(self):
+        if not self.seen_protocol:
+            return "waiting for Wayland protocol traffic"
+        if not self.seen_layer:
+            return "Wayland trace active, waiting for rice-* layers"
+        if not self.surfaces:
+            return "no active rice-* layers"
+        return "tracked layers idle (0 commits)"
+
+    def snapshot(self):
+        frames, state = self.frames, self.state
+        self.frames, self.state = Counter(), Counter()
+        return frames, state
+
+
+def submitted_area(key, frames):
+    size = key[3] or key[4]
+    return int(size[0]) * int(size[1]) * frames if size else 0
+
+
+def report(since, frames, state, status="", sort_by="draws"):
+    now = time.monotonic()
+    elapsed = max(0.01, now - since)
+    stamp = time.strftime("%H:%M:%S")
+    if not frames and not state:
+        print(f"{stamp}  {elapsed:.1f}s  {status}", flush=True)
+        return now
+    def rank(key):
+        primary = submitted_area(key, frames[key]) if sort_by == "area" else frames[key]
+        return -primary, -frames[key], key[0], key[1]
+
+    ordered = sorted(frames.keys() | state.keys(), key=rank)
+    for key in ordered:
+        namespace, surface, output, configured, requested = key
+        size = configured or requested
+        label = "configured" if configured else "requested"
+        dimensions = f"  {label}={size[0]}x{size[1]}" if size else ""
+        print(f"{stamp}  {namespace}  surface={surface}  output={output or 'auto'}{dimensions}"
+              f"  draws/s={frames[key] / elapsed:.1f}  state/s={state[key] / elapsed:.1f}"
+              f"  surface-Mpx/s={submitted_area(key, frames[key]) / elapsed / 1e6:.2f}"
+              f"  ({elapsed:.1f}s)", flush=True)
+    return now
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--interval", type=float, default=5, help="seconds per summary (default: 5)")
+    parser.add_argument("--sort", choices=("draws", "area"), default="draws",
+                        help="sort by draws or by submitted logical surface area (an estimate, not GPU time)")
+    args = parser.parse_args()
+    if not 0.1 <= args.interval <= 60:
+        parser.error("--interval must be between 0.1 and 60 seconds")
+
+    trace = Trace()
+    lock = threading.Lock()
+    finished = threading.Event()
+
+    def read():
+        try:
+            for line in sys.stdin:
+                with lock:
+                    trace.take(line)
+        finally:
+            finished.set()
+
+    since = time.monotonic()
+    print("Layer commits from Quickshell. Only summary data is printed. Press Ctrl+C to stop.", flush=True)
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        while not finished.wait(args.interval):
+            with lock:
+                frames, state = trace.snapshot()
+                status = trace.status()
+            since = report(since, frames, state, status, args.sort)
+    except KeyboardInterrupt:
+        pass
+    with lock:
+        frames, state = trace.snapshot()
+    if frames or state:
+        report(since, frames, state, sort_by=args.sort)
+    if not trace.seen_protocol:
+        print("No Wayland protocol traffic received. Check that Quickshell started with "
+              "WAYLAND_DEBUG=client in the current Wayland session.", file=sys.stderr)
+        return 1
+    if not trace.seen_layer:
+        print("Wayland protocol received, but no rice-* layer was created. "
+              "Stop rice-desktop and launch its Quickshell config in the trace command.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

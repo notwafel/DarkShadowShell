@@ -614,14 +614,14 @@ SHOT = HOME + "/.cache/rice/lock-shot.png"
 FALLBACK = HOME + "/.cache/rice/lock-fallback"
 # the parts it shares with the desktop shell (copied from rice-desktop when they are newer)
 SHARED = ["Look", "Fonts", "DashFont", "MIcon", "T", "Blob", "ShapeImage", "WavyLine", "WavyArc",
-          "RoundImage", "NPal", "Trigger", "Shadow", "Tr", "Digits", "Depth", "LockFace", "Frost", "Glyphs",
+          "RoundImage", "NPal", "Trigger", "Shadow", "Ear", "Tr", "Digits", "Depth", "LockFace", "Frost", "Glyphs",
           "Fest", "Snowfall", "SnowCap",
           # V9.8.0: the scenes
           "Scene", "SceneBack", "SceneAtom", "SceneOrbit", "SceneHorizon", "ScenePoster", "SceneStage", "SceneRecap", "SRoll", "SPic", "SGlyph"]
 SHARED_FILES = ["horizon.frag.qsb"]
 # ... and, when there are widgets on it, everything they are made of
 SHARED_WIDGETS = ["LockWidgets", "LockWidget", "WidgetBody", "WPal", "LumGrid", "Card", "CavaFeed", "CavaUser", "Frame", "Holi", 
-                  "LyricLine", "Lyrics", "LyricsUser", "Player", "Sfx", "SfxBank", "SlowSpin", "SmoothWheel", "Sparkline", "Stats", "StatsHold",
+                  "LyricLine", "Lyrics", "LyricsUser", "Player", "Sfx", "SfxBank", "SlowSpin", "SampledMotion", "SmoothWheel", "Sparkline", "Stats", "StatsHold",
                   "WxIcon", "MediaWidget", "ResourcesWidget", "BatteryWidget", "FocusWidget", "SkyWidget", "PlayerWidget", "StorageWidget",
                   "TrioWidget", "ForecastWidget", "MusicCardWidget", "DatePillWidget", "WeekWidget", "MonthWidget", "PhotoPic", "CountWidget", "PhotoWidget", "WorldWidget",
                   "NetWidget", "WordsWidget", "DateWidget", "VizWidget", "LiquidWave", "SolarWidget", "CradleWidget"]

@@ -17,7 +17,7 @@ PanelWindow {
     readonly property bool other: at !== null && at !== Mon.screen && Mon.has(at)
     screen: other ? at : Mon.screen
     property bool open: false
-    onOpenChanged: if (!open) { ctx = null; qs = false; restT.restart() } else restT.stop()
+    onOpenChanged: if (!open) { ctx = null; qs = false }
     property var bar: null                    // the bar it can pour out of (shell.qml)
 
     // ---------- settings (rice-rofi state) ----------
@@ -63,10 +63,17 @@ PanelWindow {
     }
     property int cur: 0
     readonly property var apps: DesktopEntries.applications.values.filter(function(e) { return !e.noDisplay })
+    readonly property var indexedApps: apps.map(e => ({
+        row: appRow(e),
+        name: (e.name || "").toLowerCase(),
+        terms: ((e.genericName || "") + " " + (e.keywords || []).join(" ")).toLowerCase(),
+        comment: (e.comment || "").toLowerCase(),
+        categories: e.categories || []
+    })).sort((a, b) => (a.row.name || "").localeCompare(b.row.name || ""))
     // the app list was read again (an app was installed or removed, rice-app wrote its entries): Quickshell deletes
     // the old entries, so the results are made again at once. Kept, they pointed at deleted entries and the whole
     // shell crashed the next time the launcher showed them (V4.85)
-    onAppsChanged: Qt.callLater(recompute)
+    onIndexedAppsChanged: Qt.callLater(recompute)
     property var results: []
     property var homeList: []                 // all the apps, before you type: made while it is closed, so opening makes nothing
     function sub(s, q) {            // letters of q appear in s in order
@@ -74,16 +81,14 @@ PanelWindow {
         for (let k = 0; k < s.length && i < q.length; k++) if (s[k] === q[i]) i++
         return i === q.length
     }
-    function score(e, q) {
-        const n = (e.name || "").toLowerCase()
+    function score(n, q, terms = "", comment = "") {
         if (n === q) return 1000
         if (n.indexOf(q) === 0) return 900 - n.length * 0.1
         if (n.indexOf(" " + q) >= 0) return 800
         const at = n.indexOf(q)
         if (at >= 0) return 700 - at
-        const g = ((e.genericName || "") + " " + (e.keywords ? e.keywords.join(" ") : "")).toLowerCase()
-        if (g.indexOf(q) >= 0) return 400
-        if ((e.comment || "").toLowerCase().indexOf(q) >= 0) return 250
+        if (terms.indexOf(q) >= 0) return 400
+        if (comment.indexOf(q) >= 0) return 250
         if (q.length >= 2 && sub(n, q)) return 150
         return -1
     }
@@ -140,20 +145,20 @@ PanelWindow {
         const q = query.trim().toLowerCase()
         const out = []
         const list = []
-        for (let i = 0; i < apps.length; i++) {
-            const e = apps[i]
-            const u = Math.min(usage[e.id] || 0, 30)
-            const fv = favs.indexOf(e.id)
+        for (let i = 0; i < indexedApps.length; i++) {
+            const e = indexedApps[i]
+            const u = Math.min(usage[e.row.id] || 0, 30)
+            const fv = favs.indexOf(e.row.id)
             const fb = fv >= 0 ? 100000 - fv : 0
             if (lay !== "spotlight" && cat !== "" && !inCat(e, cat, fv >= 0)) continue
             if (q === "") list.push({ e: e, s: u * 10 + fb })
-            else { const sc = score(e, q); if (sc >= 0) list.push({ e: e, s: sc + u * 4 + (fv >= 0 ? 150 : 0) }) }
+            else { const sc = score(e.name, q, e.terms, e.comment); if (sc >= 0) list.push({ e: e, s: sc + u * 4 + (fv >= 0 ? 150 : 0) }) }
         }
         // the drawer and the side sheet before you type: the grid goes A to Z (the most used are the big icons above it)
         const az = lay !== "spotlight" && q === ""
         if (az) { freqList = list.slice().sort(function(a, b) { return b.s - a.s }).filter(function(x) { return x.s > 0 }).slice(0, 8).map(function(x) {
-                      return appRow(x.e) }) }
-        list.sort(function(a, b) { return !az && b.s !== a.s ? b.s - a.s : (a.e.name || "").localeCompare(b.e.name || "") })
+                      return x.e.row }) }
+        if (!az) list.sort((a, b) => b.s - a.s)
         const c = q !== "" ? calc(query) : null
         if (c !== null) out.push({ kind: "calc", name: "= " + c, sub: Tr.t("Press Enter to copy the result"), val: c })
         // "10 km in mi", "100 usd pln": units and money (Conv.qml; the rates are fetched only when you type money)
@@ -162,12 +167,12 @@ PanelWindow {
             const cvr = Conv.parse(query)
             if (cvr) out.push({ kind: "calc", name: "= " + cvr.text, sub: cvr.from + "  ·  " + Tr.t("Press Enter to copy the result"), val: cvr.val })
         }
-        for (let i = 0; i < list.length && (az || i < 80); i++) out.push(appRow(list[i].e))
+        for (let i = 0; i < list.length && (az || i < 80); i++) out.push(list[i].e.row)
         // V9.1.2: what the shell can do, and the pages of Settings ("lock", "next wallpaper", "wi-fi")
         if (q.length >= 2) {
             const dl = []
             for (const d of doDefs) {
-                const nm = Tr.t(d[1]), sc = Math.max(score({ name: nm }, q), score({ name: d[1] }, q), d[2] !== "" && (" " + d[2]).indexOf(" " + q) >= 0 ? 500 : -1)
+                const nm = Tr.t(d[1]), sc = Math.max(score(nm.toLowerCase(), q), score(d[1].toLowerCase(), q), d[2] !== "" && (" " + d[2]).indexOf(" " + q) >= 0 ? 500 : -1)
                 if (sc >= 400) dl.push({ s: sc, r: { kind: "do", name: nm, sub: d[4] ? Tr.t("Settings") : Tr.t("DarkShadowShell"), sym: d[0], cmd: d[3] } })
             }
             dl.sort(function(a, b) { return b.s - a.s })
@@ -190,12 +195,13 @@ PanelWindow {
     }
     function appRow(e) { return { kind: "app", name: e.name, sub: e.genericName || e.comment || "", icon: e.icon || "", id: e.id } }
     onLayChanged: recompute()
-    onQueryChanged: { recompute(); fileT.restart() }
+    Timer { id: resultT; interval: 16; onTriggered: ln.recompute() }
+    onQueryChanged: { resultT.restart(); fileT.restart() }
 
     // ---------- V4.90: Material: the filter chips, the icon style, the keys ----------
     property string cat: ""
     property var freqList: []           // Material: the apps you use most and your favorites
-    onCatChanged: recompute()
+    onCatChanged: resultT.restart()
     readonly property var catDefs: [
         { id: "fav", name: "Favorites", sym: "star", c: [] },
         { id: "net", name: "Internet", sym: "language", c: ["Network", "WebBrowser", "Email", "Chat", "InstantMessaging"] },
@@ -245,6 +251,10 @@ PanelWindow {
     // the keys of the search field (both looks)
     function keyNav(e, inp) {
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0
+        if (resultT.running && (ctrl || (e.key >= Qt.Key_Tab && e.key <= Qt.Key_PageDown))) {
+            resultT.stop()
+            recompute()
+        }
         const grid = gridNow, cols = mcols
         if (e.key === Qt.Key_Escape) { if (ctx || qs) { ctx = null; qs = false } else if (cat !== "" && query === "") cat = ""; else hide(); e.accepted = true }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (act > 0 && !gridNow) doAct(act); else activate(results[cur]); e.accepted = true }
@@ -292,22 +302,41 @@ PanelWindow {
 
     // ---------- opening and closing ----------
     function show() {
+        if (pre) return
         if (!visible) at = Mon.here()
         hoverAt = Qt.point(-1, -1)
-        settle()
-        rest()
-        // the clear sheet behind it first (Catch.qml), so it lies below
+        if (!visible) {
+            settle()
+            rest()
+        }
+        // Map the catcher, then the transparent launcher, before revealing the card.
         pre = true
-        Qt.callLater(function() { if (ln.pre) { ln.open = true; focusTimer.restart() } })
+        Qt.callLater(function() {
+            if (!ln.pre) return
+            ln.mapped = true
+            m3.input.forceActiveFocus()
+            revealT.restart()
+        })
     }
     property bool pre: false
-    function hide() { pre = false; open = false }
+    property bool mapped: false
+    Timer { id: revealT; interval: 16; onTriggered: if (ln.pre) ln.open = true }
+    function hide() {
+        pre = false
+        mapped = false
+        revealT.stop()
+        open = false
+    }
     // V9.1.2: back to the start once it is closed (what you used most may have changed), so the next opening only shows what
     // is there already. It read its files and made every icon again in the middle of its way in
     property bool stale: true
-    function rest() { if (query !== "") query = ""; if (cat !== "") cat = ""; if (stale) { recompute(); stale = false } else { cur = 0; resetScroll() } }
+    function rest() {
+        if (query !== "") query = ""
+        if (cat !== "") cat = ""
+        if (stale || resultT.running) { resultT.stop(); recompute(); stale = false }
+        else { cur = 0; resetScroll() }
+    }
     Timer { id: settleT; interval: 420; onTriggered: ln.show() }
-    Timer { id: restT; interval: 320; onTriggered: ln.rest() }
     // V6.11 (issue #34): a result is picked by pointing only when the pointer really moves. The list changes under
     // a pointer that stands still while you type, and that gave hover events too, so Enter opened whatever happened
     // to be under it. hoverAt: where the pointer was last; (-1, -1) right after opening.
@@ -318,7 +347,6 @@ PanelWindow {
         if (was.x < 0) return false
         return Math.abs(p.x - was.x) + Math.abs(p.y - was.y) >= 4
     }
-    Timer { id: focusTimer; interval: 40; onTriggered: m3.input.forceActiveFocus() }
     function bump(id) {
         const n = Object.assign({}, usage); n[id] = (n[id] || 0) + 1; usage = n
         Quickshell.execDetached(["bash", "-c", "python3 - \"$1\" <<'PY'\nimport json, os, sys, fcntl\np = os.path.expanduser('~/.cache/rice/launcher-usage.json')\nos.makedirs(os.path.dirname(p), exist_ok=True)\nwith open(p + '.lock', 'a') as lk:\n    fcntl.flock(lk, fcntl.LOCK_EX)\n    try:\n        d = json.load(open(p))\n    except Exception:\n        d = {}\n    d[sys.argv[1]] = d.get(sys.argv[1], 0) + 1\n    t = p + '.tmp'\n    json.dump(d, open(t, 'w'))\n    os.replace(t, p)\nPY", "_", id])
@@ -440,13 +468,14 @@ PanelWindow {
         id: usageProc
         running: true
         command: ["bash", "-c", "cat \"$HOME/.cache/rice/launcher-usage.json\" 2>/dev/null"]
-        stdout: StdioCollector { onStreamFinished: { try { ln.usage = JSON.parse(text); if (!ln.open) Qt.callLater(ln.rest) } catch (e) { } } }
+        stdout: StdioCollector { onStreamFinished: { try { ln.usage = JSON.parse(text); if (!ln.pre && !ln.visible) Qt.callLater(ln.rest) } catch (e) { } } }
     }
     // rice-launch writes a line into this file: open it, or close it when it is already open
     Trigger { name: "launcher-open"; fresh: true; onFired: function(o) { if (ln.pre) ln.hide(); else ln.show() } }
 
     // ---------- window ----------
-    visible: open || (m3.t > 0.005 && !closeT.done)
+    visible: mapped || open || (m3.t > 0.005 && !closeT.done)
+    onVisibleChanged: if (!visible) Qt.callLater(function() { if (!ln.visible && !ln.pre) ln.rest() })
     // if the closing animation ever stalls (the compositor sent no frames for a moment), it still goes away
     Timer { id: closeT; property bool done: false; interval: 900; running: !open; onRunningChanged: if (running) done = false; onTriggered: done = true }
     // V9.1.3: (the timer is still "done" from the last time: the window went away and came back at the start of every close)
@@ -456,17 +485,23 @@ PanelWindow {
     readonly property Item box: m3.card
     color: "transparent"
     // V9.1.2: one piece with the bar (Flow, Floating, Notch; Settings > Launcher > Grows out of the bar): it starts right at the bar's edge
-    readonly property bool onFlow: !other && !!bar && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false && lay !== "side"
-                                   && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+    readonly property bool atBarEdge: !!bar && where === (bar.atBottom ? "bottom" : "top")
+    readonly property bool onFlow: !other && atBarEdge && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false
+                                   && lay !== "side" && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
     // (it does not change its mind while it is on the screen)
     property bool hug: false
     property bool up: false
     property color hugFill: bar ? bar.flowFill : "#141414"
-    function settle() { hug = onFlow; up = hug ? bar.atBottom : where === "bottom"
-        atTop = sidew || (!up && (hug || where === "top")); atEnd = sidew || (up && (hug || where === "bottom")) }
+    function settle() {
+        hug = onFlow && bar.shownBar
+        up = hug ? bar.atBottom : where === "bottom"
+        atTop = sidew || (!up && (hug || where === "top"))
+        atEnd = sidew || (up && (hug || where === "bottom"))
+        edge = hug ? bar.pourEdge : sidew ? 0 : 58
+    }
     onOnFlowChanged: if (!visible) settle()
     onWhereChanged: if (!visible) settle()
-    onSidewChanged: settle()
+    onSidewChanged: if (!visible) settle()
     Component.onCompleted: settle()
     readonly property int padX: 26
     readonly property int padY: 12
@@ -476,7 +511,7 @@ PanelWindow {
     property bool atTop: false
     property bool atEnd: false
     anchors { left: ln.sidew; top: ln.atTop; bottom: ln.atEnd }
-    readonly property real edge: hug ? (bar.shownBar ? bar.pourEdge : 0) : (sidew ? 0 : 58)
+    property real edge: 58
     margins { top: ln.edge; bottom: ln.edge }
     // where it lies on the screen
     readonly property rect spot: { const w = screen ? screen.width : 1920, h = screen ? screen.height : 1080, c = m3.cw, f = m3.fullMax
@@ -486,7 +521,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-launcher"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: mapped ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     MouseArea { anchors.fill: parent; onClicked: ln.away() }
     function away() { if (ctx || qs) { ctx = null; qs = false } else hide() }
@@ -547,9 +582,9 @@ PanelWindow {
             DText { text: Tr.t("Launcher"); font.family: ln.ff; font.pixelSize: 16; font.weight: Font.DemiBold; color: ln.col(ln.th.fg) }
             LSeg { title: Tr.t("Style"); value: ln.lay; opts: [["drawer", Tr.t("Drawer")], ["spotlight", Tr.t("Spotlight")], ["side", Tr.t("Side sheet")]]
                 onChosen: function(v) { ln.setv("layout", v) } }
-            LSeg { visible: ln.lay !== "side" && !!ln.bar && ln.bar.roots; title: Tr.t("Grows out of the bar"); value: ln.rs.from_bar !== false ? "on" : "off"; opts: [["on", Tr.t("Yes")], ["off", Tr.t("No")]]
+            LSeg { visible: ln.lay !== "side" && ln.atBarEdge && ln.bar.roots; title: Tr.t("Grows out of the bar"); value: ln.rs.from_bar !== false ? "on" : "off"; opts: [["on", Tr.t("Yes")], ["off", Tr.t("No")]]
                 onChosen: function(v) { ln.hide(); ln.setv("from_bar", v === "on" ? "true" : "false"); settleT.restart() } }
-            LSeg { visible: ln.lay !== "side" && !ln.hug; title: Tr.t("Position"); value: ln.where; opts: [["top", Tr.t("Top")], ["center", Tr.t("Center")], ["bottom", Tr.t("Bottom")]]
+            LSeg { visible: ln.lay !== "side"; title: Tr.t("Position"); value: ln.where; opts: [["top", Tr.t("Top")], ["center", Tr.t("Center")], ["bottom", Tr.t("Bottom")]]
                 onChosen: function(v) { ln.setv("position", v) } }
             LSeg { title: Tr.t("Icons"); value: ln.icons ? "on" : "off"; opts: [["on", Tr.t("Shown")], ["off", Tr.t("Hidden")]]
                 onChosen: function(v) { ln.setv("icons", v === "on" ? "true" : "false") } }

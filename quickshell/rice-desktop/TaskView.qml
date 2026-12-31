@@ -34,7 +34,7 @@ PanelWindow {
     }
     function hide() {
         if (!open) return
-        open = false; pendingCommit = false
+        open = false; pendingCommit = false; dragId = 0
         tAnim.stop(); tAnim.to = 0; tAnim.duration = 170; tAnim.easing.bezierCurve = Look.accel; tAnim.start()
     }
     function run(args) { Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-taskview"].concat(args)) }
@@ -43,17 +43,28 @@ PanelWindow {
         id: dataProc
         command: [Quickshell.env("HOME") + "/.local/bin/rice-taskview", "data"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try { tv.d = JSON.parse(text) } catch (e) { return }
-                if (tv.mode !== "overview") {
-                    const n = tv.mru.length
-                    if (n === 0) { tv.hide(); return }
-                    tv.sel = tv.mode === "back" ? n - 1 : (n > 1 ? 1 : 0)
-                    if (tv.pendingCommit) tv.commit()
-                } else {
-                    tv.sel = Math.max(0, tv.wsList.indexOf(tv.d.active))
-                }
-            }
+            onStreamFinished: tv.want(text)
+        }
+    }
+    // the view is put together from what the window manager says: inside a drag that would rebuild every window's
+    // card and drop the window being dragged (it was back on its own workspace at once; issue #103)
+    property var pendingD: null
+    Timer { id: dragT; interval: 160; onTriggered: { if (tv.dragId !== 0) dragT.restart(); else if (tv.pendingD) { const p = tv.pendingD; tv.pendingD = null; tv.put(p) } } }
+    function want(txt) {
+        let j = null
+        try { j = JSON.parse(txt) } catch (e) { return }
+        if (dragId !== 0) { pendingD = j; dragT.restart(); return }
+        put(j)
+    }
+    function put(j) {
+        d = j
+        if (tv.open && tv.mode !== "overview") {
+            const n = tv.mru.length
+            if (n === 0) { tv.hide(); return }
+            tv.sel = tv.mode === "back" ? n - 1 : (n > 1 ? 1 : 0)
+            if (tv.pendingCommit) tv.commit()
+        } else {
+            tv.sel = Math.max(0, tv.wsList.indexOf(tv.d.active))
         }
     }
     function load() { if (!dataProc.running) dataProc.running = true }
@@ -82,6 +93,9 @@ PanelWindow {
     // lag and a lot of memory)
     readonly property bool alive: open || t > 0.01
     readonly property var wins: d && alive ? d.wins : []
+    // id of the window being dragged right now (0: none); dragging(id) asks about one window
+    property int dragId: 0
+    function dragging(id) { return dragId !== 0 && (id === undefined || dragId === id) }
     readonly property var mru: wins.slice().sort(function(a, b) {
         // (MangoWM does not say when a window was used last: the shell keeps that itself)
         if (Wm.mango) { const i = Wm.recent.indexOf(Number(a.id)), j = Wm.recent.indexOf(Number(b.id)); if (i !== j) return (i < 0 ? 999 : i) - (j < 0 ? 999 : j) }
@@ -292,18 +306,26 @@ PanelWindow {
                                 // dragged: it leaves its small screen (which clips it) and floats over the sheet
                                 property bool dragging: wm2.drag.active
                                 property var home: null
+                                property real dx0: 0
+                                property real dy0: 0
                                 onDraggingChanged: {
                                     if (dragging) {
-                                        home = parent
+                                        home = parent; tv.dragId = Number(w.id)
                                         const p = wv.mapToItem(sheet, 0, 0)
-                                        wv.parent = sheet; wv.x = p.x; wv.y = p.y; wv.z = 50
+                                        wv.parent = sheet; wv.x = p.x; wv.y = p.y; wv.z = 50; wv.dx0 = p.x; wv.dy0 = p.y
+                                        wv.x = Qt.binding(function() { return wv.dx0 + wm2.dragMove.x })
+                                        wv.y = Qt.binding(function() { return wv.dy0 + wm2.dragMove.y })
+                                        // the pointer decides the workspace under it: a reload in the middle of a drag used to
+                                        // bounce the window back to where it was (issue #103)
+                                        dragT.restart()
                                     } else if (home) {
+                                        if (tv.dragId === Number(w.id)) tv.dragId = 0
                                         // let go over another workspace: the window moves there at once (the view
                                         // changes first, the window manager follows)
                                         const to = tv.hoverWs
                                         tv.hoverWs = -1
-                                        if (to > 0 && to !== card.ws) { tv.moveNow(wv.w, to); return }
-                                        wv.parent = home; wv.z = w.float ? 2 : 1
+                                        if (to > 0 && to !== card.ws) { wv.home = null; tv.moveNow(wv.w, to); return }
+                                        wv.parent = home; wv.z = w.float ? 2 : 1; wv.home = null
                                         wv.x = Qt.binding(function() { return Math.max(0, Math.min(1, wv.w.x)) * area.width })
                                         wv.y = Qt.binding(function() { return Math.max(0, Math.min(1, wv.w.y)) * area.height })
                                     }

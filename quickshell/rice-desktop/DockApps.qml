@@ -140,6 +140,7 @@ PanelWindow {
                     AppIcon { anchors.centerIn: parent; size: am.dock && am.dock.shape !== "" ? 56 : 44
                         name: modelData.icon || ""; keys: [modelData.id, modelData.name]
                         look: am.dock ? am.dock.look : "original"; shape: am.dock ? am.dock.shape : ""; colors: pal
+                        filledColor: am.dock ? am.dock.filledColor : "transparent"; symbolScale: am.dock ? am.dock.symbolScale : 1
                         hover: cm.containsMouse; pressed: cm.pressed }
                 }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; y: 76; width: parent.width - 14; horizontalAlignment: Text.AlignHCenter

@@ -4,9 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 
-// V8.30: the first time Settings opens after an update: the atom, big, "Welcome to a new Reimagined version", and then a short
-// walk through what is new (whatsnew.json), each part with a small moving picture and a way to try it. Shown once for a version;
-// Update Center > What's new in my version shows it again. A version without a walk shows the list of its changes (WhatsNew.qml).
+// Update Center > What's new in my version opens the optional walkthrough. A version without slides opens the changelog.
 Item {
     id: nv
     anchors.fill: parent
@@ -25,10 +23,7 @@ Item {
 
     Process {
         id: infoP
-        property bool auto: true
-        running: true
-        // not in the middle of an update, nor in the moment before it closes Settings: then the next time
-        command: ["bash", "-c", (auto ? "s=$(tr -d ' \"' < \"$HOME/.cache/rice/update-live.json\" 2>/dev/null); case \"$s\" in *state:running*) p=${s##*pid:}; kill -0 \"${p%%[!0-9]*}\" 2>/dev/null && exit;; *state:done*) e=${s##*ended:}; e=${e%%[!0-9]*}; [ $(($(date +%s) - ${e:-0})) -lt 7 ] && exit;; esac; " : "") + "\"$HOME/.local/bin/rice-update\" whatsnew 2>/dev/null; echo; tr -d '\\n' < \"$1\"; echo; \"$HOME/.local/bin/rice-sddm\" state 2>/dev/null", "_", Quickshell.shellDir + "/whatsnew.json"]
+        command: ["bash", "-c", "\"$HOME/.local/bin/rice-update\" whatsnew 2>/dev/null; echo; tr -d '\\n' < \"$1\"; echo; \"$HOME/.local/bin/rice-sddm\" state 2>/dev/null", "_", Quickshell.shellDir + "/whatsnew.json"]
         stdout: StdioCollector { onStreamFinished: {
             const l = text.split("\n").filter(function(x) { return x.trim() !== "" })
             let d = {}
@@ -37,15 +32,13 @@ Item {
             let sd = {}; try { sd = JSON.parse(l[2]) } catch (e) { }
             // the login screen only where SDDM is
             nv.slides = d.version === nv.info.version ? d.slides.filter(function(x) { return x.need !== "sddm" || (sd.sddm === true && sd.nixos !== true) }) : []
-            if (infoP.auto && nv.info.show !== true) { infoP.auto = false; return }
-            infoP.auto = false
             if (nv.slides.length === 0) { nv.list(); return }
             if (Prefs.shown) nv.start(); else nv.wait = true
         } }
     }
     Connections { target: Prefs; function onShownChanged() { if (Prefs.shown && nv.wait) { nv.wait = false; nv.start() } } }
     function start() { at = 0; dir = 1; open = true; atom.replay(); hello.restart(); keys.forceActiveFocus(); Sfx.play("intro/tip") }
-    function showNow() { infoP.auto = false; infoP.running = true }
+    function showNow() { infoP.running = true }
     function go(i) { if (i < 0 || i === at) return; if (i > slides.length) { close(); return } dir = i > at ? 1 : -1; at = i; tick = 0; Sfx.play("intro/tip"); swap.restart() }
     function close() { if (!open) return; open = false; Sfx.play("done"); Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-update", "whatsnew-seen"]) }
     function tryIt(s) {

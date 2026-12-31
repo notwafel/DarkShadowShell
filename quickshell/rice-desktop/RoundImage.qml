@@ -5,6 +5,8 @@ Item {
     id: ri
     property string source: ""
     property real cornerRadius: width / 2
+    property color fallbackBackground: "#202022"
+    readonly property alias emptyTile: placeholder
     property string fallback: ""
 
     Image {
@@ -33,9 +35,10 @@ Item {
         visible: img.status === Image.Ready
     }
     Rectangle {
+        id: placeholder
         anchors.fill: parent
         radius: Look.sq ? 0 : (ri.cornerRadius)
-        color: "#202022"
+        color: ri.fallbackBackground
         visible: img.status !== Image.Ready
         T { anchors.centerIn: parent; text: ri.fallback; font.pixelSize: parent.width * 0.42; color: "#8a8a8a" }
     }

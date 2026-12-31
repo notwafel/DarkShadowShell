@@ -14,23 +14,25 @@ Item {
     Instantiator { model: mp.on ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
     LyricsUser { active: mp.on && (player.on || lyr.on) }
     // one after another as the card opens
+    readonly property bool clippedReveal: bp && bp.clippedReveal === true
+    readonly property bool decorate: !clippedReveal || bp.settled
     property real e: 0
-    onOnChanged: { eA.stop(); if (on) { e = 0; eA.start() } }
-    Component.onCompleted: if (on) eA.start()
+    onOnChanged: { eA.stop(); if (on && !clippedReveal) { e = 0; eA.start() } }
+    Component.onCompleted: if (on && !clippedReveal) eA.start()
     NumberAnimation { id: eA; target: mp; property: "e"; from: 0; to: 1; duration: 900 }
-    function st(i) { const p = Math.max(0, Math.min(1, (e - 0.18 - i * 0.07) / 0.5)); return 1 - Math.pow(1 - p, 3) }
+    function st(i) { if (clippedReveal) return 1; const p = Math.max(0, Math.min(1, (e - 0.18 - i * 0.07) / 0.5)); return 1 - Math.pow(1 - p, 3) }
 
     CardPage {
         id: player
         bp: mp.bp; nth: 0
-        implicitHeight: 300; height: implicitHeight
+        implicitHeight: Player.has ? btns.y + btns.height + 16 : cov.height
+        height: implicitHeight
         Item {
             id: cov
             width: 148; height: 148
             opacity: mp.st(0); scale: 0.6 + 0.4 * mp.st(0); rotation: -30 * (1 - mp.st(0))
-            WavyArc { anchors.fill: parent; value: Player.frac; moving: Player.playing && mp.on && player.on; thick: 4; color: mp.bp.acc; track: Qt.rgba(mp.bp.acc.r, mp.bp.acc.g, mp.bp.acc.b, 0.2) }
-            ShapeImage { anchors.centerIn: parent; width: 116; height: 116; kind: Look.shape; source: Player.art; empty: mp.bp.cont; fallbackColor: mp.bp.inkCont
-                SlowSpin { turn: 360; period: 30000; running: Player.playing && mp.on && player.on } }
+            WavyArc { anchors.fill: parent; value: Player.frac; moving: false; thick: 4; color: mp.bp.acc; track: Qt.rgba(mp.bp.acc.r, mp.bp.acc.g, mp.bp.acc.b, 0.2) }
+            ShapeImage { anchors.centerIn: parent; width: 116; height: 116; kind: Look.shape; source: Player.art; empty: mp.bp.cont; fallbackColor: mp.bp.inkCont }
         }
         Column {
             x: cov.width + 18; width: parent.width - x; anchors.verticalCenter: cov.verticalCenter; spacing: 5
@@ -39,7 +41,7 @@ Item {
                 Repeater { model: Player.has ? [Player.p.identity || Tr.t("Music")] : []
                     Rectangle { required property string modelData; height: 24; width: idt.implicitWidth + 34; radius: Look.sq ? 0 : 12; color: mp.bp.cont
                         Row { x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                            Repeater { model: 3; Rectangle { required property int index; width: 2.5; radius: 1.2; anchors.bottom: parent.bottom; color: mp.bp.acc; height: 3 + 8 * pu.lv(index); Pulse { id: pu; running: mp.on && Player.playing } } } }
+                            Repeater { model: [6, 11, 8]; Rectangle { required property int modelData; width: 2.5; radius: 1.2; anchors.bottom: parent.bottom; color: mp.bp.acc; height: modelData } } }
                         Text { id: idt; x: 26; anchors.verticalCenter: parent.verticalCenter; text: modelData; color: mp.bp.inkCont; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.DemiBold } } } }
             Text { width: parent.width; text: Player.title; color: mp.bp.fg; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.family: Fonts.main; font.pixelSize: 20; font.weight: Font.Bold; lineHeight: 0.95 }
             Text { width: parent.width; text: Player.artist; color: mp.bp.dim; elide: Text.ElideRight; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
@@ -47,22 +49,23 @@ Item {
         }
         // the line that is sung now; a click opens all of them
         Item {
-            y: 156; width: parent.width; height: 38
+            visible: Player.has; y: 156; width: parent.width; height: 38
             opacity: mp.st(2)
             LyricLine { anchors.fill: parent; visible: Player.has && Lyrics.lines.length > 0; size: 17; minSize: 12; maxRows: 1; lift: 12; sung: mp.bp.acc; dim: Qt.rgba(mp.bp.fg.r, mp.bp.fg.g, mp.bp.fg.b, 0.34); live: mp.on && player.on }
             MouseArea { anchors.fill: parent; enabled: Lyrics.lines.length > 0; cursorShape: Qt.PointingHandCursor; onClicked: mp.bp.setTab(1) }
         }
         Item {
-            y: 200; width: parent.width; height: 22
+            visible: Player.has; y: 200; width: parent.width; height: 22
             opacity: mp.st(3)
             Text { id: tA; x: 2; anchors.verticalCenter: parent.verticalCenter; text: Player.clock(Player.pos); color: mp.bp.dim; font.family: Fonts.numbers; font.pixelSize: 11 }
-            WavyLine { anchors { left: tA.right; leftMargin: 10; right: tB.left; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 20; value: Player.frac; moving: Player.playing && mp.on && player.on; seekable: true
+            WavyLine { anchors { left: tA.right; leftMargin: 10; right: tB.left; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 20; value: Player.frac; moving: false; seekable: true
                 color: mp.bp.acc; track: Qt.rgba(mp.bp.acc.r, mp.bp.acc.g, mp.bp.acc.b, 0.2); onMoved: function(v) { Player.seekTo(v) } }
             Text { id: tB; anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; text: Player.clock(Player.length); color: mp.bp.dim; font.family: Fonts.numbers; font.pixelSize: 11 }
         }
         // the buttons share one row: the one you press takes room from the others
         Row {
             id: btns
+            visible: Player.has
             y: 240; spacing: 8; width: parent.width
             opacity: mp.st(4); transform: Translate { y: (1 - mp.st(4)) * 18 }
             property int hot: -1
@@ -149,36 +152,41 @@ Item {
             id: rays
             anchors.centerIn: parent; width: 236; height: 236
             visible: Player.playing
-            CavaUser { active: snd.on && mp.on && Player.playing }
+            readonly property bool listening: snd.on && mp.on && Player.playing && mp.decorate && !Look.locked
+            CavaUser { active: rays.listening }
             property var lv: []
-            Connections { target: CavaFeed; enabled: snd.on && mp.on
+            property double sampledAt: 0
+            Connections { target: CavaFeed; enabled: rays.listening
                 function onFrame() {
+                    const now = Date.now()
+                    if (now - rays.sampledAt < 55) return
+                    rays.sampledAt = now
                     const p = CavaFeed.bands; if (p.length < 16) return
                     const n = 24, o = [], use = p.length * 0.75
-                    for (let i = 0; i < n; i++) { const a = Math.floor(use * Math.pow(i / n, 1.5)), b = Math.max(a + 1, Math.floor(use * Math.pow((i + 1) / n, 1.5))); let s = 0; for (let k = a; k < b; k++) s += p[k]; o.push(Math.min(1, s / (b - a) / 100)) }
-                    rays.lv = o
+                    for (let i = 0; i < n; i++) { const a = Math.floor(use * Math.pow(i / n, 1.5)), b = Math.max(a + 1, Math.floor(use * Math.pow((i + 1) / n, 1.5))); let s = 0; for (let k = a; k < b; k++) s += p[k]; o.push(Math.min(44, Math.round(44 * s / (b - a) / 100))) }
+                    if (o.some((v, i) => v !== (rays.lv[i] || 0))) rays.lv = o
                 } }
             // the notes around the cover: the low ones at the bottom, mirrored on both sides
             Repeater { model: 48
                 Rectangle { required property int index
                     readonly property int i: index < 24 ? index : 47 - index
                     readonly property real v: rays.lv[i] || 0
-                    width: 5; height: 6 + 44 * v; radius: 2.5; color: Qt.tint(mp.bp.acc, Qt.rgba(1, 1, 1, 0.35 * i / 24)); antialiasing: true
-                    Behavior on height { NumberAnimation { duration: 70 } }
+                    width: 5; height: 6 + v; radius: 2.5; color: Qt.tint(mp.bp.acc, Qt.rgba(1, 1, 1, 0.35 * i / 24)); antialiasing: true
                     x: rays.width / 2 - 2.5; y: rays.height / 2 - 70 - height
                     transform: Rotation { origin.x: 2.5; origin.y: 70 + height; angle: 180 + (index + 0.5) * 7.5 } } }
-            ShapeImage { anchors.centerIn: parent; width: 122; height: 122; kind: "circle"; source: Player.art; empty: mp.bp.cont; fallbackColor: mp.bp.inkCont; scale: 1 + 0.07 * (rays.lv[1] || 0); Behavior on scale { NumberAnimation { duration: 80 } } }
+            ShapeImage { anchors.centerIn: parent; width: 122; height: 122; kind: "circle"; source: Player.art; empty: mp.bp.cont; fallbackColor: mp.bp.inkCont }
         }
         Empty { visible: !Player.playing; icon: "equalizer"; text: Tr.t("Play something to see it") }
     }
 
     component Empty: Column {
+        id: empty
         property string icon: ""
         property alias text: et.text
         property bool busy: false
         anchors.centerIn: parent; spacing: 12
         Item { anchors.horizontalCenter: parent.horizontalCenter; width: 74; height: 74
-            Blob { anchors.fill: parent; kind: Look.shape; color: mp.bp.cont; SlowSpin { turn: 360; period: parent.parent.parent.busy ? 2400 : 40000; running: mp.on } }
+            Blob { anchors.fill: parent; kind: Look.shape; color: mp.bp.cont; SlowSpin { turn: 360; period: empty.busy ? 2400 : 40000; running: empty.visible && mp.on } }
             MIcon { anchors.centerIn: parent; size: 30; name: parent.parent.icon; glyph: ""; color: mp.bp.inkCont } }
         Text { id: et; anchors.horizontalCenter: parent.horizontalCenter; color: mp.bp.dim; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
     }

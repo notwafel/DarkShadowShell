@@ -133,7 +133,7 @@ try:
     run("screens", "fix")
     ok(shown() == {"DP-1": "c.jpg", "HDMI-A-1": "b.jpg", "DP-2": "c.jpg"}, "plugged in: its own is back, a new screen gets the wallpaper")
     run("start")
-    ok(shown() == {"DP-1": "c.jpg", "HDMI-A-1": "b.jpg", "DP-2": "c.jpg"}, "a login changes nothing by itself (V9.8.2)")
+    ok(shown() == {"DP-1": "c.jpg", "HDMI-A-1": "b.jpg", "DP-2": "c.jpg"}, "login keeps the saved wallpaper on each screen")
     run("login-random", "on")
     run("start")
     ok(shown()["HDMI-A-1"] == "b.jpg" and shown()["DP-1"] == shown()["DP-2"] != "c.jpg", "a different wallpaper at login: only where no screen has its own")

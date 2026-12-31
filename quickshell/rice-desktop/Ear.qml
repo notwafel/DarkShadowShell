@@ -12,16 +12,22 @@ Item {
     visible: r > 0.5 && !Look.sq
     // the circle that is cut out of it (NiriBlur.qml: the blur has the same shape)
     readonly property Item ball: Item { parent: e; width: 2 * e.r; height: width; x: e.turn === 0 || e.turn === 3 ? 0 : -e.r; y: e.turn < 2 ? 0 : -e.r }
-    Shape {
-        width: e.r; height: e.r
-        rotation: e.turn * 90
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeWidth: -1; strokeColor: "transparent"; fillColor: e.fill
-            startX: 0; startY: 0
-            PathLine { x: e.r; y: 0 }
-            PathArc { x: 0; y: e.r; radiusX: e.r; radiusY: e.r; direction: PathArc.Counterclockwise }
-            PathLine { x: 0; y: 0 }
+    // Scale a fixed contour so a changing radius does not rebuild the path.
+    Item {
+        width: 20; height: 20
+        scale: e.r / width
+        transformOrigin: Item.TopLeft
+        Shape {
+            width: parent.width; height: parent.height
+            rotation: e.turn * 90
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1; strokeColor: "transparent"; fillColor: e.fill
+                startX: 0; startY: 0
+                PathLine { x: 20; y: 0 }
+                PathArc { x: 0; y: 20; radiusX: 20; radiusY: 20; direction: PathArc.Counterclockwise }
+                PathLine { x: 0; y: 0 }
+            }
         }
     }
 }

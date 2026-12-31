@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -21,7 +22,7 @@ WIDGETS = ["media", "resources", "visualizer", "battery", "focus", "date", "sky"
 MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "player", "lyrics": "player"}
 FAMILY = {"sky": ("sky", "forecast"), "player": ("media", "music", "player")}
 # what the widget editor stores per widget (Settings > Desktop > Edit widgets, or SUPER+ALT+W)
-GEOM = ("x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
+GEOM = ("output", "x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
         "stack", "tall", "lift", "tint", "depth", "cities", "day", "title", "photo", "every", "cmd", "px")
 # the visualizer's bars (Edit mode > Visualizer)
 VIZ = {"bars": ["16", "32", "48", "64"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
@@ -64,6 +65,7 @@ DEFAULTS = {
     "widgets": {w: {"enabled": False} for w in WIDGETS},
     "clock": {"enabled": True, "onlyLocked": False, "placement": "draggable", "style": "pen", "font": "outfit"},   # the only widget at first: in the middle
     "dock": {"enabled": False, "position": "bottom", "background": True, "hover": True, "pinnedStartup": False,
+             "smartHide": False, "showMs": 210, "hideMs": 450,
              "media": True, "nowText": True, "pinButton": False, "appsButton": True, "tint": False, "shade": True, "appMenu": True,
              "opacity": 0.78, "blur": True, "reserve": True,
              # V4.87: the dock's look (its editor: right click on the dock > Edit dock)
@@ -74,14 +76,14 @@ DEFAULTS = {
              "apps": ([x for x in ["kitty", "org.gnome.Nautilus", "firefox", "spotify", "discord", "steam"] if desktop_id(x)])},
     "lock": {"toolbars": False, "widgets": False, "media": False},
     # the icon pack: a folder name in the icon folders ("" = the system's icon theme)
-    "icons": {"look": "auto", "shape": "auto", "theme": ""},
+    "icons": {"look": "auto", "shape": "auto", "theme": "", "fill": "theme", "symbolSize": 100},
     # the game bar (SUPER + G, Settings > Gaming): how see-through it is and the blur behind it
     "gamebar": {"opacity": 0.9, "blur": True},
     "widgetBlur": True,
     "terminalOpacity": 0.6,  # see-through terminal (kitty): rice-effects writes it to kitty's config
     "widgetTheme": "google",  # how the widget cards look: Google (Material You); the other styles are gone
     "widgetAdapt": True,      # text and cards turn light or dark with the wallpaper behind each widget
-    "fps": 30,                # how smooth the widgets move (0: as fast as the screen)
+    "fps": 60,                # how smooth the widgets move (0: as fast as the screen)
     "termFavs": [],           # commands of your own for the Terminal widget
     "editing": False,
     "editTab": "",
@@ -165,6 +167,8 @@ def load():
 
 def clean_geom(wid, k, v):
     try:
+        if k == "output":
+            return v if isinstance(v, str) and v.isprintable() and 0 < len(v) <= 128 else None
         if k in ("x", "y"):
             return int(max(0, float(v)))
         if k in ("w", "h"):
@@ -285,6 +289,8 @@ def dock_blur(c):
     if c.get("gamebar", {}).get("blur", True):
         text += ('hl.layer_rule({\n    name  = "rice-gamebar-blur",\n    match = { namespace = "rice-gamebar" },\n'
                  '    blur = true,\n    ignore_alpha = 0.3,\n})\n')
+    text += ('hl.layer_rule({\n    name  = "rice-gamebar-noanim",\n    match = { namespace = "rice-gamebar" },\n'
+             '    no_anim = true,\n})\n')
     if c.get("widgetBlur", True):
         # only where a card is (the rest of the widget surface is fully clear)
         text += ('hl.layer_rule({\n    name  = "rice-widget-blur",\n    match = { namespace = "rice-widget" },\n'
@@ -342,7 +348,7 @@ def ensure_shell():
 def main(a):
     if len(a) < 2:
         die("usage: desktop-set state|widget ID on|off|pos ID X Y|geom ID X Y [SCALE] [W H]|wset ID KEY VAL|"
-            "reset-widget ID|edit on|off|toggle|clock KEY VAL|dock KEY VAL|icons look|shape|theme VAL|lock KEY VAL|dock-blur|widgets-blur on|off|gamebar opacity N|blur on|off|widgets-theme shadow|google|outline|widgets-adapt on|off|migrate|layout-put JSON|reset-pos")
+            "reset-widget ID|edit on|off|toggle|clock KEY VAL|dock KEY VAL|icons look|shape|theme|fill|symbolSize VAL|lock KEY VAL|dock-blur|widgets-blur on|off|gamebar opacity N|blur on|off|widgets-theme shadow|google|outline|widgets-adapt on|off|migrate|layout-put JSON|reset-pos")
     cmd = a[1]
     os.makedirs(DIR, exist_ok=True)
     lk = open(LOCK, "w")
@@ -353,13 +359,25 @@ def main(a):
             save(c)
         print(json.dumps(c))
         return
-    if cmd == "migrate":          # load() has done it
+    if cmd == "migrate":
         save(c)
         return
     if cmd == "widget":
-        if len(a) < 4 or a[2] not in WIDGETS:
-            die("widget: " + "|".join(WIDGETS) + " on|off")
-        c["widgets"][a[2]]["enabled"] = tobool(a[3])
+        if len(a) < 4:
+            die("widget ID on|off [OUTPUT [X Y]]")
+        widget = target(c, a[2])
+        widget["enabled"] = tobool(a[3])
+        if len(a) > 4:
+            output = clean_geom(a[2], "output", a[4])
+            if output is None:
+                widget.pop("output", None)
+            else:
+                widget["output"] = output
+        if len(a) > 6:
+            for k, v in zip(("x", "y"), a[5:7]):
+                value = clean_geom(a[2], k, v)
+                if value is not None:
+                    widget[k] = value
     elif cmd == "term-fav":
         # term-fav add|del COMMAND: your own commands in the list of the Terminal widget
         v = "".join(ch for ch in (a[3] if len(a) > 3 else "") if ch.isprintable()).strip()[:300]
@@ -403,9 +421,13 @@ def main(a):
             apps.append(a[2])
         c["dock"]["apps"] = apps[:24]
     elif cmd in ("dock", "lock"):
-        if len(a) < 4 or a[2] not in c[cmd] or a[2] == "apps":
+        if len(a) < 4 or (a[2] not in c[cmd] and not (cmd == "dock" and a[2] == "behavior")) or a[2] == "apps":
             die("%s KEY on|off (keys: %s)" % (cmd, ", ".join(k for k in c[cmd] if k != "apps")))
-        if cmd == "dock" and a[2] == "position":
+        if cmd == "dock" and a[2] == "behavior":
+            if a[3] not in ("always", "auto", "near"):
+                die("dock behavior: always|auto|near")
+            c["dock"].update(hover=a[3] != "always", smartHide=a[3] == "near")
+        elif cmd == "dock" and a[2] == "position":
             if a[3] not in ("bottom", "top", "left", "right"):
                 die("dock position: bottom|left|right")
             c["dock"]["position"] = "bottom" if a[3] == "top" else a[3]   # the top belongs to the bar
@@ -415,8 +437,8 @@ def main(a):
             if a[3] not in DOCK_STYLES:
                 die("dock style: " + "|".join(DOCK_STYLES))
             c["dock"]["style"] = a[3]
-        elif cmd == "dock" and a[2] in ("iconSize", "gap"):
-            lo, hi = (24, 64) if a[2] == "iconSize" else (0, 24)
+        elif cmd == "dock" and a[2] in ("iconSize", "gap", "showMs", "hideMs"):
+            lo, hi = {"iconSize": (24, 64), "gap": (0, 24), "showMs": (60, 1000), "hideMs": (60, 1000)}[a[2]]
             try:
                 c["dock"][a[2]] = int(max(lo, min(hi, float(a[3]))))
             except ValueError:
@@ -442,8 +464,8 @@ def main(a):
             c[cmd][a[2]] = tobool(a[3])
     elif cmd == "icons":
         # icons look auto|original|tinted|grey|themed|filled|mono | icons shape auto|none|squircle|... | icons theme NAME|none
-        if len(a) < 4 or a[2] not in ("look", "shape", "theme"):
-            die("icons look %s | shape %s | theme NAME|none" % ("|".join(ICON_LOOKS), "|".join(ICON_SHAPES)))
+        if len(a) < 4 or a[2] not in ("look", "shape", "theme", "fill", "symbolSize"):
+            die("icons look %s | shape %s | theme NAME|none | fill #RRGGBB|theme | symbolSize 70-125" % ("|".join(ICON_LOOKS), "|".join(ICON_SHAPES)))
         v = a[3]
         if a[2] == "look" and v not in ICON_LOOKS:
             die("icons look: " + "|".join(ICON_LOOKS))
@@ -453,6 +475,16 @@ def main(a):
             v = "" if v in ("none", "system", "") else v
             if v and (len(v) > 80 or "/" in v or v.startswith(".") or not all(ch.isalnum() or ch in "._+- " for ch in v)):
                 die("icons theme: the name of a folder in ~/.local/share/icons or /usr/share/icons")
+        if a[2] == "fill":
+            if v != "theme" and not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
+                die("icons fill: #RRGGBB or theme")
+        if a[2] == "symbolSize":
+            try:
+                v = int(v)
+            except ValueError:
+                die("icons symbolSize: 70-125")
+            if not 70 <= v <= 125:
+                die("icons symbolSize: 70-125")
         c["icons"][a[2]] = v
     elif cmd == "gamebar":
         # gamebar opacity 0.2-1 | gamebar blur on|off
@@ -482,12 +514,12 @@ def main(a):
         # widgets-opacity 0.2-1: how strong the widget cards are (all of them)
         c["widgetOpacity"] = round(max(0.2, min(1.0, float(a[2] if len(a) > 2 else 1))), 2)
     elif cmd == "widgets-fps":
-        # widgets-fps 30|60|120|0: how smooth the moving parts of the widgets are (0 = as fast as your screen)
+        # widgets-fps 60|90|0: how smooth the moving parts of the widgets are (0 follows the screen up to 90)
         try:
             v = int(float(a[2] if len(a) > 2 else 60))
         except ValueError:
             v = 60
-        c["fps"] = 0 if v <= 0 else max(20, min(240, v))
+        c["fps"] = 0 if v <= 0 else max(60, min(90, v))
     elif cmd == "widgets-adapt":
         c["widgetAdapt"] = tobool(a[2] if len(a) > 2 else "on")
     elif cmd == "geom":
@@ -555,7 +587,8 @@ def main(a):
             c["clock"].pop(k, None)
     else:
         die("unknown command: " + cmd)
-    save(c)
+    if cmd not in ("lock-regen", "dock-blur"):
+        save(c)
     # a clock font that is not on this computer yet: download it, then start the widgets again (they read fonts at start)
     if (cmd == "clock" and a[2] == "font") or (cmd == "wset" and a[2] == "clock" and a[3] == "font"):
         font_wanted(c["clock"].get("font", "default"))

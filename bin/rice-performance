@@ -16,7 +16,7 @@ HOME = os.path.expanduser("~")
 BIN = HOME + "/.local/bin/"
 CONF = HOME + "/.config/rice/performance.json"
 PROFILES = {"full": "Everything on", "balanced": "The default look, lighter on the GPU"}
-PLAN = {"full": 0, "balanced": 30}          # per profile: widgets fps
+PLAN = {"full": 0, "balanced": 60}          # per profile: widgets fps
 
 
 def jread(p):

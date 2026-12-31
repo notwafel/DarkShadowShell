@@ -146,8 +146,10 @@ hl.config({
 
         blur = {
             enabled   = true,
-            size      = 12,
-            passes    = 2,
+            size      = 1,
+            passes    = 4,
+            noise     = 0.00,
+            contrast  = 1.00,
             vibrancy  = 0.1696,
         },
     },
@@ -475,5 +477,8 @@ pcall(require, "rice-keymap")
 -- your window rules and the gaming workspace (Settings > Desktop > Window rules)
 pcall(require, "rice-rules")
 
--- yours: ~/.config/hypr/user.lua (updates never change it; it is loaded last, so it wins)
+-- Shell blur defaults. User overrides below take precedence.
+pcall(require, "rice-blur-profile")
+
+-- Yours: ~/.config/hypr/user.lua (updates never change this file).
 pcall(require, "user")

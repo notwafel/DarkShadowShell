@@ -314,12 +314,12 @@ PanelWindow {
                 color: gp.mono ? gp.container : gp.primary; scale: lm.containsMouse ? 1.06 : 1
                 Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } } }
-            AtomMark { visible: vb.logoKey === "atom"; anchors.centerIn: parent; size: vb.goo ? parent.width - 12 : parent.width; extras: false
+            AtomMark { id: atom; visible: vb.logoKey === "atom"; anchors.centerIn: parent; size: vb.goo ? parent.width - 12 : parent.width; extras: false
                 readonly property color ink: gp.mono ? gp.inkContainer : gp.inkPrimary
                 readonly property var pl: vb.goo && (vb.bc.logo_color || "default") === "default" ? [ink, ink, ink, ink] : vb.logoPal("atom"); hot: pl[0]; warm: pl[1]; cool: pl[2]; glowColor: pl[3]
                 live: vb.logoLive; load: AtomLife.load; beat: AtomLife.beat
-                running: visible && (vb.logoLive || bc.logo_move === true) }
-            AtomHold { on: vb.logoKey === "atom" && vb.logoLive && vb.visible }
+                running: visible && vb.on && !Look.locked && (vb.logoLive || bc.logo_move === true) }
+            AtomHold { on: atom.running && atom.live }
             MoonMark { visible: vb.logoKey === "moon"; anchors.centerIn: parent; size: parent.width - 8; extras: false
                 readonly property var pl: vb.logoPal("moon"); moonTop: pl[0]; moonBottom: pl[1]; glowColor: pl[3]
                 running: visible && (bc.logo_move === true) }

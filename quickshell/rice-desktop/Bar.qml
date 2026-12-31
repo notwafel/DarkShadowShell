@@ -574,7 +574,7 @@ PanelWindow {
                     running: visible && bar.shownBar && (lm.containsMouse || bar.logoMove || bar.logoLive) && !Look.covered && !Look.locked; scale: lm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
                 }
             }
-            AtomHold { on: bar.logoKey === "atom" && bar.logoLive && !bar.logoMove && bar.visible }
+            AtomHold { on: atom.running && atom.live }
             MoonMark { visible: bar.logoKey === "moon"; anchors.centerIn: parent; size: bar.goo ? bar.barH - 8 : 28; extras: false
                 readonly property var pl: bar.logoPal("moon"); moonTop: pl[0]; moonBottom: pl[1]; glowColor: pl[3]
                 running: visible && (lm.containsMouse || bar.logoMove); scale: lm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } } }
@@ -828,7 +828,7 @@ PanelWindow {
     Timer { interval: 1800000; running: (bar.on || bar.ghostOnly) && (bar.hasMod("weather") || isl.panelKind === "weather" || barPop.open); repeat: true; triggeredOnStart: true; onTriggered: BarSvc.refreshWx() }
     // one rice-stats for the whole shell (Stats.qml)
     readonly property var st: Stats.st
-    StatsHold { on: (bar.on || bar.ghostOnly) && (bar.hasMod("sysmon") || isl.panelKind === "system" || (barPop.open && barPop.kind === "system")) }
+    StatsHold { on: bar.on && bar.visible && bar.shownBar && !Look.locked && bar.hasMod("sysmon") }
     // a side bar (VBar.qml) opens these cards too: "TIME KIND [X [TAB]]" in ~/.cache/rice/barpop-open
     Trigger { name: bar.extra ? "" : "barpop-open"; onFired: function(o) { const p = o.trim().split(" "); if (!bar.takesCards) { bar.askCard(p[1] || "calendar", p[3] !== undefined ? parseFloat(p[3]) : -1); return } if (p[3] !== undefined) barPop.setTab(p[1], parseInt(p[3]) || 0); barPop.toggle(p[1] || "calendar", p[2] !== undefined ? parseFloat(p[2]) : 200) } }
     property var popNext: null

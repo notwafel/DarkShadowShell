@@ -37,7 +37,7 @@ Pour {
     // one rice-stats for the whole shell (Stats.qml)
     readonly property var st: Stats.st
     readonly property bool haveGpu: Stats.haveGpu
-    StatsHold { on: gp.open }
+    StatsHold { on: gp.open; gpu: true }
     property int ping: -1
     property var pings: []
     property int fps: -1

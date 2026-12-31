@@ -7,6 +7,7 @@ import QtQuick
 Item {
     id: sy
     property var bp: null
+    StatsHold { on: !!sy.bp && sy.bp.open && sy.visible && !Look.locked; gpu: true }
     readonly property var st: Stats.st
     readonly property var ph: [now.implicitHeight, graphs.implicitHeight, procs.implicitHeight]
     implicitHeight: ph[bp ? bp.tab : 0] || 240

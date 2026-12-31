@@ -1160,6 +1160,10 @@ PY
 step_apps() {
   local d n
   with_old_parts && task "Turning off what is gone" retire_first
+  # (a .tar.gz unpacked over an older copy leaves the files there that this version no longer has)
+  if [ "$DRY_RUN" != 1 ] && [ ! -e "$ROOT/.git" ]; then
+    rm -f "$ROOT/bin/rice-modes" "$ROOT/quickshell/rice-desktop/Modes.qml" "$ROOT/quickshell/rice-desktop/ModeSvc.qml" "$ROOT/quickshell/rice-settings/ModesPage.qml"
+  fi
   [ -e "$BIN/rice-modes" ] && task "Taking out the modes (Work, Game, Movie, Night)" retire_modes
   task "The accent color of your wallpaper" accent_home
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"

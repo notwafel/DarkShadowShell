@@ -1,0 +1,94 @@
+"""Test the plugin installer without loading a compositor."""
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+from unittest.mock import patch
+
+helper = runpy.run_path(str(Path(__file__).resolve().parents[1] / "bin/rice-canvas-plugin"))
+sync = helper["sync"]
+version = "efb50993780079460b0cbed1363e2166a2de1d9f"
+
+with tempfile.TemporaryDirectory() as temp:
+    home = Path(temp)
+    src = home / ".local/share/rice/hypr-canvas"
+    src.mkdir(parents=True)
+    for name in ("canvas.hpp", "canvas.cpp", "main.cpp"):
+        (src / name).write_text(name)
+    state = home / ".config/rice/infinite.state"
+    state.parent.mkdir(parents=True)
+    cache = home / ".cache/rice/hypr-canvas"
+    builds = []
+    calls = []
+    fail = False
+    load_result = "ok"
+
+    def command(*args):
+        calls.append(args)
+        if args == ("hyprctl", "-j", "version"):
+            return json.dumps({"commit": version})
+        if args == ("hyprctl", "-j", "instances"):
+            return json.dumps([{"instance": "test"}])
+        if args[0] == "pkg-config":
+            return ""
+        if args[0] == "c++":
+            builds.append(args)
+            if fail:
+                raise subprocess.CalledProcessError(1, args)
+            Path(args[-1]).write_text("library")
+        if args[:3] == ("hyprctl", "plugin", "load"):
+            return load_result
+        return "ok"
+
+    with (patch.dict(os.environ, {"HYPRLAND_INSTANCE_SIGNATURE": "test"}),
+          patch("pathlib.Path.home", return_value=home),
+          patch("platform.machine", return_value="x86_64"),
+          patch.dict(sync.__globals__, {"command": command})):
+        def wanted(value):
+            state.write_text(f"on={value}\nsig=test\n")
+
+        wanted(1)
+        sync()
+        original, = cache.glob("canvas-*.so")
+        sync()
+        assert len(builds) == 1
+        wanted(0)
+        sync()
+        assert ("hyprctl", "plugin", "unload", str(original)) in calls
+
+        wanted(1)
+        sync()
+        assert len(builds) == 1
+        wanted(0)
+        sync()
+
+        (src / "main.cpp").write_text("changed")
+        wanted(1)
+        fail = True
+        try:
+            sync()
+        except subprocess.CalledProcessError:
+            pass
+        else:
+            raise AssertionError("failed compilation must propagate")
+        assert list(cache.glob("canvas-*.so")) == [original]
+
+        fail = False
+        load_result = "plugin could not be loaded"
+        try:
+            sync()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Hyprland rejection must propagate")
+        assert original.exists() and not list(cache.glob("session-*"))
+
+        load_result = "ok"
+        sync()
+        assert not original.exists()
+        assert len(list(cache.glob("canvas-*.so"))) == 1
+        assert len(builds) == 3
+
+print("canvas plugin cache, build failures, and load/unload verified")

@@ -55,4 +55,5 @@ The optional spectrum widgets track the default output independently of MPRIS. T
 
 Live compositor, PAM/SDDM, distro provisioning, and outbound service behavior were traced in source and remain unverified in a running Linux session.
 
-Infinite Desktop uses Task View for the wheel preview. It scales the live previews of the active workspace, including windows beyond the monitor edges. The wheel does not send resize requests to clients.
+Infinite Desktop uses Lua for panning and a locally built [Hyprland plugin](../../plugins/hypr-canvas/README.md)
+for visual zoom on supported compositor builds. The plugin handles the wheel inside Hyprland and leaves application geometry intact.

@@ -2957,6 +2957,6 @@
  "Your own animation slows the start of the computer down. Put it in once more: this version loads it bit by bit": "Twoja własna animacja spowalnia start komputera. Wgraj ją jeszcze raz: ta wersja wczytuje ją po kawałku",
  "A video at the start no longer slows it down": "Film na starcie już go nie spowalnia",
  "Your own video or GIF as the boot animation is loaded bit by bit now. If you have one in, press Use this one once": "Twój własny film lub GIF jako animacja startu wczytuje się teraz po kawałku. Jeśli już go masz, naciśnij raz „Użyj tej”",
- "Preview the canvas without resizing windows": "Podgląd pulpitu bez zmiany rozmiaru okien",
- "Pan your desktop and zoom out to a live preview of your windows.": "Przesuwaj pulpit i oddalaj widok, aby zobaczyć podgląd okien na żywo."
+ "Pan your desktop and switch between windows.": "Przesuwaj pulpit i przełączaj się między oknami.",
+ "Zoom the canvas (requires the Hyprland plugin)": "Przybliżaj i oddalaj widok (wymaga wtyczki Hyprlanda)"
 }

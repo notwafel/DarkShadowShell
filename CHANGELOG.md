@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. It needs no input group membership, input daemon, or plugin download. Use **Super + Ctrl + scroll** to zoom the active workspace preview without resizing its windows.
+- **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. On Hyprland 0.56.2 with one output on x86-64, **Super + Ctrl + scroll** uses a locally built plugin to zoom the canvas without resizing windows. It needs no input group membership, input daemon, or plugin download.
 
 ## V9.8.8: a video at the start no longer slows it down
 - **Fixed: your own video or GIF as the boot animation made the start of the computer 1 to 6 seconds longer** (much more on a 4K screen at full size). Plymouth made all its pictures ready before it showed the first one, and the system waited. Now they come one at a time: measured with Plymouth's own code, 5.5 seconds became 0.06.

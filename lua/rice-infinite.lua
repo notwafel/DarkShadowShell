@@ -1,7 +1,7 @@
 -- Infinite Desktop is based on the idea of Sarods2D: https://github.com/sarodscommits/hyprland-infinitie-desktop-v2 (MIT)
 -- DarkShadow's Shell: Infinite Desktop (Settings > Desktop > Infinite Desktop, or SUPER + F)
 -- The windows of a workspace float on an endless canvas. While it is on:
---   SUPER + CTRL + mouse wheel  zoom out to the canvas preview / return to the desktop
+--   SUPER + CTRL + wheel        camera zoom (with the Hyprland plugin)
 --   SUPER + SHIFT + wheel        pan sideways
 --   SUPER + ALT + arrows         pan the canvas
 --   hold SUPER + ALT             pan with the pointer
@@ -55,8 +55,8 @@ end
 local bind_keys, unbind_keys
 
 -- your keys (Settings > Desktop > Infinite Desktop > Keys): on / off, the keys you hold (with the mouse or the
--- arrows), the ones for going to the next window, and the one for zooming with the wheel
-RI.keys = { key_toggle = "SUPER + F", mod_hold = "SUPER + ALT", mod_go = "SUPER + CTRL", mod_zoom = "SUPER + CTRL" }
+-- arrows), and the ones for going to the next window
+RI.keys = { key_toggle = "SUPER + F", mod_hold = "SUPER + ALT", mod_go = "SUPER + CTRL" }
 
 function RI.load_cfg()
     local f = io.open(CONF, "r")
@@ -281,14 +281,6 @@ function RI.zoom_to(nz, cx, cy)
     save()
 end
 
-local preview_sequence = 0
-local function preview(direction)
-    if direction ~= 0 and not here() then return end
-    -- The task view scales captured frames. The compositor keeps the clients at their original sizes.
-    preview_sequence = preview_sequence + 1
-    write_atomic(HOME .. "/.cache/rice/taskview-open",
-        string.format("%d canvas %d %d %.3f\n", os.time(), direction, preview_sequence, RI.cfg.step))
-end
 
 -- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end
 function RI.pan(dx, dy, live)
@@ -635,14 +627,12 @@ local function k(mod, key) return mod .. " + " .. key end
 bind_keys = function()
     local p = function() return RI.cfg.pan end
     local K = RI.keys
-    local hold, go, zoom = K.mod_hold, K.mod_go, K.mod_zoom
-    KEYS = { k(zoom, "mouse_down"), k(zoom, "mouse_up"), "SUPER + SHIFT + mouse_down", "SUPER + SHIFT + mouse_up",
+    local hold, go = K.mod_hold, K.mod_go
+    KEYS = { "SUPER + SHIFT + mouse_down", "SUPER + SHIFT + mouse_up",
         k(hold, "left"), k(hold, "right"), k(hold, "up"), k(hold, "down"), k(hold, "0"),
         k(go, "left"), k(go, "right"), k(go, "up"), k(go, "down") }
     pcall(hl.unbind, "SUPER + mouse_down")
     pcall(hl.unbind, "SUPER + mouse_up")
-    pcall(hl.bind, k(zoom, "mouse_down"), function() preview(-1) end)
-    pcall(hl.bind, k(zoom, "mouse_up"), function() preview(1) end)
     pcall(hl.bind, "SUPER + mouse_down", function() RI.pan(0, -p()) end)
     pcall(hl.bind, "SUPER + mouse_up", function() RI.pan(0, p()) end)
     pcall(hl.bind, "SUPER + SHIFT + mouse_down", function() RI.pan(-p(), 0) end)
@@ -651,7 +641,7 @@ bind_keys = function()
     pcall(hl.bind, k(hold, "right"), function() RI.pan(-p(), 0) end, { repeating = true })
     pcall(hl.bind, k(hold, "up"), function() RI.pan(0, p()) end, { repeating = true })
     pcall(hl.bind, k(hold, "down"), function() RI.pan(0, -p()) end, { repeating = true })
-    pcall(hl.bind, k(hold, "0"), function() preview(0); RI.zoom_to(1.0) end)
+    pcall(hl.bind, k(hold, "0"), function() RI.zoom_to(1.0) end)
     pcall(hl.bind, k(go, "left"), function() RI.go("left") end)
     pcall(hl.bind, k(go, "right"), function() RI.go("right") end)
     pcall(hl.bind, k(go, "up"), function() RI.go("up") end)
@@ -803,6 +793,16 @@ end
 
 pcall(read_layouts)
 
+local function sync_zoom()
+    local plugin = HOME .. "/.local/bin/rice-canvas-plugin"
+    local file = io.open(plugin, "r")
+    if not file then return end
+    file:close()
+    if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and hl.dsp.exec_cmd then
+        run(hl.dsp.exec_cmd(string.format('%q >>"$HOME/.cache/rice/canvas-plugin.log" 2>&1', plugin)))
+    end
+end
+
 function RI.set(on)
     on = on and true or false
     if on == RI.on or not TIMER then return end
@@ -833,7 +833,6 @@ function RI.set(on)
         bind_keys()
         notify("Infinite Desktop on")
     else
-        preview(0)
         reset_poll()
         TIMER:set_enabled(false)
         stop_wait()
@@ -886,6 +885,7 @@ function RI.set(on)
         notify("Infinite Desktop off")
     end
     save()
+    pcall(sync_zoom)
 end
 
 function RI.toggle()
@@ -925,6 +925,7 @@ end
 
 if TIMER then
     pcall(restore)
+    if RI.on then pcall(sync_zoom) end
     TIMER:set_enabled(RI.on)
     pcall(bind_toggle)
 end

@@ -1154,6 +1154,7 @@ step_apps() {
   task "The accent color of your wallpaper" accent_home
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"
   task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins
+  task "Infinite Desktop plugin sources" copy_tree "$ROOT/plugins/hypr-canvas" "$HOME/.local/share/rice/hypr-canvas" || return 1
   [ -d "$ROOT/sounds" ] && task "Notification sounds  ->  ~/.local/share/rice/sounds" copy_tree "$ROOT/sounds" "$HOME/.local/share/rice/sounds"
   [ -f "$ROOT/assets/icon.png" ] && task "App icon  ->  ~/.local/share/rice/icon.png" put "$ROOT/assets/icon.png" "$HOME/.local/share/rice/icon.png"
   # the pinned hashes for downloads, for the scripts that fetch things after the install (rice-cursor)

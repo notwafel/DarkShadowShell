@@ -100,19 +100,21 @@ ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
    and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; openT.stop()' in island
    and 'hovering && !hoverBlocked && Player.playing' in island,
    "an island click cancels the longer hover dwell until the pointer leaves")
+notch = bar[bar.index("component Notch:"):bar.index("// ---------- the bar ----------")]
 ok('readonly property real joinSpan: notch || sty === "dynamic"' in bar
-   and "if (it === isl && joinSpan > 0 && !notch)" in bar
+   and "if (it === isl && joinSpan > 0) switchCard(isl" in bar
+   and "host: fixedHost ? isl : isl.bar ? isl.bar.pourHostFor(isl) : null" in island
    and all("kh: joinSpan > 0 ? P.islandHeight(t)" in read(f)
            and "kw: joinSpan > 0 ? P.islandWidth(t," in read(f)
-           and " > 0 && !grows" in read(f).split("roundedJoin:", 1)[1].splitlines()[0]
            for f in ("BarPop.qml", "DynIsland.qml", "Pour.qml")),
-   "Notch uses the island reveal curves while keeping its own host and click behavior")
-ok("rounding: card.joinSpan > 0 && !jt.grows" in island and "opacity: jt.grows ? P.smooth(" in island
-   and "rounding: pop.hug && pop.joinSpan > 0 && !pop.rooted" in read("BarPop.qml")
-   and "opacity: pop.grows ? P.smooth(" in read("BarPop.qml")
-   and "rounding: pw.joinSpan > 0 && !joint.grows" in read("Pour.qml")
-   and "opacity: joint.grows ? P.smooth(" in read("Pour.qml"),
-   "Notch fades in content inside its rounded glass without rendering a second outline to a texture")
+   "the Notch island opens its pages in the same card with the same reveal curves as Dynamic Island")
+ok("x: nt.hx; width: Math.max(0, nt.hw)" in notch and "height: parent.height" in notch
+   and "readonly property real oL: side < 0 ? 0 : hr" in notch
+   and "readonly property real oR: side > 0 ? 0 : hr" in notch
+   and "wideOf(" not in bar and "hostJoined(" not in notch
+   and "merged: shapedJoin && !fixedHost" in read("Joint.qml")
+   and "rounding: card.joinSpan > 0 && card.t < 0.999" in island,
+   "the Notch geometry stays fixed and only the attached card paints its animated outline")
 music = read("MusicCardWidget.qml")
 ok("running: mc.running && mc.open && mc.wordsState.loading" in music
    and 'readonly property var liveSong: running' in music
@@ -199,7 +201,7 @@ ok(all("model: SystemTray.items" in read(name) and "model: " + bar_id + ".trayIt
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
-ok("ShapePath.WindingFill" in joint and "paintPath: merged ? mergedPath : skinPath(skin)" in joint
+ok("ShapePath.WindingFill" in joint and "paintPath: merged ? mergedPath : shapedJoin ? cardPath : skinPath(skin)" in joint
    and "parent: j.merged ? j.paintRoot : j" in joint and "bar.hostPainted(zone)" in bar,
    "one continuous contour replaces the ordinary host fill while an island panel is open")
 ok("isl.togglePanel(k)" in bar and "embeddedInto: panelPage" in island
@@ -213,7 +215,7 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
    and "Math.abs(d) / 2, panelShoulder" in joint
    and "const cornerStart = panelX - out * panelRun" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
-ok("cardPath: merged ? joinedPath(true)" in joint
+ok("cardPath: shapedJoin ? joinedPath(true)" in joint
    and "points = d > 0 ? [[mid, 0]]" in joint and "points.push(lower)" in joint
    and "d > hostRun + panelRun" in joint
    and 'return "C" + (reverse ?' in joint and "control(left[i], true)" in joint,

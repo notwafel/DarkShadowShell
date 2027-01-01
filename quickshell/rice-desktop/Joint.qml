@@ -4,13 +4,15 @@ import QtQuick.Shapes
 // V9.1.7: the skin of a card that is one piece with the part of the bar it comes out of, in every style of the bar: the card
 // itself, a short neck up to its host (a pill, a notch, the whole bar) and soft inward corners wherever one is wider than the
 // other. It lies in the card's shape (same size). The host reads `outL`, `outR` (how round its corners on this side may still
-// be) and, a notch, `reach` (how far it opens for the card). BarPop.qml and DynIsland.qml use it.
+// be). A fixed host paints the bar independently, so the join only paints the card side of the seam.
 Item {
     id: j
     property Item paintRoot: null
     property real hostHeight: 0
-    readonly property bool merged: visible && !!paintRoot && !!host && roundedJoin && !Look.sq
+    property bool fixedHost: false
+    readonly property bool shapedJoin: visible && !!paintRoot && !!host && roundedJoin && !Look.sq
         && hostHeight > 0 && height > 0.5 && hr > 0 && hl < width
+    readonly property bool merged: shapedJoin && !fixedHost
     property color fill: "#141414"
     property bool down: true
     property var host: null                    // { hx, hw, hr }: where it is in the bar, how wide, how round
@@ -23,21 +25,17 @@ Item {
     property real revealRounding: 0
     property bool stitchShoulders: false
     property real shoulderProgress: -1
-    property bool grows: false                 // the host opens as wide as the card (a notch)
 
     // it takes hold while the first bit comes out
     property real progress: Math.max(0, Math.min(1, height / 26))
     readonly property real k: progress * progress * (3 - 2 * progress)
-    // how far a host that opens as wide as the card (a notch) has opened: the bar sets it while a card pours out
-    // (BarPop.qml, DynIsland.qml); a card that does not passes it, and the host then opens with the card's height (k)
-    property real reach: -1
     readonly property real neck: neckH * Math.min(1, height / 40)
     readonly property real hl: host ? host.hx - at : 0
     readonly property real hr: host ? host.hx + host.hw - at : width
     readonly property real hround: host && !Look.sq ? host.hr : 0
     // how far the card stands out at each side (below 0: the host does)
-    readonly property real sl: grows ? Math.min(0, hl) : hl
-    readonly property real sr: grows ? Math.min(0, width - hr) : width - hr
+    readonly property real sl: hl
+    readonly property real sr: width - hr
     function ear(s) {
         if (s < 0) return Math.min(22, height * 0.5, -s * 0.55)
         // When the card is wider, the concave shoulder sits above its top edge.
@@ -63,7 +61,6 @@ Item {
     }
     readonly property real outL: rest(sl, el)
     readonly property real outR: rest(sr, er)
-    readonly property real open: grows ? (reach < 0 ? k : Math.max(0, Math.min(1, reach))) : 0
     readonly property real tl: merged ? panelCorner(sl) : mine(sl, el)
     readonly property real tr: merged ? panelCorner(sr) : mine(sr, er)
     readonly property real nl: Math.max(0, hl)
@@ -72,9 +69,9 @@ Item {
     readonly property real br: bend * (1 - wallR)
 
     readonly property string mergedPath: merged ? joinedPath() : ""
-    readonly property string cardPath: merged ? joinedPath(true) : contour(bg)
+    readonly property string cardPath: shapedJoin ? joinedPath(true) : contour(bg)
     readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
-    readonly property string paintPath: merged ? mergedPath : skinPath(skin)
+    readonly property string paintPath: merged ? mergedPath : shapedJoin ? cardPath : skinPath(skin)
     readonly property string lightsPath: merged ? joinedPath(false, true) : paintPath
 
     function skinPath(pieces) {

@@ -1,7 +1,6 @@
 import QtQuick
 
-// V9.1.7: tells the bar that a big card in a window of its own (the launcher, the game hub) stands on it, and how wide it is
-// right now: the Notch opens as wide as the card, so both are one shape. The bar reads it like the skin of its own cards (Joint.qml).
+// Describe the launcher and game hub contours to the bar for its corners and light mask.
 Item {
     id: po
     property var bar: null
@@ -16,7 +15,6 @@ Item {
     property var joint: null
     property var skin: []
     readonly property real k: joint ? joint.k : Look.sq ? 0 : progress * progress * (3 - 2 * progress)
-    readonly property real reach: joint ? joint.open : bar && bar.notch ? k : 0
     readonly property real outL: joint ? joint.outL : host ? host.hr * (at <= host.hx ? 1 - k : 1) : 0
     readonly property real outR: joint ? joint.outR : host ? host.hr * (at + w >= host.hx + host.hw ? 1 - k : 1) : 0
     onOnChanged: tell()

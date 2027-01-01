@@ -13,8 +13,8 @@ import QtQuick.Shapes
 // Styles: flow (V8.10: one calm bar along the whole edge with round corners under its ends), floating (the same bar, a
 // rounded card a little below the edge), notch (V9.1.7: every part grows out of the edge: one in each corner, one in the middle),
 // dynamic (Material 3: tonal pills in your theme color), islands (a quiet pill for each side), pills (a pill for each module).
-// V9.1.7: in every style the cards pour out of the part of the bar you clicked and are one piece with it (Joint.qml); a notch opens
-// as wide as its card. The island in the middle grows into the player, the volume, the workspace, notifications and recording
+// V9.1.7: in every style the cards pour out of the part of the bar you clicked and are one piece with it (Joint.qml). A notch keeps its resting width.
+// The island in the middle grows into the player, the volume, the workspace, notifications and recording
 // (DynIsland.qml). Auto-hide: it slides away and a thin strip at the edge brings it back.
 // What sits where comes from ~/.config/rice/bar.json (layout: left, center, right).
 PanelWindow {
@@ -863,12 +863,11 @@ PanelWindow {
     }
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
-        if (it === isl && joinSpan > 0 && !notch) switchCard(isl, k, function() { isl.togglePanel(k) })
+        if (it === isl && joinSpan > 0) switchCard(isl, k, function() { isl.togglePanel(k) })
         else toggleBarPop(k, x, w, it === isl)
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
-    readonly property bool cardGrows: notch
     readonly property real joinSpan: notch || sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
     // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
     readonly property var islHost: notch ? (hostAt(isl.cx) || whole)
@@ -990,13 +989,6 @@ PanelWindow {
         return h && ((barPop.host === h && (barPop.open || barPop.t > 0))
             || (islHost === h && isl.cardShown) || (pourer && pourer.host === h))
     }
-    // and how far a notch opens for it
-    function wide1(c, h, right, v) {
-        if (!c || c.host !== h || c.height <= 0.5) return v
-        const k = c.open === undefined ? c.reach : c.open
-        return right ? Math.max(v, h.hx + h.hw + (c.at + c.width - h.hx - h.hw) * k) : Math.min(v, h.hx - (h.hx - c.at) * k)
-    }
-    function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, v))) }
     // the module that shows this kind of card (a key opens it there too)
     readonly property var modOf: ({ wifi: "network", sound: "volume", bluetooth: "bluetooth", battery: "battery", power: "power", weather: "weather", system: "sysmon", music: "music", calendar: "island" })
     function slotOf(k) { for (const s of slots) if (s && s.visible && s.shown && s.mod === modOf[k]) return s; return null }
@@ -1202,7 +1194,7 @@ PanelWindow {
     }
 
     // ---------- V9.1.7 a notch: a part of the bar that is one piece with the edge of the screen. side: -1 in the left corner,
-    // 1 in the right one, 0 between them. It opens for a card that comes out of it ----------
+    // 1 in the right one, 0 between them ----------
     component Notch: Item {
         id: nt
         property int side: 0
@@ -1210,19 +1202,16 @@ PanelWindow {
         property real hx: 0
         property real hw: 0
         readonly property real hr: Look.sq ? 0 : 20
-        readonly property real lx: side < 0 ? 0 : bar.wideOf(nt, false)
-        readonly property real rx: side > 0 ? body.width : bar.wideOf(nt, true)
-        readonly property real oL: side < 0 ? 0 : bar.outOf(nt, false)
-        readonly property real oR: side > 0 ? 0 : bar.outOf(nt, true)
-        readonly property alias block: nb
+        readonly property real oL: side < 0 ? 0 : hr
+        readonly property real oR: side > 0 ? 0 : hr
         readonly property var skin: [nb, ne1, ne2]
         x: 0; y: 0; width: parent.width; height: bar.barH; opacity: bar.barK
         Rectangle {
             id: nb
-            x: nt.lx; width: Math.max(0, nt.rx - nt.lx); height: parent.height; color: bar.flowFill
+            x: nt.hx; width: Math.max(0, nt.hw); height: parent.height; color: bar.flowFill
             topLeftRadius: bar.atBottom ? nt.oL : 0; topRightRadius: bar.atBottom ? nt.oR : 0
             bottomLeftRadius: bar.atBottom ? 0 : nt.oL; bottomRightRadius: bar.atBottom ? 0 : nt.oR
-            Frame { visible: Look.sq && Look.frameIn > 0 && !bar.hostJoined(nt) }
+            Frame { visible: Look.sq && Look.frameIn > 0 }
         }
         Ear { id: ne1; visible: nt.side >= 0 && !Look.sq && nb.width > 0; r: 14; fill: bar.flowFill; turn: bar.atBottom ? 2 : 1; x: nb.x - r; y: bar.atBottom ? nt.height - r : 0 }
         Ear { id: ne2; visible: nt.side <= 0 && !Look.sq && nb.width > 0; r: 14; fill: bar.flowFill; turn: bar.atBottom ? 3 : 0; x: nb.x + nb.width; y: bar.atBottom ? nt.height - r : 0 }
@@ -1303,9 +1292,8 @@ PanelWindow {
         // ---------- the notches ----------
         Notch { id: nl; side: -1; there: bar.notchSides && zl.any; visible: there && bar.barK > 0.01; hx: 0; hw: zl.x + zl.width + 16 }
         Notch { id: nr; side: 1; there: bar.notchSides && zr.any; visible: there && bar.barK > 0.01; hx: zr.x - 16; hw: body.width - hx }
-        // (with nothing in the middle it is still there for the launcher)
-        Notch { id: nc; readonly property real pad: body.nW > 0 ? 18 : 0; there: bar.notch && body.nW > 0; visible: bar.notch && (there || rx - lx > 1) && bar.barK > 0.01
-            hx: Math.round(body.width / 2 - body.nHalf) - pad; hw: 2 * (body.width / 2 - hx) }
+        Notch { id: nc; readonly property real pad: body.nW > 0 ? 18 : 0; there: bar.notch && body.nW > 0; visible: there && bar.barK > 0.01
+            hx: Math.round(body.width / 2 - body.nHalf) - pad; hw: Math.max(0, 2 * (body.width / 2 - hx)) }
 
         Zone { id: zl; mods: bar.lay.left || []; soft: body.soft; opacity: bar.barK; visible: any && bar.barK > 0.01
             x: bar.notchAll ? body.nX : body.edge }
@@ -1340,7 +1328,7 @@ PanelWindow {
             readonly property Item part: !bar.islSlot ? null
                 : ((bar.lay.left || []).indexOf("island") >= 0 ? zl : ((bar.lay.center || []).indexOf("island") >= 0 ? zc
                 : ((bar.lay.right || []).indexOf("island") >= 0 ? zr : null)))
-            partMid: part && part.any && !ghost ? (bar.notch ? body.width / 2 : Math.round(part.x + part.width / 2)) : -1
+            partMid: !bar.notch && part && part.any && !ghost ? Math.round(part.x + part.width / 2) : -1
         }
 
         // ---------- Christmas (Fest.qml): lights under the bar, or under each part of it, and snow on top of the parts that float ----------
@@ -1405,7 +1393,7 @@ PanelWindow {
             // alpha of the panels; two alphas of one color looked like two colors where they met)
             ownerBar: bar
             hug: bar.on && !bar.vertical; hugFill: bar.fillOf(host); edge: hugFill
-            grows: bar.notch; wall: bar.flow || bar.notch
+            wall: bar.flow
             joinSpan: bar.joinSpan
             hostOf: function(x) { return bar.pourHostFor(x) }
             y: down ? bar.barH : -height

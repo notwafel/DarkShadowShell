@@ -660,7 +660,7 @@ Item {
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
             readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : rooted ? P.smooth(t) : P.high(t, out, give)
-            readonly property real startW: jt.grows ? isl.width : joinSpan > 0 && jt.host ? jt.host.hw
+            readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw
                 : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
             readonly property real part: joinSpan > 0 && jt.host ? P.islandPart(cwA, jt.host.hw, startW)
                 : Math.min(0.97, startW / Math.max(1, cwA))
@@ -671,35 +671,33 @@ Item {
             function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
             readonly property real center: isl.x + mid
             readonly property var islandBox: joinSpan <= 0 ? null
-                : P.islandBox(t, cwA, chA, isl.areaW, jt.host && !jt.grows ? jt.host.hx + jt.host.hw / 2 : center,
+                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
                               center, part, P.joinInset(jt.host, t, joinSpan), jt.host ? jt.host.hw : 0)
             height: islandBox ? islandBox.height : Math.max(0, chA * kh)
             width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
             x: islandBox ? islandBox.x - isl.x : leftFor(width)
             y: isl.down ? isl.bh : -height
-            // (Joint of the original V9.1.7: the host opens as wide as the card, grows; no from/throat here)
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
-                grows: isl.bar ? isl.bar.cardGrows : false
-                host: isl.bar ? isl.bar.pourHostFor(isl) : null
+                fixedHost: !!isl.bar && isl.bar.notch
+                host: fixedHost ? isl : isl.bar ? isl.bar.pourHostFor(isl) : null
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
-                roundedJoin: card.joinSpan > 0 && !grows
+                roundedJoin: card.joinSpan > 0
                 panelShoulder: isl.cardMode === "media" || (islandPage.item && islandPage.item.leaf.wide) ? 30 : seamRise
                 stitchShoulders: true
-                revealRounding: card.joinSpan > 0 || grows ? 1 - P.smooth(card.t) : 0
+                revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
             CardReveal {
               glass: jt
               settledSize: Qt.size(Math.min(isl.cw, isl.areaW), isl.ch)
-              rounding: card.joinSpan > 0 && !jt.grows && card.t < 0.999 && !Look.sq
+              rounding: card.joinSpan > 0 && card.t < 0.999 && !Look.sq
               Item {
                 id: hold
                 x: card.joinSpan > 0 ? card.leftFor(width) - card.x : (card.width - width) / 2
                 y: isl.down ? 0 : card.height - height
                 width: card.cwA; height: card.chA
-                opacity: jt.grows ? P.smooth(P.clamp((card.kh - 0.2) / 0.55))
-                    : card.joinSpan > 0 || card.rooted ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
+                opacity: card.joinSpan > 0 || card.rooted ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
                 scale: card.joinSpan > 0 || card.rooted ? 1 : card.fit
                 transformOrigin: isl.down ? Item.Top : Item.Bottom
 

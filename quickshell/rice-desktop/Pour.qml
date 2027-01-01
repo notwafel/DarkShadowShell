@@ -141,8 +141,8 @@ PanelWindow {
             paintRoot: pw.joined ? pw.bar.islandGlass : null
             hostHeight: pw.joined ? pw.bar.barH : 0
             down: !pw.up
-            grows: pw.hug && pw.bar.notch
-            roundedJoin: pw.joinSpan > 0 && !grows
+            fixedHost: pw.hug && pw.bar.notch
+            roundedJoin: pw.joinSpan > 0
             revealRounding: pw.joined ? 1 - P.smooth(pw.t) : 0
             progress: P.clamp(pw.t / (pw.joinSpan || 0.6))
         }
@@ -159,13 +159,12 @@ PanelWindow {
         CardReveal {
             glass: joint
             settledSize: Qt.size(pw.cardW, pw.cardH)
-            rounding: pw.joinSpan > 0 && !joint.grows && pw.t < 0.999 && !Look.sq
+            rounding: pw.joinSpan > 0 && pw.t < 0.999 && !Look.sq
             Item {
                 id: hold
                 x: pw.joined ? shape.leftOf(width) - shape.x : (shape.width - width) / 2; y: pw.up ? shape.height - height : 0
                 width: pw.cardW; height: pw.cardH
-                opacity: joint.grows ? P.smooth(P.clamp((pw.kh - 0.2) / 0.55))
-                    : pw.hug && !pw.joined ? P.seen(pw.kw, pw.kh, true, Look.broad) : 1; scale: pw.joined ? 1 : pw.fit
+                opacity: pw.hug && !pw.joined ? P.seen(pw.kw, pw.kh, true, Look.broad) : 1; scale: pw.joined ? 1 : pw.fit
                 transformOrigin: pw.up ? Item.Bottom : Item.Top
             }
         }

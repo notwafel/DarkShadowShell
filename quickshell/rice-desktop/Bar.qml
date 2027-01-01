@@ -817,7 +817,7 @@ PanelWindow {
     // ---------- Weather, System, Date: small modules that open a card under them (BarPop.qml) ----------
     readonly property var wx: BarSvc.wx
     // every 30 minutes, as before; the process itself is shared (BarSvc.qml) and refuses to run twice
-    Timer { interval: 1800000; running: (bar.on || bar.ghostOnly) && (bar.hasMod("weather") || isl.panelKind === "weather" || barPop.open); repeat: true; triggeredOnStart: true; onTriggered: BarSvc.refreshWx() }
+    Timer { interval: 1800000; running: (bar.on || bar.ghostOnly) && (bar.hasMod("weather") || isl.panelKind === "weather" || (isl.panelKind === "calendar" && bc.island_panel === "wide") || barPop.open); repeat: true; triggeredOnStart: true; onTriggered: BarSvc.refreshWx() }
     // one rice-stats for the whole shell (Stats.qml)
     readonly property var st: Stats.st
     StatsHold { on: bar.on && bar.visible && bar.shownBar && !Look.locked && bar.hasMod("sysmon") }
@@ -858,16 +858,16 @@ PanelWindow {
             barPop.toggle("tray", x, item)
         })
     }
-    function toggleBarPop(kind, x, fromW) {
+    function toggleBarPop(kind, x, fromW, islandPanel = false) {
         switchCard(barPop, kind, function() {
             barPop.fromW = fromW
-            barPop.toggle(kind, x)
+            barPop.toggle(kind, x, null, islandPanel)
         })
     }
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
         if (it === isl && joinSpan > 0) switchCard(isl, k, function() { isl.togglePanel(k) })
-        else toggleBarPop(k, x, w)
+        else toggleBarPop(k, x, w, it === isl)
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
@@ -1003,7 +1003,7 @@ PanelWindow {
     function slotOf(k) { for (const s of slots) if (s && s.visible && s.shown && s.mod === modOf[k]) return s; return null }
     // a bar on the side, or none: the card opens in a window of its own (shell.qml, BarMenus.qml)
     signal askCard(string kind, real y)
-    function openCard(k) { if (!takesCards) askCard(k, -1); else if (k === "calendar" && hasIsland) popAt(isl, k); else popKind(k, body.width / 2) }
+    function openCard(k) { if (!takesCards) askCard(k, -1); else if (hasIsland && (k === "calendar" || bc.island_panel === "wide")) popAt(isl, k); else popKind(k, body.width / 2) }
     // V8.20: the same cards from a key or a script (rice-volume menu, rice-wifi ...; shell.qml): x on the screen, 0 = by the right end
     readonly property bool takesCards: on && !vertical
     function popKind(k, x) {
@@ -1399,6 +1399,7 @@ PanelWindow {
             pal: cp; keys: bar.cardKeys; controlPage: bar.controlCenter
             down: !bar.atBottom
             areaW: body.width
+            widePanels: bar.bc.island_panel === "wide"
             wx: bar.wx
             st: bar.st
             sink: bar.sink

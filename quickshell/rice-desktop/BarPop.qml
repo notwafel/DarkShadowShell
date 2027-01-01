@@ -21,6 +21,7 @@ Item {
     property real ax: 0
     property bool down: true
     property real areaW: 1920
+    property bool widePanels: false
     property bool open: false
     property bool hug: false
     // the surface of the panels (the control center, the clipboard, the desktop menu): the same see-through glass, with
@@ -62,23 +63,26 @@ Item {
         battery: [["battery_full", Tr.t("Battery")], ["bolt", Tr.t("Power")], ["mouse", Tr.t("Devices")]],
         power: []
     })
-    function cardW(k) { return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372)) }
+    function cardW(k, wide = false) {
+        if (wide) return Math.min(660, areaW - 16)
+        return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372))
+    }
 
     // the two that take turns
     property Item leaf: la
     readonly property Item controlLeaf: (open || t > 0.01)
         ? (la.kind === "control" ? la : lb.kind === "control" ? lb : null) : null
     readonly property int glide: Look.ms(420)
-    property var later: null                    // [kind, x, fromW]: it folds first and opens there
-    function toggle(k, x, item) {
+    property var later: null                    // [kind, x, fromW, islandPanel]: it folds first and opens there
+    function toggle(k, x, item, islandPanel = false) {
         const tray = k === "tray"
-        if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item)) { close(); return }
+        if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item) && (later ? later[3] : leaf.islandPanel) === islandPanel) { close(); return }
         const sharedSwitch = tray || kind === "tray" || k === "control" || kind === "control"
             || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
         const nextHost = hostOf ? hostOf(x) : null
         if (open && (t > 0.25 || sharedSwitch || (joinSpan > 0 && nextHost && nextHost === host))) {
             if (!sharedSwitch && (Math.abs(x - ax) > areaW * 0.4 || nextHost !== host)) {
-                later = [k, x, fromW]; tAnim.stop(); turn(false); folding = true; fold.start(); return
+                later = [k, x, fromW, islandPanel]; tAnim.stop(); turn(false); folding = true; fold.start(); return
             }
             const resume = folding
             later = null; fold.stop(); folding = false
@@ -86,6 +90,7 @@ Item {
             // the next one comes in from the side it is on
             const dir = x >= ax ? 1 : -1, was = leaf, next = leaf === la ? lb : la
             next.trayItem = tray ? item : null
+            next.islandPanel = islandPanel
             next.kind = k; next.put(dir)
             leaf = next; kind = k; ax = x
             was.slide(-dir); next.slide(0)
@@ -93,13 +98,13 @@ Item {
             else revealWhenReady()
             return
         }
-        start(k, x, item)
+        start(k, x, item, islandPanel)
     }
-    function start(k, x, item) {
+    function start(k, x, item, islandPanel) {
         const other = leaf === la ? lb : la
         other.put(1); other.kind = ""
         moving = false
-        leaf.put(0); leaf.trayItem = k === "tray" ? item : null
+        leaf.put(0); leaf.islandPanel = islandPanel; leaf.trayItem = k === "tray" ? item : null
         leaf.kind = k; kind = k
         host = hostOf ? hostOf(x) : null
         ax = x; moving = true
@@ -112,6 +117,7 @@ Item {
     signal embeddedClosed()
     readonly property bool pageReady: leaf.ready
     function showEmbedded(k) {
+        leaf.islandPanel = true
         leaf.kind = k
         kind = k
         open = true
@@ -131,7 +137,7 @@ Item {
             pop.later = null
             if (next && pop.open) {
                 pop.fromW = next[2]
-                pop.start(next[0], next[1])
+                pop.start(next[0], next[1], null, next[3])
             }
         }
     }
@@ -187,7 +193,7 @@ Item {
 
     readonly property int pad: 16
     readonly property int tabH: leaf.tabH
-    width: cardW(kind)
+    width: cardW(kind, leaf.wide)
     Behavior on width { enabled: !pop.embeddedInto && pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     height: leaf.want
     Behavior on height { enabled: !pop.embeddedInto && pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
@@ -201,7 +207,7 @@ Item {
     function snap(d) { const a = Math.abs(d); return a < 26 ? 0 : (a < 52 ? (a - 26) * 2 * (d < 0 ? -1 : 1) : d) }
     readonly property real wantX: {
         const joined = joinSpan > 0
-        const w = joined ? cardW(kind) : width
+        const w = joined ? cardW(kind, leaf.wide) : width
         let l = (joined ? ax : gx) - w / 2
         if (kind === "tray" && joined && host) l = P.trayLeft(l, w, areaW, host.hx, host.hw)
         if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))

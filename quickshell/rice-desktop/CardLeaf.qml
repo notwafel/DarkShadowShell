@@ -7,6 +7,10 @@ Item {
     id: lf
     property var pop: null
     property string kind: ""
+    property bool islandPanel: false
+    readonly property real narrowWidth: pop.cardW(kind)
+    readonly property bool wide: islandPanel && pop.widePanels && pop.cardW(kind, true) - narrowWidth >= 196
+        && ["calendar", "weather", "system", "music"].includes(kind)
     property var trayItem: null
     onKindChanged: if (kind !== "tray") trayItem = null
     property real off: 0                     // where it is: 0 in place, -1 and 1 beside the card
@@ -37,13 +41,16 @@ Item {
     function grab() { pop.grab() }
     function gb(v) { return pop.gb(v) }
 
-    readonly property var mine: pop.pages[kind] || []
+    readonly property var mine: {
+        const tabs = pop.pages[kind] || []
+        return wide && kind === "calendar" ? [["calendar_month", Tr.t("Today")]].concat(tabs.slice(1)) : tabs
+    }
     readonly property int tabH: mine.length > 1 ? 38 : 0
     readonly property int headH: tabH > 0 ? tabH + 14 : 0
-    width: pop.cardW(kind)
+    width: pop.cardW(kind, wide)
     readonly property real pagePad: kind === "tray" ? 8 : pop.pad
     readonly property real want: kind === "tray" ? (ld.item ? ld.item.implicitHeight : 100) + 2 * pagePad
-        : kind === "control" && pop.controlPage ? pop.controlPage.panelH : Math.min(436, (ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
+        : kind === "control" && pop.controlPage ? pop.controlPage.panelH : Math.min(436, Math.max(wide ? 198 : 0, ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
     height: pop.height
     visible: kind !== "" && Math.abs(off) < 0.999
     x: (pop.width - width) / 2 + off * (pop.width + 10)
@@ -52,15 +59,32 @@ Item {
     function put(v) { go.stop(); off = v }
     function slide(v) { go.stop(); go.to = v; go.duration = pop.glide; go.start() }
 
-    Tabs { visible: lf.tabH > 0; x: lf.pop.pad; y: lf.pop.pad; width: parent.width - 2 * lf.pop.pad; height: lf.tabH; tabs: lf.mine; at: lf.tab
+    Tabs { visible: lf.tabH > 0; x: (parent.width - width) / 2; y: lf.pop.pad
+        width: (lf.wide ? lf.narrowWidth + 48 : parent.width) - 2 * lf.pop.pad; height: lf.tabH; tabs: lf.mine; at: lf.tab
         acc: lf.acc; ink: lf.ink; chip: lf.chip; dim: lf.dim; onPicked: function(i) { lf.setTab(i) } }
     Loader {
-        id: ld
-        x: lf.pagePad; y: lf.pagePad + lf.headH; width: parent.width - 2 * lf.pagePad
-        // kept while the card folds away; nothing runs once it is closed
-        active: (lf.pop.visible || (lf.open && (lf.clippedReveal || lf.pop.embeddedInto))) && lf.kind !== "" && lf.kind !== "control"
-        asynchronous: lf.clippedReveal && lf.kind !== "tray"
-        sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray })[lf.kind] || null
+        active: lf.wide && (lf.open || lf.pop.visible)
+        x: lf.pagePad
+        y: lf.pagePad + lf.headH
+        width: Math.max(0, page.x - x - 18)
+        height: Math.max(0, lf.height - y - lf.pagePad)
+        sourceComponent: IslandSummary { bp: lf; shownPage: ld.item }
+    }
+    Item {
+        id: page
+        width: (lf.wide ? lf.narrowWidth : lf.width) - 2 * lf.pagePad
+        x: lf.width - lf.pagePad - width
+        y: lf.pagePad + lf.headH
+        height: Math.max(0, lf.height - y)
+        clip: lf.wide
+        Loader {
+            id: ld
+            width: parent.width
+            // Kept while the card folds away.
+            active: (lf.pop.visible || (lf.open && (lf.clippedReveal || lf.pop.embeddedInto))) && lf.kind !== "" && lf.kind !== "control"
+            asynchronous: lf.clippedReveal && lf.kind !== "tray"
+            sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray })[lf.kind] || null
+        }
     }
     Component { id: cMusic; CardMusic { bp: lf } }
     Component { id: cSystem; CardSystem { bp: lf } }

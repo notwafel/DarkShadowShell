@@ -178,6 +178,9 @@ Item {
         SegRow { label: I18n.t("Opens on"); desc: I18n.t("The card a click on the island opens")
             options: [ { label: I18n.t("Calendar"), value: "today" }, { label: I18n.t("Weather"), value: "weather" }, { label: I18n.t("System"), value: "system" }, { label: I18n.t("Music"), value: "music" } ]
             dflt: "today"; current: page.v("island_tab", "today"); onChosen: function(x) { page.setv("island_tab", x) } }
+        SegRow { label: I18n.t("Island panel layout"); desc: I18n.t("Wide panels add a summary next to the selected tab")
+            options: [ { label: I18n.t("Narrow"), value: "narrow" }, { label: I18n.t("Wide"), value: "wide" } ]
+            dflt: "narrow"; current: page.v("island_panel", "narrow"); onChosen: function(x) { page.setv("island_panel", x) } }
         SliderRow { label: I18n.t("Closes after"); desc: I18n.t("The player: seconds after the pointer leaves it")
             from: 2; to: 10; step: 1; unit: " s"; dflt: 4; value: page.v("island_close", 4)
             onCommitted: function(x) { page.setv("island_close", Math.round(x)) } }

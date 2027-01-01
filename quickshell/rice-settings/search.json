@@ -81,6 +81,7 @@
 [6, "Charger", "It grows into", "Plugging the charger in or out shows the battery as a wave (laptops)", "row"],
 [6, "The card", "", "What a click opens. Esc, a click on the desktop or another window closes it.", "section"],
 [6, "Opens on", "The card", "The card a click on the island opens", "row"],
+[6, "Island panel layout", "The card", "Wide panels add a summary next to the selected tab", "row"],
 [6, "Closes after", "The card", "The player: seconds after the pointer leaves it", "row"],
 [7, "Theme", "", "", "section"],
 [7, "Layout", "", "", "section"],

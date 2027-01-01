@@ -11,6 +11,7 @@ Item {
     readonly property var st: Stats.st
     readonly property var ph: [now.implicitHeight, graphs.implicitHeight, procs.implicitHeight]
     implicitHeight: ph[bp ? bp.tab : 0] || 240
+    readonly property var topProcess: procs.list[0] || null
     function gb(v) { return bp.gb(v) }
     function speed(b) { b = b || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : Math.round(b / 1024) + " kB/s" }
     function upText(sec) { const s = Number(sec) || 0, d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return (d > 0 ? d + " d " : "") + (d > 0 || h > 0 ? h + " h " : "") + m + " min" }

@@ -44,4 +44,10 @@ with tempfile.TemporaryDirectory() as h:
     ok(style() == "flow", "no style in bar.json: Flow")
     ok('bc.style === undefined || bc.style === "" ? "flow"' in open(ROOT + "/quickshell/rice-desktop/Bar.qml").read(),
        "the bar itself opens in Flow only when bar.json has no style")
+    ok(json.loads(bar("state"))["island_panel"] == "narrow", "old configs keep the narrow island panel")
+    bar("set", "island_panel", "wide")
+    bar("migrate")
+    ok(json.loads(bar("state"))["island_panel"] == "wide", "wide island panel survives migration")
+    bar("set", "island_panel", "narrow")
+    ok(json.loads(bar("state"))["island_panel"] == "narrow", "switching back restores the narrow layout")
 print("1..%d" % n)

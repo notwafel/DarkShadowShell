@@ -946,5 +946,12 @@
  "Terminal 2": "Terminal 2",
  "Terminal 3": "Terminal 3",
  "Boot animation": "Animacja startu",
- "Ctrl+C copies": "Ctrl+C kopiuje"
+ "Ctrl+C copies": "Ctrl+C kopiuje",
+ "Day %1 of %2": "Dzień %1 z %2",
+ "Day elapsed": "Postęp dnia",
+ "Daylight elapsed": "Upłynęło czasu od wschodu",
+ "Next holiday": "Najbliższe święto",
+ "Share of elapsed day": "Udział w minionej części dnia",
+ "Since the previous holiday": "Od poprzedniego święta",
+ "Year elapsed": "Postęp roku"
 }

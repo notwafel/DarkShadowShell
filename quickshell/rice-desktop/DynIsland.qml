@@ -756,6 +756,7 @@ Item {
                     t: card.t
                     joinSpan: card.joinSpan
                     areaW: isl.areaW
+                    widePanels: isl.cfg.island_panel === "wide"
                     down: isl.down
                     hug: true
                     pal: isl.bar.panelPalette

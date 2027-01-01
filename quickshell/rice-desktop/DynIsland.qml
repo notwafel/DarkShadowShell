@@ -58,9 +58,22 @@ Item {
     property bool pinned: false                // the player, opened from the info card
     property var note: null                    // the notification it shows
     property var said: ({ app: "", icon: "", sum: "", body: "" })      // what it says, also while the card goes
-    onNoteChanged: {
+    function readNote() {
         if (note) said = { app: String(note.appName || ""), icon: String(note.appIcon || ""), sum: String(note.summary || ""), body: String(note.body || "").replace(/<[^>]*>/g, "") }
+    }
+    onNoteChanged: {
+        if (note) readNote()
         else noteRun.stop()
+    }
+    Connections {
+        target: isl.note
+        function onSummaryChanged() {
+            isl.readNote()
+            isl.noteLeft = 1
+            noteRun.last = Date.now()
+            noteRun.restart()
+        }
+        function onBodyChanged() { isl.readNote() }
     }
     readonly property string mode: flash !== "" ? flash : (bar && bar.recOn ? "rec" : "idle")
     property string panelKind: ""
@@ -164,7 +177,8 @@ Item {
     Timer { id: dotT; interval: 3800; onTriggered: isl.noteDot = false }
 
     // it stays while the wave runs out; pointing at it holds the wave
-    readonly property int noteLife: nf ? Math.max(3, nf.timeout) * 1000 : 5000
+    readonly property int noteLife: note && said.app === "Infinite Desktop" && said.sum === "Building canvas zoom"
+        ? 130000 : (nf ? Math.max(3, nf.timeout) * 1000 : 5000)
     property real noteLeft: 1
     Timer {
         id: noteRun

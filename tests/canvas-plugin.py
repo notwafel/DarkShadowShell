@@ -38,7 +38,14 @@ with tempfile.TemporaryDirectory() as temp:
             return headers
         if args[0] == "pkg-config":
             return ""
+        if args[:2] == ("hyprctl", "eval"):
+            wanted(1 if args[-1] == "RiceInfinite.finish_build(true)" else 0)
+            return "ok"
+        if args[0] == "notify-send":
+            return "42"
         if args[0] == "c++":
+            assert "on=0" in state.read_text()
+            assert not list(cache.glob("session-*"))
             builds.append(args)
             if fail:
                 raise subprocess.CalledProcessError(1, args)
@@ -59,7 +66,7 @@ with tempfile.TemporaryDirectory() as temp:
         original, = cache.glob("canvas-*.so")
         sync()
         assert len(builds) == 1
-        notices = [args[2] for args in calls if args[0] == "notify-send"]
+        notices = [args[-2] for args in calls if args[0] == "notify-send"]
         assert notices == ["Building canvas zoom", "Canvas zoom is ready"]
         wanted(0)
         sync()
@@ -79,8 +86,10 @@ with tempfile.TemporaryDirectory() as temp:
         else:
             raise AssertionError("failed compilation must propagate")
         assert list(cache.glob("canvas-*.so")) == [original]
-        assert marker.read_text().strip() == str(original)
-        assert ("hyprctl", "plugin", "unload", str(original)) not in calls
+        assert not marker.exists() and "on=0" in state.read_text()
+        assert ("hyprctl", "plugin", "unload", str(original)) in calls
+        assert calls[-1] == ("hyprctl", "eval", "RiceInfinite.finish_build(false)")
+        wanted(1)
 
         fail = False
         load_result = "plugin could not be loaded"
@@ -90,8 +99,9 @@ with tempfile.TemporaryDirectory() as temp:
             pass
         else:
             raise AssertionError("Hyprland rejection must propagate")
-        assert original.exists() and marker.read_text().strip() == str(original)
-        assert calls[-1] == ("hyprctl", "plugin", "load", str(original))
+        assert original.exists() and not marker.exists()
+        assert calls[-1] == ("hyprctl", "eval", "RiceInfinite.finish_build(false)")
+        wanted(1)
 
         load_result = "ok"
         sync()

@@ -25,6 +25,14 @@ function islandBox(t, width, height, area, startCenter, targetCenter, part, inse
     return { x: Math.max(0, Math.min(area - w, center - w / 2)), width: w, height: depth }
 }
 
+// Keep a shoulder on each edge when the screen allows it. Center near-equal widths.
+function trayLeft(left, width, area, hostX, hostWidth) {
+    const center = hostX + (hostWidth - width) / 2
+    const travel = Math.max(0, Math.abs(hostWidth - width) / 2 - 22)
+    return Math.max(8, Math.min(area - width - 8,
+        Math.max(center - travel, Math.min(center + travel, left))))
+}
+
 function back(x, s) { const p = clamp(x) - 1; return 1 + (s + 1) * p * p * p + s * p * p }
 // the height: quickly out, with a little give; on the way back slowly off and then into the bar
 function high(t, out, give) { return out ? back(t / 0.88, give) : 1 - Math.pow(1 - clamp(t), 2.2) }

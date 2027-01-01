@@ -19,7 +19,6 @@ Item {
     property var pal: null
     property string kind: ""
     property real ax: 0
-    property bool firstTrayIcon: false
     property bool down: true
     property real areaW: 1920
     property bool open: false
@@ -71,7 +70,7 @@ Item {
         ? (la.kind === "control" ? la : lb.kind === "control" ? lb : null) : null
     readonly property int glide: Look.ms(420)
     property var later: null                    // [kind, x, fromW]: it folds first and opens there
-    function toggle(k, x, item, first) {
+    function toggle(k, x, item) {
         const tray = k === "tray"
         if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item)) { close(); return }
         const sharedSwitch = tray || kind === "tray" || k === "control" || kind === "control"
@@ -88,20 +87,20 @@ Item {
             const dir = x >= ax ? 1 : -1, was = leaf, next = leaf === la ? lb : la
             next.trayItem = tray ? item : null
             next.kind = k; next.put(dir)
-            leaf = next; kind = k; firstTrayIcon = !!first; ax = x
+            leaf = next; kind = k; ax = x
             was.slide(-dir); next.slide(0)
             if (resume && t > 0) animateReveal(true)
             else revealWhenReady()
             return
         }
-        start(k, x, item, first)
+        start(k, x, item)
     }
-    function start(k, x, item, first) {
+    function start(k, x, item) {
         const other = leaf === la ? lb : la
         other.put(1); other.kind = ""
         moving = false
         leaf.put(0); leaf.trayItem = k === "tray" ? item : null
-        leaf.kind = k; kind = k; firstTrayIcon = !!first
+        leaf.kind = k; kind = k
         host = hostOf ? hostOf(x) : null
         ax = x; moving = true
         if (open) {
@@ -204,7 +203,7 @@ Item {
         const joined = joinSpan > 0
         const w = joined ? cardW(kind) : width
         let l = (joined ? ax : gx) - w / 2
-        if (kind === "tray" && joined && firstTrayIcon && host) l = Math.min(l - 6, host.hx - 6)
+        if (kind === "tray" && joined && host) l = P.trayLeft(l, w, areaW, host.hx, host.hw)
         if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
             const a = l - host.hx, b = l + w - host.hx - host.hw

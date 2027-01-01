@@ -153,7 +153,7 @@ ok("!enabled || !item ? null" in tm and "if (!item && enabled) close()" in tm
    "the tray releases the remote menu before quitting its owner and closes if the owner disappears")
 bar_pop = read("BarPop.qml")
 leaf = read("CardLeaf.qml")
-ok("barPop.toggle(\"tray\", x, item, first)" in bar
+ok("barPop.toggle(\"tray\", x, item)" in bar
    and "switchCard(barPop, item" in bar and "id: trayMenu" not in bar
    and "tray: cTray" in leaf and "item: lf.trayItem; enabled: lf.open" in leaf,
    "tray menus share the module card and only its current tray page accepts input")
@@ -161,7 +161,7 @@ ok("const sharedSwitch = tray || kind === \"tray\"" in bar_pop
    and "leaf.trayItem === item" in bar_pop and "next.trayItem = tray ? item : null" in bar_pop
    and "was.slide(-dir); next.slide(0)" in bar_pop
    and all("Behavior on " + prop in bar_pop for prop in ("x", "width", "height"))
-   and "Math.min(l - 6, host.hx - 6)" in bar_pop,
+   and "P.trayLeft(l, w, areaW, host.hx, host.hw)" in bar_pop,
    "switching between Tray and modules slides the pages and animates the open card")
 ok(all(check in bar for check in (
        "popNext.target !== barPop && (barPop.open || barPop.t > 0)",
@@ -182,6 +182,11 @@ ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
 ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: {\n        stack = []" in tm
    and "entry.triggered()" in tm and "tmu.close()" in tm,
    "tray rows are virtualized and each app starts at its root menu")
+
+ok(all("model: SystemTray.items" in read(name) and "model: " + bar_id + ".trayItems" not in read(name)
+       for name, bar_id in (("Bar.qml", "bar"), ("VBar.qml", "vb")))
+   and "height: tmu.enabled && tmu.cur ? fitHeight : lastOpenHeight" in tm,
+   "removing one tray item keeps the other delegates and the closing panel height")
 
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
@@ -206,8 +211,8 @@ lights = bar[bar.index("                        FairyLights {"):bar.index("activ
 lights_art = read("FairyLights.qml")
 caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
 ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in joint
-   and "rect: Qt.rect(joint.at + left, y, right - left, joint.height)" in bar
-   and "rect: Qt.rect(joint.at, seam, joint.width, lightInset)" in bar
+   and "rect: Qt.rect(joint.at + left - 1, joint.down ? y - lightInset : y," in bar
+   and "right - left + 2, joint.height + lightInset" in bar
    and "const left = joint.tl, right = joint.width - joint.tr" in bar and "path: path + lip" in bar
    and 'ctx.globalCompositeOperation = "destination-out"' in lights_art and "ctx.path = cut.path" in lights_art
    and "active: tile.visible && tile.covers.length > 0" in lights_art

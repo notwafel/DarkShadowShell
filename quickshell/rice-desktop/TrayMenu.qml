@@ -51,7 +51,10 @@ Column {
             for (let i = 0; i < rows.length; i++) h += rows[i].isSeparator ? 9 : 40
             return h
         }
-        height: Math.max(0, Math.min(menuHeight, tmu.maxHeight - header.height - quitRow.height - 1 - 3 * tmu.spacing))
+        readonly property real fitHeight: Math.max(0, Math.min(menuHeight, tmu.maxHeight - header.height - quitRow.height - 1 - 3 * tmu.spacing))
+        property real lastOpenHeight: 0
+        onFitHeightChanged: if (tmu.cur) lastOpenHeight = fitHeight
+        height: tmu.enabled && tmu.cur ? fitHeight : lastOpenHeight
         clip: true
         contentHeight: menuHeight
         boundsBehavior: Flickable.StopAtBounds
@@ -109,7 +112,7 @@ Column {
             }
         }
     }
-    Rectangle { width: parent.width - 24; x: 12; height: 1; color: tmu.pal ? tmu.pal.line : "#333"; visible: tmu.entries.length > 0 }
+    Rectangle { width: parent.width - 24; x: 12; height: 1; color: tmu.pal ? tmu.pal.line : "#333"; visible: fl.height > 0 }
     // end the app
     Item {
         id: quitRow

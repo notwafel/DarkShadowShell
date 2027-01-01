@@ -403,15 +403,11 @@ PanelWindow {
     // the tray, without the network and Bluetooth applets when the bar shows Wi-Fi and Bluetooth itself (niri and
     // some distros start nm-applet and blueman on their own: a second Wi-Fi icon next to the battery)
     function hasMod(n) { const l = bar.lay || {}; return [].concat(l.left || [], l.center || [], l.right || []).indexOf(n) >= 0 }
-    readonly property var trayItems: {
-        const all = SystemTray.items.values || []
-        const net = hasMod("network"), bt = hasMod("bluetooth")
-        return all.filter(function(it) {
-            const k = (it.id || "").toLowerCase()
-            if (net && /nm-applet|networkmanager|network manager|nm-tray|connman/.test(k)) return false
-            if (bt && /blueman|bluetooth/.test(k)) return false
-            return true
-        })
+    function showTrayItem(it) {
+        if (!it) return false
+        const k = (it.id || "").toLowerCase()
+        return !(hasMod("network") && /nm-applet|networkmanager|network manager|nm-tray|connman/.test(k))
+            && !(hasMod("bluetooth") && /blueman|bluetooth/.test(k))
     }
     // workspaces: Hyprland or niri (Wm.qml)
     readonly property string outputName: screen ? screen.name : ""
@@ -652,7 +648,7 @@ PanelWindow {
 
     Component { id: mTray
         Item {
-            readonly property bool shown: bar.trayItems.length > 0
+            readonly property bool shown: SystemTray.items.values.some(item => bar.showTrayItem(item))
             width: trayRow.width
             height: bar.barH
             BarForeground {
@@ -667,13 +663,13 @@ PanelWindow {
                 height: parent.height
                 spacing: 10
                 Repeater {
-                    model: bar.trayItems
+                    model: SystemTray.items
                     delegate: Item {
                         id: ti
                         width: bar.traySize; height: bar.barH
                         required property var modelData
-                        required property int index
-                        readonly property string wantedIcon: bar.shownBar ? Icons.src(modelData.icon) : ""
+                        visible: bar.showTrayItem(modelData)
+                        readonly property string wantedIcon: bar.shownBar && modelData ? Icons.src(modelData.icon) : ""
                         Component.onCompleted: trayIcon.source = wantedIcon
                         // Coalesce bursts from status icons before replacing the image.
                         onWantedIconChanged: if (!iconTick.running) iconTick.start()
@@ -681,6 +677,7 @@ PanelWindow {
                         Image {
                             id: trayIcon
                             parent: traySurface.paintItem
+                            visible: bar.showTrayItem(ti.modelData)
                             x: ti.x
                             width: bar.traySize; height: width
                             sourceSize.width: Math.ceil(width * (Screen.devicePixelRatio || 1))
@@ -696,7 +693,7 @@ PanelWindow {
                             onClicked: function(m) {
                                 if (m.button === Qt.RightButton || modelData.onlyMenu) {
                                     const p = ti.mapToItem(body, ti.width / 2, 0)
-                                    bar.toggleTray(modelData, p.x, ti.index === 0)
+                                    bar.toggleTray(modelData, p.x)
                                 } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
                                 else modelData.activate()
                             }
@@ -854,11 +851,11 @@ PanelWindow {
         if (target !== gamePanel && gamePanelActive && gamePanel.pre) gamePanel.hide()
         finishCardSwitch()
     }
-    function toggleTray(item, x, first) {
+    function toggleTray(item, x) {
         switchCard(barPop, item, function() {
             if (!item) return
             barPop.fromW = bar.traySize
-            barPop.toggle("tray", x, item, first)
+            barPop.toggle("tray", x, item)
         })
     }
     function toggleBarPop(kind, x, fromW) {
@@ -922,10 +919,9 @@ PanelWindow {
             const path = joint.paintPath
             if (joint.merged) {
                 const left = Math.min(0, joint.hl), right = Math.max(joint.width, joint.hr)
-                covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + left, y, right - left, joint.height) })
-                // The wire starts inside the bar. Mask the joint above the panel, leaving the rest of the host alone.
-                const seam = joint.down ? barH - lightInset : 0
-                covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at, seam, joint.width, lightInset) })
+                covers.push({ x: joint.at, y, path,
+                    rect: Qt.rect(joint.at + left - 1, joint.down ? y - lightInset : y,
+                        right - left + 2, joint.height + lightInset) })
             } else {
                 const margin = Math.max(20, joint.el, joint.er, joint.neck)
                 const seam = joint.down ? -lightInset : joint.height

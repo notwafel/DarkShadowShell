@@ -141,15 +141,11 @@ PanelWindow {
     // the tray, without the network and Bluetooth applets when the bar shows Wi-Fi and Bluetooth itself (niri and
     // some distros start nm-applet and blueman on their own: a second, odd Wi-Fi icon)
     function hasMod(n) { const l = vb.lay || {}; return [].concat(l.top || [], l.mid || [], l.bottom || []).indexOf(n) >= 0 }
-    readonly property var trayItems: {
-        const all = SystemTray.items.values || []
-        const net = hasMod("network"), bt = hasMod("bluetooth")
-        return all.filter(function(it) {
-            const k = ((it.id || "") + " " + (it.title || "")).toLowerCase()
-            if (net && /nm-applet|networkmanager|network manager|nm-tray|connman/.test(k)) return false
-            if (bt && /blueman|bluetooth/.test(k)) return false
-            return true
-        })
+    function showTrayItem(it) {
+        if (!it) return false
+        const k = ((it.id || "") + " " + (it.title || "")).toLowerCase()
+        return !(hasMod("network") && /nm-applet|networkmanager|network manager|nm-tray|connman/.test(k))
+            && !(hasMod("bluetooth") && /blueman|bluetooth/.test(k))
     }
 
     // ---------- what it shows ----------
@@ -381,11 +377,13 @@ PanelWindow {
     Component { id: cTray
         Column { spacing: 6
             Repeater {
-                model: vb.trayItems
+                model: SystemTray.items
                 delegate: Item {
                     id: ti
+                    required property var modelData
+                    visible: vb.showTrayItem(modelData)
                     width: vb.barW - 10; height: 24
-                    IconImage { anchors.centerIn: parent; implicitSize: Math.min(20, vb.bc.tray_size ? vb.bc.tray_size : 18); source: Icons.src(modelData.icon)
+                    IconImage { anchors.centerIn: parent; implicitSize: Math.min(20, vb.bc.tray_size ? vb.bc.tray_size : 18); source: modelData ? Icons.src(modelData.icon) : ""
                         scale: tm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } } }
                     MouseArea {
                         id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -220,7 +220,13 @@ native_deps() {   # native_deps NAME...: what a build needs, installed
   local need=() p
   native_pick "$@"
   for p in "${NATIVE_HAVE[@]}"; do native_there "$p" || need+=("$p"); done
-  [ "${#need[@]}" = 0 ] || live "Getting what the build needs (${#need[@]} packages)" native_install "${need[@]}"
+  [ "${#need[@]}" = 0 ] && return 0
+  live "Getting what the build needs (${#need[@]} packages)" native_install "${need[@]}" && return 0
+  # one that is not there stops all of them (zypper): one by one then. Some are only nice to have, the build says what it misses
+  local left=()
+  for p in "${need[@]}"; do native_there "$p" || native_install "$p" >>"$LOG" 2>&1 || left+=("$p"); done
+  [ "${#left[@]}" = 0 ] || note "Not there: ${left[*]}"
+  return 0
 }
 # the libraries MangoWM runs on came with the build's packages: they are marked as wanted, so an autoremove leaves them
 native_keep_libs() {

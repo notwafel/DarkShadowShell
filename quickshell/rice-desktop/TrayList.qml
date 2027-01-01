@@ -7,13 +7,18 @@ Item {
     property var pal: null
     property var filter: null
     property var selected: null
+    property var shownItem: null
+    onSelectedChanged: {
+        if (selected) shownItem = selected
+        else if (detail.opacity === 0) shownItem = null
+    }
     property bool opened: false
     signal close()
     readonly property var apps: SystemTray.items.values
     property bool split: false
     property real listWidth: width
     readonly property bool expanded: split && !!selected
-    implicitHeight: Math.max(list.height, detail.height, 48)
+    implicitHeight: Math.max(list.height, selected ? detail.height : 0, 48)
     onAppsChanged: if (selected && !apps.includes(selected)) selected = null
 
     ListView {
@@ -70,12 +75,13 @@ Item {
     Rectangle {
         id: detail
         readonly property int inset: tray.split ? 12 : 0
-        width: tray.expanded ? Math.max(0, parent.width - list.width - 16) : parent.width
+        width: tray.split ? Math.max(0, parent.width - list.width - 16) : parent.width
         height: menu.item ? menu.item.implicitHeight + 2 * inset : 0
         radius: Look.sq ? 0 : 22
         color: tray.split ? tray.pal.card : "transparent"
         clip: true
-        visible: menu.active && width > 0 && (!tray.split || tray.expanded)
+        visible: menu.active && width > 0 && opacity > 0
+        onOpacityChanged: if (opacity === 0 && !tray.selected) tray.shownItem = null
         opacity: tray.selected ? 1 : 0
         Behavior on opacity {
             enabled: tray.opened
@@ -84,18 +90,24 @@ Item {
         transform: Translate { x: tray.split ? -12 * (1 - detail.opacity) : 0 }
         Loader {
             id: menu
-            active: !!tray.selected
+            active: !!tray.shownItem
             x: detail.inset; y: detail.inset
             width: Math.max(0, detail.width - 2 * detail.inset)
             sourceComponent: TrayMenu {
                 maxHeight: 400 - 2 * detail.inset
                 enabled: tray.opened
                 pal: tray.pal
-                item: tray.selected
+                item: tray.shownItem
                 listBack: !tray.split
                 onBackToList: tray.selected = null
                 onClose: tray.selected = null
             }
+        }
+        // Keep the outgoing rows visible through the shrink, but give them no input.
+        MouseArea {
+            anchors.fill: parent
+            visible: !tray.selected
+            acceptedButtons: Qt.AllButtons
         }
     }
 }

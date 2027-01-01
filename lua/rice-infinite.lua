@@ -1,7 +1,7 @@
 -- Infinite Desktop is based on the idea of Sarods2D: https://github.com/sarodscommits/hyprland-infinitie-desktop-v2 (MIT)
 -- DarkShadow's Shell: Infinite Desktop (Settings > Desktop > Infinite Desktop, or SUPER + F)
 -- The windows of a workspace float on an endless canvas. While it is on:
---   SUPER + CTRL + mouse wheel  zoom out / in around the pointer (the windows get smaller and come together)
+--   SUPER + CTRL + mouse wheel  zoom out to the canvas preview / return to the desktop
 --   SUPER + SHIFT + wheel        pan sideways
 --   SUPER + ALT + arrows         pan the canvas
 --   hold SUPER + ALT             pan with the pointer
@@ -302,10 +302,13 @@ function RI.zoom_to(nz, cx, cy)
     save()
 end
 
--- dir > 0: closer (bigger), dir < 0: farther away (smaller)
-function RI.zoom(dir)
-    local f = 1 + RI.cfg.step
-    RI.zoom_to(dir > 0 and RI.z * f or RI.z / f)
+local preview_sequence = 0
+local function preview(direction)
+    if direction ~= 0 and not here() then return end
+    -- The task view scales captured frames. The compositor keeps the clients at their original sizes.
+    preview_sequence = preview_sequence + 1
+    write_atomic(HOME .. "/.cache/rice/taskview-open",
+        string.format("%d canvas %d %d %.3f\n", os.time(), direction, preview_sequence, RI.cfg.step))
 end
 
 -- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end
@@ -659,8 +662,8 @@ bind_keys = function()
         k(go, "left"), k(go, "right"), k(go, "up"), k(go, "down") }
     pcall(hl.unbind, "SUPER + mouse_down")
     pcall(hl.unbind, "SUPER + mouse_up")
-    pcall(hl.bind, k(zoom, "mouse_down"), function() RI.zoom(-1) end)
-    pcall(hl.bind, k(zoom, "mouse_up"), function() RI.zoom(1) end)
+    pcall(hl.bind, k(zoom, "mouse_down"), function() preview(-1) end)
+    pcall(hl.bind, k(zoom, "mouse_up"), function() preview(1) end)
     pcall(hl.bind, "SUPER + mouse_down", function() RI.pan(0, -p()) end)
     pcall(hl.bind, "SUPER + mouse_up", function() RI.pan(0, p()) end)
     pcall(hl.bind, "SUPER + SHIFT + mouse_down", function() RI.pan(-p(), 0) end)
@@ -669,7 +672,7 @@ bind_keys = function()
     pcall(hl.bind, k(hold, "right"), function() RI.pan(-p(), 0) end, { repeating = true })
     pcall(hl.bind, k(hold, "up"), function() RI.pan(0, p()) end, { repeating = true })
     pcall(hl.bind, k(hold, "down"), function() RI.pan(0, -p()) end, { repeating = true })
-    pcall(hl.bind, k(hold, "0"), function() RI.zoom_to(1.0) end)
+    pcall(hl.bind, k(hold, "0"), function() preview(0); RI.zoom_to(1.0) end)
     pcall(hl.bind, k(go, "left"), function() RI.go("left") end)
     pcall(hl.bind, k(go, "right"), function() RI.go("right") end)
     pcall(hl.bind, k(go, "up"), function() RI.go("up") end)
@@ -851,6 +854,7 @@ function RI.set(on)
         bind_keys()
         notify("Infinite Desktop on")
     else
+        preview(0)
         reset_poll()
         TIMER:set_enabled(false)
         stop_wait()

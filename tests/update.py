@@ -251,12 +251,15 @@ asked = subprocess.check_output(
 ok("Show tray apps" in asked and "Use wide Dynamic Island panels" in asked and read(choice) == "done\n",
    "an interactive refresh asks both questions and remembers the answers")
 
-put(T + "/bin/zenity", '#!/bin/sh\nprintf "%s\\n" "$*"\nexit 1\n', True)
-asked = subprocess.check_output(["bash", "-c", defs + offer + "\noffer_bar_layout"],
-                               env=dict(env, RICE_GUI="1", WAYLAND_DISPLAY="test",
-                                        PATH=T + "/bin:" + env["PATH"]), text=True)
-ok("Show tray apps" in asked and "Use wide Dynamic Island panels" in asked and read(choice) == "done\n",
-   "the graphical update asks both questions even after an earlier answer")
+offer_layout(RICE_GUI="1", WAYLAND_DISPLAY="test")
+ok(read(choice) == "pending\n", "a graphical update leaves the choices pending for the Settings dialog")
+put(fake_bin + "/rice-settings", '#!/bin/sh\nexit 0\n', True)
+actions = subprocess.check_output(
+    ["bash", "-c", defs + 't() { echo "$*"; }; detach() { echo "$*"; };\n' + offer + "\noffer_bar_layout"],
+    env=dict(env, RICE_TUI="1", WAYLAND_DISPLAY="test"), text=True)
+ok("rice-settings park" in actions and "rice-settings 35" in actions and read(choice) == "pending\n",
+   "the full-screen installer opens the pending layout dialog after an update")
+
 
 # A normal update can update known shell modules while preserving locally modified or unknown Lua.
 a, b = src.index("copy_lua() {"), src.index("# ------------------------------------------------------------------ your saved settings")

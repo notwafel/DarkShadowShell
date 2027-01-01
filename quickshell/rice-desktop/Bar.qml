@@ -653,8 +653,8 @@ PanelWindow {
                 visible: parent.inMenu
                 anchors.centerIn: parent
                 size: bar.traySize
-                name: "inbox"
-                glyph: String.fromCodePoint(0xF0687)
+                name: "more_horiz"
+                glyph: ""
                 color: bar.fg
             }
             MouseArea {

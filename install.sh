@@ -1609,11 +1609,12 @@ offer_bar_layout() {
   if [ "${RICE_GUI:-0}" != 1 ] && [ "$ASSUME_YES" != 1 ] && [ "$IS_TTY" = 1 ]; then
     if confirm_yes "$tray"; then t "$BIN/rice-bar" set tray_layout menu || return 1; fi
     if confirm_yes "$panel"; then t "$BIN/rice-bar" set island_panel wide || return 1; fi
-  elif [ "${RICE_GUI:-0}${RICE_TUI:-0}" != 00 ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v zenity >/dev/null; then
-    if zenity --question --title="DarkShadowShell" --text="$tray"; then t "$BIN/rice-bar" set tray_layout menu || return 1; fi
-    if zenity --question --title="DarkShadowShell" --text="$panel"; then t "$BIN/rice-bar" set island_panel wide || return 1; fi
   else
     note "Choose your tray and Dynamic Island layouts in Settings > Update Center."
+    if [ "${RICE_TUI:-0}" = 1 ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -x "$BIN/rice-settings" ]; then
+      t "$BIN/rice-settings" park || true
+      detach "$BIN/rice-settings" 35
+    fi
     return 0
   fi
   printf 'done\n' >"$choice"

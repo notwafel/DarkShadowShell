@@ -2981,5 +2981,7 @@
  "Menu": "Menu",
  "Choose your bar layouts": "Wybierz układ paska",
  "Keep current": "Zachowaj obecny",
- "Could not save the bar layout": "Nie udało się zapisać układu paska"
+ "Could not save the bar layout": "Nie udało się zapisać układu paska",
+ "Preview the canvas without resizing windows": "Podgląd pulpitu bez zmiany rozmiaru okien",
+ "Pan your desktop and zoom out to a live preview of your windows.": "Przesuwaj pulpit i oddalaj widok, aby zobaczyć podgląd okien na żywo."
 }

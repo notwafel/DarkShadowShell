@@ -62,3 +62,5 @@ The optional spectrum widgets track the default output independently of MPRIS. T
 | Distribution | [install/lib/distro.sh](../../install/lib/distro.sh), [install/gentoo.sh](../../install/gentoo.sh), and [install/native.sh](../../install/native.sh) handle distro packages. [flake.nix](../../flake.nix) exports a NixOS dependency and service module. Per-user files still go through `install.sh`. |
 
 Live compositor, PAM/SDDM, distro provisioning, and outbound service behavior were traced in source and remain unverified in a running Linux session.
+
+Infinite Desktop uses Task View for the wheel preview. It scales the live previews of the active workspace, including windows beyond the monitor edges. The wheel does not send resize requests to clients.

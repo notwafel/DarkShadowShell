@@ -2,7 +2,7 @@
 
 ## V9.9.1: more room for island panels
 - **Wide panels** can show a summary alongside the selected island tab. Choose Narrow or Wide under Settings > Dynamic Island.
-- **Tray menu** puts background apps behind one bar icon. Right-click a listed app to open its actions beside the list. An interactive update offers both layout choices.
+- **Tray menu** puts background apps behind one bar icon. Right-click a listed app to open its actions beside the list. The 9.9.1 updater asks which tray and panel layouts to use.
 - **Notch panels** share the island's glass outline. The notch stays in place while the panel opens beneath it.
 
 ## V9.9.0: battery, tray and desktop fixes
@@ -13,7 +13,7 @@
 - **Window borders** on upgrades from older releases follow the saved colors. In Minimal mode the Double frame has a separate outer line width and uses the desktop colors.
 - **Terminal** can clear Kitty's scrollback when you run `clear` in Fish. Find the switch in Settings > Terminal.
 - **Notifications** use the shell's notification center and island. Urgent pop-ups are still available.
-- **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. Use **Super + Ctrl + scroll** to zoom the canvas around the pointer.
+- **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. Use **Super + Ctrl + scroll** to zoom the active workspace preview without resizing its windows.
 
 ## V9.8.8: a video at the start no longer slows it down
 - **Fixed: your own video or GIF as the boot animation made the start of the computer 1 to 6 seconds longer** (much more on a 4K screen at full size). Plymouth made all its pictures ready before it showed the first one, and the system waited. Now they come one at a time: measured with Plymouth's own code, 5.5 seconds became 0.06.

@@ -346,7 +346,8 @@ for f, need in [
 
 tray_list = read("TrayList.qml")
 ok('width: Math.min(tray.listWidth, parent.width)' in tray_list
-   and 'active: !!tray.selected' in tray_list
+   and 'active: !!tray.shownItem' in tray_list
+   and 'onOpacityChanged: if (opacity === 0 && !tray.selected) tray.shownItem = null' in tray_list
    and 'wide ? 660 : 400' in bar_pop
    and 'leaf.wide || leaf.trayExpanded' in bar_pop
    and 'panelShoulder: pop.kind === "traylist" ? seamRise' in bar_pop

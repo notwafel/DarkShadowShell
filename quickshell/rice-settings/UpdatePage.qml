@@ -121,6 +121,7 @@ Item {
                 try { o = JSON.parse(text.substring(0, cut).trim() || "{}") } catch (e) {}
                 const was = page.lv.state
                 page.lv = o
+                if (o.state === "done" && was !== "done") layoutOffer.reload()
                 if (page.starting && (o.state === "running" || (o.started && o.started >= page.startedAt))) page.starting = false
                 page.steps = page.parse(cut >= 0 ? text.substring(cut + 1) : "")
                 if (o.state === "ask" && page.startedAt > 0) page.starting = false
@@ -165,9 +166,11 @@ Item {
     Timer { id: startGuard; interval: 15000; onTriggered: page.starting = false }
 
     property bool layoutOffered: false
+    readonly property bool askLayout: part === "update" && layoutOffered && !running
     property string trayChoice: "keep"
     property string panelChoice: "keep"
     FileView {
+        id: layoutOffer
         path: Quickshell.env("HOME") + "/.config/rice/update-bar-layout"
         watchChanges: true
         printErrors: false
@@ -189,6 +192,7 @@ Item {
     PageScroll {
         id: scroll
         anchors.fill: parent
+        enabled: !page.askLayout
 
         Part { of: "update"; sourceComponent: Component { FoldColumn { foldId: "update"
                 // ---------- the state, at the top ----------
@@ -305,26 +309,6 @@ Item {
                 }
                 T { visible: !!page.st.error && !page.running; text: I18n.t("Could not reach GitHub: %1", page.st.error || ""); font.pixelSize: 12; color: M3.inkDim
                     leftPadding: 6; width: parent.width; wrapMode: Text.WordWrap }
-
-                Column {
-                    visible: page.layoutOffered && !page.running
-                    width: parent.width
-                    spacing: 6
-                    SectionTitle { text: I18n.t("Choose your bar layouts") }
-                    SegRow {
-                        label: I18n.t("Tray layout")
-                        options: [{ label: I18n.t("Keep current"), value: "keep" }, { label: I18n.t("Icons"), value: "icons" }, { label: I18n.t("Menu"), value: "menu" }]
-                        current: page.trayChoice
-                        onChosen: v => page.trayChoice = v
-                    }
-                    SegRow {
-                        label: I18n.t("Island panel layout")
-                        options: [{ label: I18n.t("Keep current"), value: "keep" }, { label: I18n.t("Narrow"), value: "narrow" }, { label: I18n.t("Wide"), value: "wide" }]
-                        current: page.panelChoice
-                        onChosen: v => page.panelChoice = v
-                    }
-                    Btn { text: I18n.t("Apply"); enabled: !layoutApply.running; onClicked: layoutApply.running = true }
-                }
 
                 // ---------- what the update is doing, live ----------
                 SectionTitle {
@@ -473,5 +457,40 @@ Item {
                     }
                 }
         } } }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: page.askLayout
+        z: 1
+        color: M3.alpha(M3.ink, 0.32)
+        MouseArea { anchors.fill: parent }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 24, 570)
+            height: layoutOptions.implicitHeight + 36
+            radius: M3.sq ? 0 : M3.rXL
+            color: M3.surface
+            Column {
+                id: layoutOptions
+                x: 18; y: 18
+                width: parent.width - 36
+                spacing: 8
+                SectionTitle { text: I18n.t("Choose your bar layouts") }
+                SegRow {
+                    label: I18n.t("Tray layout")
+                    options: [{ label: I18n.t("Keep current"), value: "keep" }, { label: I18n.t("Icons"), value: "icons" }, { label: I18n.t("Menu"), value: "menu" }]
+                    current: page.trayChoice
+                    onChosen: v => page.trayChoice = v
+                }
+                SegRow {
+                    label: I18n.t("Island panel layout")
+                    options: [{ label: I18n.t("Keep current"), value: "keep" }, { label: I18n.t("Narrow"), value: "narrow" }, { label: I18n.t("Wide"), value: "wide" }]
+                    current: page.panelChoice
+                    onChosen: v => page.panelChoice = v
+                }
+                Btn { text: I18n.t("Apply"); enabled: !layoutApply.running; onClicked: layoutApply.running = true }
+            }
+        }
     }
 }

@@ -910,7 +910,6 @@ PanelWindow {
         return r
     }
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
-    readonly property real lightInset: 5
     readonly property var lightCovers: {
         if (Fest.lights === "") return []
         const covers = []
@@ -919,6 +918,19 @@ PanelWindow {
             covers.push({ x, y, path, bounds: Qt.rect(x - margin, y - margin, w + 2 * margin, h + 2 * margin) })
         }
         const pop = barPop.joint, island = isl.joint
+        // The strips start at the edge of the bar. Only the corners and cards extend past it.
+        for (const foot of [footL, footR]) {
+            if (foot.visible) covers.push({ x: 0, y: 0, path: pop.contour(foot),
+                bounds: Qt.rect(foot.x, foot.y, foot.width, foot.height) })
+        }
+        if (recIsland.visible) {
+            const w = recIsland.width * recIsland.scale, h = recIsland.height * recIsland.scale
+            const x = recIsland.x + (recIsland.width - w) / 2
+            const y = recIsland.y + (atBottom ? recIsland.height - h : 0)
+            const r = Look.sq ? 0 : h / 2
+            const path = `M${r},0 H${w - r} A${r},${r} 0 0 1 ${w - r},${h} H${r} A${r},${r} 0 0 1 ${r},0 Z`
+            add(x, y, w, h, path, 0)
+        }
         if (pop.visible) add(pop.at, barPop.rect.y, pop.width, pop.height, pop.lightsPath, Math.max(24, pop.neck))
         if (island.visible) add(island.at, isl.y + isl.cardItem.y, island.width, island.height, island.lightsPath, Math.max(24, island.neck))
         if (pourer) {
@@ -1352,7 +1364,7 @@ PanelWindow {
                         x: (whole ? 0 : modelData.x) + pad
                         width: Math.max(1, modelData.width - 2 * pad)
                         height: lights.height
-                        y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset
+                        y: bar.atBottom ? -height : body.height
                         FairyLights {
                             id: lights
                             parent: strip.paintItem

@@ -207,11 +207,13 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
 ok("cardPath: merged ? joinedPath(true)" in joint
    and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
-lights = bar[bar.index("                        FairyLights {"):bar.index("active: Fest.caps && bar.on")]
+lights = bar[bar.index("        // ---------- Christmas (Fest.qml): lights"):bar.index("active: Fest.caps && bar.on")]
 lights_art = read("FairyLights.qml")
 caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
 ok("lightsPath: merged ? joinedPath(false, true) : paintPath" in joint
    and "pop.lightsPath" in bar and "island.lightsPath" in bar
+   and "for (const foot of [footL, footR])" in bar and "path: pop.contour(foot)" in bar
+   and "y: bar.atBottom ? -height : body.height" in lights
    and "cuts: bar.lightCovers" in lights and "cutOrigin: Qt.point(strip.x, strip.y)" in lights
    and "ctx.path = cut.path" in lights_art and '"destination-out"' in lights_art
    and "ctx.stroke()" not in lights_art and "up: bar.atBottom" in lights

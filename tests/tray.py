@@ -77,18 +77,18 @@ tray = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.na
 loader.exec_module(tray)
 entry = {"id": "test-item", "service": ":1.43", "pid": 4312, "name": "test-app"}
 
-for exited in (True, False):
+for owner in (entry["pid"], entry["pid"] + 1):
     with patch.object(tray, "items", return_value=[entry]), \
-         patch.object(tray, "bus", return_value=entry["pid"]), \
+         patch.object(tray, "process_id", return_value=owner), \
          patch.object(tray.os, "pidfd_open", return_value=9, create=True), \
          patch.object(tray.os, "close"), \
-         patch.object(tray.select, "poll") as poll, \
          patch.object(tray.signal, "pidfd_send_signal", create=True) as send:
-        poll.return_value.poll.return_value = [(9, 1)] if exited else []
         tray.quit(entry["id"])
-        assert [c.args for c in send.call_args_list] == [(9, signal.SIGTERM)] + ([] if exited else [(9, signal.SIGKILL)])
-        poll.return_value.poll.assert_called_once_with(5000)
-print("tray: waits five seconds and force-quits only the same process if it stays")
+        if owner == entry["pid"]:
+            send.assert_called_once_with(9, signal.SIGKILL)
+        else:
+            send.assert_not_called()
+print("tray: sends SIGKILL immediately to the verified process")
 
 # Watchers can wrap property values in a D-Bus tuple. Keep the item's object path for Id.
 with patch.object(tray, "bus", side_effect=[[[":1.43/StatusNotifierItem"]], [4312], ["test-item"]]):

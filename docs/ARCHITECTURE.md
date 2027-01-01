@@ -52,6 +52,12 @@ Hyprland's Lua names options with `_` where the old config had `-` (`input.touch
 option, dispatcher or rule against Hyprland's source (`src/config/values/ConfigValues.cpp`,
 `src/config/lua/bindings/`), the oldest supported version being 0.55.
 
+Infinite Desktop runs in `lua/rice-infinite.lua`, loaded after the shell keymap. Hyprland 0.56+ supplies the
+pointer and modifier state through Lua. The module handles pan, zoom and window placement and writes session
+state to `~/.config/rice/infinite.state`. The pointer timer sleeps while the canvas is off and the feature
+requires only Hyprland's Lua API at runtime. Settings reads the state and sends changes via `rice-canvas`
+and `hyprctl eval`. `SUPER + F` toggles the canvas.
+
 ## niri
 
 `rice-niri apply` writes `~/.config/niri/config.kdl` from the same settings, for the niri version it finds (a feature
@@ -85,7 +91,12 @@ Two rules that kept the shell from crashing:
 `copy_tree` keeps an edited QML or JS file in place when the shipped version is unchanged. When the shipped
 version changes, it installs the new file and saves your edit as `.rice-mine`. Files replaced or changed go to
 `~/.config/darkshadows-shell-backup-<time>/` first. `rice-update` and Settings > Update Center run
-`install.sh --update`. `rice-uninstall` takes it all off again.
+`install.sh --update`. The installer stops the old Infinite Desktop before replacing it. If it was on,
+the Lua canvas turns on at the next Hyprland login, after the old compositor plugins have exited.
+After installing the apps, `install/lib/input-group.sh` checks the account's `input` membership. It
+offers to remove the current account from the group in the terminal or a desktop dialog. The group remains
+available to the system and other accounts. A new login applies the new group membership to the session.
+`rice-uninstall` takes the shell off again.
 
 ## Checking a change
 

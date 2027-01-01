@@ -1,4 +1,11 @@
 {
+ "Could not change Infinite Desktop": "Nie udało się zmienić ustawień Infinite Desktop",
+ "Toggle Infinite Desktop": "Włącz lub wyłącz Infinite Desktop",
+ "Infinite Desktop is available in Hyprland.": "Infinite Desktop jest dostępny w Hyprlandzie.",
+ "Infinite Desktop needs Hyprland 0.56 or later and the shell’s Lua configuration.": "Infinite Desktop wymaga Hyprlanda 0.56 lub nowszego i konfiguracji Lua powłoki.",
+ "One canvas across all screens": "Jedno płótno na wszystkich monitorach",
+ "Turn off to keep the canvas on the workspace where you activate it.": "Wyłącz, aby płótno zostało na obszarze roboczym, na którym je włączysz.",
+ "Dragging a window to the edge pushes the others": "Przeciągnięcie okna do krawędzi odpycha pozostałe",
  "Pick the shape used across the shell": "Wybierz wspólny kształt powłoki",
  "Shape library": "Biblioteka kształtów",
  "Click one to make it yours.": "Kliknij, aby wybrać kształt.",

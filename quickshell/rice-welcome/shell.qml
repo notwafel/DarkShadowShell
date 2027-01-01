@@ -48,7 +48,7 @@ ShellRoot {
         Sfx.play("intro/open", true)
         if (tour) Quickshell.execDetached(["bash", "-c", "sleep 0.6; \"$HOME/.local/bin/rice-welcome\" tour"])
         else Sfx.music(false)       // skipped: no music (with the tour it plays on until the tour ends)
-        // Infinite Desktop was picked in the tour: its page opens (it is installed there)
+        // Infinite Desktop was picked in the tour: its page opens
         if (!tour && setup.canvas) Quickshell.execDetached(["bash", "-c", "sleep 0.9; \"$HOME/.local/bin/rice-settings\" 42"])
         Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.config/rice/want-canvas\"; \"$HOME/.local/bin/rice-welcome\" seen"])
         if (stage.step >= 5) gone.start(); else win.openUp()      // from the tour the desktop is already in view

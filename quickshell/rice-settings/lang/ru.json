@@ -1,4 +1,11 @@
 {
+ "Could not change Infinite Desktop": "Не удалось изменить настройки бесконечного стола",
+ "Toggle Infinite Desktop": "Включить или выключить бесконечный стол",
+ "Infinite Desktop is available in Hyprland.": "Бесконечный стол доступен в Hyprland.",
+ "Infinite Desktop needs Hyprland 0.56 or later and the shell’s Lua configuration.": "Для бесконечного стола нужны Hyprland 0.56 или новее и конфигурация Lua этой оболочки.",
+ "One canvas across all screens": "Одно полотно на всех экранах",
+ "Turn off to keep the canvas on the workspace where you activate it.": "Отключите эту настройку, чтобы полотно оставалось на рабочем пространстве, где вы его включили.",
+ "Dragging a window to the edge pushes the others": "При перетаскивании окна к краю остальные окна сдвигаются",
  "  ·  size ": "  ·  размер ",
  " (in the background)": " (в фоне)",
  " Hz": " Гц",

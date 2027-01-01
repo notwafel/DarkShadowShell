@@ -77,6 +77,11 @@ jobs:
           python3 tests/search-index.py
           python3 tests/update.py
           python3 tests/update-cancel.py
+      - name: Hyprland Infinite Desktop and input group migration
+        run: |
+          sudo apt-get install -y lua5.4
+          bash tests/infinite.sh
+          python3 tests/input-group.py
       - name: Widgets and workspaces
         run: |
           python3 tests/busy.py

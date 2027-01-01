@@ -116,5 +116,5 @@ function RK.mouse()
 end
 pcall(RK.mouse)
 
--- Infinite Desktop (rice-canvas): only there while it is on. After your keys: it takes a few for the canvas
-pcall(require, "rice-canvas")
+-- Infinite Desktop uses its own bindings after the shell keymap.
+pcall(require, "rice-infinite")

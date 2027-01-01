@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""V9.8.2: a screen on its side, two screens, a wallpaper that stays, and a server that does not answer."""
+"""V9.8.2: a screen on its side, two screens and a wallpaper that stays."""
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -84,12 +83,6 @@ w("login-random", "on")
 ok("a new one at every login, when you turn it on", st() is True)
 w("login-random", "off")
 ok("... and off again", st() is False)
-
-# Infinite Desktop: codeberg.org does not answer
-s = open(ROOT + "/bin/rice-canvas").read()
-ok("the download is tried three times", "for n in range(3):" in s and "time.sleep(WAIT" in s)
-line = "fatal: unable to access 'https://codeberg.org/x.git/': The requested URL returned error: 504"
-ok("a 5xx is told in plain words", re.search(r"error: 5\d\d", line) is not None and "Nothing is wrong with your computer" in s)
 
 ed = open(ROOT + "/quickshell/rice-desktop/EditorWindow.qml").read()
 ok("Edit mode has a layout for a narrow screen", "readonly property bool tall:" in ed)

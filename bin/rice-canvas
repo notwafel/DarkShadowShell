@@ -1,667 +1,90 @@
 #!/usr/bin/env python3
-"""rice-canvas: Infinite Desktop (Settings > Desktop > Infinite Desktop). The windows of a workspace lie on an endless
-canvas that you move and zoom. The canvas itself is Sarods2D's hyprland-infinite-canvas, downloaded from his repository
-when you ask for it (nothing of it comes with the shell): https://codeberg.org/sarodscommits/hyprland-infinite-canvas
-Hyprland 0.57 only: its plugins are built on this computer, for exactly the Hyprland you have.
+"""Control the Hyprland Lua canvas from Settings or a terminal.
 
-  rice-canvas state              JSON for Settings
-  rice-canvas install            packages, the input group (one password), download, build, turn on
-  rice-canvas on | off           on: starts now and at every login; off: it stays installed
-  rice-canvas start              what does not run gets started (the Fix button)
-  rice-canvas check              what runs and what does not, as text to send to somebody
-  rice-canvas set SECTION KEY V  one of its settings (V is JSON: true, false, a number, "text")
-  rice-canvas remove             everything install put there goes, also the group when install added you to it
+rice-canvas state | check | on | off | toggle
+rice-canvas set screens 0|1
+rice-canvas set push 0|1
 """
 import fcntl
-import grp
 import json
 import os
-import pwd
+from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
-import time
+import tempfile
 
-HOME = os.path.expanduser("~")
-BIN = HOME + "/.local/bin"
-CACHE = HOME + "/.cache/rice"
-RICE = HOME + "/.config/rice"
-DATA = (os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share") + "/infinite-canvas"
-SRC = CACHE + "/infinite-canvas-src"
-CONF = HOME + "/.config/hypr/infinite-canvas.lua"
-LUA = HOME + "/.config/hypr/rice-canvas.lua"
-LIVE = CACHE + "/canvas-live.json"
-LOG = CACHE + "/canvas.log"
-LOCK = CACHE + "/canvas.lock"
-RUNLOG = os.environ.get("XDG_RUNTIME_DIR", CACHE) + "/infinite-canvas.log"
-ADDED = RICE + "/canvas-group"          # install put you into the group: remove takes you out again
-FLOATED = RICE + "/canvas-floating"      # new windows were set to float once (after that it is your switch)
-OLD = CACHE + "/canvas-login"
-REPO = os.environ.get("RICE_CANVAS_REPO", "https://codeberg.org/sarodscommits/hyprland-infinite-canvas.git")
-WAIT = float(os.environ.get("RICE_CANVAS_WAIT", "6"))
-PIN = os.environ.get("RICE_CANVAS_PIN", "0fb34fa6e5")       # this version of it, not whatever is newest
-WANT = "0.57"
-CFGPY = DATA + "/scripts/canvas_config.py"
-DAEMON = "infinite_desktop_core.py"
-
-PKGS = {
-    "arch": ["base-devel", "pkgconf", "git", "python-evdev"],
-    "fedora": ["hyprland-devel", "gcc-c++", "make", "pkgconf-pkg-config", "git", "python3-evdev", "pixman-devel", "libdrm-devel",
-               "libinput-devel", "systemd-devel", "wayland-devel", "libxkbcommon-devel"],
-    "gentoo": ["dev-python/evdev", "dev-build/make", "virtual/pkgconfig", "dev-vcs/git"],
-}
-
-HOOK = '''-- written by rice-canvas (Settings > Desktop > Infinite Desktop); it goes when you turn that off
--- the canvas is made by Sarods2D: https://codeberg.org/sarodscommits/hyprland-infinite-canvas
-local file = (os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")) .. "/infinite-canvas/canvas.lua"
-local h = io.open(file, "r")
-if not h then return end
-h:close()
--- another Hyprland than the one it is made for: your own keys stay as they are, and nothing of it is loaded
-local known, v = pcall(function() return tostring(hl.version()) end)
-if known and v:match("%d") and not v:match("^v?0%.57") then return end
--- the canvas has these keys now (both would answer otherwise)
-pcall(hl.unbind, "SUPER + D")
-pcall(hl.unbind, "SUPER + mouse_down")
-pcall(hl.unbind, "SUPER + mouse_up")
-for _, k in ipairs({ "left", "right", "up", "down" }) do
-    for _, m in ipairs({ "SUPER + ", "SUPER + SHIFT + ", "SUPER + CTRL + " }) do pcall(hl.unbind, m .. k) end
-end
-local ok, err = pcall(dofile, file)
-if not ok then
-    local f = io.open(os.getenv("HOME") .. "/.cache/rice/canvas.log", "a")
-    if f then f:write("canvas.lua: " .. tostring(err) .. "\\n"); f:close() end
-end
--- a moment after login: is everything of it there? What is missing gets started
-hl.on("hyprland.start", function() hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/rice-canvas start login") end)
-'''
+RICE = Path.home() / ".config/rice"
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache/rice")
+SIGNATURE = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+CONF = RICE / "infinite.conf"
+SWITCHES = {"screens": 0, "push": 1}
 
 
-def out(cmd, timeout=8):
+def read(path):
     try:
-        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=timeout)
-        return r.stdout.strip() if r.returncode == 0 else ""
-    except (OSError, subprocess.TimeoutExpired):
+        return path.read_text()
+    except OSError:
         return ""
 
 
-def write(p, t):
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p + ".tmp", "w") as f:
-        f.write(t)
-    os.replace(p + ".tmp", p)
-
-
-def user():
-    return pwd.getpwuid(os.getuid()).pw_name
-
-
-def family():
-    ids = " "
-    try:
-        for ln in open("/etc/os-release"):
-            k, _, v = ln.partition("=")
-            if k in ("ID", "ID_LIKE"):
-                ids += v.strip().strip('"') + " "
-    except OSError:
-        pass
-    for f, names in (("nixos", "nixos"), ("arch", "arch archlinux artix cachyos endeavouros garuda manjaro"), ("fedora", "fedora nobara"), ("gentoo", "gentoo")):
-        if any(" %s " % n in ids for n in names.split()):
-            return f
-    return "other"
-
-
-def hypr_version():
-    m = re.search(r"(\d+\.\d+(?:\.\d+)?)", out(["hyprctl", "version"]).split("\n")[0])
-    return m.group(1) if m else ""
-
-
-def headers():
-    return out(["pkg-config", "--modversion", "hyprland"])
-
-
-def in_group(now):
-    """now: this session has the group (it is given at login); else: your account has it"""
-    try:
-        g = grp.getgrnam("input")
-    except KeyError:
-        return False
-    return g.gr_gid in os.getgroups() if now else (user() in g.gr_mem or g.gr_gid == pwd.getpwuid(os.getuid()).pw_gid)
-
-
-def evdev():
-    try:
-        return subprocess.run(["python3", "-c", "import evdev"], capture_output=True, timeout=10).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
-def installed():
-    return os.path.isfile(DATA + "/canvas.lua") and any(f.endswith(".so") for _, _, fs in os.walk(DATA + "/lib") for f in fs)
-
-
-# ---------------- does it run ----------------
-def daemons():
-    """[(pid, it may read the mouse)] of the program that moves the canvas"""
-    l, gid = [], -1
-    try:
-        gid = grp.getgrnam("input").gr_gid
-    except KeyError:
-        pass
-    for p in os.listdir("/proc"):
-        if not p.isdigit():
-            continue
-        try:
-            if os.stat("/proc/" + p).st_uid != os.getuid():
-                continue
-            a = open("/proc/%s/cmdline" % p).read().split("\0")
-            if not (os.path.basename(a[0]).startswith("python") and any(os.path.basename(x) == DAEMON for x in a[1:4])):
-                continue
-            s = open("/proc/%s/status" % p).read()
-        except OSError:
-            continue
-        ids = " ".join(re.findall(r"^(?:Gid|Groups):(.*)$", s, re.M)).split()
-        l.append((int(p), str(gid) in ids))
-    return l
-
-
-def loaded():
-    """the plugins Hyprland has right now"""
-    l = [re.sub(r"[^a-z0-9]", "", n.lower()) for n in re.findall(r"^\s*Plugin (.+?) by ", out(["hyprctl", "plugin", "list"]), re.M)]
-    # whatever it calls itself there: it is loaded when its command answers
-    if "canvaszoom" not in l and l and re.search(r"\d", out(["hyprctl", "canvaszoom", "get"])):
-        l.append("canvaszoom")
-    return l
-
-
-def wanted(have):
-    """zoom is the plugin the canvas needs; it is not there when you turned it off"""
-    z = have.get("canvaszoom")
-    return not (isinstance(z, dict) and z.get("enabled") is False)
-
-
-def health(have):
-    d, p = daemons(), loaded()
-    return {"daemon": bool(d), "reads": any(g for _, g in d), "plugins": p, "zoom": "canvaszoom" in p or not wanted(have)}
-
-
-def busy():
-    """an install or a start runs right now"""
-    try:
-        f = open(LOCK, "w")
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        f.close()
-        return False
-    except OSError:
-        return True
-
-
-def settings():
-    """its own settings, as its own tool reads them: only what is really there is shown"""
-    try:
-        j = json.loads(out(["python3", CFGPY, "get"], 10) or "{}")
-        return j if isinstance(j, dict) else {}
-    except ValueError:
-        return {}
-
-
-def live():
-    try:
-        j = json.load(open(LIVE))
-    except (OSError, ValueError):
-        return {"state": "", "steps": []}
-    if j.get("state") == "running":
-        try:
-            os.kill(int(j.get("pid", 0)), 0)
-        except (OSError, ValueError):
-            j["state"] = "failed"                # cut off (the computer was turned off)
-            for s in j["steps"]:
-                if s["k"] == "run":
-                    s["k"] = "fail"
-    return j
+def values(path):
+    return dict(re.findall(r"^[ \t]*(\w+)[ \t]*=[ \t]*(.*?)[ \t]*$", read(path), re.M))
 
 
 def state():
-    v, on = hypr_version(), os.path.exists(LUA)
-    inst = installed()
-    why = "" if v.startswith(WANT + ".") or v == WANT else ("version" if v else "hyprland")
-    if not why and family() == "nixos":
-        why = "nixos"
-    have = settings() if inst else {}
-    h = health(have) if inst and on and not why else {"daemon": False, "reads": False, "plugins": [], "zoom": False}
-    return {"version": v, "why": why, "installed": inst, "on": on, "group": in_group(False), "groupNow": in_group(True),
-            "health": h, "ok": h["reads"] and h["zoom"], "busy": busy(), "live": live(), "settings": have, "commit": PIN}
+    ready = bool(SIGNATURE) and read(RUN / "rice-infinite.poll") == SIGNATURE
+    saved = values(RICE / "infinite.state")
+    cfg = values(CONF)
+    return {
+        "ready": ready,
+        "hypr": bool(SIGNATURE),
+        "on": ready and saved.get("sig") == SIGNATURE and saved.get("on") == "1",
+        "settings": {key: int(cfg[key]) if cfg.get(key) in ("0", "1") else default
+                     for key, default in SWITCHES.items()},
+    }
 
 
-# ---------------- install ----------------
-class Steps:
-    def __init__(self):
-        self.l, self.t0 = [], int(time.time())
-        open(LOG, "w").close()
-        self.log = open(LOG, "a")                # canvas.lua's own errors come to the same file (see HOOK)
-        self.log.write(time.strftime("%F %T\n"))
-
-    def save(self, st="running"):
-        write(LIVE, json.dumps({"state": st, "pid": os.getpid(), "started": self.t0, "steps": self.l}))
-
-    def step(self, text):
-        self.l.append({"k": "run", "t": text})
-        self.log.write("== " + text + "\n")
-        self.log.flush()
-        self.save()
-        print("▶ " + text, flush=True)
-
-    def end(self, ok=True, more=""):
-        self.l[-1]["k"] = "ok" if ok else "fail"
-        if more:
-            self.l[-1]["d"] = more
-        self.save()
-        print(("✔ " if ok else "✘ ") + self.l[-1]["t"] + (": " + more if more else ""), flush=True)
-
-    def fail(self, more):
-        self.end(False, more)
-        self.save("failed")
-        sys.exit(1)
-
-    def run(self, cmd, timeout, cwd=None):
-        try:
-            return subprocess.run(cmd, stdout=self.log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=timeout, cwd=cwd).returncode
-        except (OSError, subprocess.TimeoutExpired) as e:
-            self.log.write(str(e) + "\n")
-            return 127
+def evaluate(code):
+    result = subprocess.run(["hyprctl", "eval", code], capture_output=True, text=True, timeout=8)
+    if result.returncode or re.search(r"error|fail", result.stdout + result.stderr, re.I):
+        sys.exit((result.stderr or result.stdout).strip() or "Hyprland could not apply the change.")
 
 
-def agent():
-    """a password window needs a polkit agent: start one if none runs"""
-    if subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "polkit.*agent|hyprpolkitagent|polkit-gnome-authentication"], capture_output=True).returncode == 0:
-        return
-    out(["systemctl", "--user", "start", "hyprpolkitagent.service"])
-    time.sleep(0.8)
+def set_value(key, value):
+    RICE.mkdir(parents=True, exist_ok=True)
+    with (RICE / "infinite.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        lines = [line for line in read(CONF).splitlines() if not re.match(rf"^\s*{key}\s*=", line)]
+        with tempfile.NamedTemporaryFile(mode="w", dir=RICE, delete=False) as file:
+            file.write("\n".join([*lines, f"{key}={value}"]) + "\n")
+        os.replace(file.name, CONF)
+        evaluate("RiceInfinite.reload()")
 
 
-def root(st, script, args=()):
-    """as root, once: Settings has no terminal (a password window), a terminal has sudo"""
-    if (sys.stdin.isatty() or os.environ.get("SUDO_ASKPASS")) and shutil.which("sudo"):
-        cmd = ["sudo"]
-    else:
-        agent()
-        cmd = ["pkexec"]
-    cmd += ["/bin/sh", "-c", script, "rice-canvas"] + list(args)
-    if cmd[0] == "sudo":
-        return subprocess.run(cmd).returncode
-    return st.run(cmd, 1800)
-
-
-# the group first: it is quick, and it is done even if a package cannot be had
-ROOT_GROUP = 'getent group input >/dev/null || groupadd -r input; usermod -aG input "$1" || exit 41; shift; '
-ROOT_PKGS = {
-    "arch": 'pacman -S --needed --noconfirm "$@" || exit 42',
-    "fedora": 'dnf install -y "$@" || exit 42',
-    "gentoo": 'emerge --noreplace --ask=n "$@" || exit 42',
-}
-
-
-def alone():
-    lock = open(LOCK, "w")
-    for _ in range(10):                          # Settings asks for a moment whether it is free
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return lock
-        except OSError:
-            time.sleep(0.1)
-    sys.exit("rice-canvas: it is being installed or started already")
-
-
-def install():
-    lock = alone()                               # noqa: F841 (held until the end)
-    st, fam = Steps(), family()
-    st.step("Your Hyprland")
-    v = hypr_version()
-    if not v:
-        st.fail("Hyprland does not run here")
-    if not v.startswith(WANT):
-        st.fail("it needs Hyprland %s, you have %s" % (WANT, v))
-    if fam == "nixos":
-        st.fail("on NixOS Hyprland plugins come from your configuration")
-    st.end(True, v)
-
-    # what is missing, and the group, in one question for your password
-    st.step("Packages and the input group")
-    lack = not (shutil.which("g++") and shutil.which("make") and shutil.which("git") and headers() and evdev())
-    need_group = not in_group(False)
-    if lack and fam not in PKGS:
-        st.fail("install a C++ compiler, make, pkg-config, git, python3-evdev and Hyprland's headers with your package manager first")
-    if lack or need_group:
-        script = (ROOT_GROUP if need_group else "shift; ") + (ROOT_PKGS[fam] if lack else "true")
-        rc = root(st, script, [user()] + (PKGS[fam] if lack else []))
-        if need_group and in_group(False):
-            write(ADDED, "input\n")
-        if rc in (126, 127):
-            st.fail("the password window was closed")
-        if rc == 41 or not in_group(False):
-            st.fail("you could not be added to the input group")
-        if rc != 0:
-            st.fail("a package could not be installed. The log: ~/.cache/rice/canvas.log")
-    st.end(True, "in the input group" if not need_group else "you are in the input group now")
-
-    st.step("Hyprland's headers")
-    h = headers()
-    if not h:
-        st.fail("they are missing (pkg-config does not know hyprland)")
-    if h != v:
-        st.fail("they are for %s and Hyprland %s runs: update the system, log in again and try once more" % (h, v))
-    if not evdev():
-        st.fail("python cannot use evdev")
-    st.end(True, h)
-
-    st.step("Downloading hyprland-infinite-canvas")
-    shutil.rmtree(SRC, ignore_errors=True)
-    # V9.8.2: codeberg.org is not always there (504, 502, a broken line): three tries, then in plain words
-    for n in range(3):
-        if st.run(["git", "clone", "--quiet", REPO, SRC], 300) == 0:
-            break
-        shutil.rmtree(SRC, ignore_errors=True)
-        why = (tail(LOG, 1) or ["?"])[0]
-        if n < 2:
-            st.log.write("once more in a moment\n")
-            st.log.flush()
-            time.sleep(WAIT * (n + 1))
-    else:
-        if re.search(r"error: 5\d\d", why):
-            st.fail("codeberg.org has a problem right now (%s). Nothing is wrong with your computer: try again in a few minutes" % re.search(r"error: (5\d\d)", why).group(1))
-        st.fail("codeberg.org did not answer: " + why[:200])
-    if st.run(["git", "-C", SRC, "checkout", "--quiet", "--detach", PIN], 60) != 0 or not out(["git", "-C", SRC, "rev-parse", "HEAD"]).startswith(PIN):
-        st.fail("the version this shell knows (%s) is not there any more" % PIN)
-    for p in ("scripts", "plugins", "hypr/canvas.lua", "config/infinite-canvas.lua", "plugins/rebuild.sh"):
-        if not os.path.exists(SRC + "/" + p):
-            st.fail("%s is missing in it" % p)
-    st.end(True, PIN)
-
-    st.step("Building its plugins")
-    os.makedirs(DATA, exist_ok=True)
-    for d in ("scripts", "plugins"):
-        shutil.copytree(SRC + "/" + d, DATA + "/" + d, dirs_exist_ok=True)
-    shutil.copy2(SRC + "/hypr/canvas.lua", DATA + "/canvas.lua")
-    for f in ("LICENSE", "README.md"):
-        if os.path.exists(SRC + "/" + f):
-            shutil.copy2(SRC + "/" + f, DATA + "/" + f)
-    if st.run(["bash", DATA + "/plugins/rebuild.sh"], 1500) != 0 or not installed():
-        blog = HOME + "/.cache/infinite-canvas-build.log"
-        why = [x for x in tail(blog, 4000) + tail(LOG, 4000) if re.search(r"\berror\b|not found|No such file", x, re.I)]
-        st.fail(why[0][:240] if why else "they could not be built. The logs: ~/.cache/rice/canvas.log and ~/.cache/infinite-canvas-build.log")
-    st.end()
-
-    st.step("Its settings, next to your keys")
-    if not os.path.exists(CONF):
-        os.makedirs(os.path.dirname(CONF), exist_ok=True)
-        shutil.copy2(SRC + "/config/infinite-canvas.lua", CONF)
-    have, new = settings(), {}
-    # the shell already has SUPER + drag to move and resize
-    if "mouse_binds" in (have.get("general") or {}):
-        new["general"] = {"mouse_binds": False}
-    # its drawn terminal opens Kitty: another one when you have none
-    if "command" in (have.get("drawterm") or {}) and not shutil.which("kitty"):
-        new["drawterm"] = {"command": BIN + "/rice-term"}
-    if new and st.run(["python3", CFGPY, "set", json.dumps(new)], 20) != 0:
-        st.fail("they could not be written")
-    st.end()
-    shutil.rmtree(SRC, ignore_errors=True)
-    bring_up(st)
-    st.save("done")
-
-
-# ---------------- run ----------------
-def tail(p, n=3):
-    try:
-        l = [x.strip() for x in open(p, errors="replace") if x.strip()]
-        return l[-n:]
-    except OSError:
-        return []
-
-
-def run_daemon():
-    """start it with the input group, also in a session that is older than the group (sg gives it to one program)"""
-    for pid, _ in daemons():
-        try:
-            os.kill(pid, 15)
-        except OSError:
-            pass
-    for _ in range(20):
-        if not daemons():
-            break
-        time.sleep(0.1)
-    py = DATA + "/scripts/" + DAEMON
-    line = "exec python3 '%s' >> '%s' 2>&1" % (py, RUNLOG)
-    ways = [["/bin/sh", "-c", line]] if in_group(True) else []
-    if shutil.which("sg"):
-        ways.append(["sg", "input", "-c", line])
-    if shutil.which("newgrp"):
-        ways.append(["newgrp", "-c", line, "input"])
-    for w in ways:
-        try:
-            subprocess.Popen(w, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        except OSError:
-            continue
-        # it is up when it is still there after a while
-        for _ in range(8):
-            time.sleep(0.3)
-        if any(g for _, g in daemons()):
-            return True
-    return False
-
-
-def load_plugins(st, have):
-    """into the Hyprland that runs. Its own script first (it builds again what does not fit), then one by one"""
-    st.run(["bash", DATA + "/plugins/rebuild.sh", "--if-needed", "--load"], 1500)
-    time.sleep(0.6)
-    said = ""
-    for d, _, fs in os.walk(DATA + "/lib"):
-        for f in sorted(fs):
-            name = f[:-3]
-            s = have.get(name)
-            if not f.endswith(".so") or not isinstance(s, dict) or s.get("enabled") is False or name in loaded():
-                continue
-            try:
-                r = subprocess.run(["hyprctl", "plugin", "load", d + "/" + f], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
-                r = r.stdout.strip()
-            except (OSError, subprocess.TimeoutExpired) as e:
-                r = str(e)
-            st.log.write("%s: %s\n" % (f, r))
-            if r != "ok" and "twice" not in r and (name == "canvaszoom" or not said):
-                said = r
-    time.sleep(0.4)
-    return said
-
-
-def float_now():
-    """the workspace you look at becomes a canvas at once: its tiles float (SUPER + D puts them back)"""
-    try:
-        ws = json.loads(out(["hyprctl", "-j", "activeworkspace"]) or "{}").get("id")
-        cl = json.loads(out(["hyprctl", "-j", "clients"]) or "[]")
-    except ValueError:
-        return
-    for c in cl:
-        a = str(c.get("address", ""))
-        if (c.get("workspace") or {}).get("id") == ws and not c.get("floating") and not c.get("fullscreen") and re.fullmatch(r"0x[0-9a-f]+", a):
-            out(["hyprctl", "dispatch", 'hl.dsp.window.float({ action = "enable", window = "address:%s" })' % a])
-
-
-def bring_up(st, ask=True):
-    if not in_group(False):
-        st.step("The input group")
-        rc = root(st, ROOT_GROUP + "true", [user()]) if ask else 1
-        if not in_group(False):
-            st.fail("the password window was closed" if rc in (126, 127) else "you could not be added to the input group")
-        write(ADDED, "input\n")
-        st.end(True, "you are in the input group now")
-    st.step("Its keys")
-    first = not os.path.exists(FLOATED)
-    have = settings()
-    if first:
-        # the canvas moves and zooms floating windows only: with tiles nothing would seem to happen
-        if (have.get("general") or {}).get("all_floating") is False:
-            st.run(["python3", CFGPY, "set", json.dumps({"general": {"all_floating": True}})], 20)
-        write(FLOATED, "1\n")
-    write(LUA, HOOK)
-    if os.path.exists(OLD):
-        os.remove(OLD)
-    wired = False
-    for d, _, fs in os.walk(HOME + "/.config/hypr"):
-        for f in fs:
-            if f.endswith(".lua") and f not in ("rice-keymap.lua", "rice-canvas.lua"):
-                wired = wired or re.search(r"""^[^\n-]*require.*["']rice-keymap["']""", open(d + "/" + f, errors="replace").read(), re.M)
-    if not wired:
-        st.fail("your hyprland.lua does not load the shell's keys. Run the shell's install.sh once more")
-    st.run(["hyprctl", "reload"], 15)
-    time.sleep(0.6)
-    # SUPER + drag moves a window: the shell's config has it, yours may not. Then the canvas brings its own
-    try:
-        binds = json.loads(out(["hyprctl", "-j", "binds"]) or "[]")
-    except ValueError:
-        binds = []
-    if binds and not any(b.get("mouse") is True or b.get("keycode") == 272 or "mouse:272" in str(b.get("key", "")) for b in binds) and (have.get("general") or {}).get("mouse_binds") is False:
-        st.run(["python3", CFGPY, "set", json.dumps({"general": {"mouse_binds": True}})], 20)
-        st.run(["hyprctl", "reload"], 15)
-        time.sleep(0.4)
-    bad = [x for x in tail(LOG, 50) if x.startswith("canvas.lua:")]
-    if bad:
-        st.fail(bad[-1][:300])
-    st.end()
-    st.step("Its plugins, in the Hyprland that runs")
-    said = load_plugins(st, have)
-    p = loaded()
-    if wanted(have) and "canvaszoom" not in p:
-        st.fail(said or "Hyprland did not take them. The log: ~/.cache/rice/canvas.log")
-    st.end(True, ", ".join(p))
-    st.step("The part that reads the mouse")
-    if not any(g for _, g in daemons()) and not run_daemon():
-        st.fail("it stopped: " + (tail(RUNLOG, 1) or ["log out and in once, then it has the group"])[0][:200])
-    st.end()
-    if first:
-        float_now()
-
-
-def start(login):
-    if not os.path.exists(LUA) and login:
-        return
-    if not installed():
-        sys.exit("rice-canvas: it is not installed (rice-canvas install)")
-    if not hypr_version().startswith(WANT):
-        sys.exit("rice-canvas: it needs Hyprland " + WANT)
-    if login:
-        for _ in range(10):                      # it starts by itself: only when something is missing after a while
-            time.sleep(1.5)
-            h = health(settings())
-            if h["reads"] and h["zoom"]:
-                return
-    lock = alone()                               # noqa: F841
-    st = Steps()
-    bring_up(st, ask=not login)
-    st.save("done")
-
-
-def check():
-    """for a person: every piece, and what it said"""
-    s, h = state(), None
-    h = s["health"]
-    ws = json.loads(out(["hyprctl", "-j", "activeworkspace"]) or "{}")
-    cl = [c for c in json.loads(out(["hyprctl", "-j", "clients"]) or "[]") if (c.get("workspace") or {}).get("id") == ws.get("id")]
-    y = lambda b: "yes" if b else "NO"
-    print("Infinite Desktop, shell %s" % (tail(RICE + "/version", 1) or ["?"])[0])
-    print("Hyprland %s, headers %s, %s" % (s["version"] or "?", headers() or "MISSING", family()))
-    print("installed: %s  on: %s  busy: %s" % (y(s["installed"]), y(s["on"]), y(s["busy"])))
-    print("input group: account %s, this session %s, sg %s" % (y(s["group"]), y(s["groupNow"]), y(shutil.which("sg"))))
-    print("python evdev: %s" % y(evdev()))
-    print("built: " + (", ".join(sorted(os.path.relpath(d + "/" + f, DATA + "/lib") for d, _, fs in os.walk(DATA + "/lib") for f in fs if f.endswith(".so"))) or "NOTHING"))
-    print("loaded in Hyprland: " + (", ".join(h["plugins"]) or "NOTHING"))
-    print("mouse part runs: %s, may read the mouse: %s" % (y(h["daemon"]), y(h["reads"])))
-    print("this workspace: %d floating, %d tiled windows" % (sum(bool(c.get("floating")) for c in cl), sum(not c.get("floating") for c in cl)))
-    for t, p in (("steps", None), ("canvas.log", LOG), ("build log", HOME + "/.cache/infinite-canvas-build.log"), ("mouse part", RUNLOG)):
-        l = ["%s %s %s" % (x["k"], x["t"], x.get("d", "")) for x in s["live"]["steps"]] if p is None else tail(p, 12)
-        if l:
-            print("-- %s\n%s" % (t, "\n".join(l)))
-    e = out(["hyprctl", "configerrors"])
-    if e:
-        print("-- configerrors\n" + e)
-
-
-def turn(on):
-    if on:
-        start(False)
-    else:
-        for f in (LUA, OLD):
-            if os.path.exists(f):
-                os.remove(f)
-        # the windows back to their size, and nothing reads the mouse any more. The plugins leave with the session:
-        # taking code out of a running Hyprland can take the session with it
-        out(["hyprctl", "canvaszoom", "reset"])
-        for pid, _ in daemons():
-            try:
-                os.kill(pid, 15)
-            except OSError:
-                pass
-        out([BIN + "/rice-wm", "reload"])
-
-
-def remove():
-    st = Steps()
-    st.step("Turning it off")
-    turn(False)
-    st.end()
-    st.step("Taking its files away")
-    shutil.rmtree(DATA, ignore_errors=True)
-    shutil.rmtree(SRC, ignore_errors=True)
-    if os.path.exists(CONF):
-        os.replace(CONF, CONF + ".bak")          # what you set there is yours
-    if os.path.exists(FLOATED):
-        os.remove(FLOATED)
-    st.end()
-    if os.path.exists(ADDED):
-        st.step("Out of the input group")
-        rc = root(st, 'gpasswd -d "$1" input', [user()])
-        if rc == 0:
-            os.remove(ADDED)
-        st.end(rc == 0, "" if rc == 0 else "not changed. By hand: sudo gpasswd -d %s input" % user())
-    st.save("")
-
-
-def setv(sec, key, val):
-    try:
-        v = json.loads(val)
-    except ValueError:
-        sys.exit("rice-canvas: %s is not JSON" % val)
-    have = settings()
-    if not isinstance(have.get(sec), dict) or key not in have[sec]:
-        sys.exit("rice-canvas: there is no %s.%s" % (sec, key))
-    r = subprocess.run(["python3", CFGPY, "set", json.dumps({sec: {key: v}})])
-    sys.exit(r.returncode)
-
-
-def main(a):
-    os.makedirs(CACHE, exist_ok=True)
-    c = a[1] if len(a) > 1 else ""
-    if c == "state":
-        print(json.dumps(state()))
-    elif c == "install":
-        install()
-    elif c == "start":
-        start(a[2:3] == ["login"])
-    elif c == "check":
-        check()
-    elif c == "refresh":                         # after an update of the shell: the file it wrote, as this version writes it
-        if os.path.exists(LUA) and installed():
-            write(LUA, HOOK)
-    elif c == "on":
-        turn(True)
-    elif c in ("off", "remove"):
-        lock = alone()                           # noqa: F841 (never in the middle of an install)
-        turn(False) if c == "off" else remove()
-    elif c == "set" and len(a) == 5:
-        setv(a[2], a[3], a[4])
+def main(args):
+    current = state()
+    if args == ["state"]:
+        print(json.dumps(current))
+    elif args == ["check"]:
+        print("Infinite Desktop (Hyprland Lua)")
+        print(json.dumps(current, indent=2))
+    elif not current["ready"]:
+        sys.exit("Infinite Desktop needs Hyprland 0.56 or newer with the shell's Lua config loaded.")
+    elif args in (["on"], ["install"], ["start"]):
+        evaluate("RiceInfinite.set(true)")
+    elif args == ["off"]:
+        evaluate("RiceInfinite.set(false)")
+    elif args == ["toggle"]:
+        evaluate("RiceInfinite.toggle()")
+    elif len(args) == 3 and args[0] == "set" and args[1] in SWITCHES and args[2] in ("0", "1"):
+        set_value(args[1], args[2])
     else:
         sys.exit(__doc__)
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    try:
+        main(sys.argv[1:])
+    except (OSError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

@@ -15,6 +15,12 @@ PanelWindow {
     screen: Mon.screen
     property bool open: false
     property string mode: "overview"
+    property bool canvasPreview: false
+    property real canvasTarget: 1
+    property real canvasScale: canvasTarget
+    Behavior on canvasScale {
+        NumberAnimation { duration: Look.ms(180); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+    }
     property var d: null
     property int sel: 0                // switcher: the picked window; overview: the picked workspace
     property bool pendingCommit: false
@@ -26,7 +32,8 @@ PanelWindow {
     // ---------- coming and going ----------
     property real t: 0
     NumberAnimation { id: tAnim; target: tv; property: "t"; easing.type: Easing.BezierSpline }
-    function show(m) {
+    function show(m, preview = false) {
+        canvasPreview = preview
         mode = m; query = ""; open = true
         tAnim.stop(); tAnim.to = 1; tAnim.duration = 380; tAnim.easing.bezierCurve = Look.decel; tAnim.start()
         load()
@@ -73,8 +80,27 @@ PanelWindow {
     Trigger {
         name: "taskview-open"
         onFired: function(o) {
-            const m = (o.trim().split(" ")[1] || "overview")
-            if (m === "overview") { if (tv.open && tv.mode === "overview") tv.hide(); else tv.show("overview"); return }
+            const request = o.trim().split(/\s+/)
+            const m = request[1] || "overview"
+            if (m === "canvas") {
+                const direction = Number(request[2])
+                const step = Math.max(0.04, Math.min(0.25, Number(request[4]) || 0.12))
+                if (direction === -1) {
+                    if (!tv.open || !tv.canvasPreview) {
+                        tv.canvasTarget = 1 - step
+                        tv.show("overview", true)
+                    } else tv.canvasTarget = Math.max(0.3, tv.canvasTarget - step)
+                } else if (tv.open && tv.canvasPreview) {
+                    if (direction === 0 || tv.canvasTarget >= 1 - step - 0.001) tv.hide()
+                    else if (direction === 1) tv.canvasTarget += step
+                }
+                return
+            }
+            if (m === "overview") {
+                if (tv.open && tv.mode === "overview" && !tv.canvasPreview) tv.hide()
+                else tv.show("overview")
+                return
+            }
             if (m === "commit") { if (tv.open && tv.mode !== "overview") { if (tv.d) tv.commit(); else tv.pendingCommit = true } return }
             // switch / back
             if (tv.open && tv.mode !== "overview" && tv.d) {
@@ -87,7 +113,21 @@ PanelWindow {
     }
 
     // ---------- what it shows ----------
-    readonly property real aspect: d ? Math.max(0.3, d.w / Math.max(1, d.h)) : 16 / 9
+    readonly property real aspect: {
+        const a = d ? d.w / Math.max(1, d.h) : 16 / 9
+        return Math.max(0.3, canvasPreview ? a * canvasBox.width / canvasBox.height : a)
+    }
+    readonly property rect canvasBox: {
+        let left = 0, top = 0, right = 1, bottom = 1
+        if (canvasPreview && d) {
+            for (const w of wins) {
+                if (w.ws !== d.active) continue
+                left = Math.min(left, w.x); top = Math.min(top, w.y)
+                right = Math.max(right, w.x + w.w); bottom = Math.max(bottom, w.y + w.h)
+            }
+        }
+        return Qt.rect(left, top, right - left, bottom - top)
+    }
     // only while it is on the screen: closed, every card and every live picture of a window is let go. (Before
     // V4.84 they stayed after the first use, and each window kept being captured, every frame, behind everything:
     // lag and a lot of memory)
@@ -102,6 +142,7 @@ PanelWindow {
         return a.order - b.order })
     readonly property var wsList: {
         if (!d || !alive) return []
+        if (canvasPreview) return [d.active]
         const o = []
         const top = Math.max(cfg.count || 10, d.used.length ? d.used[d.used.length - 1] : 1, d.active)
         if (cfg.empty !== false) for (let i = 1; i <= top; i++) o.push(i)
@@ -207,13 +248,13 @@ PanelWindow {
     readonly property int cols: Math.max(1, Math.min(5, wsList.length))
     readonly property int rows: Math.max(1, Math.ceil(wsList.length / cols))
     readonly property real gap: 14
-    readonly property real cardW: Math.max(80, Math.min((width * 0.88 - gap * (cols - 1)) / cols, ((height * 0.66 - gap * (rows - 1)) / rows) * aspect))
+    readonly property real cardW: Math.max(80, Math.min((width * 0.88 - gap * (cols - 1)) / cols, ((height * (canvasPreview ? 0.86 : 0.66) - gap * (rows - 1)) / rows) * aspect))
     readonly property real cardH: cardW / aspect
 
     // the search pill
     Rectangle {
         id: search
-        visible: tv.mode === "overview"
+        visible: tv.mode === "overview" && !tv.canvasPreview
         anchors.horizontalCenter: parent.horizontalCenter
         y: sheet.y - height - 16 + (1 - tv.t) * -20
         opacity: tv.t
@@ -247,12 +288,12 @@ PanelWindow {
         visible: tv.mode === "overview"
         width: grid.width + 32; height: grid.height + 32
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (parent.height - height) / 2 + 20
+        y: (parent.height - height) / 2 + (tv.canvasPreview ? 0 : 20)
         radius: Look.sq ? 0 : (30)
         color: Qt.rgba(pal.surface.r, pal.surface.g, pal.surface.b, 0.72)
         border.width: 1; border.color: pal.line
         opacity: Math.min(1, tv.t * 1.5)
-        scale: 0.94 + 0.06 * tv.t
+        scale: tv.canvasPreview ? tv.canvasScale + (1 - tv.canvasScale) * (1 - tv.t) : 0.94 + 0.06 * tv.t
         MouseArea { anchors.fill: parent }
         Grid {
             id: grid
@@ -296,10 +337,10 @@ PanelWindow {
                                 readonly property var w: modelData
                                 readonly property bool lit: tv.query !== "" && tv.hit(w)
                                 readonly property bool dimmed: tv.query !== "" && !tv.hit(w)
-                                x: Math.max(0, Math.min(1, w.x)) * area.width
-                                y: Math.max(0, Math.min(1, w.y)) * area.height
-                                width: Math.max(24, Math.min(1, w.w) * area.width - 3)
-                                height: Math.max(18, Math.min(1, w.h) * area.height - 3)
+                                x: (tv.canvasPreview ? (w.x - tv.canvasBox.x) / tv.canvasBox.width : Math.max(0, Math.min(1, w.x))) * area.width
+                                y: (tv.canvasPreview ? (w.y - tv.canvasBox.y) / tv.canvasBox.height : Math.max(0, Math.min(1, w.y))) * area.height
+                                width: tv.canvasPreview ? w.w / tv.canvasBox.width * area.width : Math.max(24, Math.min(1, w.w) * area.width - 3)
+                                height: tv.canvasPreview ? w.h / tv.canvasBox.height * area.height : Math.max(18, Math.min(1, w.h) * area.height - 3)
                                 z: w.float ? 2 : 1
                                 opacity: dimmed ? 0.3 : 1
                                 Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -415,7 +456,7 @@ PanelWindow {
     }
     // what you can do
     Row {
-        visible: tv.mode === "overview"
+        visible: tv.mode === "overview" && !tv.canvasPreview
         anchors.horizontalCenter: parent.horizontalCenter
         y: sheet.y + sheet.height + 16
         opacity: tv.t * 0.9

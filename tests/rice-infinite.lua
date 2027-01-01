@@ -508,6 +508,20 @@ check(msgfile():find("Infinite Desktop on", 1, true) ~= nil, "turning it on writ
 check(binds["SUPER + CTRL + mouse_down"] and binds["SUPER + CTRL + mouse_up"],
     "Super and Ctrl together bind the canvas wheel")
 check(not binds["CTRL + mouse_down"] and not binds["CTRL + mouse_up"], "Ctrl alone stays with applications")
+local move_count = #moves
+local preview_sizes = {}
+for i, w in ipairs(W) do preview_sizes[i] = {w.size.x, w.size.y} end
+binds["SUPER + CTRL + mouse_down"]()
+local preview_file = assert(io.open(H .. "/.cache/rice/taskview-open", "r"))
+check(preview_file:read("*a"):find(" canvas -1 ", 1, true) ~= nil, "scrolling down requests the visual preview")
+preview_file:close()
+binds["SUPER + CTRL + mouse_up"]()
+preview_file = assert(io.open(H .. "/.cache/rice/taskview-open", "r"))
+check(preview_file:read("*a"):find(" canvas 1 ", 1, true) ~= nil, "scrolling up approaches the desktop again")
+preview_file:close()
+local same_geometry = #moves == move_count
+for i, w in ipairs(W) do same_geometry = same_geometry and w.size.x == preview_sizes[i][1] and w.size.y == preview_sizes[i][2] end
+check(same_geometry, "canvas preview wheel leaves every client geometry unchanged")
 RiceInfinite.set(false)
 check(msgfile():find("Infinite Desktop off", 1, true) ~= nil, "turning it off writes a short island message")
 

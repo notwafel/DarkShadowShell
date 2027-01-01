@@ -2972,5 +2972,7 @@
  "Thickness of the outer line of the double frame": "Grubość zewnętrznej linii podwójnej ramki",
  "Clear terminal scrollback": "Czyść bufor przewijania terminala",
  "In Kitty with Fish, clear also removes the lines you can scroll back to": "W Kitty z powłoką Fish polecenie clear usuwa też wcześniejsze wiersze z bufora przewijania",
- "They grow out of the island. Urgent notifications still pop up.": "Wysuwają się z wyspy. Pilne powiadomienia nadal pojawiają się w osobnym oknie."
+ "They grow out of the island. Urgent notifications still pop up.": "Wysuwają się z wyspy. Pilne powiadomienia nadal pojawiają się w osobnym oknie.",
+ "Preview the canvas without resizing windows": "Podgląd pulpitu bez zmiany rozmiaru okien",
+ "Pan your desktop and zoom out to a live preview of your windows.": "Przesuwaj pulpit i oddalaj widok, aby zobaczyć podgląd okien na żywo."
 }

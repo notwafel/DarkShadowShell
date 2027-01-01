@@ -38,7 +38,7 @@ Item {
         ["SUPER + F", I18n.t("Toggle Infinite Desktop")],
         ["SUPER + ALT + " + I18n.t("mouse"), I18n.t("move the canvas")],
         ["SUPER + ALT + " + I18n.t("arrows"), I18n.t("move the canvas")],
-        ["SUPER + CTRL + " + I18n.t("wheel"), I18n.t("zoom in and out")],
+        ["SUPER + CTRL + " + I18n.t("wheel"), I18n.t("Preview the canvas without resizing windows")],
         ["SUPER + CTRL + " + I18n.t("arrows"), I18n.t("go to the next window that way")],
         ["SUPER + ALT + 0", I18n.t("back to 100 %")]
     ]
@@ -84,7 +84,7 @@ Item {
                 T { kind: "reading"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: M3.inkDim
                     text: !page.known ? "" : !page.st.hypr ? I18n.t("Infinite Desktop is available in Hyprland.")
                         : !page.st.ready ? I18n.t("Infinite Desktop needs Hyprland 0.56 or later and the shell’s Lua configuration.")
-                        : I18n.t("Your windows on an endless canvas: move it, zoom out to see them all, and go back in where you want.")
+                        : I18n.t("Pan your desktop and zoom out to a live preview of your windows.")
                 }
                 Btn {
                     visible: page.st.ready

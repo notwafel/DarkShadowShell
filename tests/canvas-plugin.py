@@ -103,8 +103,11 @@ with tempfile.TemporaryDirectory() as temp:
         assert calls[-1] == ("hyprctl", "eval", "RiceInfinite.finish_build(false)")
         wanted(1)
 
-        load_result = "ok"
+        calls.clear()
         sync()
+        assert not any(args[:3] == ("hyprctl", "plugin", "load") for args in calls)
+        load_result = "ok"
+        sync(prepare=True)
         assert not original.exists()
         assert len(list(cache.glob("canvas-*.so"))) == 1
         assert len(builds) == 3
@@ -120,5 +123,18 @@ with tempfile.TemporaryDirectory() as temp:
         headers = running
         sync()
         assert len(builds) == 4
+
+        wanted(0)
+        sync()
+        (src / "main.cpp").write_text("new update")
+        calls.clear()
+        sync(prepare=True)
+        assert len(builds) == 5
+        assert "on=0" in state.read_text()
+        assert not any(args[:2] == ("hyprctl", "eval") or args[:3] == ("hyprctl", "plugin", "load")
+                       for args in calls)
+        wanted(1)
+        sync()
+        assert len(builds) == 5
 
 print("canvas plugin cache, build failures, and load/unload verified")

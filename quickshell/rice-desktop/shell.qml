@@ -69,6 +69,10 @@ ShellRoot {
         { id: "term", name: "Terminal", icon: "\uf120", card: true, free: true, term: true },
         { id: "term2", name: "Terminal 2", icon: "\uf120", card: true, free: true, term: true },
         { id: "term3", name: "Terminal 3", icon: "\uf120", card: true, free: true, term: true },
+        { id: "own", name: "Your own", icon: "\uf1fc", card: true, own: true, acts: true },
+        { id: "own2", name: "Your own 2", icon: "\uf1fc", card: true, own: true, acts: true },
+        { id: "own3", name: "Your own 3", icon: "\uf1fc", card: true, own: true, acts: true },
+        { id: "own4", name: "Your own 4", icon: "\uf1fc", card: true, own: true, acts: true },
         { id: "date", name: "Date", icon: "\uf073", card: true,
           styles: [["flower", "Flower"], ["cookie", "Cookie"], ["clover", "Clover"], ["sun", "Sun"], ["square", "Square"], ["circle", "Circle"], ["heart", "Heart"], ["softburst", "Burst"], ["gem", "Gem"], ["puffy", "Puffy"], ["arch", "Arch"], ["verysunny", "Big sun"], ["pixelcircle", "Pixels"]] }
     ]
@@ -103,6 +107,7 @@ ShellRoot {
         rawInfo("week"), rawInfo("month"), rawInfo("count"), rawInfo("photo"), rawInfo("world"), rawInfo("net"), rawInfo("words"), rawInfo("solar"), rawInfo("cradle"),
         rawInfo("storage"), rawInfo("battery"), rawInfo("focus")].concat(Looks.NEW.map(function(w) { return root.rawInfo(w.id) })).concat([rawInfo("term")])
         .concat(on("term") || on("term2") ? [rawInfo("term2")] : []).concat(on("term2") || on("term3") ? [rawInfo("term3")] : [])     // (one more when you have one)
+        .concat([rawInfo("own")]).concat(on("own") || on("own2") ? [rawInfo("own2")] : []).concat(on("own2") || on("own3") ? [rawInfo("own3")] : []).concat(on("own3") || on("own4") ? [rawInfo("own4")] : [])
     // what a widget is in the editor (a member of a family: the family, with its styles)
     function infoOf(id) { const f = famOf(id); if (f !== "") return catalog.filter(function(c) { return c.id === f })[0]; return rawInfo(id) }
     // the widget of a family that is on ("" when none)
@@ -719,7 +724,27 @@ ShellRoot {
                     onMoved: function(id, x, y) { root.savePos(id, x, y) }
                     Component.onCompleted: root.reg(wid, termWin)
                     Component.onDestruction: root.unreg(wid, termWin)
-                    TermWidget { anchors.fill: parent; win: termWin; bg: termWin.bgv; running: termWin.contentActive; editing: termWin.editing; cmd: termWin.wc.cmd !== undefined ? termWin.wc.cmd : "fastfetch"; px: termWin.wc.px || 13 }
+                    TermWidget { anchors.fill: parent; win: termWin; bg: termWin.bgv; running: termWin.contentActive; editing: termWin.editing; cmd: termWin.wc.cmd !== undefined ? termWin.wc.cmd : "fastfetch"; px: termWin.wc.px || 13; frame: termWin.wc.frame || "window"; theme: termWin.wc.tint || "kitty" }
+                }
+            }
+        }
+    }
+    // V10: widgets of your own (OwnMaker.qml makes them, in Edit mode)
+    Variants {
+        model: ["own", "own2", "own3", "own4"]
+        Scope {
+            id: ov
+            required property string modelData
+            readonly property int nth: ["own", "own2", "own3", "own4"].indexOf(modelData)
+            LazyLoader { active: root.on(ov.modelData)
+                WidgetWindow {
+                    id: ownWin
+                    wid: ov.modelData; wc: root.wc(wid); active: root.on(wid); editing: root.editingWidget(wid)
+                    screen: root.widgetScreen(wid); cw: ownW.natW; ch: ownW.natH; defX: 120 + 60 * ov.nth; defY: 160 + 60 * ov.nth
+                    onMoved: function(id, x, y) { root.savePos(id, x, y) }
+                    Component.onCompleted: root.reg(wid, ownWin)
+                    Component.onDestruction: root.unreg(wid, ownWin)
+                    OwnWidget { id: ownW; anchors.fill: parent; make: ownWin.wc.make || null; pal: ownWin.pal; bg: ownWin.bgv; running: ownWin.contentActive }
                 }
             }
         }

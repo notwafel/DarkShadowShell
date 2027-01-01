@@ -3,7 +3,7 @@
 // LooksFun.qml, by the key "widget-look". bin/desktop-set has the same names (tests/looks.py compares the two).
 // widget: [[look, name], ...]   the looks that came in V10
 const MORE = {
-    clock: [["flip", "Flip"], ["pair", "Pair"], ["rings", "Rings"], ["orbit", "Orbit"], ["ruler", "Ruler"], ["matrix", "Matrix"], ["binary", "Binary"]],
+    clock: [["flip", "Flip"], ["pair", "Pair"], ["rings", "Rings"], ["orbit", "Orbit"], ["ruler", "Ruler"], ["matrix", "Matrix"], ["binary", "Binary"], ["bloom", "Bloom"], ["quad", "Four shapes"], ["pills", "Two pills"], ["watch", "Watch"], ["duo", "Giant"], ["tide", "Tide"], ["arch", "Arch"], ["dial", "Discs"]],
     date: [["leaf", "Calendar page"], ["line", "One line"], ["arc", "Month ring"]],
     week: [["dots", "Dots"], ["bars", "Bars"], ["wide", "One pill"]],
     month: [["plain", "Without a card"], ["dots", "Dots"], ["ring", "Ring"]],
@@ -32,11 +32,14 @@ const NEW = [
     { id: "switches", name: "Switches", kind: "sys", icon: "\uf205", looks: [["tiles", "Tiles"], ["round", "Row"], ["column", "Column"]] },
     { id: "apps", name: "Apps", kind: "sys", icon: "\uf00a", looks: [["grid", "Grid"], ["row", "Row"], ["shape", "Your shape"]] },
     { id: "art", name: "Shapes", kind: "fun", icon: "\uf53f", looks: [["bloom", "Bloom"], ["mosaic", "Mosaic"], ["bubbles", "Bubbles"], ["life", "Life"]] },
-    { id: "pet", name: "Companion", kind: "fun", icon: "\uf1b0", looks: [["cat", "Cat"], ["ghost", "Ghost"], ["fish", "Fish"]] }
+    { id: "pet", name: "Companion", kind: "fun", icon: "\uf1b0", looks: [["cat", "Cat"], ["dog", "Dog"], ["bunny", "Bunny"], ["panda", "Panda"], ["penguin", "Penguin"], ["ghost", "Ghost"], ["fish", "Fish"]] }
 ]
 const PACK = { clock: "Time", date: "Time", week: "Time", month: "Time", count: "Time", world: "Time", focus: "Time", hello: "Time", day: "Time", year: "Time", timer: "Time",
     media: "Music", words: "Music", resources: "Sys", storage: "Sys", battery: "Sys", net: "Sys", dials: "Sys", switches: "Sys", apps: "Sys",
-    sky: "Info", sun: "Info", moon: "Info", meteo: "Info", photo: "Fun", art: "Fun", pet: "Fun" }
+    sky: "Info", sun: "Info", moon: "Info", meteo: "Info", photo: "Fun", art: "Fun", pet: "Pets" }
+// the looks that are drawn in a file of their own
+const PIXEL = ["bloom", "quad", "pills", "watch", "duo", "tide", "arch", "dial"]
+function packOf(id, look) { return id === "clock" && PIXEL.indexOf(look) >= 0 ? "Pixel" : PACK[id] || "" }
 function isNew(id) { return NEW.some(function(w) { return w.id === id }) }
 function info(id) { return NEW.filter(function(w) { return w.id === id })[0] || null }
 function first(id) { const w = info(id); return w ? w.looks[0][0] : "" }

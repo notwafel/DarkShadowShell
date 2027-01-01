@@ -58,6 +58,10 @@ PanelWindow {
     property real bgv: 1
     property string sty: ""
     property bool flp: false
+    property bool mir: false      // V10: mirrored, and turned by so many degrees
+    property real trn: 0
+    readonly property real tsin: Math.abs(Math.sin(trn * Math.PI / 180))
+    readonly property real tcos: Math.abs(Math.cos(trn * Math.PI / 180))
     property bool dragging: false
     property string vcolor: ""    // visualizer color (accent, gradient, rainbow, mono)
     property bool keys: false     // takes the keyboard when you click it (To-do, Notes)
@@ -74,8 +78,8 @@ PanelWindow {
     onLumNowChanged: if (lumNow >= 0) lum = lumNow
     // the card: its own strength (the editor) times the transparency of all widgets (Settings > Widgets)
     readonly property var pal: WPal { bare: ["clock", "words", "visualizer"].indexOf(w.wid) >= 0; wall: w.lum; k: w.bgv * Look.widgetAlpha }
-    readonly property real dispW: free ? fw : cw * sc
-    readonly property real dispH: free ? fh : ch * sc
+    readonly property real dispW: free ? fw : trn === 0 ? cw * sc : Math.round((cw * tcos + ch * tsin) * sc)
+    readonly property real dispH: free ? fh : trn === 0 ? ch * sc : Math.round((ch * tcos + cw * tsin) * sc)
 
     signal moved(string id, int x, int y)
     default property alias content: inner.data
@@ -91,6 +95,8 @@ PanelWindow {
         bgv = wc.bg !== undefined ? wc.bg : 1
         sty = wc.style !== undefined ? wc.style : ""
         flp = wc.flip === true
+        mir = wc.mirror === true
+        trn = free ? 0 : wc.turn || 0
         vcolor = wc.color !== undefined ? wc.color : ""
         fit()
     }
@@ -276,8 +282,14 @@ PanelWindow {
             id: inner
             width: w.free ? holder.width : w.cw
             height: w.free ? holder.height : w.ch
+            x: w.trn === 0 ? 0 : (holder.width - w.cw * w.sc) / 2
+            y: w.trn === 0 ? 0 : (holder.height - w.ch * w.sc) / 2
             scale: w.free ? 1 : w.sc
             transformOrigin: Item.TopLeft
+            transform: [
+                Scale { origin.x: inner.width * inner.scale / 2; xScale: w.mir ? -1 : 1 },
+                Rotation { origin.x: inner.width * inner.scale / 2; origin.y: inner.height * inner.scale / 2; angle: w.trn }
+            ]
         }
 
         // a click on a part of the widget that is not a field ends the typing

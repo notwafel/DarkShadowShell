@@ -167,6 +167,8 @@
 [12, "Countdown", "", "", "section"],
 [12, "Photo", "", "", "section"],
 [12, "Next picture", "Photo", "A click on the photo shows the next one too", "row"],
+[12, "Window", "", "", "row"],
+[12, "Colors", "", "", "row"],
 [12, "Text size", "", "", "row"],
 [12, "Visualizer", "", "", "section"],
 [12, "Style", "Visualizer", "Bars with round tops, pills, blocks, caps that fall, or one liquid shape", "row"],

@@ -65,6 +65,7 @@ PanelWindow {
     // V10: the desktop is the gallery's: the picture, and every widget around it. The panel at the side is there only for something
     // that has more to set (the clock, the visualizer, a terminal). sd: 1 while there is room for it beside the picture
     readonly property bool home: !tall && mode === "desktop"
+    property string making: ""                 // V10: the widget of your own that lies on the sheet (OwnMaker.qml)
     readonly property string more: !home || sel === "" ? "" : sel === "clock" ? "clock" : sel === "visualizer" ? "visualizer" : ["term", "term2", "term3"].indexOf(sel) >= 0 ? "terminal" : ""
     property real sd: !home || more !== "" ? 1 : 0
     Behavior on sd { NumberAnimation { duration: Look.ms(480); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
@@ -598,6 +599,9 @@ PanelWindow {
         x: Math.max(12, Math.min(ed.width - (ed.tall || ed.home ? 12 + (ed.more !== "" ? ed.panelW + 28 : 0) : ed.sideW + 50) - width, fx + fw / 2 - width / 2))
         y: below ? fy + fh + 16 : Math.max(12, fy - height - 16)
         Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        // V10: turned around its middle
+        readonly property bool turns: !!ed.selWin && !ed.selWin.free
+        function turn(a) { const w = ed.selWin, cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2; w.trn = a; w.px = Math.round(Math.max(0, Math.min(ed.pw - w.dispW, cx - w.dispW / 2))); w.py = Math.round(Math.max(0, Math.min(ed.ph - w.dispH, cy - w.dispH / 2))) }
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -627,6 +631,9 @@ PanelWindow {
                     else { w.px = Math.round((ed.pw - w.dispW) / 2); w.py = Math.round((ed.ph - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
                 }
             }
+            EdIcon { visible: !!ed.selInfo && ed.selInfo.own === true; icon: ""; tip: Tr.t("Make it"); active: true; onClicked: ed.making = ed.sel }
+            EdIcon { icon: ""; tip: Tr.t("Mirror"); visible: !ed.selFlat; active: !!ed.selWin && ed.selWin.mir; onClicked: { const w = ed.selWin; w.mir = !w.mir; ed.book.wset(ed.sel, "mirror", w.mir ? "on" : "off") } }
+            EdIcon { icon: ""; tip: Tr.t("Upside down"); visible: tb.turns; active: !!ed.selWin && Math.abs(ed.selWin.trn) === 180; onClicked: { tb.turn(Math.abs(ed.selWin.trn) === 180 ? 0 : 180); ed.book.wset(ed.sel, "turn", ed.selWin.trn); ed.book.saveGeom(ed.sel) } }
             EdIcon { icon: ""; tip: Tr.t("Reset"); onClicked: ed.book.resetWidget(ed.sel) }
             EdIcon { icon: ""; tip: Tr.t("Remove"); danger: true; onClicked: { ed.book.removeWidget(ed.sel); ed.sel = "" } }
         }
@@ -663,6 +670,16 @@ PanelWindow {
                 from: 0
                 onMoved: function(v) { if (ed.selWin) ed.selWin.bgv = v }
                 onDone: function(v) { ed.book.wset(ed.sel, "bg", v.toFixed(2)) }
+            }
+            EdSlider {
+                visible: tb.turns
+                icon: ""
+                tip: Tr.t("Turned by")
+                value: ed.selWin ? (ed.selWin.trn + 180) / 360 : 0.5
+                say: function(v) { return deg(v) + "°" }
+                function deg(v) { let a = Math.round(v * 360 - 180); for (const h of [-180, -90, -45, 0, 45, 90, 180]) if (Math.abs(a - h) < 5) a = h; return a }
+                onMoved: function(v) { if (ed.selWin) tb.turn(deg(v)) }
+                onDone: function(v) { ed.book.wset(ed.sel, "turn", deg(v)); ed.book.saveGeom(ed.sel) }
             }
         }
     }
@@ -942,6 +959,7 @@ PanelWindow {
         property real value: 1
         property real from: 0
         property real shown: value
+        property var say: function(v) { return Math.round(v * 100) + "%" }
         signal moved(real v)
         signal done(real v)
         onValueChanged: if (!sm.pressed) shown = value
@@ -952,7 +970,7 @@ PanelWindow {
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.08)
         T { id: si; kind: "icon"; x: 10; anchors.verticalCenter: parent.verticalCenter; text: es.icon; font.pixelSize: 12; color: pal.dim }
-        T { id: sv; x: 28; anchors.verticalCenter: parent.verticalCenter; text: Math.round(es.shown * 100) + "%"; font.pixelSize: 11; color: pal.fg; width: 38 }
+        T { id: sv; x: 28; anchors.verticalCenter: parent.verticalCenter; text: es.say(es.shown); font.pixelSize: 11; color: pal.fg; width: 38 }
         Rectangle {
             id: track
             x: 70; anchors.verticalCenter: parent.verticalCenter
@@ -1029,6 +1047,8 @@ PanelWindow {
         }
     }
 
+    // V10: the sheet on which you make a widget of your own
+    Loader { anchors.fill: parent; z: 70; active: ed.making !== ""; sourceComponent: OwnMaker { book: ed.book; pal: ed.epal; wid: ed.making; onDone: { ed.making = ""; keys.forceActiveFocus() } } }
     // a soft click on every button here (Settings > Sfx & sounds)
     SfxTap { visible: ed.visible }
 }

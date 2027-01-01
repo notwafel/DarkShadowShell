@@ -22,12 +22,12 @@ def ok(c, what, *more):
 src = read(Q + "Looks.js")
 more = {m.group(1): re.findall(r'\["(\w+)", "([^"]+)"\]', m.group(2)) for m in re.finditer(r"^    (\w+): (\[\[.*\]\]),?$", src, re.M)}
 new = {m.group(1): (m.group(2), m.group(3), re.findall(r'\["(\w+)", "([^"]+)"\]', m.group(4))) for m in re.finditer(r'\{ id: "(\w+)", name: "([^"]+)", kind: "(\w+)", icon: "[^"]*", looks: (\[\[.*?\]\]) \}', src)}
-pack = dict(re.findall(r'(\w+): "(Time|Music|Sys|Info|Fun)"', src))
+pack = dict(re.findall(r'(\w+): "(Time|Music|Sys|Info|Fun|Pets)"', src))
 ok(len(more) >= 15 and len(new) == 12, "Looks.js is read", len(more), len(new))
 ok(set(pack) == set(more) | set(new), "each of them is in one file", set(pack) ^ (set(more) | set(new)))
 missing = []
 for wid, looks in list(more.items()) + [(k, v[2]) for k, v in new.items()]:
-    parts = read(Q + "Looks%s.qml" % pack[wid])
+    parts = read(Q + "Looks%s.qml" % pack[wid]) + (read(Q + "LooksPixel.qml") if wid == "clock" else "")
     missing += [wid + "-" + l for l, _ in looks if '"%s-%s"' % (wid, l) not in parts]
 ok(not missing, "every look is drawn", missing)
 tree = ast.parse(read(ROOT + "/bin/desktop-set"))
@@ -51,4 +51,9 @@ for lang in ("pl", "ru"):
     ok(names <= set(t), "their names in " + lang, sorted(names - set(t)))
 for f in ("shell.qml", "WidgetShelf.qml", "ClockWidget.qml", "WidgetBody.qml"):
     ok("Looks." in read(Q + f), f + " uses them")
+# V10: a widget of your own: the page that makes it and the one that checks it know the same pieces
+own, dset = read(Q + "Own.js"), read(ROOT + "/bin/desktop-set")
+ok(json.loads(re.search(r"KINDS = (\[.*?\])", own).group(1)) == list(ast.literal_eval(re.search(r"OWN_KINDS = (\(.*?\))", dset).group(1))), "the pieces of a widget of your own")
+pets = set(re.findall(r'"pet-(\w+)"', read(Q + "LooksPets.qml")))
+ok(all(os.path.isfile(Q + "pets/%s-body.svg" % p) for p in pets), "every companion has its pictures")
 sys.exit(1 if bad else 0)

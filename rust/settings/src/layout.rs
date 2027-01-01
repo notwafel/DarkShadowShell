@@ -21,7 +21,7 @@ pub fn native(n: &str) -> fn(Id) -> V {
         "cw" => |i| V::F(laid(i).w as f64), "ch" => |i| V::F(laid(i).h as f64), "lines" => |i| V::F(laid(i).lines.len() as f64), "cut" => |i| V::B(laid(i).cut), "icw" => |i| V::F(crate::input::edit_size(i).0), "ich" => |i| V::F(crate::input::edit_size(i).1),
         "layout" => arrange, "view" => crate::view::see, "img" => crate::img::state, "istat" => |i| { num(i, A().img); V::F(crate::img::status(i)) }, "pw" => |i| V::F(crate::img::painted(i).0), "ph" => |i| V::F(crate::img::painted(i).1),
         "axb" => |i| V::B(num(i, A().cx) <= crate::view::lim(i, false).0), "ayb" => |i| V::B(num(i, A().cy) <= crate::view::lim(i, true).0), "axe" => |i| V::B(num(i, A().cx) >= crate::view::lim(i, false).1), "aye" => |i| V::B(num(i, A().cy) >= crate::view::lim(i, true).1),
-        "vrect" => |i| crate::media::rect(i), "tmw" => |i| V::F(metric(i, &peek(i, A().text).s())), "tbx" => |i| V::F(ink(i)[0]), "tby" => |i| V::F(ink(i)[1]), "tbw" => |i| V::F(ink(i)[2]), "tbh" => |i| V::F(ink(i)[3]), "tmh" => |i| V::F(with(|t| t.metrics(&font(i))).2 as f64), "fma" => |i| V::F(with(|t| t.metrics(&font(i))).0 as f64), "fmd" => |i| V::F(with(|t| t.metrics(&font(i))).1 as f64),
+        "vrect" => |i| crate::media::rect(i), "tmw" => |i| V::F(metric(i, &peek(i, A().text).s())), "tbx" => |i| V::F(ink(i)[0]), "tby" => |i| V::F(ink(i)[1]), "tbw" => |i| V::F(ink(i)[2]), "tbh" => |i| V::F(ink(i)[3]), "tmh" => |i| V::F(with(|t| t.metrics(&font(i))).2 as f64), "fmh" => |i| V::F(with(|t| { let m = t.metrics(&font(i)); (m.0 + m.1) as f64 })), "fma" => |i| V::F(with(|t| t.metrics(&font(i))).0 as f64), "fmd" => |i| V::F(with(|t| t.metrics(&font(i))).1 as f64),
         _ => panic!("native {n}"),
     }
 }

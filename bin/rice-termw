@@ -18,6 +18,7 @@ import select
 import shutil
 import signal
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -95,6 +96,7 @@ class Term:
         self.reply = b""
         self.rest = ""
         self.said = {}
+        self.title = ""
         self.reset()
 
     def reset(self):
@@ -313,6 +315,8 @@ class Term:
 
     def osc(self, s):
         n, _, v = s.partition(";")
+        if n in ("0", "2"):                              # its title
+            self.title = "".join(ch for ch in v if ch.isprintable())[:120]
         if n in ("10", "11") and v == "?":               # "what are your colors?"
             h = (self.fg if n == "10" else self.bg).lstrip("#")
             self.reply += ("\x1b]%s;rgb:%s/%s/%s\x1b\\" % (n, h[0:2] * 2, h[2:4] * 2, h[4:6] * 2)).encode()
@@ -619,6 +623,19 @@ class Term:
                 out[k] = v
         return out
 
+    def text(self, x0, y0, x1, y1):
+        """what stands between two places of the picture (both in it), the way a terminal copies it"""
+        if (y1, x1) < (y0, x0):
+            x0, y0, x1, y1 = x1, y1, x0, y0
+        out = []
+        for y in range(max(0, y0), min(self.rows - 1, y1) + 1):
+            z = len(self.hist) - self.view + y if self.view else -1
+            ch = (self.hist[z] if z < len(self.hist) else self.buf[z - len(self.hist)])[0] if self.view else self.buf[y][0]
+            a, b = x0 if y == y0 else 0, x1 + 1 if y == y1 else len(ch)
+            s = "".join(c for c in ch[a:b] if c != "")
+            out.append(s.rstrip() if b >= len(ch) or y != y1 else s)
+        return "\n".join(out)
+
     def frame(self):
         r = {}
         if self.view:
@@ -632,11 +649,12 @@ class Term:
                 self.said[y] = j
                 r[y] = j
         self.dirty = set()
-        c = [min(self.x, self.cols - 1), self.y, 1 if self.cursor and not self.view else 0, 1 if self.mouse else 0]
-        if not r and self.said.get("c") == c:
+        c = [min(self.x, self.cols - 1), self.y, 1 if self.cursor and not self.view else 0, 1 if self.mouse else 0, self.view, len(self.hist) if self.buf is self.main else 0]
+        new = self.title if self.said.get("t", "") != self.title else None
+        if not r and self.said.get("c") == c and new is None:
             return ""
-        self.said["c"] = c
-        return '{"c":%s,"r":{%s}}' % (json.dumps(c), ",".join('"%d":%s' % (y, j) for y, j in r.items()))
+        self.said["c"], self.said["t"] = c, self.title
+        return '{"c":%s,%s"r":{%s}}' % (json.dumps(c), '"t":%s,' % json.dumps(new, ensure_ascii=False) if new is not None else "", ",".join('"%d":%s' % (y, j) for y, j in r.items()))
 
 
 KEYS = {"up": "A", "down": "B", "right": "C", "left": "D", "home": "H", "end": "F"}
@@ -752,6 +770,16 @@ def run(cols, rows, cmd):
             else:
                 at = bytes([33 + min(222, x), 33 + min(222, y)])
                 out += b"\x1b[M" + bytes([32 + b]) + at + b"\x1b[M#" + at
+        elif "copy" in j:
+            s = t.text(*[int(v) for v in j["copy"][:4]])
+            if s:
+                try:
+                    subprocess.run(["wl-copy"], input=s.encode(), timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        elif "to" in j:                                  # the bar at the side: this far back
+            t.view = max(0, min(len(t.hist), int(j["to"])))
+            t.all()
         elif "sleep" in j and cmd and not ended:         # nobody sees it: the program stands still
             stopped = bool(j["sleep"])
             try:

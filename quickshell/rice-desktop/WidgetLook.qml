@@ -11,7 +11,7 @@ Item {
     property real bg: 1
     property bool running: true
     property var conf: ({})
-    readonly property string pack: Looks.PACK[wid] || ""
+    readonly property string pack: Looks.packOf(wid, look)
     readonly property real wantW: ld.item ? ld.item.wantW : 300
     readonly property real wantH: ld.item ? ld.item.wantH : 200
     Loader {

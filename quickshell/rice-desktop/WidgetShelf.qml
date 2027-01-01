@@ -21,7 +21,7 @@ Item {
     property string query: ""
     readonly property var kinds: [["all", "apps", "All"], ["time", "schedule", "Time"], ["media", "music_note", "Music"], ["sys", "monitoring", "System"], ["info", "partly_cloudy_day", "Info"], ["fun", "interests", "For the eyes"], ["ready", "dashboard_customize", "Ready-made"]]
     readonly property var kindOf: ({ clock: "time", date: "time", week: "time", month: "time", world: "time", count: "time", focus: "time", media: "media", visualizer: "media", words: "media",
-        resources: "sys", storage: "sys", battery: "sys", net: "sys", term: "sys", term2: "sys", term3: "sys", weather: "info", photo: "fun", solar: "fun", cradle: "fun" })
+        resources: "sys", storage: "sys", battery: "sys", net: "sys", term: "sys", term2: "sys", term3: "sys", own: "fun", own2: "fun", own3: "fun", own4: "fun", weather: "info", photo: "fun", solar: "fun", cradle: "fun" })
     function kindIs(id) { const n = Looks.info(id); return n ? n.kind : kindOf[id] }
     readonly property bool ready: kind === "ready"
     readonly property var cards: {
@@ -31,7 +31,7 @@ Item {
         return sorted(book.catalog).filter(function(c) { return c && (sf.kind === "all" || sf.kindIs(c.id) === sf.kind) && (q === "" || c.name.toLowerCase().indexOf(q) >= 0 || Tr.t(c.name).toLowerCase().indexOf(q) >= 0) })
     }
     // the clock lies in the middle of the fan at the start, with something on both sides of it
-    readonly property var order: ["pet", "photo", "art", "weather", "sun", "moon", "media", "clock", "date", "hello", "month", "week", "timer", "focus", "day", "year", "world", "count", "resources", "battery", "storage", "net", "dials", "switches", "apps", "meteo", "words", "visualizer"]
+    readonly property var order: ["pet", "photo", "art", "weather", "sun", "moon", "media", "clock", "own", "own2", "own3", "own4", "date", "hello", "month", "week", "timer", "focus", "day", "year", "world", "count", "resources", "battery", "storage", "net", "dials", "switches", "apps", "meteo", "words", "visualizer"]
     function sorted(l) { const at = function(c) { const i = c ? sf.order.indexOf(c.id) : -1; return i < 0 ? 99 : i }; return l.slice().sort(function(a, b) { return at(a) - at(b) }) }
     onCardsChanged: go(Math.min(at, Math.max(0, cards.length - 1)), true)
     onKindChanged: { go(ready ? 0 : Math.min(7, Math.max(0, Math.floor((cards.length - 1) / 2))), true); deal.restart() }
@@ -84,6 +84,7 @@ Item {
             const w = sf.book ? sf.book.wins[id] : null
             if (!w || !(w.dispW > 1)) { if (++tries > 25) stop(); return }
             stop()
+            if (id.indexOf("own") === 0 && !sf.book.wc(id).make) sf.ed.making = id
             if (px >= 0 && !(w.free && id === "visualizer")) {
                 w.px = Math.round(Math.max(0, Math.min(sf.ed.pw - w.dispW, px - w.dispW / 2))); w.py = Math.round(Math.max(0, Math.min(sf.ed.ph - w.dispH, py - w.dispH / 2)))
                 sf.book.saveGeom(id)
@@ -130,8 +131,9 @@ Item {
         property string sign: ""
         readonly property bool isClock: wid === "clock"
         readonly property bool isTerm: wid.indexOf("term") === 0
-        readonly property real nw: isClock ? (ckL.item ? ckL.item.natW : 400) : isTerm ? 300 : body.item ? body.item.natW : 300
-        readonly property real nh: isClock ? (ckL.item ? ckL.item.natH : 200) : isTerm ? 180 : body.item ? body.item.natH : 200
+        readonly property bool isOwn: wid.indexOf("own") === 0
+        readonly property real nw: isClock ? (ckL.item ? ckL.item.natW : 400) : isTerm ? 300 : isOwn ? owL.natW : body.item ? body.item.natW : 300
+        readonly property real nh: isClock ? (ckL.item ? ckL.item.natH : 200) : isTerm ? 180 : isOwn ? owL.natH : body.item ? body.item.natH : 200
         readonly property real k: Math.min(width / Math.max(1, nw), height / Math.max(1, nh), 1)
         readonly property real realW: nw
         readonly property real realH: nh
@@ -147,14 +149,15 @@ Item {
                     Rectangle { visible: mn.sty === "stems"; width: parent.width; height: width; radius: Look.sq ? 0 : width / 2; color: sf.pal.fg }
                     Column { visible: mn.sty === "blocks"; anchors.fill: parent; spacing: 3; topPadding: 4; Repeater { model: 12; Rectangle { width: parent.width; height: 2; color: sf.pal.card } } }
                     Rectangle { visible: mn.sty === "peaks"; y: -7; width: parent.width; height: 3; color: sf.pal.fg } } } }
-        Loader { id: body; asynchronous: true; active: !mn.isViz && !mn.isClock && !mn.isTerm && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
+        Loader { id: body; asynchronous: true; active: !mn.isViz && !mn.isClock && !mn.isTerm && !mn.isOwn && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
             sourceComponent: WidgetBody { wid: mn.wid; sty: mn.sty; pal: wp; bg: 1; conf: sf.book && mn.wid !== "" && sf.book.wc ? sf.book.wc(mn.wid) : ({}); running: mn.run && sf.enabled } }
+        OwnWidget { id: owL; visible: mn.isOwn; anchors.centerIn: parent; width: natW; height: natH; scale: mn.k; pal: wp; running: mn.isOwn && mn.run && sf.enabled; make: mn.isOwn && sf.book ? sf.book.wc(mn.wid).make || null : null }
         Loader { id: ckL; asynchronous: true; active: mn.isClock; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k
             sourceComponent: ClockWidget { clockStyle: mn.sty !== "" ? mn.sty : (sf.book ? sf.book.styleOf("clock") : "expressive"); pal: wp; behind: false; bw: 1920; bh: 1080 } }
         Rectangle { visible: mn.isTerm; anchors.centerIn: parent; width: parent.width * 0.9; height: width * 0.6; radius: Look.sq ? 0 : 12; color: "#111318"
             Text { x: 12; y: 10; text: "$ btop_"; color: "#9ece6a"; font.family: Fonts.mono; font.pixelSize: 13 } }
         // nothing to draw yet (no music plays ...): its sign
-        MIcon { anchors.centerIn: parent; visible: !mn.isViz && !mn.isClock && !mn.isTerm && body.status !== Loader.Ready; size: 30; name: "widgets"; glyph: ""; color: sf.pal.dim }
+        MIcon { anchors.centerIn: parent; visible: !mn.isViz && !mn.isClock && !mn.isTerm && !mn.isOwn && body.status !== Loader.Ready; size: 30; name: "widgets"; glyph: ""; color: sf.pal.dim }
     }
 
     // ---------- the looks, on both sides of the picture ----------

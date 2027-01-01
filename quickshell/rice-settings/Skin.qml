@@ -71,10 +71,9 @@ Item {
         Item {
             Rectangle { z: -1; visible: sk.edge; x: sk.big ? 6 : 3; y: x; width: parent.width; height: parent.height; color: sk.day ? "#0b0b0b" : "#8a8a8a" }
             Rectangle { z: -1; visible: sk.edge; anchors.fill: parent; color: sk.c.card }
-            // screentone, thick in the corner and gone towards the middle
-            Repeater { model: sk.big ? 3 : 0
-                delegate: Item { required property int index; clip: true; anchors.right: parent.right; anchors.bottom: parent.bottom; width: Math.min(260, sk.width * 0.62) * [1, 0.68, 0.38][index]; height: Math.min(190, sk.height * 0.6) * [0.34, 0.62, 1][index]
-                    Image { x: -((sk.width - parent.width) % 12); y: -((sk.height - parent.height) % 12); width: parent.width + 12; height: parent.height + 12; fillMode: Image.Tile; horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop; smooth: false; source: Qt.resolvedUrl(sk.day ? "skins/dots-black.png" : "skins/dots-white.png"); opacity: 0.08 } } }
+            // a halftone that thins out from the corner
+            Item { visible: sk.big; clip: true; anchors.right: parent.right; anchors.bottom: parent.bottom; width: Math.min(300, sk.width); height: Math.min(220, sk.height)
+                Image { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 300; height: 220; source: sk.big ? Qt.resolvedUrl(sk.day ? "skins/tone-black.png" : "skins/tone-white.png") : "" } }
             Rectangle { anchors.fill: parent; visible: sk.edge; color: "transparent"; border.width: sk.big ? 3 : 2; border.color: sk.c.line }
         }
     }

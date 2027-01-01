@@ -58,7 +58,7 @@ fn hc(h: &mut u64, c: C) { for v in c { hh(h, (v * 255.0 + 0.5) as u64) } }
 /// the part a thing covers wholly: without its round corners and soft edges
 fn full(c: &Cmd, solid: bool, clip: [i32; 4]) -> [i32; 4] {
     let within = |l: f32, t: f32, r: f32, b: f32| inter([l.ceil() as i32, t.ceil() as i32, r.floor() as i32, b.floor() as i32], clip); match c {
-        Cmd::Rect { r, rad, fill, to: None, .. } if fill[3] >= 0.999 => { let q = rad.iter().fold(0.0f32, |a, b| a.max(*b)); if r[3] - r[1] >= r[2] - r[0] { within(r[0], r[1] + q, r[2], r[3] - q) } else { within(r[0] + q, r[1], r[2] - q, r[3]) } }
+        Cmd::Rect { r, rad, fill, to: None, bw, bc } if fill[3] >= 0.999 => { let q = rad.iter().fold(0.0f32, |a, b| a.max(*b)); let e = if *bw > 0.0 && bc[3] < 0.999 { *bw } else { 0.0 }; if r[3] - r[1] >= r[2] - r[0] { within(r[0] + e, r[1] + q.max(e), r[2] - e, r[3] - q.max(e)) } else { within(r[0] + q.max(e), r[1] + e, r[2] - q.max(e), r[3] - e) } }
         Cmd::Img { i, inv, see, op, exact, tile: false } if solid && *op >= 0.999 && inv[1].abs() < 1e-6 && inv[3].abs() < 1e-6 && inv[0] > 0.0 && inv[4] > 0.0 => if *exact && see.is_none() { within(-inv[2], -inv[5], i.w as f32 - inv[2], i.h as f32 - inv[5]) } else { match see { Some((r, rad, m)) if m[1].abs() < 1e-6 && m[3].abs() < 1e-6 && m[0] > 0.0 && m[4] > 0.0 => { let q = rad[0]; within((r[0] + q - m[2]) / m[0] + 1.0, (r[1] - m[5]) / m[4] + 1.0, (r[0] + r[2] - q - m[2]) / m[0] - 1.0, (r[1] + r[3] - m[5]) / m[4] - 1.0) } _ => [0; 4] } },
         _ => [0; 4] }
 }
@@ -127,10 +127,18 @@ impl Canvas {
     /// align: 1 left, 2 right, 4 the lines in the middle of `wide`
     pub fn text(&mut self, l: &std::rc::Rc<Laid>, x: f32, y: f32, wide: f32, align: u8, mut c: C, tx: &mut Text) {
         if l.empty || self.hidden() { return }
-        let Some(s) = self.even() else { if let Some(p) = tx.path(l, wide, align) { let m = self.st.m; self.st.m = m.pre_translate(x, y); let c = l.st[0].col.unwrap_or(c); self.path(&p, FillRule::Winding, Paint::Flat(c)); self.st.m = m } return };
+        let Some(s) = self.even() else { if tx.pictured(l) { return self.leaning(l, x, y, wide, align, c, tx) } if let Some(p) = tx.path(l, wide, align) { let m = self.st.m; self.st.m = m.pre_translate(x, y); let c = l.st[0].col.unwrap_or(c); self.path(&p, FillRule::Winding, Paint::Flat(c)); self.st.m = m } return };
         c[3] *= self.st.op; if c[3] < 0.004 { return } let (px, py) = map(&self.st.m, x, y);
         let mut k = 2u64; hh(&mut k, l.key); hf(&mut k, px); hf(&mut k, py); hf(&mut k, s * 16.0); hc(&mut k, c); hf(&mut k, wide); hh(&mut k, align as u64); let pad = 0.35 * l.lh * s; let left = match align { 1 | 8 => 0.0, 2 => (wide - l.w).min(0.0), _ => ((wide - l.w) / 2.0).min(0.0) } * s;
         self.push(Cmd::Text { l: LaidPtr(l.clone()), x: px, y: py, s, c, wide: wide * s, align }, [px + left - pad, py - pad, px + wide.max(l.w) * s + pad, py + l.h * s + pad], k)
+    }
+    /// emojis are pictures, they have no outline: written upright, and that is laid down turned
+    fn leaning(&mut self, l: &std::rc::Rc<Laid>, x: f32, y: f32, wide: f32, align: u8, c: C, tx: &mut Text) {
+        thread_local! { static UP: std::cell::RefCell<std::collections::HashMap<u64, Arc<Img>>> = std::cell::RefCell::new(Default::default()) }
+        let m = self.st.m; let k = (m.sx * m.sx + m.ky * m.ky).sqrt().clamp(0.1, 8.0); let pad = l.lh * 0.35; let (w, h) = (l.w + 2.0 * pad, l.h + 2.0 * pad); let (pw, ph) = ((w * k).ceil().min(3000.0), (h * k).ceil().min(3000.0));
+        let mut key = 0x7e7u64; hh(&mut key, l.key); hf(&mut key, k * 64.0); hc(&mut key, c); let had = UP.with(|u| u.borrow().get(&key).cloned());
+        let im = had.unwrap_or_else(|| { let mut o = Canvas::default(); o.begin(pw as i32, ph as i32, Transform::from_scale(k, k)); o.text(l, pad, pad, l.w, 1, c, tx); let i = Arc::new(o.picture(tx)); UP.with(|u| { let mut u = u.borrow_mut(); if u.len() > 40 { u.clear() } u.insert(key, i.clone()); }); i });
+        let left = match align { 1 | 8 => 0.0, 2 => wide - l.w, _ => (wide - l.w) / 2.0 }; self.img(&im, key, x + left - pad, y - pad, pw / k, ph / k, [0.0, 0.0, pw, ph], None, false)
     }
     /// a picture laid over x y w h of the item, `part` of it (in its pixels), seen through round corners
     #[allow(clippy::too_many_arguments)]

@@ -125,7 +125,7 @@ Item {
                     Column {
                         x: 22; y: mock.y + mock.height + 12; width: parent.width - 44 - (card.on ? 46 : 0); spacing: 3
                         T { width: parent.width; elide: Text.ElideRight; text: I18n.t(card.modelData.name); font.pixelSize: 17; font.weight: Font.Bold; color: card.on ? M3.inkPrimaryC : M3.ink }
-                        T { kind: "reading"; width: parent.width; text: page.busyKey === card.modelData.key ? I18n.t("Applying...") : I18n.t(card.modelData.desc); font.pixelSize: 12.5; color: card.on ? M3.alpha(M3.inkPrimaryC, 0.8) : M3.inkDim; elide: Text.ElideRight }
+                        T { kind: "reading"; width: parent.width; text: page.busyKey === card.modelData.key ? I18n.t("Applying...") : I18n.t(card.modelData.desc); font.pixelSize: 13; color: card.on ? M3.alpha(M3.inkPrimaryC, 0.8) : M3.inkDim; elide: Text.ElideRight }
                     }
                     Blob { visible: card.on; anchors.right: parent.right; anchors.rightMargin: 20; y: mock.y + mock.height + 18; width: 36; height: 36; kind: Prefs.accentShape; color: M3.primary
                         Icon { anchors.centerIn: parent; name: "check"; glyph: ""; size: 20; color: M3.inkPrimary } }

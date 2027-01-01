@@ -705,22 +705,23 @@ SHARED_WIDGETS = ["LockWidgets", "LockWidget", "WidgetBody", "WPal", "LumGrid", 
                   "TrioWidget", "ForecastWidget", "MusicCardWidget", "DatePillWidget", "WeekWidget", "MonthWidget", "PhotoPic", "CountWidget", "PhotoWidget", "WorldWidget",
                   "NetWidget", "WordsWidget", "DateWidget", "VizWidget", "LiquidWave", "SolarWidget", "CradleWidget",
                   # V10: the new looks and what they need
-                  "WidgetLook", "LookBase", "LookBtn", "LooksTime", "LooksMusic", "LooksSys", "LooksInfo", "LooksFun", "TimerSvc", "Bright", "Vol", "AppIcon", "Icons", "BarSvc"]
+                  "WidgetLook", "LookBase", "LookBtn", "LooksTime", "LooksMusic", "LooksSys", "LooksInfo", "LooksFun", "LooksPixel", "LooksPets", "TimerSvc", "Bright", "Vol", "AppIcon", "Icons", "BarSvc"]
 SHARED_JS = ["solar.js", "Looks.js"]                 # what those import
 
 
 def sync_shared(widgets=False):
-    # V10: the pictures the styles draw with (Skin.qml)
-    try:
-        sk = QS + "/rice-desktop/skins"
-        os.makedirs(LOCKQS + "/skins", exist_ok=True)
-        for n in os.listdir(sk):
-            d = LOCKQS + "/skins/" + n
-            if not os.path.exists(d) or open(d, "rb").read() != open(sk + "/" + n, "rb").read():
-                shutil.copyfile(sk + "/" + n, d + ".rice-new")
-                os.replace(d + ".rice-new", d)
-    except OSError:
-        pass
+    # V10: the pictures the styles draw with (Skin.qml), and the parts of the companions
+    for box in ("skins", "pets") if widgets else ("skins",):
+        try:
+            sk = QS + "/rice-desktop/" + box
+            os.makedirs(LOCKQS + "/" + box, exist_ok=True)
+            for n in os.listdir(sk):
+                d = LOCKQS + "/" + box + "/" + n
+                if not os.path.exists(d) or open(d, "rb").read() != open(sk + "/" + n, "rb").read():
+                    shutil.copyfile(sk + "/" + n, d + ".rice-new")
+                    os.replace(d + ".rice-new", d)
+        except OSError:
+            pass
     # V4.51 made the desktop's Player a singleton; an old copy of it here would stop the lock screen from loading. Without
     # widgets nothing they are made of stays here
     if not widgets:

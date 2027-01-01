@@ -576,8 +576,12 @@ Item {
                         Text { visible: ownF.text === ""; text: Tr.t("A command of your own"); color: pal.dim; font.family: Fonts.main; font.pixelSize: 12 } }
                     TinyBtn { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; sym: "add"; glyph: "\uf067"; dimmed: ownF.text.trim() === ""; onPicked: ownF.go() }
                 }
+                Label { text: Tr.t("Window") }
+                Pills { options: [["window", Tr.t("Title bar")], ["tab", Tr.t("Tab")], ["plain", Tr.t("Plain")], ["retro", Tr.t("Old screen")]]; current: secTerm.wid !== "" ? ep.root.optOf(secTerm.wid, "frame", "window") : "window"; onChosen: function(v) { Sfx.play("select"); ep.root.setOpt(secTerm.wid, "frame", v) } }
+                Label { text: Tr.t("Colors") }
+                Pills { options: [["kitty", Tr.t("Of your terminal")], ["shell", Tr.t("Of the shell")]]; current: secTerm.wid !== "" ? ep.root.optOf(secTerm.wid, "tint", "kitty") : "kitty"; onChosen: function(v) { Sfx.play("select"); ep.root.setOpt(secTerm.wid, "tint", v) } }
                 Slide { label: Tr.t("Text size"); unit: " px"; lo: 8; hi: 24; value: secTerm.wid !== "" ? Number(ep.root.optOf(secTerm.wid, "px", 13)) : 13; onDone: function(v) { ep.root.setOpt(secTerm.wid, "px", Math.round(v)) } }
-                Label { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("Click it on the desktop to type in it. It stands still while windows cover it") }
+                Label { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("Click it on the desktop to type in it. Mark text with the mouse and it is copied. It stands still while windows cover it") }
             }
 
             // ---- the dock (V4.89; it was a window of its own before)

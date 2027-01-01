@@ -146,6 +146,8 @@ impl Text {
         let im = Render::new(&src).embolden(em).transform(slant).offset(Vector::new(sx as f32 / 4.0 + 0.125, -(sy as f32 / 4.0 + 0.125))).render(&mut sc, g.id);
         let b = Arc::new(match im { Some(i) if i.data.len() == (i.placement.width * i.placement.height) as usize => Bits { l: i.placement.left, t: i.placement.top, w: i.placement.width as i32, h: i.placement.height as i32, d: i.data, c: vec![] }, _ => Bits { l: 0, t: 0, w: 0, h: 0, d: vec![], c: vec![] } }); self.held += b.d.len() + 64; self.bits.insert(key, b);
     }
+    /// there is an emoji in it that is a picture
+    pub fn pictured(&self, l: &Laid) -> bool { l.lines.iter().any(|n| n.g.iter().any(|g| self.faces[g.face as usize].pics.is_some())) }
     /// the letters as outlines, for text that is turned or squeezed
     pub fn path(&mut self, l: &Laid, wide: f32, align: u8) -> Option<Rc<tiny_skia::Path>> { let k = (l.key, (wide * 16.0) as i32 as u32, align); if let Some(p) = self.lines.get(&k) { return p.clone() } if self.lines.len() > 300 { self.lines.clear() } let p = self.outline(l, wide, align).map(Rc::new); self.lines.insert(k, p.clone()); p }
     fn outline(&mut self, l: &Laid, wide: f32, align: u8) -> Option<tiny_skia::Path> {

@@ -69,7 +69,7 @@ ok("none has the name of a file of its own: " + " ".join(names[1] & own), not na
 
 # every widget of the desktop, as big as there
 ids = re.search(r"WIDGETS = \[(.*?)\]", open(ROOT + "/bin/desktop-set").read(), re.S).group(1)
-ids = {i for i in re.findall(r'"(\w+)"', ids) if not i.startswith("term")} - {"dials", "switches", "apps"}      # (what runs or changes something never stands on a locked screen)
+ids = {i for i in re.findall(r'"(\w+)"', ids) if not i.startswith(("term", "own"))} - {"dials", "switches", "apps"}      # (what runs or changes something never stands on a locked screen)
 fresh = set(re.findall(r'\{ id: "(\w+)", name:', open(DESK + "Looks.js").read()))
 body, shell = files["WidgetBody"], files["shell"]
 sizes = {k: (int(a), int(b)) for k, a, b in re.findall(r"(\w+): \[(\d+), (\d+)\]", body)}

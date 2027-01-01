@@ -43,5 +43,7 @@ Column {
         Pill { id: add; anchors.verticalCenter: parent.verticalCenter; label: I18n.t("Add"); onClicked: go()
             function go() { const c = own.text.trim(); if (c === "") return; tp.page.ctl.termFav(true, c); tp.use(c); own.text = "" } }
     }
+    SegRow { label: I18n.t("Window"); options: [{ label: I18n.t("Title bar"), value: "window" }, { label: I18n.t("Tab"), value: "tab" }, { label: I18n.t("Plain"), value: "plain" }, { label: I18n.t("Old screen"), value: "retro" }]; current: tp.page ? tp.page.wv(tp.wid, "frame", "window") : "window"; onChosen: function(v) { tp.page.ctl.dwset(tp.wid, "frame", v) } }
+    SegRow { label: I18n.t("Colors"); options: [{ label: I18n.t("Of your terminal"), value: "kitty" }, { label: I18n.t("Of the shell"), value: "shell" }]; current: tp.page ? tp.page.wv(tp.wid, "tint", "kitty") : "kitty"; onChosen: function(v) { tp.page.ctl.dwset(tp.wid, "tint", v) } }
     SliderRow { label: I18n.t("Text size"); from: 8; to: 24; step: 1; unit: " px"; dflt: 13; value: tp.page ? tp.page.wv(tp.wid, "px", 13) : 13; onCommitted: function(v) { tp.page.ctl.dwset(tp.wid, "px", Math.round(v)) } }
 }

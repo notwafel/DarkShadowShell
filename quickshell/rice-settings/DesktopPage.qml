@@ -41,7 +41,8 @@ Item {
         { key: "switches", label: I18n.t("Switches"), icon: "\uf205", desc: I18n.t("Wi-Fi, Bluetooth, Do Not Disturb and more") },
         { key: "apps", label: I18n.t("Apps"), icon: "\uf00a", desc: I18n.t("The apps of your dock, on the desktop") },
         { key: "art", label: I18n.t("Shapes"), icon: "\uf53f", desc: I18n.t("Shapes in your colors that move slowly") },
-        { key: "pet", label: I18n.t("Companion"), icon: "\uf1b0", desc: I18n.t("A cat, a ghost or a fish. Click it") },
+        { key: "pet", label: I18n.t("Companion"), icon: "\uf1b0", desc: I18n.t("A cat, a dog, a bunny, a panda, a penguin, a ghost or a fish. Click it") },
+        { key: "own", label: I18n.t("Your own"), icon: "\uf1fc", desc: I18n.t("Clock, emojis, pictures, numbers: put together by you in Edit mode") },
         { key: "term", label: I18n.t("Terminal"), icon: "\uf120", desc: I18n.t("btop, fastfetch, cava, any command or your shell") }
     ].concat(page.wOn("term") || page.wOn("term2") ? [{ key: "term2", label: I18n.t("Terminal 2"), icon: "\uf120", desc: I18n.t("One more, with a program of its own") }] : [])
      .concat(page.wOn("term2") || page.wOn("term3") ? [{ key: "term3", label: I18n.t("Terminal 3"), icon: "\uf120", desc: I18n.t("One more, with a program of its own") }] : [])

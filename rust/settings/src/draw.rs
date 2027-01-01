@@ -40,6 +40,9 @@ thread_local! { static KEPT: RefCell<Kept> = RefCell::new(Default::default()); }
 pub fn gone(i: Id) { let f = KEPT.with(|k| k.try_borrow_mut().ok().and_then(|mut k| k.fx.remove(&i))); if let Some(f) = f { eng::kill(f) } }
 /// pictures nobody drew lately
 pub fn tidy() { KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.pics.retain(|_, v| f - v.1 < 3); k.bytes = k.pics.values().map(|v| v.0.d.len() * 4).sum() }); layout::with(|t| t.tidy()) }
+/// the number of this picture of a window
+pub fn turn() -> u32 { KEPT.with(|k| k.borrow().frame) }
+pub fn has(key: u64) -> bool { KEPT.with(|k| k.borrow().pics.contains_key(&key)) }
 /// a picture that was worked out before, or a new one
 pub fn kept(key: u64, make: impl FnOnce() -> Img) -> Arc<Img> { if let Some(i) = KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.pics.get_mut(&key).map(|p| { p.1 = f; p.0.clone() }) }) { return i } let i = Arc::new(make()); KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.bytes += i.d.len() * 4; k.pics.insert(key, (i.clone(), f)); }); i }
 pub fn frame(win: Id, cv: &mut Canvas, w: f64, h: f64, scale: f32) {

@@ -181,7 +181,7 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
    and "P.islandBox" in island and "P.islandBox" in bar_pop
    and "1 + d / base" in joint
    and "Math.max(rise, restCorner)" in joint
-   and "d < 0 ? Math.min(seamRise, -d / 2) : rise" in joint,
+   and "d < 0 ? Math.min(seamRise, -d / 2) : outer" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
 ok("cardPath: merged ? joinedPath(true)" in joint
    and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,

@@ -136,8 +136,7 @@ Item {
             Q${x},${b} ${x},${b - bl} V${y + tl} Q${x},${y} ${x + tl},${y} Z `
     }
 
-    function sweep(d) { return Math.min(22, Math.abs(d) * 0.55, height / 2, hostHeight / 2) }
-    function panelCorner(d) { return d > 0 ? Math.min(bend, d - sweep(d)) : 0 }
+    function panelCorner(d) { return d > 0 ? Math.min(bend, d / 2) : 0 }
 
     readonly property real seamRise: 16
 
@@ -146,14 +145,16 @@ Item {
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
         const rise = Math.min(seamRise * hostBlend, Math.abs(d) / 2, hostHeight - base)
-        const panelRise = Math.min(d < 0 ? Math.min(seamRise, -d / 2) : rise, height - farRadius)
+        // V10: the card is wider: a round shoulder at the host, a level edge, and a corner like its other ones (one long slope
+        // from the host to the far corner made the card look crooked)
+        const inner = d > 0 ? Math.min(d / 2, rise * 1.25) : 0
+        const outer = d > 0 ? Math.min(d / 2, bend) : 0
+        const panelRise = Math.min(d < 0 ? Math.min(seamRise, -d / 2) : outer, height - farRadius)
         const restCorner = base * (1 - hostBlend)
-        const mid = d < 0 ? hostX - out * Math.min(base, -d / 2) : (hostX + panelX) / 2
+        const mid = d < 0 ? hostX - out * Math.min(base, -d / 2) : hostX + out * inner
         let points
-        // Both half-curves have the same tangent across the join. The panel clip
-        // uses the exact lower half when the glass extends in from the host.
         if (cardOnly) {
-            points = d > 0 ? [[mid, 0], [panelX, 0, panelX, panelRise]] : [[panelX, 0]]
+            points = d > 0 ? [[panelX - out * outer, 0], [panelX, 0, panelX, panelRise]] : [[panelX, 0]]
         } else {
             points = [
                 [hostX - out * base, -hostHeight],
@@ -163,6 +164,7 @@ Item {
             ]
             if (d < 0 && out * (mid - panelX) > panelRise)
                 points.push([panelX + out * panelRise, 0])
+            if (d > 0) points.push([panelX - out * outer, 0])
             points.push([panelX, 0, panelX, panelRise])
         }
         points.push([panelX, height - farRadius],

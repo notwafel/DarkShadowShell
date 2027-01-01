@@ -128,7 +128,8 @@ PanelWindow {
     }
 
     readonly property var outputRects: Desk.outputRects[screen ? screen.name : ""] || Desk.noRects
-    readonly property var exposed: editing || Look.locked || ts <= 0 ? null
+    // (on its way out it is whole: cut by the window that sends it away, there was nothing left to see of the way)
+    readonly property var exposed: editing || Look.locked || ts <= 0 || !Desk.shown ? null
         : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts, outputRects)
     readonly property bool occluded: exposed !== null && exposed.length === 0
     // Most reveals are a single strip. Use a scene-graph clip for that first pixel;

@@ -725,7 +725,7 @@ PanelWindow {
                     if (bar.sink && bar.sink.audio) bar.sink.audio.muted = !bar.sink.audio.muted
                 }
                 onWheel: function(e) { Vol.nudge(bar.sink, Look.notches(e) * 0.04) } }
-            HoverLine { on: vm.containsMouse; full: 16 * Math.min(1, bar.vol); color: bar.fg }   // how loud, as a line under the icon
+            HoverLine { on: vm.containsMouse && !bar.cardOpen; full: 16 * Math.min(1, bar.vol); color: bar.fg }   // how loud, as a line under the icon
         }
     }
 
@@ -738,7 +738,7 @@ PanelWindow {
                 onClicked: function(m) {
                     Sfx.play("click"); bar.popAt(parent, "wifi")
                 } }
-            HoverLine { on: nm.containsMouse; color: bar.fg }
+            HoverLine { on: nm.containsMouse && !bar.cardOpen; color: bar.fg }
         }
     }
 
@@ -751,7 +751,7 @@ PanelWindow {
                 onClicked: function(m) {
                     Sfx.play("click"); bar.popAt(parent, "bluetooth")
                 } }
-            HoverLine { on: bm.containsMouse; color: bar.fg }
+            HoverLine { on: bm.containsMouse && !bar.cardOpen; color: bar.fg }
         }
     }
 
@@ -765,7 +765,7 @@ PanelWindow {
                 fg: bar.fg; accent: bar.bc.batt_tint === "white" ? bar.fg : gp.primary; signs: bar.bc.batt_tint === "signs"; family: Fonts.main }
             MouseArea { id: btm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: { Sfx.play("click"); bar.popAt(parent, "battery") } }
-            HoverLine { on: btm.containsMouse; full: bt.width * 0.7; color: bar.fg }
+            HoverLine { on: btm.containsMouse && !bar.cardOpen; full: bt.width * 0.7; color: bar.fg }
         }
     }
 
@@ -781,7 +781,7 @@ PanelWindow {
                         BarSvc.refreshSoon()
                     } else bar.toggleControl(parent.mapToItem(body, parent.width / 2, 0).x)
                 } }
-            HoverLine { on: dm.containsMouse; color: bar.fg }
+            HoverLine { on: dm.containsMouse && !bar.cardOpen; color: bar.fg }
         }
     }
 
@@ -1030,7 +1030,7 @@ PanelWindow {
                 Text { anchors.verticalCenter: parent.verticalCenter; text: bar.wx ? bar.wx.temp + "°" : "--"; color: bar.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
             }
             MouseArea { id: wm2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); bar.popAt(parent, "weather") } }
-            HoverLine { on: wm2.containsMouse; color: bar.fg }
+            HoverLine { on: wm2.containsMouse && !bar.cardOpen; color: bar.fg }
         }
     }
     Component { id: mSysmon
@@ -1063,7 +1063,7 @@ PanelWindow {
                 }
             }
             MouseArea { id: sm2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); bar.popAt(parent, "system") } }
-            HoverLine { on: sm2.containsMouse; color: bar.fg }
+            HoverLine { on: sm2.containsMouse && !bar.cardOpen; color: bar.fg }
         }
     }
     // Music: a note and a playback mark; a click opens the music card
@@ -1116,7 +1116,7 @@ PanelWindow {
                 onClicked: function(m) {
                     Sfx.play("click"); bar.popAt(parent, "power")
                 } }
-            HoverLine { on: pm.containsMouse; color: Look.bad }
+            HoverLine { on: pm.containsMouse && !bar.cardOpen; color: Look.bad }
         }
     }
 

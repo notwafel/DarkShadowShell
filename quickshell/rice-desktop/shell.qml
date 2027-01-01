@@ -324,7 +324,8 @@ ShellRoot {
         onTriggered: { if (!lockProc.running) lockProc.running = true }
     }
 
-    // ---- Hyprland supplies window geometry, so only the covered pieces of widgets disappear.
+    // ---- the widgets leave while tiled windows are open and come back in a wave (Desk.qml). Floating windows do not count: there
+    // Hyprland says where they are, and only the covered pieces of the widgets disappear.
     // (asked: not known yet, right after the start: they wait for the answer instead of showing up over your windows)
     // (niri and MangoWM tell it to Wm.qml directly, so the widgets are there in the moment the workspace starts to slide in)
     property bool busyH: false
@@ -343,7 +344,7 @@ ShellRoot {
     readonly property bool busy: Wm.told ? Wm.busyOn(root.scr ? root.scr.name : "") : busyH
     readonly property bool asked: askedH || (Wm.told && Wm.known)
     Timer { interval: 1500; running: !root.asked; onTriggered: root.askedH = true }
-    Binding { target: Desk; property: "shown"; value: root.asked && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
+    Binding { target: Desk; property: "shown"; value: root.asked && (!root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
     Binding { target: Desk; property: "edge"; value: root.barRef.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }

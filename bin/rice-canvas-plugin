@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Build and load the bundled canvas plugin for the active Hyprland session."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, timeout=120).strip()
+
+
+def build(src, cache, version):
+    digest = hashlib.sha256(version.encode())
+    for name in ("canvas.hpp", "canvas.cpp", "main.cpp"):
+        digest.update((src / name).read_bytes())
+    library = cache / ("canvas-" + digest.hexdigest() + ".so")
+    if library.exists():
+        return library
+    flags = shlex.split(command("pkg-config", "--cflags", "hyprland", "pixman-1", "libdrm"))
+    with tempfile.TemporaryDirectory(dir=cache) as temp:
+        output = Path(temp) / "canvas.so"
+        command("c++", "-shared", "-fPIC", "-std=c++2c", "-O2", *flags,
+                str(src / "canvas.cpp"), str(src / "main.cpp"), "-o", str(output))
+        output.replace(library)
+    return library
+
+
+def sync():
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if not signature or platform.machine() != "x86_64":
+        return
+    home = Path.home()
+    cache = home / ".cache/rice/hypr-canvas"
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    state = home / ".config/rice/infinite.state"
+    src = home / ".local/share/rice/hypr-canvas"
+    marker = cache / ("session-" + hashlib.sha256(signature.encode()).hexdigest())
+
+    def wanted():
+        try:
+            values = dict(line.split("=", 1) for line in state.read_text().splitlines() if "=" in line)
+        except FileNotFoundError:
+            return False
+        return values.get("on") == "1" and values.get("sig") == signature
+
+    with (cache / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if marker.exists():
+            if wanted():
+                return
+            library = Path(marker.read_text().strip())
+            if library.parent != cache or not re.fullmatch(r"canvas-[0-9a-f]{64}\.so", library.name):
+                raise ValueError("invalid cached plugin path")
+            result = command("hyprctl", "plugin", "unload", str(library))
+            if result not in ("ok", "plugin not loaded"):
+                raise ValueError(result)
+            marker.unlink()
+            return
+        if not wanted():
+            return
+        version = command("hyprctl", "-j", "version")
+        info = json.loads(version)
+        if info.get("commit") != "efb50993780079460b0cbed1363e2166a2de1d9f":
+            raise ValueError("the canvas plugin currently targets Hyprland 0.56.2")
+        library = build(src, cache, version)
+        if not wanted():
+            return
+        result = command("hyprctl", "plugin", "load", str(library))
+        if result != "ok":
+            raise ValueError(result)
+        marker.write_text(str(library) + "\n")
+
+        # Keep builds still loaded by another running Hyprland session.
+        sessions = json.loads(command("hyprctl", "-j", "instances"))
+        active = {cache / ("session-" + hashlib.sha256(s["instance"].encode()).hexdigest()) for s in sessions}
+        active.add(marker)
+        for old_marker in cache.glob("session-*"):
+            if old_marker not in active:
+                old_marker.unlink()
+        loaded = {Path(p.read_text().strip()) for p in active if p.is_file()}
+        for old in cache.glob("canvas-*.so"):
+            if old not in loaded and re.fullmatch(r"canvas-[0-9a-f]{64}\.so", old.name):
+                old.unlink()
+
+
+if __name__ == "__main__":
+    try:
+        sync()
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        sys.exit(f"rice-canvas-plugin: {exc}")

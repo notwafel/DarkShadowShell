@@ -20,7 +20,88 @@ Item {
     function next() { const a = todo[0]; todo = todo.slice(1); setP.command = [home + "/.local/bin/rice-season"].concat(a); setP.running = true }
     function ask(a) { todo = todo.concat([a]); if (!setP.running) next() }
     function put(k, v) { const n = Object.assign({}, c); n[k] = v; c = n; ask(["set", k, v === true ? "on" : v === false ? "off" : v]) }
-    function turn() { const n = Object.assign({}, c); n.on = !c.on; c = n; Sfx.play("click"); ask([n.on ? "on" : "off"]); if (ctl) ctl.status = n.on ? I18n.t("Merry Christmas!") : I18n.t("Everything is as it was") }
+    function turn(on, dress) {
+        const n = Object.assign({}, c)
+        n.on = on
+        if (on) n.dress = dress
+        c = n
+        Sfx.play("click")
+        ask(on ? ["on", dress ? "full" : "effects"] : ["off"])
+        if (ctl) ctl.status = on ? I18n.t("Merry Christmas!") : I18n.t("Everything is as it was")
+    }
+
+    FocusScope {
+        id: seasonChoice
+        parent: page.Window.window ? page.Window.window.contentItem : page
+        anchors.fill: parent
+        z: 110
+        visible: opened
+        property bool opened: false
+        property Item previousFocus: null
+        function open() {
+            previousFocus = Window.window ? Window.window.activeFocusItem : null
+            opened = true
+            effectsOnly.forceActiveFocus()
+        }
+        function close() {
+            opened = false
+            if (previousFocus) previousFocus.forceActiveFocus()
+            previousFocus = null
+        }
+        Keys.onEscapePressed: close()
+        Connections {
+            target: page
+            function onVisibleChanged() { if (!page.visible && seasonChoice.opened) seasonChoice.close() }
+        }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function(event) { event.accepted = true } }
+        component ChoiceButton: Btn {
+            id: button
+            border.width: activeFocus ? 2 : 0
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: clicked()
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
+            Keys.onSpacePressed: clicked()
+        }
+        Rectangle { anchors.fill: parent; color: "#66000000" }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(440, parent.width - 40)
+            height: choices.implicitHeight + 44
+            radius: M3.sq ? 0 : 24
+            color: M3.surfaceC
+            Column {
+                id: choices
+                x: 22; y: 22; width: parent.width - 44
+                spacing: 12
+                T { width: parent.width; kind: "title"; wrapMode: Text.WordWrap; text: I18n.t("Christmas on your desktop") }
+                T {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: I18n.t("Choose whether to change your wallpaper, colors and shape as well.")
+                }
+                Flow {
+                    width: parent.width; spacing: 8
+                    ChoiceButton { id: cancel; text: I18n.t("Cancel"); variant: "text"; KeyNavigation.tab: effectsOnly; onClicked: seasonChoice.close() }
+                    ChoiceButton {
+                        id: effectsOnly
+                        text: I18n.t("Christmas effects only")
+                        variant: "tonal"
+                        KeyNavigation.tab: fullTheme
+                        onClicked: { seasonChoice.close(); page.turn(true, false) }
+                    }
+                    ChoiceButton {
+                        id: fullTheme
+                        text: I18n.t("Effects and Christmas theme")
+                        primary: true
+                        KeyNavigation.tab: cancel
+                        onClicked: { seasonChoice.close(); page.turn(true, true) }
+                    }
+                }
+            }
+        }
+    }
     readonly property bool holdPage: setP.running                 // (it may still be painting: the page stays until it is done)
     function pic(n) { return "file://" + (wallsAt !== "" ? wallsAt : home + "/Pictures/Wallpapers") + "/" + n + ".jpg" }
     property string wallsAt: ""
@@ -69,7 +150,7 @@ Item {
                     Row { id: bigR; anchors.centerIn: parent; spacing: 10
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: page.c.on ? "undo" : "celebration"; glyph: ""; size: 21; color: page.c.on ? "white" : "#8c1d18" }
                         T { anchors.verticalCenter: parent.verticalCenter; text: page.c.on ? I18n.t("Take it down") : I18n.t("Turn it on"); font.pixelSize: 16; font.weight: Font.DemiBold; color: page.c.on ? "white" : "#8c1d18" } }
-                    MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.turn() }
+                    MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !stP.running && !setP.running; onClicked: page.c.on ? page.turn(false) : seasonChoice.open() }
                 }
             }
         }

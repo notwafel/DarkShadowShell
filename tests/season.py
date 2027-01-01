@@ -106,6 +106,20 @@ run("set", "wall", "../../etc/passwd", ok=False)
 put(R + "/season.json", "{ broken")
 assert st()["on"] is False
 
+# The activation choice overrides the previous preference in a single operation.
+fresh()
+run("on", "effects")
+assert st()["on"] and not st()["dress"]
+assert now() == ("ocean", "mine.jpg", "flower")
+run("off")
+run("on", "full")
+assert st()["on"] and st()["dress"]
+assert now()[0] == "christmas"
+run("off")
+assert now() == ("ocean", "mine.jpg", "flower")
+run("on", "unknown", ok=False)
+assert not st()["on"]
+
 # another theme while it is on: going off gives back that theme's look (rice-theme), and a theme brings its own picture when you want it
 import importlib.machinery
 import importlib.util

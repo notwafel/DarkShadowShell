@@ -3,7 +3,7 @@
 cards, a red hat here and there, and the colors and a wallpaper that go with it.
 
   rice-season state            how it is set (JSON)
-  rice-season on | off | toggle
+  rice-season on [effects|full] | off | toggle
   rice-season set KEY VALUE    lights off|still|twinkle, bulbs classic|gold|ice|candy, snow off|light|full, pile_win, pile_wid, rest_batt, caps, hats,
                                launcher, settings, lock, dress, auto_off on|off, colors KEY, wall NAME
   rice-season check            takes it down when the season is over (the shell calls it once a day)
@@ -206,6 +206,12 @@ def main(a):
             if len(a) != 4:
                 sys.exit(__doc__)
             change(c, a[2], a[3])
+        elif cmd == "on" and len(a) > 2:
+            if len(a) != 3 or a[2] not in ("effects", "full"):
+                sys.exit(__doc__)
+            if not c["on"]:
+                c["dress"] = a[2] == "full"
+                turn(c, True)
         elif cmd == "check":
             if c["on"] and c["auto_off"] and c["until"] and datetime.date.today().isoformat() > c["until"]:
                 turn(c, False)

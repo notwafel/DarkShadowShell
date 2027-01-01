@@ -155,10 +155,10 @@ def sync(status=None, prepare=False):
         finally:
             if paused:
                 canvas_eval("RiceInfinite.finish_build(" + ("true" if ready else "false") + ")")
-                if ready and not wanted():
-                    if command("hyprctl", "plugin", "unload", str(library)) in ("ok", "plugin not loaded"):
-                        marker.unlink()
-                    return
+        if paused and ready and not wanted():
+            if command("hyprctl", "plugin", "unload", str(library)) in ("ok", "plugin not loaded"):
+                marker.unlink()
+            return
         if not prepare:
             notify("Canvas zoom is ready", "Use Super + Ctrl + scroll to zoom in or out.", status.get("notice"))
 

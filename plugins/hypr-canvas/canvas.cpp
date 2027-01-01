@@ -206,11 +206,11 @@ static Vector2D hkWaylandToXWaylandCoords(CHyprXWaylandManager* self, const Vect
     return original(self, coord);
 }
 
-static CFunctionHook* hook(const char* name, const char* qualified, void* dest) {
+static CFunctionHook* hook(const char* name, const char* qualified, void* dest, bool exact = false) {
     const auto matches = HyprlandAPI::findFunctionsByName(PHANDLE, name);
     void* address = nullptr;
     for (const auto& match : matches) {
-        if (match.demangled.find(qualified) == std::string::npos)
+        if (exact ? match.demangled != qualified : match.demangled.find(qualified) == std::string::npos)
             continue;
         if (address && address != match.address)
             throw std::runtime_error(std::string("hypr-canvas: ambiguous compositor symbol ") + qualified);
@@ -230,7 +230,10 @@ static CFunctionHook* hook(const char* name, const char* qualified, void* dest) 
 void CCanvas::installHooks() {
     m_positionHook = hook("position", "CPointerManager::position()", (void*)&hkPosition);
     m_popupPositionHook = hook("applyPositioning", "CXDGPopupResource::applyPositioning(", (void*)&hkApplyPositioning);
-    m_shouldRenderHook = hook("shouldRenderWindow", "CMonitor", (void*)&hkShouldRenderWindow);
+    m_shouldRenderHook = hook("shouldRenderWindow",
+                              "Render::IHyprRenderer::shouldRenderWindow(Hyprutils::Memory::CSharedPointer<Desktop::View::CWindow>, "
+                              "Hyprutils::Memory::CSharedPointer<Monitor::CMonitor>)",
+                              (void*)&hkShouldRenderWindow, true);
     m_renderPassHook = hook("CRenderPass", "CRenderPass::render(", (void*)&hkRenderPassRender);
 #ifdef CANVAS_RENDER_CONTEXT
     m_renderHook = hook("renderAllClientsForWorkspace", "Render::eSceneMode", (void*)&hkRenderAllClientsForWorkspace);

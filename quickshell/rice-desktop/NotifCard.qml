@@ -22,7 +22,7 @@ Item {
     readonly property var made: nf && nf.bornAt ? nf.bornAt(n) : new Date()
     readonly property int fs: nf ? nf.fontSize : 13
     readonly property bool fromRight: !nf || nf.posX !== "left"
-    readonly property string img: n && n.image && (!nf || nf.images) ? n.image : ""
+    readonly property string img: n && n.image && (!nf || nf.images) ? Icons.src(n.image, "") : ""
     implicitHeight: body.implicitHeight + 30
     height: implicitHeight
 
@@ -74,7 +74,10 @@ Item {
     readonly property string iconSrc: {
         const n = nc.n
         if (!n) return ""
-        if (n.appIcon && n.appIcon !== "") return n.appIcon.indexOf("/") === 0 ? "file://" + n.appIcon : Icons.get(n.appIcon, true)
+        const icon = String(n.appIcon || "")
+        if (icon.startsWith("/")) return "file://" + icon
+        if (icon.startsWith("file:") || icon.startsWith("image://")) return Icons.src(icon, "")
+        if (icon !== "") return Icons.get(icon)
         return Icons.get((n.appName || "dialog-information").toLowerCase(), true)
     }
     readonly property bool picture: {
@@ -122,9 +125,9 @@ Item {
             onLinkActivated: function(l) { Quickshell.execDetached(["xdg-open", l]) } }
         // a picture it sent (a screenshot, a cover ...)
         Item {
-            visible: nc.img !== ""
+            visible: attachment.ready
             width: parent.width; height: visible ? 126 : 0
-            RoundImage { anchors.fill: parent; anchors.topMargin: 6; cornerRadius: 16; source: nc.img }
+            RoundImage { id: attachment; anchors.fill: parent; anchors.topMargin: 6; cornerRadius: 16; source: nc.img }
         }
         Flow {
             width: parent.width

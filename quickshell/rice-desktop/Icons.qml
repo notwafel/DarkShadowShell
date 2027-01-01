@@ -83,7 +83,7 @@ Singleton {
         return ""
     }
     // a tray icon or a menu icon: "image://icon/NAME" (Qt's theme engine) becomes the file; others stay as they are
-    function src(u) {
+    function src(u, fallback = "application-x-executable") {
         const r = ic.rev
         if (!u) return ""
         u = String(u)
@@ -99,7 +99,7 @@ Singleton {
         try { n = decodeURIComponent(n) } catch (e) {}
         // never an empty spot in the tray: the app's own name, then a plain app icon
         const p = one(dir !== "" ? n + "|" + dir : n)
-        return p !== "" ? p : one("application-x-executable")
+        return p !== "" ? p : one(fallback)
     }
     function one(n) {
         if (!n) return ""

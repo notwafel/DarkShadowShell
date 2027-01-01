@@ -110,7 +110,7 @@ if [ "${1:-}" = preload ]; then
     setsid -f qs -n -p "$HOME/.config/quickshell/rice-settings" >/dev/null 2>&1 || rm -f "$P"
   exit 0
 fi
-# V10: Settings in Rust, as a test (rice-engine). A page it does not have yet opens here; when it does not start, this one does
+# V10: Settings in Rust, as a test (rice-engine): the same files, without Qt. When it does not start, Quickshell does
 if [ "${RICE_ENGINE:-}" != quickshell ] && [ "$(cat "$HOME/.config/rice/engine" 2>/dev/null)" = rust ] && { ! alive || [ -e "$P" ]; }; then
   RS="$HOME/.local/bin/rice-settings-rs"
   if [ -x "$RS" ] && "$RS" --has "${1:-0}" 2>/dev/null; then

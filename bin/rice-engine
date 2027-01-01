@@ -4,7 +4,6 @@
 #   rice-engine have                yes when the Rust version runs on this computer
 #   rice-engine rust [PAGE]         Settings run in Rust from now on; with a page the window changes over at once
 #   rice-engine quickshell [PAGE]   back to Quickshell
-#   rice-engine once PAGE           this page in Quickshell, one time (the Rust version does not have every page yet)
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 F="$HOME/.config/rice/engine"; R="$HOME/.local/bin/rice-settings-rs"; S="$HOME/.local/bin/rice-settings"
 say() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Settings" -i preferences-system "$1" "${2:-}"; echo "$1" >&2; }
@@ -29,6 +28,5 @@ case "${1:-state}" in
   quickshell)
     rm -f "$F"
     if page "${2:-}"; then close_rs; exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null; fi ;;
-  once) page "${2:-}" || exit 2; close_rs; RICE_ENGINE=quickshell exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null ;;
-  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

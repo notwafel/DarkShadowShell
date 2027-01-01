@@ -2830,8 +2830,7 @@
  "One in each corner, the middle stays free": "По одному в каждом углу, середина свободна",
  "Corners grow and shrink with the slider.": "Углы растут и уменьшаются вместе с ползунком.",
  "Switch to Rust": "Переключить на Rust",
- "A test: this window runs in Rust instead of Quickshell. The bar and everything else stay as they are": "Тест: это окно работает на Rust вместо Quickshell. Панель и всё остальное остаются как есть",
- "This page is not in Rust yet": "Этой страницы ещё нет на Rust",
+ "A test: this window runs in Rust instead of Quickshell, with every page. The bar and everything else stay as they are": "Тест: это окно работает на Rust вместо Quickshell, со всеми страницами. Панель и всё остальное остаются как есть",
  "It opens in the Quickshell version, and this window stays your default.": "Она откроется в версии Quickshell, а это окно останется основным.",
  "Open it there": "Открыть там"
 }

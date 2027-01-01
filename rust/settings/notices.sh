@@ -5,4 +5,5 @@ cd "$(dirname "$0")" || exit 1
 cargo metadata --format-version 1 --filter-platform x86_64-unknown-linux-gnu | python3 -c '
 import json,sys
 m=json.load(sys.stdin); used={n["id"] for n in m["resolve"]["nodes"]}
-for p in sorted((p for p in m["packages"] if p["id"] in used and p["source"]), key=lambda p: p["name"]): print("| %s | %s | %s | %s |" % (p["name"], p["version"], p["license"] or "see the crate", p["repository"] or ""))'; } >CRATES.md
+for p in sorted((p for p in m["packages"] if p["id"] in used and p["source"]), key=lambda p: p["name"]): print("| %s | %s | %s | %s |" % (p["name"], p["version"], p["license"] or "see the crate", p["repository"] or ""))'
+echo; echo "rquickjs-sys brings QuickJS-ng with it (MIT, https://github.com/quickjs-ng/quickjs): it runs the JavaScript in the QML files."; } >CRATES.md

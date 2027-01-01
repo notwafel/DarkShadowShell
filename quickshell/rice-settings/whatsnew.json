@@ -53,7 +53,7 @@
    "kind": "New features",
    "art": "scroll",
    "title": "A first test in Rust",
-   "body": "Settings can run in Rust: they look the same and need far less memory. Home > Switch to Rust",
+   "body": "Settings can run in Rust, every page of them: they look the same and need far less memory. Home > Switch to Rust",
    "points": [],
    "page": 0
   }

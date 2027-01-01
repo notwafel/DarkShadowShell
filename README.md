@@ -229,7 +229,7 @@ Before every update your settings are saved in `~/DarkShadow-backups/before-upda
 | **Clips** | your recordings cut, resized (wide, tall, square), slower or faster, under 10 MB for a chat, or as a GIF; the last moments of your screen with one key (`SUPER + SHIFT + X`, needs gpu-screen-recorder) |
 | **Clipboard** | `SUPER + V`: texts, links, colors and pictures with a big preview, a search that also finds the words in pictures, and pins |
 | **Screenshots** | A card after each shot (edit, copy, pin, delete), a built-in editor with arrows, boxes, blur, steps and text, screenshots pinned over your windows, and QR codes read to the clipboard |
-| **Settings in Rust** | a test: Settings > Home > Switch to Rust (`rice-engine rust 0`, back with `rice-engine quickshell 0`). The source is in `rust/settings`, `build.sh` there builds the one file it is |
+| **Settings in Rust** | a test, with every page: Settings > Home > Switch to Rust (`rice-engine rust 0`, back with `rice-engine quickshell 0`). It runs the same QML files without Qt. The source is in `rust/settings`, `build.sh` there builds the one file it is |
 | **Bar styles** | Settings > Bar & launcher > Bar: the bar styles and 9 workspace styles as live pictures, and how they move |
 | **Equalizer** | the music card of the bar, tab Equalizer: ten bands on a curve you pull like a rope, eight ready ones, your own, and a curve for every output (PipeWire does it; needs WirePlumber 0.5) |
 | **Screen time** | the date card of the bar and Settings > System > Screen time: which apps took your day and your week, with limits that remind you. Off until you turn it on; it stays on this computer |

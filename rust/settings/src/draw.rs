@@ -1,0 +1,109 @@
+//! From the tree of items to the list of things to paint.
+use crate::{anim, eng::{self, alive, e, num, ob, peek, yes}, fx, gfx::{self, hh, Canvas, Img, Paint, Stops, C}, img, ink, input, js::{Id, V}, layout, types::{is, visual, Nat, A, T}};
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
+use tiny_skia::{FillRule, LineCap, LineJoin, PathBuilder, Stroke, Transform};
+
+fn origin(i: Id) -> (f64, f64) { let (w, h) = (num(i, A().width), num(i, A().height)); let o = num(i, A().origin) as i32; (match o % 3 { 0 => 0.0, 1 => w / 2.0, _ => w }, match o / 3 { 0 => 0.0, 1 => h / 2.0, _ => h }) }
+/// from an item to its parent
+pub fn matrix(i: Id) -> Transform {
+    let a = A(); let (sx, sy) = anim::slide(i); let mut m = Transform::from_translate((num(i, a.x) + sx) as f32, (num(i, a.y) + sy) as f32);
+    if ob(i).find(a.transform).is_some() { for t in eng::list(&peek(i, a.transform)).into_iter().rev() { if !alive(t) { continue } match ob(t).ty { T::Translate => m = m.pre_translate(num(t, a.x) as f32, num(t, a.y) as f32), T::Scale => { let (ox, oy) = (num(t, a.ox) as f32, num(t, a.oy) as f32); m = m.pre_translate(ox, oy).pre_scale(num(t, a.sx) as f32, num(t, a.sy) as f32).pre_translate(-ox, -oy) } T::Rotation => { let (ox, oy) = (num(t, a.ox) as f32, num(t, a.oy) as f32); let ang = num(t, a.angle); let (x, y) = axis(t); m = m.pre_translate(ox, oy); m = if x != 0.0 { m.pre_scale(1.0, ang.to_radians().cos() as f32) } else if y != 0.0 { m.pre_scale(ang.to_radians().cos() as f32, 1.0) } else { m.pre_concat(Transform::from_rotate(ang as f32)) }; m = m.pre_translate(-ox, -oy) } _ => {} } } }
+    let (s, r) = (num(i, a.scale), num(i, a.rotation)); if s != 1.0 || r != 0.0 { let (ox, oy) = origin(i); m = m.pre_translate(ox as f32, oy as f32); if s != 1.0 { m = m.pre_scale(s as f32, s as f32) } if r != 0.0 { m = m.pre_concat(Transform::from_rotate(r as f32)) } m = m.pre_translate(-ox as f32, -oy as f32) } m
+}
+fn axis(t: Id) -> (f64, f64) { let v = peek(t, crate::js::at("axis")); if let V::J(j) = v { let g = |k| crate::js::from(crate::js::gets(j.0, k).0).num(); (g("x"), g("y")) } else { (num(t, crate::js::at("axis.x")), num(t, crate::js::at("axis.y"))) } }
+pub fn scene(i: Id) -> Transform { let mut m = Transform::identity(); let mut i = i; while i != 0 && alive(i) && visual(ob(i).ty) && !is(ob(i).ty, T::Window) { m = m.post_concat(matrix(i)); i = ob(i).up } m }
+fn col(v: V) -> C { if let V::C(c) = v { c } else { [0.0; 4] } }
+
+#[derive(Default)]
+struct Kept { pics: HashMap<u64, (Arc<Img>, u32)>, fx: HashMap<Id, Id>, frame: u32, bytes: usize }
+thread_local! { static KEPT: RefCell<Kept> = RefCell::new(Default::default()); }
+pub fn gone(i: Id) { let f = KEPT.with(|k| k.try_borrow_mut().ok().and_then(|mut k| k.fx.remove(&i))); if let Some(f) = f { eng::kill(f) } }
+/// pictures nobody drew lately
+pub fn tidy() { KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.pics.retain(|_, v| f - v.1 < 3); k.bytes = k.pics.values().map(|v| v.0.d.len() * 4).sum() }); layout::with(|t| t.tidy()) }
+/// a picture that was worked out before, or a new one
+pub fn kept(key: u64, make: impl FnOnce() -> Img) -> Arc<Img> { if let Some(i) = KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.pics.get_mut(&key).map(|p| { p.1 = f; p.0.clone() }) }) { return i } let i = Arc::new(make()); KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.bytes += i.d.len() * 4; k.pics.insert(key, (i.clone(), f)); }); i }
+pub fn frame(win: Id, cv: &mut Canvas, w: f64, h: f64, scale: f32) {
+    gfx::frame_begins(); KEPT.with(|k| { let mut k = k.borrow_mut(); k.frame += 1; let f = k.frame; if f % 30 == 0 || k.bytes > 48 << 20 { k.pics.retain(|_, v| f - v.1 < 3); k.bytes = k.pics.values().map(|v| v.0.d.len() * 4).sum() } });
+    cv.begin((w * scale as f64).round() as i32, (h * scale as f64).round() as i32, Transform::from_scale(scale, scale)); let c = col(peek(win, A().color)); if c[3] > 0.0 { cv.rect(0.0, 0.0, w as f32, h as f32, [0.0; 4], c, None, 0.0, [0.0; 4]) } kids(win, cv, scale, 2)
+}
+/// which: 0 those behind the item (z below 0), 1 those before it, 2 all
+fn kids(i: Id, cv: &mut Canvas, sc: f32, which: u8) { let k = ob(i).kids.clone(); let zs: Vec<f64> = k.iter().map(|c| if ob(*c).find(A().z).is_some() { num(*c, A().z) } else { 0.0 }).collect(); if zs.iter().all(|z| *z == 0.0) { if which != 0 { for c in k { item(c, cv, sc) } } return } let mut o: Vec<usize> = (0..k.len()).collect(); o.sort_by(|a, b| zs[*a].total_cmp(&zs[*b])); for q in o { if (which == 0 && zs[q] >= 0.0) || (which == 1 && zs[q] < 0.0) { continue } if alive(k[q]) { item(k[q], cv, sc) } } }
+fn item(i: Id, cv: &mut Canvas, sc: f32) {
+    let a = A(); let t = ob(i).ty; if t == T::Repeater || !yes(i, a.shown) { return } let op = num(i, a.opacity); if op < 0.002 { return } cv.save(); cv.st.op *= op.min(1.0) as f32; cv.st.m = cv.st.m.pre_concat(matrix(i));
+    if cv.st.m.sx.abs() + cv.st.m.kx.abs() < 1e-4 || cv.st.m.sy.abs() + cv.st.m.ky.abs() < 1e-4 { cv.restore(); return }
+    if yes(i, a.layer) && !cv.hidden() { layer(i, cv, sc) } else { body(i, cv, sc) } cv.restore()
+}
+fn body(i: Id, cv: &mut Canvas, sc: f32) {
+    let a = A(); let t = ob(i).ty;
+    if yes(i, a.clip) { let (w, h) = (num(i, a.width) as f32, num(i, a.height) as f32); if t == T::ClippingRectangle { } else if cv.upright() { cv.clip(0.0, 0.0, w, h); if cv.hidden() { return } } else { return turned_clip(i, cv, sc, w, h, 0.0) } }
+    if t == T::ClippingRectangle { let (w, h) = (num(i, a.width) as f32, num(i, a.height) as f32); let r = num(i, a.radius) as f32; paint(i, cv, sc); if r <= 0.0 && cv.upright() { cv.save(); cv.clip(0.0, 0.0, w, h); if !cv.hidden() { kids(i, cv, sc, 2) } cv.restore() } else { cv.save(); turned_kids(i, cv, sc, w, h, r); cv.restore() } let bw = num(i, a.bw) as f32; if bw > 0.0 { cv.rect(0.0, 0.0, w, h, [r; 4], [0.0; 4], None, bw, col(peek(i, a.bc))) } return }
+    if !ob(i).kids.is_empty() { kids(i, cv, sc, 0) } paint(i, cv, sc); if alive(i) && !ob(i).kids.is_empty() { kids(i, cv, sc, 1) }
+}
+fn turned_clip(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 0); paint(i, &mut c, k); kids(i, &mut c, k, 1); lay(cv, &c, w, h, r) }
+fn turned_kids(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 2); lay(cv, &c, w, h, r) }
+fn lay(cv: &mut Canvas, c: &Canvas, w: f32, h: f32, r: f32) { if c.items.is_empty() { return } let key = c.key(); let i = kept(key, || layout::with(|t| c.picture(t))); let (iw, ih) = (i.w as f32, i.h as f32); cv.img(&i, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], Some(([0.0, 0.0, w, h], r)), false) }
+/// a picture of its own is drawn as large as it is shown
+fn strength(cv: &Canvas, sc: f32) -> f32 { let m = &cv.st.m; let k = (m.sx * m.sx + m.ky * m.ky).sqrt().max((m.sy * m.sy + m.kx * m.kx).sqrt()); if (k - sc).abs() < sc * 0.3 { sc } else { k.clamp(0.05, sc * 3.0) } }
+fn sub(w: f32, h: f32, k: f32) -> Canvas { let mut c = Canvas::default(); let (pw, ph) = (((w * k).round().max(1.0)).min(6000.0), ((h * k).round().max(1.0)).min(6000.0)); c.begin(pw as i32, ph as i32, Transform::from_scale(pw / w.max(0.01), ph / h.max(0.01))); c }
+/// what an item looks like, alone: for effects that need it as a picture
+pub fn picture(i: Id, k: f32) -> Option<(Arc<Img>, u64)> {
+    if !alive(i) { return None } let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w > 0.0 && h > 0.0) { return None }
+    if ob(i).ty == T::ShaderEffectSource { let s = peek(i, A().sitem).o(); let (im, key) = picture(s, k)?; if let V::J(j) = peek(i, A().srect) { let g = |n| crate::js::from(crate::js::gets(j.0, n).0).num() as f32 * k; let (x, y, rw, rh) = (g("x").round() as i32, g("y").round() as i32, g("width").round() as i32, g("height").round() as i32); if rw > 0 && rh > 0 { let mut q = key; for v in [x, y, rw, rh] { hh(&mut q, v as u64) } return Some((kept(q, || fx::part(&im, x, y, rw, rh)), q)) } } return Some((im, key)) }
+    if yes(i, A().layer) { if let Some(ef) = effect(i) { let mut c = sub(w, h, k); shown(i, &mut c, k); let key = c.key(); let im = kept(key, || layout::with(|t| c.picture(t))); return fx::apply(ef, Some((im, key)), w, h, k) } }
+    let mut c = sub(w, h, k); shown(i, &mut c, k); let key = c.key(); Some((kept(key, || layout::with(|t| c.picture(t))), key))
+}
+fn shown(i: Id, c: &mut Canvas, k: f32) { kids(i, c, k, 0); if ob(i).ty == T::ClippingRectangle { body(i, c, k) } else { paint(i, c, k); kids(i, c, k, 1) } }
+/// the effect of a layer: made once for its item
+fn effect(i: Id) -> Option<Id> { let c = peek(i, A().effect).o(); if c == 0 { return None } if let Some(f) = KEPT.with(|k| k.borrow().fx.get(&i).copied()) { return Some(f) } let f = eng::spawn(c, 0, 0, |_| {})?; KEPT.with(|k| k.borrow_mut().fx.insert(i, f)); for (a, s) in [(A().width, A().width), (A().height, A().height)] { eng::follow(f, a, i, s) } Some(f) }
+fn layer(i: Id, cv: &mut Canvas, sc: f32) {
+    let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w > 0.0 && h > 0.0) { return } let lim = gfx::corners(&cv.st.m, 0.0, 0.0, w, h); let c = cv.st.clip; if lim[2] <= c[0] || lim[0] >= c[2] || lim[3] <= c[1] || lim[1] >= c[3] { return }
+    let ef = effect(i); if ef.is_none() && cv.st.op > 0.995 && num(i, crate::js::at("layer.samples")) == 0.0 && matches!(peek(i, crate::js::at("layer.textureSize")), V::U) { return body(i, cv, sc) } let mut k = strength(cv, sc); if let V::J(j) = peek(i, crate::js::at("layer.textureSize")) { let tw = crate::js::from(crate::js::gets(j.0, "width").0).num() as f32; if tw > 0.0 { k = tw / w } }
+    let mut c = sub(w, h, k); shown(i, &mut c, k); if c.items.is_empty() { return } let key = c.key(); let Some((im, key)) = (match ef { Some(f) => { let make = kept(key, || layout::with(|t| c.picture(t))); fx::apply(f, Some((make, key)), w, h, k) } None => Some((kept(key, || layout::with(|t| c.picture(t))), key)) }) else { return }; let (iw, ih) = (im.w as f32, im.h as f32); cv.img(&im, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], None, false)
+}
+
+pub fn stops(g: Id) -> Stops { let a = A(); let mut v: Vec<(f32, C)> = ob(g).own.iter().filter(|s| alive(**s) && ob(**s).ty == T::GradientStop).map(|s| (num(*s, a.position) as f32, col(peek(*s, a.color)))).collect(); v.extend(eng::list(&peek(g, a.stops)).into_iter().filter(|s| alive(*s)).map(|s| (num(s, a.position) as f32, col(peek(s, a.color))))); v.sort_by(|a, b| a.0.total_cmp(&b.0)); Arc::new(v) }
+fn paint(i: Id, cv: &mut Canvas, sc: f32) {
+    let a = A(); let t = ob(i).ty; if t == T::Item || matches!(t, T::MouseArea | T::Row | T::Column | T::Flow | T::Grid | T::Loader | T::FocusScope | T::DropArea) || is(t, T::Flickable) || cv.hidden() { return }
+    let (w, h) = (num(i, a.width) as f32, num(i, a.height) as f32);
+    match t {
+        T::Rectangle | T::ClippingRectangle => {
+            if !(w > 0.0 && h > 0.0) { return } let c = col(peek(i, a.color)); let g = peek(i, a.gradient).o(); let bw = if ob(i).find(a.bw).is_some() || ob(i).find(a.bc).is_some() { (match ob(i).find(a.bw) { Some(_) => num(i, a.bw), None => 1.0 }) as f32 } else { 0.0 }; let bc = if bw > 0.0 { col(peek(i, a.bc)) } else { [0.0; 4] }; if c[3] < 0.002 && g == 0 && (bw <= 0.0 || bc[3] < 0.002) { return }
+            let r = num(i, a.radius) as f32; let q = |x| match ob(i).find(x) { Some(p) => match eng::read(i, p) { V::U => r, v => v.num() as f32 }, None => r }; let rad = [q(a.rtl), q(a.rtr), q(a.rbr), q(a.rbl)]; let to = if alive(g) { Some((stops(g), num(g, a.orient) as i32 == 1)) } else { None };
+            let sharp = rad.iter().all(|r| *r <= 0.0) && cv.upright() && !(ob(i).find(crate::js::at("antialiasing")).is_some() && yes(i, crate::js::at("antialiasing")));
+            if sharp { let m = cv.st.m; let s = |v: f32| (v - 0.5).ceil(); let c4 = gfx::corners(&m, 0.0, 0.0, w, h); let (l, tp, rr, b) = (s(c4[0]), s(c4[1]), s(c4[2]), s(c4[3])); if rr <= l || b <= tp { return } cv.st.m = Transform::identity(); let bw = if bw > 0.0 { (bw * m.sx).round().max(1.0) } else { 0.0 }; cv.rect(l, tp, rr - l, b - tp, [0.0; 4], c, to, bw, bc); cv.st.m = m } else { cv.rect(0.0, 0.0, w, h, rad, c, to, bw, bc) }
+        }
+        _ if is(t, T::Text) => { let c = col(peek(i, a.color)); if c[3] < 0.004 { return } let l = layout::laid(i); if l.empty { return } let (pl, pt, pr, _) = layout::pads(i); let y = pt + layout::valign(i, &l); let wide = (w as f64 - pl - pr) as f32; layout::with(|tx| cv.text(&l, pl as f32, y as f32, wide, num(i, a.halign) as u8, c, tx)) }
+        T::TextInput => field(i, cv, w, h),
+        T::Image | T::IconImage => { num(i, a.img); let Nat::Image(s) = &ob(i).n else { return }; let s = s.clone(); picture_of(cv, &s, w, h, num(i, a.fillMode) as i32, num(i, a.halign) as i32, num(i, a.valign) as i32) }
+        T::Canvas => { let k = strength(cv, sc); if let Some((im, key)) = ink::paint(i, k) { let (iw, ih) = (w * k, h * k); cv.img(&im, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], None, false) } }
+        T::Shape => shape(i, cv), T::MultiEffect | T::ShaderEffect | T::ShaderEffectSource => fx::item(i, cv, w, h, strength(cv, sc)), _ => {}
+    }
+}
+pub fn picture_of(cv: &mut Canvas, s: &img::Shown, w: f32, h: f32, mode: i32, ha: i32, va: i32) {
+    if !(w > 0.0 && h > 0.0) { return } let (iw, ih) = (s.w as f32, s.h as f32); let m = &cv.st.m; let dev = (m.sx * m.sx + m.ky * m.ky).sqrt(); let al = |room: f32, v: i32| match v { 1 | 32 => 0.0, 2 | 64 => room, _ => room / 2.0 };
+    let (k, part, r) = match mode { 1 => { let k = (w / iw).min(h / ih); (k, [0.0, 0.0, iw, ih], [al(w - iw * k, ha), al(h - ih * k, va), iw * k, ih * k]) } 2 => { let k = (w / iw).max(h / ih); let (pw, ph) = (w / k, h / k); (k, [al(iw - pw, ha), al(ih - ph, va), pw, ph], [0.0, 0.0, w, h]) } 3 => (1.0, [0.0, 0.0, w, h], [0.0, 0.0, w, h]), 6 => { (1.0, [0.0, 0.0, iw, ih], [al(w - iw, ha), al(h - ih, va), iw, ih]) } _ => ((w / iw).max(h / ih), [0.0, 0.0, iw, ih], [0.0, 0.0, w, h]) };
+    let (im, q, key) = s.at(k * dev); cv.img(&im, key ^ 0x5bd1_e995 << 20, r[0], r[1], r[2], r[3], part.map(|v| v * q), None, mode == 3)
+}
+fn field(i: Id, cv: &mut Canvas, w: f32, h: f32) {
+    let a = A(); let l = input::edit_laid(i); let (pl, pr) = (num(i, a.pl) as f32, num(i, a.pr) as f32); let Nat::Edit(ed) = &ob(i).n else { return }; let (off, cur, mark) = (ed.off as f32, ed.cur, ed.mark); let room = w - pl - pr; let v = num(i, a.valign) as i32; let y = match v { 128 => (h - l.h) / 2.0, 64 => h - l.h, _ => 0.0 }; let al = num(i, a.halign) as i32; let free = (room - l.w).max(0.0); let x = pl - off + match al { 4 => free / 2.0, 2 => free, _ => 0.0 };
+    let act = yes(i, a.activeFocus) && input::holder() == i; if cur != mark { let (p, q) = (input::x_of(&l, cur.min(mark)) as f32, input::x_of(&l, cur.max(mark)) as f32); cv.rect(x + p, y, q - p, l.h, [0.0; 4], col(peek(i, crate::js::at("selectionColor"))), None, 0.0, [0.0; 4]) }
+    let c = col(peek(i, a.color)); if !l.empty { layout::with(|t| cv.text(&l, x, y, l.w, 1, c, t)) } if act && crate::blink_on() { let p = input::x_of(&l, cur) as f32; cv.rect((x + p).round(), y, 1.0, l.h, [0.0; 4], c, None, 0.0, [0.0; 4]) }
+}
+fn shape(i: Id, cv: &mut Canvas) { for p in ob(i).own.clone() { if !alive(p) || ob(p).ty != T::ShapePath { continue } let a = A(); let Some(path) = path(p) else { continue };
+    let fc = col(peek(p, a.fcolor)); let g = peek(p, a.fgrad).o(); let rule = if num(p, a.frule) as i32 == 1 { FillRule::Winding } else { FillRule::EvenOdd }; if alive(g) { if let Some(pt) = gradient(g, &cv.st.m) { cv.path(&path, rule, pt) } } else if fc[3] > 0.002 { cv.path(&path, rule, Paint::Flat(fc)) }
+    let (sw, sc) = (num(p, a.strokew) as f32, col(peek(p, a.stroke))); if sw > 0.0 && sc[3] > 0.002 { let c = num(p, a.cap) as i32; let j = num(p, a.join) as i32; let st = Stroke { width: sw, miter_limit: num(p, crate::js::at("miterLimit")).max(1.0) as f32, line_cap: match c { 0 => LineCap::Butt, 32 => LineCap::Round, _ => LineCap::Square }, line_join: match j { 0 => LineJoin::Miter, 128 => LineJoin::Round, _ => LineJoin::Bevel }, dash: None }; let m = &cv.st.m; let k = (m.sx * m.sx + m.ky * m.ky).sqrt().max(1.0); if let Some(o) = path.stroke(&st, k) { cv.path(&o, FillRule::Winding, Paint::Flat(sc)) } } } }
+/// a gradient in the coordinates of an item, taken to those of the window
+fn gradient(g: Id, m: &Transform) -> Option<Paint> { let a = A(); let n = |x| num(g, x) as f32; let st = stops(g); match ob(g).ty { T::RadialGradient => { let r = n(a.crad).max(0.001); let v = m.pre_translate(n(a.ccx), n(a.ccy)).pre_scale(r, r).invert()?; Some(Paint::Round(gfx::arr(&v), st)) } _ => { let (p, q) = (gfx::map(m, n(a.x1), n(a.y1)), gfx::map(m, n(a.x2), n(a.y2))); Some(Paint::Line([p.0, p.1, q.0, q.1], st)) } } }
+fn path(p: Id) -> Option<tiny_skia::Path> {
+    let a = A(); let n = |i: Id, x| num(i, x) as f32; let mut pb = PathBuilder::new(); let (mut x, mut y) = (n(p, a.startx), n(p, a.starty)); let els: Vec<Id> = ob(p).own.iter().copied().filter(|q| alive(*q) && is(ob(*q).ty, T::PathElement)).collect(); let mut begun = false; let first = |pb: &mut PathBuilder, begun: &mut bool, x: f32, y: f32| if !*begun { pb.move_to(x, y); *begun = true };
+    for q in els { let to = |q: Id, x: f32, y: f32| (match peek(q, a.x) { V::U => match peek(q, crate::js::at("relativeX")) { V::U => x, v => x + v.num() as f32 }, v => v.num() as f32 }, match peek(q, a.y) { V::U => match peek(q, crate::js::at("relativeY")) { V::U => y, v => y + v.num() as f32 }, v => v.num() as f32 });
+        match ob(q).ty {
+            T::PathMove => { let e = to(q, x, y); pb.move_to(e.0, e.1); begun = true; (x, y) = e } T::PathLine => { first(&mut pb, &mut begun, x, y); let e = to(q, x, y); pb.line_to(e.0, e.1); (x, y) = e }
+            T::PathQuad => { first(&mut pb, &mut begun, x, y); let e = to(q, x, y); pb.quad_to(n(q, a.qx), n(q, a.qy), e.0, e.1); (x, y) = e } T::PathCubic => { first(&mut pb, &mut begun, x, y); let e = to(q, x, y); pb.cubic_to(n(q, a.c1x), n(q, a.c1y), n(q, a.c2x), n(q, a.c2y), e.0, e.1); (x, y) = e }
+            T::PathArc => { first(&mut pb, &mut begun, x, y); let e = to(q, x, y); ink::arc_to(&mut pb, x, y, n(q, a.radx), n(q, a.rady), n(q, crate::js::at("xAxisRotation")), yes(q, a.large), num(q, a.dir) as i32 == 0, e.0, e.1); (x, y) = e }
+            T::PathAngleArc => { let (cx, cy, rx, ry, s, sw) = (n(q, a.ccx), n(q, a.ccy), n(q, a.radx), n(q, a.rady), n(q, a.sangle).to_radians(), n(q, a.swangle).clamp(-360.0, 360.0).to_radians()); let at = |t: f32| (cx + rx * t.cos(), cy + ry * t.sin()); let b = at(s); if yes(q, a.mts) || !begun { pb.move_to(b.0, b.1); begun = true } else { pb.line_to(b.0, b.1) } let c = (sw.abs() / std::f32::consts::FRAC_PI_2).ceil().max(1.0) as i32; let st = sw / c as f32; let k = 4.0 / 3.0 * (st / 4.0).tan(); let mut t = s; for _ in 0..c { let u = t + st; let (p0, p1) = (at(t), at(u)); pb.cubic_to(p0.0 - k * rx * t.sin(), p0.1 + k * ry * t.cos(), p1.0 + k * rx * u.sin(), p1.1 - k * ry * u.cos(), p1.0, p1.1); t = u } (x, y) = at(s + sw); if sw.abs() > std::f32::consts::TAU - 1e-4 { pb.close() } }
+            T::PathPolyline => { if let V::J(j) = peek(q, a.path) { for k in 0..crate::js::len(j.0) { let o = crate::js::idx(j.0, k as u32); let g = |s| crate::js::from(crate::js::gets(o.0, s).0).num() as f32; let (u, v) = (g("x"), g("y")); if k == 0 { pb.move_to(u, v); begun = true } else { pb.line_to(u, v) } (x, y) = (u, v) } } }
+            T::PathSvg => { if let Some(s) = ink::svg_path(&peek(q, a.path).s()) { pb.push_path(&s); begun = true } } _ => {}
+        } } pb.finish()
+}
+#[allow(unused)] fn _e() { e(); }

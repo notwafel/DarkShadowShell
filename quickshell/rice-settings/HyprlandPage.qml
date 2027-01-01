@@ -17,11 +17,18 @@ Item {
     readonly property var niriKeys: ["general.gaps_in", "general.gaps_out", "general.border_size", "decoration.rounding",
         "decoration.active_opacity", "decoration.inactive_opacity", "decoration.shadow.enabled", "decoration.shadow.range",
         "decoration.blur.enabled", "decoration.blur.size", "decoration.blur.passes", "decoration.blur.noise", "decoration.blur.vibrancy"]
-    function fit(specs) { return Wmk.told ? specs.filter(x => (niri ? niriKeys : mangoKeys).indexOf(x.key) >= 0) : specs }
+    // sway: corners, shadows, blur and dimming are SwayFX's; DriftWM: no layouts
+    readonly property var swayKeys: ["general.gaps_in", "general.gaps_out", "general.border_size", "general.layout", "decoration.active_opacity", "decoration.inactive_opacity"]
+        .concat(Wmk.fx ? ["decoration.rounding", "decoration.dim_inactive", "decoration.dim_strength", "decoration.shadow.enabled", "decoration.shadow.range", "decoration.blur.enabled", "decoration.blur.size", "decoration.blur.passes",
+                          "decoration.blur.vibrancy", "decoration.blur.xray"] : [])
+    readonly property var driftKeys: ["general.gaps_in", "general.gaps_out", "general.border_size", "decoration.rounding", "decoration.active_opacity", "decoration.inactive_opacity", "decoration.shadow.enabled", "decoration.blur.enabled",
+        "decoration.blur.size", "decoration.blur.passes"]
+    readonly property var has: niri ? niriKeys : Wmk.sway ? swayKeys : Wmk.drift ? driftKeys : mangoKeys
+    function fit(specs) { return Wmk.told ? specs.filter(x => has.indexOf(x.key) >= 0) : specs }
     // screens are in Settings > System > Monitors only
-    readonly property var tabs: niri ? ["Gaps", "Borders", "Rounding & Opacity", "Blur", "Keybinds"]
+    readonly property var tabs: Wmk.plain ? ["Gaps", "Borders", "Layout", "Opacity", "Keybinds"] : niri || Wmk.drift ? ["Gaps", "Borders", "Rounding & Opacity", "Blur", "Keybinds"]
                                      : ["Gaps", "Borders", "Layout", "Rounding & Opacity", "Blur", "Keybinds"]
-    readonly property var comps: niri ? [gapsC, bordersC, roundC, blurC, bindsC] : [gapsC, bordersC, layoutC, roundC, blurC, bindsC]
+    readonly property var comps: Wmk.plain ? [gapsC, bordersC, layoutC, roundC, bindsC] : niri || Wmk.drift ? [gapsC, bordersC, roundC, blurC, bindsC] : [gapsC, bordersC, layoutC, roundC, blurC, bindsC]
 
     readonly property var gapsSpec: [
         { key: "general.gaps_in", type: "slider", label: I18n.t("Inner gaps"), desc: I18n.t("Gaps between windows"), min: 0, max: 40, step: 1, unit: " px", def: 5 },

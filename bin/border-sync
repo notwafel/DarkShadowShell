@@ -3,10 +3,12 @@
 [ -f "$HOME/.config/rice/border-custom" ] && exit 0
 f="$HOME/.config/hypr/border-colors.txt"
 [ -f "$f" ] || exit 0
-# niri and mango: the colors are part of their config (rice-niri, rice-mango read border-colors.txt)
+# the others: the colors are part of their config (rice-niri, rice-mango, rice-sway, rice-drift read border-colors.txt)
 case "$("$HOME/.local/bin/rice-wm" 2>/dev/null)" in
   niri) exec "$HOME/.local/bin/rice-niri" apply ;;
   mango) exec "$HOME/.local/bin/rice-mango" apply ;;
+  sway) exec "$HOME/.local/bin/rice-sway" apply ;;
+  drift) exec "$HOME/.local/bin/rice-drift" apply ;;
 esac
 c1=$(sed -n 1p "$f" | tr -d '# \r')
 c2=$(sed -n 2p "$f" | tr -d '# \r')

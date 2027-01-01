@@ -351,9 +351,10 @@ ShellRoot {
     Timer { interval: 1500; running: !root.asked; onTriggered: root.askedH = true }
     Binding { target: Desk; property: "shown"; value: root.asked && (!root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
     Binding { target: Desk; property: "edge"; value: root.barRef.bc.position || "top" }
-    Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
+    Binding { target: Look; property: "cannotBlur"; value: Wm.plain }
+    Binding { target: Look; property: "blursAll"; value: (Wm.mango || (Wm.sway && Wm.fx)) && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wall"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return /\.(png|jpe?g|webp|bmp)$/i.test(p) ? p : "" } }
-    Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
+    Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return (Wm.mango || Wm.sway) && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
     readonly property bool covered: (!Desk.awake || root.editing || (Wm.hypr && root.busy)) && !root.locked
     Binding { target: Look; property: "covered"; value: root.covered }
     // V9.8.1: the bar and the island keep running while the lock screen is up, but nothing behind it is seen

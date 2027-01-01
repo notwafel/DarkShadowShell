@@ -120,6 +120,55 @@ def mango_main(path, mon):
         time.sleep(0.125)
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
+def tool(name):
+    """rice-sway or rice-drift as a module"""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "rice-" + name)
+    ld = importlib.machinery.SourceFileLoader("rice_" + name, p)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
+
+
+# ---------------------------------------------------------------- sway and DriftWM
+def other_view(s, mon):
+    m = next((x for x in s["mon"] if x["name"] == mon), None) or next((x for x in s["mon"] if x["focused"]), None) or (s["mon"] or [None])[0]
+    if not m:
+        return None
+    ws = [w for w in s["ws"] if w["output"] == m["name"] and w["is_active"]]
+    wins, full = [], False
+    for i, w in enumerate(s["win"]):
+        if w.get("output") != m["name"] or not w.get("visible") or w.get("minimized"):
+            continue
+        full = full or w["fullscreen"]
+        wins.append([str(w["id"]), w["x"] - m["x"], w["y"] - m["y"], w["w"], w["h"], (1000 - i if w["is_floating"] else 0) + (1 if w["is_focused"] else 0)])
+    wins.sort(key=lambda q: q[0])
+    return {"ws": ",".join(str(w["idx"]) for w in ws), "full": full, "wins": wins}
+
+
+def other_main(mon):
+    last, t = None, tool(other())
+    while True:
+        try:
+            v = other_view(t.snapshot(mon=True), mon)
+            if v and v != last:
+                last = v
+                print(json.dumps(v), flush=True)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            time.sleep(1)
+        time.sleep(0.125)
+
+
 # ---------------------------------------------------------------- niri
 def niri_layout(text):
     """gaps, struts and whether a lone column stands in the middle, from niri's config"""
@@ -303,6 +352,8 @@ def main(a):
         niri_main(mon, room)
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         mango_main(os.environ["MANGO_INSTANCE_SIGNATURE"], mon)
+    if other():
+        other_main(mon)
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
     run = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
     if sig:

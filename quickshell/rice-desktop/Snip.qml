@@ -125,12 +125,21 @@ PanelWindow {
     }
     Process {
         id: winsProc
-        command: Wm.mango ? ["bash", "-c", "printf '{\"m\":%s,\"c\":%s}' \"$(mmsg get all-monitors)\" \"$(mmsg get all-clients)\""]
+        command: Wm.sway || Wm.drift ? [Quickshell.env("HOME") + "/.local/bin/" + (Wm.drift ? "rice-drift" : "rice-sway"), "get"]
+                          : Wm.mango ? ["bash", "-c", "printf '{\"m\":%s,\"c\":%s}' \"$(mmsg get all-monitors)\" \"$(mmsg get all-clients)\""]
                           : ["bash", "-c", "printf '{\"m\":%s,\"c\":%s}' \"$(hyprctl -j monitors)\" \"$(hyprctl -j clients)\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const j = JSON.parse(text)
+                    if (Wm.sway || Wm.drift) {
+                        const s = j.mon.find(x => x.name === sn.outName) || j.mon.find(x => x.focused)
+                        const w = j.win.filter(c => c.visible && !c.minimized && c.output === s.name && c.w > 4)
+                        w.sort((a, b) => (b.fullscreen - a.fullscreen) || (b.is_floating - a.is_floating) || (b.is_focused - a.is_focused) || (Wm.recent.indexOf(a.id) - Wm.recent.indexOf(b.id)))
+                        sn.wins = w.map(c => ({ x: c.x - s.x, y: c.y - s.y, w: c.w, h: c.h, title: c.title || c.app_id || "", app: c.app_id || "" }))
+                        if (sn.mode === "window" && sn.mx >= 0) sn.hoverAt(sn.mx, sn.my)
+                        return
+                    }
                     if (Wm.mango) {
                         const s = j.m.monitors.find(x => x.name === sn.outName) || j.m.monitors.find(x => x.active)
                         const w = j.c.clients.filter(c => c.is_visible && !c.is_minimized && c.monitor === s.name && c.width > 4)

@@ -4,18 +4,24 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
 
-// The window manager the shell runs in: Hyprland, niri or MangoWM. The bar, the island and the game bar ask this for the
+// The window manager the shell runs in: Hyprland, niri, MangoWM, sway or DriftWM. The bar, the island and the game bar ask this for the
 // workspaces and the focused window, so they work the same on all of them.
 // Hyprland: Quickshell's own Hyprland module. niri: `niri msg --json event-stream` (the workspaces of each monitor,
 // the windows, the focused one), kept up to date as niri sends changes. MangoWM (V9.7.1): `mmsg watch`; its tags are the
-// workspaces here, put into the same shape as niri's. `told`: one of those two, which tell the shell themselves
+// workspaces here, put into the same shape as niri's. sway and DriftWM (V10): `rice-sway watch` and `rice-drift watch` say
+// it in that shape already. `told`: one of these four, which tell the shell themselves
 Singleton {
     id: wm
     readonly property bool niri: !!Quickshell.env("NIRI_SOCKET")
     readonly property bool mango: !niri && !Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") && !!Quickshell.env("MANGO_INSTANCE_SIGNATURE")
-    readonly property bool told: niri || mango
+    readonly property bool drift: !niri && !mango && String(Quickshell.env("XDG_CURRENT_DESKTOP") || "").toLowerCase().indexOf("driftwm") >= 0
+    readonly property bool sway: !niri && !mango && !drift && !Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") && !!Quickshell.env("SWAYSOCK")
+    readonly property bool told: niri || mango || sway || drift
+    // sway with effects (SwayFX) blurs, and plain sway does not: then the shell makes its own glass or stays solid
+    property bool fx: false
+    readonly property bool plain: sway && !fx
     readonly property bool hypr: !told
-    readonly property string name: niri ? "niri" : mango ? "MangoWM" : "Hyprland"
+    readonly property string name: niri ? "niri" : mango ? "MangoWM" : drift ? "DriftWM" : sway ? (fx ? "SwayFX" : "sway") : "Hyprland"
 
     // ---------- niri: what the event stream says ----------
     property var nWs: []                 // [{id, idx, name, output, is_active, is_focused, active_window_id}]
@@ -67,6 +73,41 @@ Singleton {
     // the windows in the order you used them, the newest first (Alt + Tab: MangoWM does not say when)
     property var recent: []
     function used(id) { if (id !== null && recent[0] !== id) recent = [id].concat(recent.filter(x => x !== id)).slice(0, 60) }
+    // ---------- sway, DriftWM ----------
+    Process {
+        id: told2
+        running: wm.sway || wm.drift
+        command: [Quickshell.env("HOME") + "/.local/bin/" + (wm.drift ? "rice-drift" : "rice-sway"), "watch"]
+        stdout: SplitParser { onRead: function(line) { let j; try { j = JSON.parse(line) } catch (e) { return } wm.heard(j) } }
+        onExited: again2.restart()
+    }
+    Timer { id: again2; interval: 1500; onTriggered: if (wm.sway || wm.drift) told2.running = true }
+    property string wsWas: ""
+    function heard(j) {
+        if (j.fx !== undefined) fx = j.fx === true
+        const s = JSON.stringify(j.ws)
+        if (s !== wsWas) { wsWas = s; turned(j.ws); nWs = j.ws; gotWs = true; bump() }
+        if (overview !== (j.over === true)) { overview = j.over === true; bump() }
+        const m = {}
+        let f = null
+        for (const w of j.win) if (!w.minimized) { m[w.id] = w; if (w.is_focused) f = w.id }
+        const k = JSON.stringify(j.win.map(w => [w.id, w.workspace_id, w.is_floating, w.fullscreen, w.minimized, w.is_focused]))
+        if (f !== null && recent[0] !== f) { used(f); keep.restart() }
+        if (k === mWas) {
+            const n = f !== null ? m[f] : null, o = f !== null ? nWin[f] : null
+            if (n && o && (n.title !== o.title || n.app_id !== o.app_id)) { o.title = n.title; o.app_id = n.app_id; titleTick++ }
+            return
+        }
+        mWas = k
+        nWin = m
+        nFocusWin = f
+        gotWin = true
+        bump()
+    }
+    // (rice-taskview reads which window was used last)
+    Timer { id: keep; interval: 250; onTriggered: recentFile.setText(JSON.stringify(wm.recent)) }
+    FileView { id: recentFile; path: wm.sway || wm.drift ? Quickshell.env("HOME") + "/.cache/rice/recent.json" : ""; preload: false; printErrors: false }
+
     function mangoScreens(l) {
         const o = [], k = l.map(m => [m.name, m.active, m.active_tags, (m.tags || []).map(t => t.is_urgent)])
         const s = JSON.stringify(k)
@@ -226,7 +267,7 @@ Singleton {
     // a workspace with windows on it
     function occupied(n, output) {
         if (told) {
-            const w = wm.nWs.find(x => x.idx === n && x.output === (output || wm.focusedOutput))
+            const w = wm.nWs.find(x => x.idx === n && (sway || x.output === (output || wm.focusedOutput)))
             return !!(w && wm.occupiedMap[w.id])
         }
         const l = Hyprland.workspaces.values
@@ -238,7 +279,7 @@ Singleton {
         let m = min || 1
         if (told) {
             // niri always keeps one empty workspace at the end: it is not counted
-            const l = wsOn(output || "")
+            const l = sway ? nWs : wsOn(output || "")          // (sway: the numbers go over all screens, as on Hyprland)
             for (const w of l) if ((wm.occupiedMap[w.id] || w.is_active) && w.idx > m) m = w.idx
             return Math.min(m, 20)
         }

@@ -22,12 +22,12 @@ PanelWindow {
     WlrLayershell.namespace: "rice-island-catch"
     readonly property real off: bar && bar.atBottom ? height - bar.height : 0
     component Hole: Item { property Item of: null; x: of ? of.x : 0; y: of ? of.y + dc.off : 0; width: of ? of.width : 0; height: of ? of.height : 0 }
-    Hole { id: h0; of: dc.ownerScreen ? dc.bar.holes[0] : null }
-    Hole { id: h1; of: dc.ownerScreen ? dc.bar.holes[1] : null }
-    Hole { id: h2; of: dc.ownerScreen ? dc.bar.holes[2] : null }
-    Hole { id: h3; of: dc.ownerScreen ? dc.bar.holes[3] : null }
-    Hole { id: h4; of: dc.ownerScreen ? dc.bar.holes[4] : null }
-    Hole { id: h5; of: dc.ownerScreen ? dc.bar.holes[5] : null }
+    Hole { id: h0; of: dc.ownerScreen ? dc.bar.holes[0] || null : null }
+    Hole { id: h1; of: dc.ownerScreen ? dc.bar.holes[1] || null : null }
+    Hole { id: h2; of: dc.ownerScreen ? dc.bar.holes[2] || null : null }
+    Hole { id: h3; of: dc.ownerScreen ? dc.bar.holes[3] || null : null }
+    Hole { id: h4; of: dc.ownerScreen ? dc.bar.holes[4] || null : null }
+    Hole { id: h5; of: dc.ownerScreen ? dc.bar.holes[5] || null : null }
     Item { id: all; anchors.fill: parent }
     mask: Region { item: all
         Region { item: h0; intersection: Intersection.Subtract } Region { item: h1; intersection: Intersection.Subtract } Region { item: h2; intersection: Intersection.Subtract }

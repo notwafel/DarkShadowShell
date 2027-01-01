@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash disable=SC2034,SC2015
-# V9.7.1: the two programs some distributions have no package for, built here from their pinned sources.
+# V9.7.1: the programs some distributions have no package for, built here from their pinned sources.
 #
 #   bash install/build.sh mango    MangoWM with the wlroots and scenefx it needs, in its own folder (/opt/rice-mango);
 #                                  mango, mmsg and mangonag are linked into /usr/local/bin, and "Mango" is on the login screen
 #   bash install/build.sh swww     the wallpaper daemon (awww by its older name), in ~/.local/bin
-#   bash install/build.sh remove   takes MangoWM built here off again
+#   bash install/build.sh drift    DriftWM (V10), in its own folder (/opt/rice-drift), linked the same way
+#   bash install/build.sh remove   takes MangoWM and DriftWM built here off again
 #
-# install.sh runs this on Debian, Ubuntu and openSUSE when your repositories have no such package. Everything is
+# install.sh runs this on Debian, Ubuntu, openSUSE, Fedora, Void and Gentoo when your repositories have no such package. Everything is
 # built in a temporary folder as you; sudo is used only to copy the finished files. The versions are pinned: git
 # checks the commit, a downloaded archive is checked against install/checksums.txt.
 #
@@ -19,7 +20,9 @@ MANGO_VER=0.19.22;   MANGO_REV=726a407768458af50c4f9c7e0c546375ac0574f0
 SCENEFX_VER=0.5;     SCENEFX_REV=37ccd723bef49e6891156ffafce8f549f01446cc
 WLROOTS_VER=0.20.2
 SWWW_VER=0.11.2;     SWWW_REV=a2864804e48533f4c70c63930d8cb24b394288ec
+DRIFT_VER=0.25.0;    DRIFT_REV=d33e10e5e67dcd880721308f9aefeff2fb6ff7dd
 MANGO_PREFIX="${MANGO_PREFIX:-/opt/rice-mango}"
+DRIFT_PREFIX="${DRIFT_PREFIX:-/opt/rice-drift}"
 
 BUILD_SELF="${BASH_SOURCE[0]}"
 if [ "$BUILD_SELF" = "$0" ]; then
@@ -108,6 +111,39 @@ remove_mango() {
   return 0
 }
 
+# DriftWM: one program in Rust (1.88 or newer); three to ten minutes
+build_drift() {
+  local d s="$DRIFT_PREFIX" r
+  r="$(rust_cargo --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)"
+  [ -n "$r" ] && [ "$(printf '1.88\n%s\n' "$r" | sort -V | head -1)" = 1.88 ] || { echo "Rust 1.88 or newer is needed (here: ${r:-none})"; return 1; }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/rice-drift-XXXXXX")" || return 1
+  echo "== DriftWM $DRIFT_VER"
+  git_pinned "${RICE_DRIFT_SRC:-https://github.com/malbiruk/driftwm}" "$DRIFT_REV" "$d/drift" &&
+    (cd "$d/drift" && CARGO_HOME="${RICE_CARGO_HOME:-$d/cargo}" CARGO_TARGET_DIR="$d/target" rust_cargo build --release --locked) &&
+    test -x "$d/target/release/driftwm" || { rm -rf "$d"; return 1; }
+  sudo rm -rf "$s" && sudo install -D -m 755 "$d/target/release/driftwm" "$s/bin/driftwm" && sudo install -D -m 755 "$d/drift/resources/driftwm-session" "$s/bin/driftwm-session" &&
+    sudo mkdir -p /usr/local/bin /usr/share/wayland-sessions /usr/share/xdg-desktop-portal /etc/systemd/user || { rm -rf "$d"; return 1; }
+  local b; for b in driftwm driftwm-session; do sudo ln -sfn "$s/bin/$b" "/usr/local/bin/$b"; done
+  { sed "s|^Exec=.*|Exec=/usr/local/bin/driftwm-session|" "$d/drift/resources/driftwm.desktop"; echo "X-Rice=built"; } | sudo tee /usr/share/wayland-sessions/driftwm.desktop >/dev/null
+  sudo cp "$d/drift/resources/driftwm-portals.conf" /usr/share/xdg-desktop-portal/
+  if command -v systemctl >/dev/null 2>&1; then
+    sed "s|^ExecStart=driftwm|ExecStart=/usr/local/bin/driftwm|" "$d/drift/resources/driftwm.service" | sudo tee /etc/systemd/user/driftwm.service >/dev/null
+    sudo cp "$d/drift/resources/driftwm-shutdown.target" /etc/systemd/user/
+  fi
+  echo "$DRIFT_VER" | sudo tee "$s/version" >/dev/null
+  rm -rf "$d"
+  /usr/local/bin/driftwm --version
+}
+drift_built() { [ "$(cat "$DRIFT_PREFIX/version" 2>/dev/null)" = "$DRIFT_VER" ]; }
+remove_drift() {
+  local b
+  [ -d "$DRIFT_PREFIX" ] || return 0
+  for b in driftwm driftwm-session; do [ "$(readlink "/usr/local/bin/$b" 2>/dev/null)" = "$DRIFT_PREFIX/bin/$b" ] && sudo rm -f "/usr/local/bin/$b"; done
+  grep -qs "^X-Rice=built" /usr/share/wayland-sessions/driftwm.desktop && sudo rm -f /usr/share/wayland-sessions/driftwm.desktop /etc/systemd/user/driftwm.service /etc/systemd/user/driftwm-shutdown.target
+  [ "$DRIFT_PREFIX" = /opt/rice-drift ] && sudo rm -rf /opt/rice-drift /usr/share/xdg-desktop-portal/driftwm-portals.conf
+  return 0
+}
+
 # the wallpaper daemon: awww was called swww until 0.11; the shell speaks to both. Rust, about two minutes
 # Ubuntu and Debian put a second, newer Rust next to their own under its number (cargo-1.91): the newest there is
 rust_cargo() {
@@ -153,11 +189,16 @@ unset _x
 BUILD_SWWW_APT=("cargo-1.91|cargo-1.93|cargo-1.89|cargo" "rustc-1.91|rustc-1.93|rustc-1.89|rustc" gcc git ca-certificates "pkgconf|pkg-config" liblz4-dev libwayland-dev wayland-protocols)
 BUILD_SWWW_ZYPPER=(cargo rust gcc git "pkgconfig(liblz4)" "pkgconfig(wayland-client)" "pkgconfig(wayland-protocols)")
 
+BUILD_DRIFT_DNF=(git make gcc cargo rust pkgconf-pkg-config libseat-devel libdisplay-info-devel libinput-devel mesa-libgbm-devel libxkbcommon-devel wayland-devel systemd-devel)
+BUILD_DRIFT_XBPS=(git make gcc cargo rust pkg-config libseat-devel libdisplay-info-devel libinput-devel libgbm-devel libxkbcommon-devel wayland-devel eudev-libudev-devel)
+BUILD_DRIFT_EMERGE=("dev-lang/rust-bin|dev-lang/rust" dev-vcs/git sys-auth/seatd media-libs/libdisplay-info dev-libs/libinput media-libs/mesa x11-libs/libxkbcommon dev-libs/wayland)
+
 if [ "$BUILD_SELF" = "$0" ]; then
   case "${1:-}" in
     mango) build_mango && ok "MangoWM $MANGO_VER is in $MANGO_PREFIX" || { fail "MangoWM could not be built"; exit 1; } ;;
     swww) build_swww && ok "swww is in ~/.local/bin" || { fail "swww could not be built"; exit 1; } ;;
-    remove) remove_mango && ok "MangoWM built here is gone" ;;
-    *) sed -n '2,20p' "$BUILD_SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    drift) build_drift && ok "DriftWM $DRIFT_VER is in $DRIFT_PREFIX" || { fail "DriftWM could not be built"; exit 1; } ;;
+    remove) remove_mango && remove_drift && ok "What was built here is gone" ;;
+    *) sed -n '2,21p' "$BUILD_SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
   esac
 fi

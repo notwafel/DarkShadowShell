@@ -89,6 +89,49 @@ def still_minimized():
     return l
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
+def tool(name):
+    """rice-sway or rice-drift as a module"""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "rice-" + name)
+    ld = importlib.machinery.SourceFileLoader("rice_" + name, p)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
+
+
+# ---------------- sway: its scratchpad, with a mark of ours. DriftWM has no minimizing
+def other_minimized():
+    w = {str(x["id"]): x for x in tool("sway").snapshot()["win"] if x["minimized"]} if other() == "sway" else {}
+    l = [x for x in load() if x.get("address") in w]
+    return l + [{"address": k, "title": x["title"], "class": x["app_id"]} for k, x in w.items() if k not in {y["address"] for y in l}]
+
+
+def other_minimize():
+    if other() == "drift":
+        notify("DriftWM has no minimizing", "Super + H puts an app to sleep: it leaves a picture, a click starts it again")
+        return
+    old = other_minimized()
+    w = tool("sway").minimize()
+    if w:
+        save(([{"address": str(w["id"]), "title": w["title"], "class": w["app_id"]}] + old)[:50])
+
+
+def other_restore(which=None):
+    l = other_minimized()
+    for x in (l if which == "all" else [x for x in l if x["address"] == which] if which else l[:1]):
+        tool("sway").restore(x["address"])
+
+
 # ---------------- MangoWM: it keeps the minimized windows itself
 def mango_clients():
     try:
@@ -131,6 +174,8 @@ def mango_restore(which=None):
 
 
 def minimize():
+    if other():
+        return other_minimize()
     if mango():
         return mango_minimize()
     if niri():
@@ -148,6 +193,8 @@ def minimize():
 
 
 def restore(which=None):
+    if other():
+        return other_restore(which)
     if mango():
         return mango_restore(which)
     l = still_minimized()
@@ -186,34 +233,46 @@ def main(a):
     if cmd == "minimize":
         minimize()
     elif cmd == "restore":
-        restore((arg if mango() and arg.isdigit() else addr(arg)) or None)
+        restore((arg if (mango() or other()) and arg.isdigit() else addr(arg)) or None)
     elif cmd == "restore-all":
         restore("all")
     elif cmd == "list":
-        print(json.dumps([] if niri() else mango_minimized() if mango() else still_minimized()))
+        print(json.dumps(other_minimized() if other() else [] if niri() else mango_minimized() if mango() else still_minimized()))
     elif cmd == "stack":
-        if niri():
+        if other():
+            if other() == "sway":
+                tool("sway").do("layout toggle tabbed split")
+        elif niri():
             niri_act("toggle-column-tabbed-display")
         elif mango():
             mango_act("groupleave" if next((c for c in mango_clients() if c.get("is_focused")), {}).get("is_group") else "groupjoin,left")
         else:
             dispatch("hl.dsp.group.toggle()", "togglegroup")
     elif cmd in ("stack-next", "stack-prev"):
-        if niri():
+        if other():
+            if other() == "sway":
+                tool("sway").do("focus next sibling" if cmd == "stack-next" else "focus prev sibling")
+        elif niri():
             niri_act("focus-window-down" if cmd == "stack-next" else "focus-window-up")
         elif mango():
             mango_act("groupfocus," + ("next" if cmd == "stack-next" else "prev"))
         else:
             dispatch("hl.dsp.group.%s()" % ("next" if cmd == "stack-next" else "prev"), "changegroupactive", "f" if cmd == "stack-next" else "b")
     elif cmd == "join" and arg in DIRS:
-        if niri():
+        if other():
+            if other() == "sway":
+                tool("sway").do("move " + arg)
+        elif niri():
             niri_act("consume-or-expel-window-left" if arg in ("left", "up") else "consume-or-expel-window-right")
         elif mango():
             mango_act("groupjoin," + arg)
         else:
             dispatch('hl.dsp.window.move({ into_or_create_group = "%s" })' % DIRS[arg], "moveintogroup", DIRS[arg])
     elif cmd == "unjoin":
-        if niri():
+        if other():
+            if other() == "sway":
+                tool("sway").do("move up")
+        elif niri():
             niri_act("expel-window-from-column")
         elif mango():
             mango_act("groupleave")

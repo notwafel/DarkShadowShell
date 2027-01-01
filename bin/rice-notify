@@ -286,7 +286,7 @@ def deck_widgets(c, light):
                 "command": "%s toggle %s" % (SVC, key), "update-command": "%s is %s" % (SVC, key)}
 
     quick = [tog(chr(0xF05A9), "wifi"), tog(chr(0xF00AF), "bluetooth"), tog(chr(0xF009B), "dnd")]
-    if shutil.which("hyprsunset") or ((os.environ.get("NIRI_SOCKET") or os.environ.get("MANGO_INSTANCE_SIGNATURE")) and shutil.which("gammastep")):
+    if shutil.which("hyprsunset") or ((os.environ.get("NIRI_SOCKET") or os.environ.get("MANGO_INSTANCE_SIGNATURE") or os.environ.get("SWAYSOCK") or "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower()) and shutil.which("gammastep")):
         quick.append(tog(chr(0xF0594), "nightlight"))
     quick.append(tog(chr(0xF0176), "awake"))
     if len(quick) < 5:

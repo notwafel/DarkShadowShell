@@ -679,6 +679,10 @@ def focused_output():
             code, out = q(["mmsg", "get", "all-monitors"], timeout=3)
             m = next((m for m in (json.loads(out).get("monitors") or [] if code == 0 else []) if m.get("active")), {})
             return m.get("name"), float(m.get("scale", 1) or 1), int(m.get("x", 0) or 0), int(m.get("y", 0) or 0)
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):              # sway, DriftWM
+            code, out = q([os.path.expanduser("~/.local/bin/rice-wm"), "monitors"], timeout=5)
+            m = next((m for m in (json.loads(out) if code == 0 else []) if m.get("focused")), {})
+            return m.get("name"), float(m.get("scale", 1) or 1), int(m.get("x", 0) or 0), int(m.get("y", 0) or 0)
         code, out = q(["hyprctl", "-j", "monitors"], timeout=3)
         for m in json.loads(out) if code == 0 else []:
             if m.get("focused"):

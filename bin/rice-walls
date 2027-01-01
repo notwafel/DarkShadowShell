@@ -426,6 +426,10 @@ def cursor_spot():
                     fx, fy = (j["x"] - m["x"]) / m["width"], 1 - (j["y"] - m["y"]) / m["height"]
                     return "%.3f,%.3f" % (min(0.999, max(0.001, fx)), min(0.999, max(0.001, fy)))
             return None
+        if "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+            c = json.loads(subprocess.run(["driftwm", "msg", "--json", "cursor"], capture_output=True, text=True, timeout=2).stdout)["Ok"]["Cursor"]
+            m = next(m for m in json.loads(subprocess.run([HOME + "/.local/bin/rice-wm", "monitors"], capture_output=True, text=True, timeout=4).stdout) if m["name"] == c.get("output"))
+            return "%.3f,%.3f" % (min(0.999, max(0.001, (c["x"] - m["x"]) / m["width"])), min(0.999, max(0.001, 1 - (c["y"] - m["y"]) / m["height"])))
         if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not shutil.which("hyprctl"):
             return None
         cx, cy = [float(v) for v in subprocess.run(["hyprctl", "cursorpos"], capture_output=True, text=True,

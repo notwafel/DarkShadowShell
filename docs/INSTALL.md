@@ -51,11 +51,11 @@ git clone https://github.com/shadowww-dev/DarkShadowShell shadows-shell && cd sh
 ```
 | Release | Window managers |
 | --- | --- |
-| Ubuntu 26.10 and newer | Hyprland, niri, MangoWM |
-| Ubuntu 26.04 (and Mint, Pop!_OS, Zorin ... built on it) | niri, MangoWM (its Hyprland is older than 0.55) |
-| Debian 13 | niri |
-| Debian testing | niri, MangoWM, and Hyprland when it is 0.55 or newer |
-| openSUSE Tumbleweed | Hyprland, niri, MangoWM |
+| Ubuntu 26.10 and newer | Hyprland, niri, MangoWM, sway, DriftWM |
+| Ubuntu 26.04 (and Mint, Pop!_OS, Zorin ... built on it) | niri, MangoWM, sway, DriftWM (its Hyprland is older than 0.55) |
+| Debian 13 | niri, sway, DriftWM |
+| Debian testing | niri, MangoWM, sway, DriftWM, and Hyprland when it is 0.55 or newer |
+| openSUSE Tumbleweed | Hyprland, niri, MangoWM, sway, DriftWM |
 
 Ubuntu 24.04, Debian 12 and openSUSE Leap 15 are too old: the shell needs Qt 6.8. The installer says so and changes nothing.
 
@@ -64,14 +64,31 @@ What happens there (`install/native.sh`):
 - **Quickshell and niri** that they do not have come from the repository of Dux Labs, who package them for these systems. It is added only when it is needed.
 - **The wallpaper daemon** (swww, which became awww) goes into `~/.local/bin`, **matugen** too.
 - **MangoWM** is built with the wlroots and scenefx it needs into `/opt/rice-mango`. No other program sees that wlroots. Build it again with `bash install/build.sh mango`.
+- **DriftWM** comes from the repository of its author (`ppa:driftwm/driftwm`, `home:malbiruk:driftwm`), only when you choose it.
 
 Taking it off again:
 ```bash
-bash install/build.sh remove                                                     # MangoWM built here
+bash install/build.sh remove                                                     # MangoWM and DriftWM built here
 sudo add-apt-repository --remove ppa:duxlabs/dux-repo                             # Ubuntu
 sudo rm /etc/apt/sources.list.d/rice-dux.list /etc/apt/keyrings/rice-dux.asc      # Debian
 sudo zypper removerepo home_duxlabs-dev_dux-repo                                  # openSUSE
+sudo add-apt-repository --remove ppa:driftwm/driftwm                              # DriftWM: Ubuntu
+sudo rm /etc/apt/sources.list.d/rice-driftwm.list /etc/apt/keyrings/rice-driftwm.asc   # Debian
+sudo zypper removerepo home_malbiruk_driftwm                                      # openSUSE
 ```
+
+## Void Linux
+```bash
+sudo xbps-install -S git
+git clone https://github.com/shadowww-dev/DarkShadowShell shadows-shell && cd shadows-shell
+./install.sh --wm=niri         # or hyprland, mango, sway, drift, more than one with a + between them
+```
+What happens there (`install/void.sh`):
+- Your system is brought up to date first: Void rolls, and new packages want the libraries of today (`--no-upgrade` skips it).
+- niri, MangoWM, SwayFX, Quickshell and all the rest come from Void's own repositories. **Hyprland** is not in them: the community repository of [sofijacom](https://github.com/sofijacom/hyprland-void) is added when you choose it. Take it off with `sudo rm /etc/xbps.d/rice-hyprland-void.conf`.
+- **DriftWM** is built from its source into `/opt/rice-drift` (also on Fedora and Gentoo). Again: `bash install/build.sh drift`.
+- D-Bus, elogind, polkit, Bluetooth and power modes are turned on with runit. NetworkManager only when nothing else runs your network: with dhcpcd or wpa_supplicant the installer tells you how to change over.
+- On the login screen pick the entry that ends in "(DarkShadow)": it brings a D-Bus session. From a console: `rice-session niri --session`.
 
 ## Pick what you want (no bloat)
 Choose **Choose what to install** in the menu: first whole parts (packages, fonts, configs, apps, saved settings), then the extras one by one. Or from the command line:

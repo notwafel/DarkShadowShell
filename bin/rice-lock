@@ -11,6 +11,7 @@
   rice-lock fingerprint                         JSON: is there a sensor with a finger enrolled (fprintd)
   rice-lock away on|off|try [STYLE]             the moving picture while nobody is here (hypridle); try: see it now
   rice-lock screen off|on                       (used by hypridle)
+  rice-lock idle                                what the session starts: hypridle, or swayidle where there is none
 
 V3.45: the lock screen is the shell's own (Quickshell, ~/.config/quickshell/rice-lockscreen), in Material 3.
 It locks with the Wayland session-lock protocol and checks the password with PAM. If it does not lock within a
@@ -359,9 +360,43 @@ def idle_text(c):
     return "\n\n".join(out) + "\n"
 
 
+def swayidle_args(c):
+    """the same timers for swayidle (V10: Void has no hypridle, nor do some others)"""
+    me, sc = BIN + "/rice-lock", BIN + "/rice-lock screen"
+    a = ["swayidle"]
+    ends = [c[k] for k in ("lock_after", "screen_off_after", "suspend_after") if c[k] > 0]
+    if c["away_after"] > 0 and (not ends or c["away_after"] < min(ends)):
+        a += ["timeout", str(c["away_after"] * 60), me + " away on", "resume", me + " away off"]
+    if c["lock_after"] > 0:
+        a += ["timeout", str(c["lock_after"] * 60), me + " now"]
+    if c["screen_off_after"] > 0:
+        a += ["timeout", str(c["screen_off_after"] * 60), sc + " off", "resume", sc + " on"]
+    if c["suspend_after"] > 0:
+        a += ["timeout", str(c["suspend_after"] * 60), BIN + "/rice-sys suspend"]
+    if c["lock_before_sleep"]:
+        a += ["before-sleep", me + " now"]
+    return a + ["after-resume", sc + " on", "lock", me + " now"]
+
+
+def idle():
+    """rice-lock idle: what the session starts. hypridle, or swayidle where there is none"""
+    if shutil.which("hypridle"):
+        os.execvp("hypridle", ["hypridle"])
+    if shutil.which("swayidle"):
+        os.execvp("swayidle", swayidle_args(load()))
+    sys.exit("neither hypridle nor swayidle is installed: nothing locks the screen by itself")
+
+
 def restart_idle():
     """hypridle reads its config only at start. Restart it once and make sure only one copy runs."""
     if not shutil.which("hypridle"):
+        if shutil.which("swayidle"):
+            q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:                         # only the one the shell started: a swayidle of your own goes on
+                subprocess.run(["pkill", "-f", "^swayidle .*rice-lock"], **q)
+                subprocess.Popen(swayidle_args(load()), start_new_session=True, **q)
+            except OSError:
+                pass
         return
     q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t = dict(q, timeout=10)
@@ -757,6 +792,8 @@ def our_lock_running():
 def hyprlock():
     if shutil.which("hyprlock") and not running("hyprlock"):
         subprocess.run(["hyprlock"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif not shutil.which("hyprlock") and shutil.which("swaylock") and not running("swaylock"):        # (V10: Void has no hyprlock)
+        subprocess.run(["swaylock", "-c", "101418"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def wall_path():
@@ -956,6 +993,8 @@ def main(argv):
             die("usage: rice-lock away on|off   rice-lock away try [%s]" % "|".join(AWAY))
         away(a, o)
         return
+    if cmd == "idle":
+        return idle()
     if cmd == "screen":
         screen(argv[2] if len(argv) > 2 and argv[2] in ("on", "off") else "on")
         return

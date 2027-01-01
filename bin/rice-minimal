@@ -254,7 +254,7 @@ def apply(c, had_bar=None, reload_wm=True):
         reload_wm = True
     if reload_wm:
         wm = q([BIN + "/rice-wm"]).strip()
-        if wm in ("niri", "mango"):
+        if wm in ("niri", "mango", "sway", "drift"):
             q([BIN + "/rice-" + wm, "apply"], timeout=30)
         elif changed:
             q([BIN + "/rice-wm", "reload"], timeout=20)

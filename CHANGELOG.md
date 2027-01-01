@@ -8,6 +8,8 @@
 - **The terminal widget is a real one:** a title bar, a tab like in kitty, plain, or an old green screen; the colors of your terminal; text you mark is copied; a bar at the side to scroll back.
 - **Eight clocks in the style of Material 3:** Bloom, Four shapes, Two pills, Watch, Giant, Tide, Arch and Discs.
 - **New companions:** a cat, a dog, a bunny, a panda, a penguin, a ghost and a fish, drawn anew. They breathe, blink, look at your pointer, nod to your music, sleep at night, and jump when you click them.
+- **sway and DriftWM:** the shell runs on five window managers now. sway is the calm classic (with SwayFX also blur, shadows and round corners); DriftWM is one endless canvas, and SUPER + 1 to 9 fly between nine places on it. `./install.sh --add-wm=sway` or `drift`, or Settings > System > Other desktops. Your own settings go in `~/.config/sway/user.conf` and `~/.config/driftwm/user.toml`.
+- **Void Linux** has an installer, the same one as Arch: everything from Void's own repositories, services with runit. Hyprland comes from a community repository, only when you choose it.
 - **12 new widgets:** Greeting, Day, Year, Timer, Sun, Moon, Outside (wind, humidity, UV), Volume and brightness, Switches, Apps, Shapes and a Companion (a cat, a ghost or a fish).
 - **Over 100 new looks:** seven clocks (Flip, Pair, Rings, Orbit, Ruler, Matrix, Binary), a record and a cassette for the music, tubes, dials and graphs for the system, a window onto the weather, a polaroid, seven more shapes for the date, the countdown and the photos, and three flat visualizers (Hills, Stems, Steps).
 - **The dock can grow out of the edge** (Edit mode > Dock and icons > Style > Edge): one piece with the screen, with soft corners where they meet; the apps come out one after the other. At the bottom, left or right.
@@ -35,6 +37,8 @@
 - **Fixed: locking with two screens.** For a moment each of them showed a piece of both desktops, far too large. Each one fades from its own desktop now.
 - **The island shows the way to the other workspace:** the marker had already arrived before the time made room for it.
 - **Firefox Picture-in-Picture** floats in the top right corner and stays on every workspace (@atcs183). It was tiled like a window (Hyprland).
+- **Blur on niri in Rust:** the bar and the panels had none there. Now they have the same glass as with Quickshell.
+- **Fixed: the installer could stop on a small terminal** (80 x 24, the page Extras), and when a key was pressed while it was still drawing its first page.
 - **Rust is much faster:** in a picture that changes only the changed squares are painted, what grows or turns is not cut out anew for every frame, and it follows the refresh rate of your screen (144 Hz and more).
 - **Fixed: after an update the frames of the windows had the wrong colors** (Hyprland): every time the config was read again they went back to blue and green until a program put yours back. They are read with the config now.
 - **Fixed: recording or a screenshot with two screens.** A box drawn past the edge reached onto the other screen, and the recorder did not start at all. It stays on the screen you draw it on now.

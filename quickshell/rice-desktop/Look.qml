@@ -23,7 +23,9 @@ Singleton {
     // V8.20 glass (Settings > Appearance > Glass & blur; rice-glass): how solid the menus and panels are that have no slider of
     // their own (the clipboard, the keys, the Task view, the volume pill ...). Without blur they stay nearly solid
     property real glass: 0.76
-    property bool glassBlur: true
+    property bool wantBlur: true                // Settings > Blur
+    readonly property bool glassBlur: wantBlur && !cannotBlur
+    property bool cannotBlur: false             // plain sway: the panels are solid there (shell.qml says it)
     readonly property real panel: Ease.contrast ? 1 : glassBlur ? glass : Math.max(0.94, glass)
     readonly property real tiles: glassBlur && !flat && !Ease.contrast ? 0.7 : 1          // the cards that lie on them
     // V9.1.7: this is the lock screen: its widgets may show things and play music, but change no setting

@@ -24,6 +24,7 @@ main() {
     elif command -v dnf >/dev/null 2>&1; then sudo dnf install -y git </dev/tty
     elif command -v apt-get >/dev/null 2>&1; then { sudo apt-get install -y git </dev/tty || { sudo apt-get update </dev/tty && sudo apt-get install -y git </dev/tty; }; }
     elif command -v zypper >/dev/null 2>&1; then sudo zypper --non-interactive install git </dev/tty
+    elif command -v xbps-install >/dev/null 2>&1; then { sudo xbps-install -Sy git </dev/tty || { sudo xbps-install -Syu xbps </dev/tty && sudo xbps-install -Sy git </dev/tty; }; }
     elif command -v emerge >/dev/null 2>&1; then sudo emerge --noreplace dev-vcs/git </dev/tty
     else die "Install git first, then run this again."; fi
   fi

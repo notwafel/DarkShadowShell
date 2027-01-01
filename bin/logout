@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-# log out: leave Hyprland, niri or MangoWM (whichever runs the shell)
+# log out: leave Hyprland, niri, MangoWM, sway or DriftWM (whichever runs the shell)
 [ -x "$HOME/.local/bin/rice-moments" ] && timeout -k 1 6 "$HOME/.local/bin/rice-moments" bye logout 2>/dev/null
 exec "$HOME/.local/bin/rice-wm" exit

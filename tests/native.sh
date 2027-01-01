@@ -38,7 +38,7 @@ export OS_RELEASE="$tmp/os"; : >"$OS_RELEASE"; : >"$tmp/pkgs"
 FAMILY=debian
 NATIVE_SOURCED=1 . "$root/install/native.sh"
 # what install.sh has
-eval "$(sed -n '/^wm_set() {/,/^}/p; /^has_hypr() {/p; /^has_niri() {/p; /^has_mango() {/p; /^wm_name() {/,/^}/p' "$root/install.sh")"
+eval "$(sed -n '/^wm_set() {/,/^}/p; /^has_hypr() {/p; /^has_niri() {/p; /^has_mango() {/p; /^has_sway() {/p; /^has_drift() {/p; /^wm_name() {/,/^}/p' "$root/install.sh")"
 HYPR_MIN_MAJOR=0; HYPR_MIN_MINOR=55
 hypr_too_old() { :; }
 SAID=""
@@ -88,6 +88,13 @@ WM=hyprland+niri+mango; WM_ARG="$WM"; native_ready; is "$?$WM" "0hyprland+niri+m
 is "$(dux_folder)" openSUSE_Tumbleweed "its folder"
 native_pick "pkgconfig(gbm)" quickshell niri
 is "${NATIVE_HAVE[*]}/${NATIVE_ABSENT[*]}" "pkgconfig(gbm) quickshell/niri" "zypper: names and what packages provide"
+# sway and DriftWM (V10)
+release debian Ubuntu "$R26" $'libqt6core6t64 6.10.2+dfsg-3\nhyprland 0.53.3+ds-4\nquickshell 0.3.2\nsway 1.11'
+WM=hyprland+sway+drift; WM_ARG="$WM"; native_ready; is "$?$WM" 0sway+drift "a Hyprland that is too old is left out, sway and DriftWM stay"
+WM=sway; native_can_go; is $? 0 "sway alone is enough to go on"
+WM=drift; native_drift; says "DriftWM has its own repository" "DriftWM: its author's repository is added, and it is said"
+says "DriftWM is missing" "and when that does not work, that is said too"
+echo "driftwm 0.25.0" >>"$tmp/pkgs"; SAID=""; native_drift; case "$SAID" in *repository*) bad "a repository although there is a package" ;; *) ok "no repository where there is a package" ;; esac
 ver_ge "2:1.30-1" 1.24 && ok "versions with an epoch" || bad epoch
 ver_ge 0.9 0.55 && bad "0.9 is older than 0.55" || ok "0.9 is older than 0.55"
 

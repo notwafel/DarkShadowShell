@@ -3,7 +3,7 @@ import QtQuick
 
 // Blur behind parts of a window on niri (26.04 and newer): the window asks niri to blur exactly behind `items`, through
 // Quickshell's BackgroundEffect (ext-background-effect, Quickshell 0.3 and newer). Put it straight into the window.
-// Hyprland blurs the shell's layers with its own rules, so this does nothing there; an older Quickshell has no
+// DriftWM knows the same words (V10). Hyprland blurs the shell's layers with its own rules, so this does nothing there; an older Quickshell has no
 // BackgroundEffect: then there is simply no blur, nothing breaks.
 //   NiriBlur { win: myWindow; items: [card] }
 //
@@ -22,7 +22,8 @@ Item {
     property var radii: []
     property bool on: true
     property bool fixed: false                 // keep the items' box (the blur does not scale or slide with them)
-    readonly property bool want: Wm.niri && on && !Look.flat && win !== null && !!items && items.length > 0
+    readonly property bool here: Wm.niri || Wm.drift
+    readonly property bool want: here && on && !Look.flat && win !== null && !!items && items.length > 0
     x: 0; y: 0; width: 0; height: 0
     enabled: false
 
@@ -80,7 +81,7 @@ Item {
     // Every frame this window draws: did something move? (nothing is drawn while nothing changes, so this costs nothing then)
     readonly property var qwin: nb.Window.window
     Connections {
-        target: Wm.niri && nb.real ? nb.qwin : null
+        target: nb.here && nb.real ? nb.qwin : null
         ignoreUnknownSignals: true
         function onAfterAnimating() { if (nb.look()) nb.chase(12) }
     }
@@ -97,7 +98,7 @@ Item {
 
     property bool cannot: false
     function make() {
-        if (real || cannot || !Wm.niri || win === null) return
+        if (real || cannot || !here || win === null) return
         const c = Qt.createComponent("NiriBlurReal.qml")
         if (c.status !== Component.Ready) { cannot = true; return }       // this Quickshell cannot blur
         const o = c.createObject(nb, { win: win })

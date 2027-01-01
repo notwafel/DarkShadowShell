@@ -74,7 +74,7 @@ Scope {
             let j = {}
             try { j = t.trim() !== "" ? JSON.parse(t) : {} } catch (e) { j = {} }
             Look.glass = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.76
-            Look.glassBlur = j.blur !== false
+            Look.wantBlur = j.blur !== false
         }
     }
     // shell shadows (rice-shadows)

@@ -345,7 +345,7 @@ FloatingWindow {
     property real glass: 0.8
     // V9.2.7: how solid this window is (Appearance > Look of Settings). The window, the pane and the cards lie on each other: each one
     // lets the blur through a little, together they stay readable
-    readonly property real solid: flat || ["paper", "manga"].indexOf(Prefs.skin) >= 0 ? 1 : ["terminal", "luxe"].indexOf(Prefs.skin) >= 0 ? 0.94 : noBlur ? 0.97 : Prefs.withGlass ? glass : 1 - Math.max(Prefs.clear, M3.clear ? 55 : 0) / 100 * (M3.light ? 0.7 : 1)
+    readonly property real solid: flat || ["paper", "manga"].indexOf(Prefs.skin) >= 0 ? 1 : ["terminal", "luxe"].indexOf(Prefs.skin) >= 0 ? 0.94 : noBlur || Wmk.plain ? 0.97 : Prefs.withGlass ? glass : 1 - Math.max(Prefs.clear, M3.clear ? 55 : 0) / 100 * (M3.light ? 0.7 : 1)
     Binding { target: M3; property: "cardA"; value: win.solid >= 0.96 ? 1 : Math.max(0.42, win.solid * 0.94) }
     // ---------- the card on top of the page scrolls away with it ----------
     property var scroller: null                   // what scrolls on the page you see
@@ -557,7 +557,7 @@ FloatingWindow {
         { group: "wall", name: "Wallpaper", icon: "\uf03e", sym: "wallpaper", pages: [18, 51, 52, 53, 54], caption: I18n.t("Wallpaper and the colors it gives") },
         { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [34, 63, 8, 13, 60, 67, 19, 47, 9, 14], caption: I18n.t("Styles, colors, glass and blur, fonts, cursors and the dock") },
         { group: "motion", name: "Motion", icon: "\uf1e6", sym: "animation", pages: [20, 55, 56, 57, 58, 59], caption: I18n.t("How windows and Settings move") },
-        { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: [29, 12, 25, 36, 4, 42], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
+        { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: Wmk.hypr ? [29, 12, 25, 36, 4, 42] : [29, 12, 25, 36, 4], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
         { group: "lock", name: "Lock & login", icon: "\uf023", sym: "lock", pages: [11, 64, 65, 66], caption: I18n.t("The lock screen, the picture while you're away, the login screen and the boot animation") },
         { group: "bar", name: "Bar & launcher", icon: "\uf0c9", sym: "toolbar", pages: [2, 6, 7, 48], caption: I18n.t("The bar, the dynamic island and the launcher") },
         { group: "tools", name: "Tools", icon: "\uf0ad", sym: "construction", pages: [69], caption: I18n.t("At the edge of the screen: calculator, timer, notes, drawing and more") },

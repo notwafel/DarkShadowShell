@@ -49,6 +49,26 @@ def mango():
     return bool(os.environ.get("MANGO_INSTANCE_SIGNATURE")) and not niri()
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
+def tool(name):
+    """rice-sway or rice-drift as a module"""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "rice-" + name)
+    ld = importlib.machinery.SourceFileLoader("rice_" + name, p)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
+
+
 def clean_ws(v):
     v = str(v or "").strip()
     return v if re.match(r"^[A-Za-z0-9_\-]{1,24}$", v) else ""
@@ -195,6 +215,9 @@ def apply(c=None):
         if os.access(BIN + "/rice-niri", os.X_OK):
             run([BIN + "/rice-niri", "apply"], timeout=30)
         return
+    if other():               # (the same on sway and DriftWM)
+        run([BIN + "/rice-" + other(), "apply"], timeout=30)
+        return
     if mango():               # (its own window rules do all of it, the workspace too: rice-mango writes them)
         run([BIN + "/rice-mango", "apply"], timeout=30)
         return
@@ -209,7 +232,12 @@ def apply(c=None):
 
 def windows():
     out = []
-    if niri():
+    if other():
+        try:
+            out = [{"cls": w["app_id"], "title": w["title"]} for w in tool(other()).snapshot()["win"]]
+        except Exception:
+            pass
+    elif niri():
         try:
             for w in json.loads(run(["niri", "msg", "-j", "windows"]) or "[]"):
                 out.append({"cls": w.get("app_id") or "", "title": w.get("title") or ""})
@@ -416,6 +444,7 @@ def main(a):
         c = load()
         c["niri"] = niri()
         c["mango"] = mango()
+        c["wm"] = other()
         c["game_rx"] = GAME_RX
         print(json.dumps(c))
     elif cmd == "save" and len(a) > 1:

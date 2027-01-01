@@ -4,7 +4,7 @@
 #   imports = [ /path/to/shadows-shell/nix/module.nix ];      (or the flake: inputs.shadows-shell.nixosModules.default)
 #   programs.shadows-shell.user = "shadow";                   your user (login screen wallpaper follows it)
 #
-# Options (all optional): enable (true), user (null), niri (true), mango (false: MangoWM as well), extras (true: live wallpapers, video previews),
+# Options (all optional): enable (true), user (null), niri (true), mango (false: MangoWM as well), sway (false: sway as well), extras (true: live wallpapers, video previews),
 # sddm (false: the shell's login screen; it follows your wallpaper when user is set).
 # A package your nixpkgs does not have is skipped instead of stopping the rebuild (awww falls back to swww).
 { config, lib, pkgs, options, ... }:
@@ -55,6 +55,11 @@ in
       type = lib.types.bool;
       default = false;
       description = "Also install MangoWM (the shell runs on it too; pick it on the login screen).";
+    };
+    sway = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "sway as well (programs.sway).";
     };
     sddm = lib.mkOption {
       type = lib.types.bool;
@@ -141,6 +146,7 @@ in
     (lib.optionalAttrs (options ? programs && options.programs ? mango) {
       programs.mango.enable = lib.mkDefault cfg.mango;
     })
+    (lib.mkIf cfg.sway { programs.sway.enable = lib.mkDefault true; })
     (lib.mkIf cfg.mango {
       warnings = lib.optional (!(options ? programs && options.programs ? mango))
         "programs.shadows-shell.mango: this nixpkgs has no programs.mango. MangoWM is left out.";

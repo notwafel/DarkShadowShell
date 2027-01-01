@@ -83,6 +83,12 @@ def c_config(P):
         code, out = q(["hyprctl", "configerrors"])
         l = [x for x in out.splitlines() if x.strip() and "no errors" not in x.lower()]
         return item("config", "desk", "Hyprland's settings", "bad" if l else "ok", l[0].strip()[:160] if l else "No mistakes in them")
+    o = "" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or os.environ.get("NIRI_SOCKET") or os.environ.get("MANGO_INSTANCE_SIGNATURE") else \
+        "drift" if "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower() else "sway" if os.environ.get("SWAYSOCK") else ""
+    if o:
+        code, out = q([BIN + "/rice-" + o, "check"], 20)
+        n = {"sway": "sway", "drift": "DriftWM"}[o]
+        return item("config", "desk", n + "'s settings", "ok" if code == 0 else "bad", "No mistakes in them" if code == 0 else n + " does not take them: rice-%s check says why" % o, "" if code == 0 else o, "Write again")
     if os.environ.get("MANGO_INSTANCE_SIGNATURE") and not os.environ.get("NIRI_SOCKET") and have("mango"):
         code, out = q(["mango", "-c", os.path.expanduser("~/.config/mango/config.conf"), "-p"])
         return item("config", "desk", "MangoWM's settings", "ok" if code == 0 else "bad", "No mistakes in them" if code == 0 else "MangoWM does not take them: mango -p says why", "" if code == 0 else "mango", "Write again")
@@ -323,6 +329,8 @@ def fix(i):
         bg([BIN + "/rice-report", "--open"])
     elif i == "niri":
         q([BIN + "/rice-niri", "apply"], 20)
+    elif i in ("sway", "drift"):
+        q([BIN + "/rice-" + i, "apply", "--force"], 20)
     elif i == "mango":
         q([BIN + "/rice-mango", "apply", "--force"], 20)
     elif i == "notif":
@@ -363,7 +371,7 @@ def fix(i):
     elif i == "pacman":
         terminal("Unlock pacman", "sudo rm /var/lib/pacman/db.lck")
     else:
-        sys.exit("rice-check fix: " + " ".join(["shell", "report", "niri", "mango", "notif", "portal", "askpass", "font", "tools", "sound", "net", "disk", "monitor", "units", "gpu", "pacman"]))
+        sys.exit("rice-check fix: " + " ".join(["shell", "report", "niri", "mango", "sway", "drift", "notif", "portal", "askpass", "font", "tools", "sound", "net", "disk", "monitor", "units", "gpu", "pacman"]))
 
 
 def main(a):

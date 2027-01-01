@@ -31,6 +31,26 @@ def mango():
     return bool(os.environ.get("MANGO_INSTANCE_SIGNATURE")) and not niri()
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
+def tool(name):
+    """rice-sway or rice-drift as a module"""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "rice-" + name)
+    ld = importlib.machinery.SourceFileLoader("rice_" + name, p)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
+
+
 def run(cmd, timeout=4):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -121,6 +141,46 @@ def data_hypr():
     return {"wm": "hyprland", "w": lw, "h": lh, "active": act, "used": used, "wins": wins}
 
 
+def move_other(i, n):
+    """a window to another workspace, and you stay"""
+    t = tool(other())
+    if not (str(i).isdigit() and str(n).isdigit()):
+        return
+    if other() == "sway":
+        t.do("[con_id=%s] move container to workspace number %s" % (i, n))
+    else:
+        p = t.places().get(str(int(n)))
+        if p:
+            t.ask({"Move": {"window": int(i), "to": [int(p[0]), int(p[1])]}})
+
+
+def data_other():
+    """sway and DriftWM, as rice-sway and rice-drift tell it"""
+    s = tool(other()).snapshot(mon=True)
+    m = next((x for x in s["mon"] if x["focused"]), s["mon"][0] if s["mon"] else {"name": "", "width": 1920, "height": 1080, "x": 0, "y": 0})
+    lw, lh = max(1, m["width"]), max(1, m["height"])
+    idx = {w["id"]: w["idx"] for w in s["ws"]}
+    act = next((w["idx"] for w in s["ws"] if w["is_active"] and w["output"] == m["name"]), 1)
+    try:
+        seen = json.load(open(os.path.expanduser("~/.cache/rice/recent.json")))
+    except (OSError, ValueError):
+        seen = []
+    wins = []
+    for i, w in enumerate(s["win"]):
+        ws = idx.get(w["workspace_id"])
+        if not ws or w["minimized"]:
+            continue
+        x, y, ww, hh = w.get("x", 0), w.get("y", 0), w.get("w", 100), w.get("h", 100)
+        mw = next((q for q in s["mon"] if q["name"] == w["output"]), m)
+        x, y = (x - mw["x"]) / lw, (y - mw["y"]) / lh
+        if other() == "drift" and ws != act:
+            # its place on the canvas, seen from the middle of its workspace
+            x, y, ww, hh = 0.5 - ww / lw / 2, 0.5 - hh / lh / 2, ww, hh
+        wins.append({"id": str(w["id"]), "ws": ws, "x": x, "y": y, "w": ww / lw, "h": hh / lh, "cls": w["app_id"], "title": w["title"],
+                     "order": 0 if w["is_focused"] else 1 + (seen.index(w["id"]) if w["id"] in seen else 500 + i), "float": w["is_floating"], "full": w["fullscreen"]})
+    return {"wm": other(), "w": lw, "h": lh, "active": act, "used": sorted({w["ws"] for w in wins}), "wins": wins}
+
+
 def ordkey(c):
     """niri: the focused window first, then by the time it was last focused (newer niri tells it)"""
     ts = c.get("focus_timestamp")
@@ -208,11 +268,13 @@ def main(a):
     elif cmd == "commit":
         tell("commit")
     elif cmd == "data":
-        d = data_niri() if niri() else data_mango() if mango() else data_hypr()
+        d = data_other() if other() else data_niri() if niri() else data_mango() if mango() else data_hypr()
         d["cfg"] = cfg()
         print(json.dumps(d))
     elif cmd == "focus" and len(a) > 2:
-        if niri():
+        if other():
+            tool(other()).focus(a[2])
+        elif niri():
             run(["niri", "msg", "action", "focus-window", "--id", a[2]])
         elif mango():
             run(["mmsg", "dispatch", "focusid", "client," + a[2]])
@@ -221,7 +283,9 @@ def main(a):
             if w:
                 hypr_dispatch('hl.dsp.focus({ window = "address:%s" })' % w, "focuswindow", "address:" + w)
     elif cmd == "close" and len(a) > 2:
-        if niri():
+        if other():
+            tool(other()).close(a[2])
+        elif niri():
             run(["niri", "msg", "action", "close-window", "--id", a[2]])
         elif mango():
             run(["mmsg", "dispatch", "killclient", "client," + a[2]])
@@ -230,7 +294,9 @@ def main(a):
             if w:
                 hypr_dispatch('hl.dsp.window.close({ window = "address:%s" })' % w, "closewindow", "address:" + w)
     elif cmd == "move" and len(a) > 3:
-        if niri():
+        if other():
+            move_other(a[2], a[3])
+        elif niri():
             run(["niri", "msg", "action", "move-window-to-workspace", "--window-id", a[2], "--focus", "false", a[3]])
         elif mango():
             if a[3].isdigit():
@@ -243,7 +309,9 @@ def main(a):
                 hypr_dispatch('hl.dsp.window.move({ workspace = "%s", follow = false, window = "address:%s" })' % (n, w),
                               "movetoworkspacesilent", "%s,address:%s" % (n, w))
     elif cmd == "ws" and len(a) > 2:
-        if niri():
+        if other():
+            tool(other()).workspace(a[2])
+        elif niri():
             run(["niri", "msg", "action", "focus-workspace", a[2]])
         elif mango():
             if a[2].isdigit():

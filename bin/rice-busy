@@ -238,6 +238,36 @@ def mango_main(mon):
         time.sleep(2)
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
+def other_main(mon, which):
+    """sway, DriftWM: tiled or fullscreen windows on the workspace that screen shows (on DriftWM: any window in its view)"""
+    last = None
+    while True:
+        try:
+            p = subprocess.Popen([os.path.expanduser("~/.local/bin/rice-" + which), "watch"], stdout=subprocess.PIPE, text=True)
+            for line in p.stdout:
+                try:
+                    j = json.loads(line)
+                except ValueError:
+                    continue
+                act = next((w for w in j["ws"] if w["is_active"] and (w["output"] == mon if mon else w["is_focused"])), None)
+                b = bool(act) and any(act["id"] in [w["workspace_id"]] + (w.get("also") or []) and not w["is_floating"] for w in j["win"])
+                if b != last:
+                    last = b
+                    print("1" if b else "0", flush=True)
+            p.wait()
+        except (OSError, KeyError, TypeError):
+            pass
+        time.sleep(2)
+
+
 def sock_path():
     run = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
@@ -255,6 +285,8 @@ def main():
         return niri_main(mon)
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         return mango_main(mon)
+    if other():
+        return other_main(mon, other())
     last = None
     track_rects = "--rects" in sys.argv
     all_outputs = "--all-outputs" in sys.argv

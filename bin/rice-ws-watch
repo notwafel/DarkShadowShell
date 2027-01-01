@@ -101,6 +101,44 @@ def mango_loop():
         time.sleep(1)
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
+def other_loop(which):
+    """sway, DriftWM: the same; on sway it also splits the longer side of a window for the next one (rice-sway tile)"""
+    import json
+    last = None
+    bin_ = os.path.expanduser("~/.local/bin/rice-" + which)
+    side = None
+    while True:
+        try:
+            if which == "sway" and (side is None or side.poll() is not None):
+                try:
+                    lay = json.load(open(os.path.expanduser("~/.config/rice/hypr.json"))).get("opts", {}).get("general.layout", "dwindle")
+                except (OSError, ValueError, AttributeError):
+                    lay = "dwindle"
+                if lay == "dwindle":
+                    side = subprocess.Popen([bin_, "tile"])
+            p = subprocess.Popen([bin_, "watch"], stdout=subprocess.PIPE, text=True)
+            for line in p.stdout:
+                try:
+                    now = [(w["output"], w["idx"]) for w in json.loads(line)["ws"] if w["is_active"]]
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if last is not None and now != last:
+                    close_editor()
+                last = now
+            p.wait()
+        except OSError:
+            pass
+        time.sleep(1)
+
+
 def main():
     cache = os.path.expanduser("~/.cache/rice")
     os.makedirs(cache, exist_ok=True)
@@ -114,6 +152,9 @@ def main():
         return
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         mango_loop()
+        return
+    if other():
+        other_loop(other())
         return
     while True:
         path = sock_path()

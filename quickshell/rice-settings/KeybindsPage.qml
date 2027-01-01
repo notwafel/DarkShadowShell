@@ -66,7 +66,28 @@ Item {
         { name: "Desktop", sym: "desktop_windows", keys: [
             ["Super + Alt + W", "Edit the desktop widgets", "widgets"], ["Super + /", "Every key on one sheet", "keys"], ["Super + Shift + /", "niri's own list of keys"],
             ["Super + Shift + P", "Screens off"], ["Super + Shift + E", "Log out"] ] }
-    ] : Wmk.mango ? hyprGroups.map(g => g.name !== "Windows" && g.name !== "Workspaces" ? g : g.name === "Windows" ? { name: g.name, sym: g.sym, keys: [
+    ] : Wmk.sway ? hyprGroups.map(g => g.name !== "Windows" && g.name !== "Workspaces" ? g : g.name === "Windows" ? { name: g.name, sym: g.sym, keys: [
+            ["Super + Q", "Close the window", "close"], ["Super + Shift + V", "Float / tile the window", "float"], ["Super + Shift + F", "Fullscreen", "fullscreen"],
+            ["Super + J", "Split the other way"], ["Super + K", "The next layout of this workspace"], ["Super + Minus / Equal", "Narrower / wider (with Shift: lower / higher)"],
+            ["Super + Arrows", "Focus the window next to it"], ["Super + Ctrl + Arrows", "Move the window"], ["Super + H", "Minimize the window", "minimize"],
+            ["Super + Shift + H", "Bring back the last minimized window", "restore"], ["Super + P", "Pin on every workspace"], ["Super + Ctrl + T", "Put these windows into a stack, or out of it"],
+            ["Super + T", "The next window of the stack", "stack_next"], ["Super + Shift + Tab", "The one before in the stack", "stack_prev"],
+            ["Super + Left mouse", "Drag to move the window"], ["Super + Right mouse", "Drag to resize the window"] ] }
+        : { name: g.name, sym: g.sym, keys: [
+            ["Super + 1 … 0", "Go to workspace 1 … 10"], ["Super + Shift + 1 … 0", "Move the window to a workspace"], ["Super + Mouse wheel", "Next / previous workspace"],
+            ["Super + Tab", "Task view: every workspace and its windows", "taskview"], ["Alt + Tab", "Switch windows (hold Alt, Tab on, let go)", "switcher"],
+            ["Super + S", "The hidden scratch workspace"], ["Super + Shift + Arrows", "Focus another screen"], ["Super + Alt + Arrows", "Move the window to another screen"] ] })
+    : Wmk.drift ? hyprGroups.map(g => g.name !== "Windows" && g.name !== "Workspaces" ? g : g.name === "Windows" ? { name: g.name, sym: g.sym, keys: [
+            ["Super + Q", "Close the window", "close"], ["Super + Shift + V", "Fill the free space around the window", "float"], ["Super + Shift + F", "Fullscreen", "fullscreen"],
+            ["Super + Ctrl + F", "Maximize (keep the bar)", "maximize"], ["Super + P", "Pin the window to the screen"], ["Super + Arrows", "Focus the window next to it"], ["Super + Ctrl + Arrows", "Move the window"],
+            ["Super + Minus / Equal", "Narrower / wider (with Shift: lower / higher)"], ["Super + H", "Put the app to sleep, a click starts it again", "minimize"],
+            ["Alt + Left mouse", "Drag to move the window"], ["Alt + Right mouse", "Drag to resize the window"] ] }
+        : { name: "The canvas", sym: g.sym, keys: [
+            ["Super + 1 … 9", "Fly to place 1 … 9"], ["Super + Shift + 1 … 9", "Move the window to a place"], ["Super + Ctrl + 1 … 9", "Save this place under the number"],
+            ["Super + O", "Every window at once, and back"], ["Super + Left mouse", "Drag the canvas"], ["Super + Mouse wheel", "Zoom"], ["Super + 0", "Zoom to 100%"],
+            ["Super + Tab", "Task view: every workspace and its windows", "taskview"], ["Alt + Tab", "Switch windows (hold Alt, Tab on, let go)", "switcher"],
+            ["Super + Shift + Arrows", "Focus another screen"], ["Super + Alt + Arrows", "Move the window to another screen"] ] })
+    : Wmk.mango ? hyprGroups.map(g => g.name !== "Windows" && g.name !== "Workspaces" ? g : g.name === "Windows" ? { name: g.name, sym: g.sym, keys: [
             ["Super + Q", "Close the window", "close"], ["Super + Shift + V", "Float / tile the window", "float"],
             ["Super + F", "Maximize (keep the bar)"], ["Super + Shift + F", "Fullscreen", "fullscreen"],
             ["Super + J", "Split the other way"], ["Super + K", "The next layout of this workspace"],

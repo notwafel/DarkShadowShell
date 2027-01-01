@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as h:
     open(st, "w").write("[Last]\nUser=bartek\nSession=%s/hyprland.desktop\n" % s)
     E = dict(RICE_SESSION_DIRS=s, RICE_SDDM_STATE=st, DESKTOP_SESSION="hyprland")
     j = json.loads(run("rice-sessions", "json", **E).stdout)
-    ok([x["id"] for x in j["items"]] == ["hyprland", "hyprland-uwsm", "niri", "plasma"] and [x["now"] for x in j["items"]] == [True, False, False, False] and j["get"] == ["mango"], "the desktops, the one that runs first")
+    ok([x["id"] for x in j["items"]] == ["hyprland", "hyprland-uwsm", "niri", "plasma"] and [x["now"] for x in j["items"]] == [True, False, False, False] and j["get"] == ["mango", "sway", "drift"], "the desktops, the one that runs first")
     ok([x["shell"] for x in j["items"]] == [True, True, True, False], "where the shell runs")
     os.remove(s + "/niri.desktop")
     ok(json.loads(run("rice-sessions", "json", **E).stdout)["get"] == ["niri", "mango"], "what could be added")

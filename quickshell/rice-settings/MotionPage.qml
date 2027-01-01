@@ -80,7 +80,7 @@ Item {
                             Icon { anchors.verticalCenter: parent.verticalCenter; name: stage.st.sym; glyph: ""; size: 26; color: M3.primary; filled: true }
                             T { kind: "title"; text: I18n.t(stage.st.n); font.pixelSize: 30; font.weight: Font.Medium; color: M3.ink } }
                         T { kind: "reading"; text: I18n.t(stage.st.d); width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: M3.alpha(M3.ink, 0.9) }
-                        T { kind: "reading"; visible: page.niri; text: Wmk.mango ? I18n.t("On MangoWM a style is how quick and how springy things move, and whether windows slide, grow or fade in.") : I18n.t("On niri a style is how quick and how springy things move; the ways in are Hyprland's."); width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.alpha(M3.ink, 0.75) }
+                        T { kind: "reading"; visible: page.niri; text: Wmk.sway ? I18n.t("sway draws windows without any animation. The styles are for the shell's own panels here.") : Wmk.drift ? I18n.t("On DriftWM a style is how quick windows come and go; the canvas glides by itself.") : Wmk.mango ? I18n.t("On MangoWM a style is how quick and how springy things move, and whether windows slide, grow or fade in.") : I18n.t("On niri a style is how quick and how springy things move; the ways in are Hyprland's."); width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.alpha(M3.ink, 0.75) }
                         Item { width: 1; height: 4 }
                         // what it is playing right now; a click goes there
                         Flow {

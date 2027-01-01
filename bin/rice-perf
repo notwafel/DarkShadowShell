@@ -13,7 +13,7 @@ import sys
 import time
 
 MINE = ("quickshell", "qs", "rice-", "hypr-set", "border-sync", "rice-notifyd", "mpvpaper", "awww",
-        "swww", "hypridle", "hyprlock", "cliphist", "wl-paste")
+        "swww", "hypridle", "swayidle", "hyprlock", "cliphist", "wl-paste")
 
 
 def name_of(pid):

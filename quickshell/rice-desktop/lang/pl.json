@@ -1231,5 +1231,17 @@
  "Old screen": "Stary ekran",
  "Of your terminal": "Twojego terminala",
  "Of the shell": "Powłoki",
- "Click it on the desktop to type in it. Mark text with the mouse and it is copied. It stands still while windows cover it": "Kliknij go na pulpicie, żeby w nim pisać. Zaznacz tekst myszą, a się skopiuje. Zatrzymuje się, gdy zakrywają go okna"
+ "Click it on the desktop to type in it. Mark text with the mouse and it is copied. It stands still while windows cover it": "Kliknij go na pulpicie, żeby w nim pisać. Zaznacz tekst myszą, a się skopiuje. Zatrzymuje się, gdy zakrywają go okna",
+ "Drag the canvas": "Przesuwanie płótna",
+ "Every window at once, and back": "Wszystkie okna naraz i z powrotem",
+ "Fill the free space around the window": "Wypełnij wolne miejsce wokół okna",
+ "Fly to place 1 … 9": "Leć do miejsca 1 … 9",
+ "Move the window to a place": "Przenieś okno do miejsca",
+ "Pin the window to the screen": "Przypnij okno do ekranu",
+ "Put the app to sleep, a click starts it again": "Uśpij aplikację, kliknięcie uruchomi ją znowu",
+ "Put these windows into a stack, or out of it": "Ułóż te okna w stos albo rozłóż go",
+ "Save this place under the number": "Zapisz to miejsce pod numerem",
+ "The canvas": "Płótno",
+ "Zoom": "Przybliżenie",
+ "Zoom to 100%": "Przybliż do 100%"
 }

@@ -17,11 +17,13 @@ case " $DISTRO_ID $DISTRO_LIKE " in
   *" gentoo "*|*" funtoo "*|*" calculate "*|*" redcore "*) FAMILY=gentoo ;;
   # V9.7.1: Debian, Ubuntu and what is built on them (apt), openSUSE (zypper): install/native.sh
   *" ubuntu "*|*" debian "*) FAMILY=debian ;;
+  # V10: Void Linux (xbps, runit): install/void.sh
+  *" void "*) FAMILY=void ;;
   *" opensuse "*|*" suse "*|*" opensuse-tumbleweed "*) FAMILY=suse ;;
 esac
 # the flavour inside a family, for messages (CachyOS, EndeavourOS, Manjaro, Nobara, Bazzite ...)
 DISTRO_FLAVOR="$DISTRO_ID"
-case "$FAMILY" in arch|fedora|gentoo|debian|suse) : ;; *) DISTRO_FLAVOR="$FAMILY" ;; esac
+case "$FAMILY" in arch|fedora|gentoo|debian|suse|void) : ;; *) DISTRO_FLAVOR="$FAMILY" ;; esac
 # the init system: systemd, or (Artix, Void) OpenRC, runit, s6, dinit. Without systemd the installer turns services on
 # with that init, installs Artix's service scripts (NAME-openrc ...), and the session starts PipeWire itself
 INIT_SYS=other
@@ -60,7 +62,7 @@ ARCH_PKGS=("${PKG_DESKTOP[@]}" "${PKG_SHELL[@]}" "${PKG_TOOLS[@]}" "${PKG_FONTS[
 # AUR packages the shell cannot work without (on Arch versions that do not have them in the repositories):
 # yay is built for these by itself (mpvpaper: live wallpapers). The others (the Bibata cursor ...) are skipped without an AUR helper:
 # the installer downloads the cursor from GitHub instead.
-AUR_NEEDED=(quickshell awww matugen niri xwayland-satellite mpvpaper)
+AUR_NEEDED=(quickshell awww matugen niri xwayland-satellite mpvpaper driftwm)
 
 # what older versions installed and the shell does not use any more (V8.00): the installer never takes a package away by
 # itself, it says so at the end when one of them is still there
@@ -82,6 +84,13 @@ FEDORA_NIRI_COPR=yalter/niri
 # screens there, the wlr portal gives screen sharing. Its options have the names used here since 0.18.
 MANGO_MIN=0.18
 PKG_MANGO=(mangowm xorg-xwayland wlr-randr xdg-desktop-portal-wlr gammastep)
+# sway (V10): the calm classic. Plain sway has no blur and no rounded corners, the shell then draws its panels solid; SwayFX (Void
+# has it, the AUR too) has both. What you have already, sway or SwayFX, stays.
+PKG_SWAY=(sway xorg-xwayland wlr-randr xdg-desktop-portal-wlr gammastep)
+FPKG_SWAY=(sway xorg-x11-server-Xwayland wlr-randr xdg-desktop-portal-wlr gammastep)
+# DriftWM (V10): one endless canvas. Arch: the AUR; Debian, Ubuntu, openSUSE: its author's repository; elsewhere install/build.sh
+PKG_DRIFT=(driftwm xwayland-satellite wlr-randr xdg-desktop-portal-wlr gammastep)
+FPKG_DRIFT=(xwayland-satellite wlr-randr xdg-desktop-portal-wlr gammastep)
 FPKG_MANGO=("mango|mangowm|mangowc" xorg-x11-server-Xwayland wlr-randr xdg-desktop-portal-wlr gammastep)
 
 # Fedora packages (dnf). Hyprland, its tools and Quickshell come from the nett00n/hyprland COPR (the newest
@@ -117,6 +126,8 @@ DPKG_LOOK=(papirus-icon-theme adwaita-icon-theme gnome-themes-extra bibata-curso
 DEBIAN_PKGS=("${DPKG_DESKTOP[@]}" "${DPKG_SHELL[@]}" "${DPKG_TOOLS[@]}" "${DPKG_FONTS[@]}" "${DPKG_LOOK[@]}")
 DPKG_NIRI=(niri xwayland-satellite xdg-desktop-portal-gnome)
 DPKG_MANGO=("mangowm|mango" xwayland wlr-randr xdg-desktop-portal-wlr)
+DPKG_SWAY=(sway xwayland wlr-randr xdg-desktop-portal-wlr)
+DPKG_DRIFT=(xwayland-satellite wlr-randr wlopm xdg-desktop-portal-wlr)
 
 # openSUSE (zypper), names of Tumbleweed
 SPKG_DESKTOP=(hyprland hyprlock hypridle hyprsunset hyprpolkitagent xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
@@ -131,6 +142,24 @@ SPKG_LOOK=(papirus-icon-theme adwaita-icon-theme)
 SUSE_PKGS=("${SPKG_DESKTOP[@]}" "${SPKG_SHELL[@]}" "${SPKG_TOOLS[@]}" "${SPKG_FONTS[@]}" "${SPKG_LOOK[@]}")
 SPKG_NIRI=(niri xwayland-satellite xdg-desktop-portal-gnome)
 SPKG_MANGO=("mangowm|mango" xwayland wlr-randr xdg-desktop-portal-wlr)
+SPKG_SWAY=(sway xwayland wlr-randr xdg-desktop-portal-wlr)
+SPKG_DRIFT=(xwayland-satellite wlr-randr wlopm xdg-desktop-portal-wlr)
+
+# V10: Void Linux (xbps), names of the current repository. Everything is in it but Hyprland and its tools (install/void.sh says where
+# those come from). swayidle does what hypridle does, swaylock stands behind the shell's own lock screen; elogind gives the seat
+VPKG_DESKTOP=(xdg-desktop-portal xdg-desktop-portal-gtk polkit polkit-gnome elogind dbus mesa-dri qt6-wayland qt5-wayland xorg-server-xwayland swayidle swaylock)
+VPKG_SHELL=(quickshell qt6-declarative qt6-multimedia qt6-svg qt6-imageformats awww cava kitty fish-shell fastfetch nautilus matugen)
+VPKG_TOOLS=(wf-recorder grim slurp wl-clipboard cliphist wtype libnotify xdg-user-dirs xdg-utils jq curl git python3 python3-Pillow playerctl brightnessctl
+            pamixer ImageMagick ffmpeg mpvpaper zenity NetworkManager bluez pipewire alsa-pipewire libspa-bluetooth wireplumber wireplumber-elogind
+            pavucontrol gnome-calendar upower power-profiles-daemon udisks2 pciutils procps-ng psmisc util-linux tar xz bzip2 unzip gammastep)
+VPKG_FONTS=(font-inter noto-fonts-ttf noto-fonts-emoji nerd-fonts-symbols-ttf)
+VPKG_LOOK=(papirus-icon-theme adwaita-icon-theme gnome-themes-extra)
+VOID_PKGS=("${VPKG_DESKTOP[@]}" "${VPKG_SHELL[@]}" "${VPKG_TOOLS[@]}" "${VPKG_FONTS[@]}" "${VPKG_LOOK[@]}")
+VPKG_HYPR=(hyprland hyprlock hypridle hyprsunset hyprpolkitagent xdg-desktop-portal-hyprland)
+VPKG_NIRI=(niri xwayland-satellite xdg-desktop-portal-gnome)
+VPKG_MANGO=("mangowc|mangowm" wlr-randr xdg-desktop-portal-wlr)
+VPKG_SWAY=("swayfx|sway" wlr-randr xdg-desktop-portal-wlr)
+VPKG_DRIFT=(xwayland-satellite wlr-randr wlopm xdg-desktop-portal-wlr)
 
 
 # V6.83: the extras. The shell runs without each of these; "Choose what to install" (or --skip=, --minimal) leaves
@@ -166,6 +195,7 @@ drop_extras() {
   keep=(); for p in "${FEDORA_PKGS[@]}"; do hit=0; IFS='|' read -r -a alt <<<"$p"; for x in "${alt[@]}"; do _in_drop "$x" && hit=1; done; [ "$hit" = 1 ] || keep+=("$p"); done; FEDORA_PKGS=("${keep[@]}")
   keep=(); for p in "${DEBIAN_PKGS[@]}"; do _in_drop "$p" || keep+=("$p"); done; DEBIAN_PKGS=("${keep[@]}")
   keep=(); for p in "${SUSE_PKGS[@]}"; do _in_drop "$p" || keep+=("$p"); done; SUSE_PKGS=("${keep[@]}")
+  [ "${#VOID_PKGS[@]}" = 0 ] || { keep=(); for p in "${VOID_PKGS[@]}"; do _in_drop "${p%-shell}" || keep+=("$p"); done; VOID_PKGS=("${keep[@]}"); }      # (fish is fish-shell there)
   keep=(); for p in "${NEED_CMDS[@]}"; do _in_drop "$p" || keep+=("$p"); done; NEED_CMDS=("${keep[@]}")
   GENTOO_DROP=("${drop[@]}")
   return 0

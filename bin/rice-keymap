@@ -46,6 +46,14 @@ def mango():
     return bool(os.environ.get("MANGO_INSTANCE_SIGNATURE")) and not niri()
 
 
+def other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
+
+
 # MangoWM: the shell's Hyprland keys, but for the stacks (mango's groups; SUPER + CTRL + arrows move the window there)
 MANGO_DEFAULTS = dict(DEFAULTS, stack_next="SUPER + T", stack_prev="SUPER + SHIFT + Tab")
 MANGO_DEFAULTS.pop("stack", None)
@@ -53,7 +61,14 @@ for _k in ("zoom", "zoom_in", "zoom_out"):      # (the magnifier is Hyprland's)
     MANGO_DEFAULTS.pop(_k, None)
 
 
+# sway: the same as on MangoWM, without putting windows into a stack by direction. DriftWM: no stacks at all
+SWAY_DEFAULTS = {k: v for k, v in MANGO_DEFAULTS.items() if k not in ("join_left", "join_right", "maximize")}
+DRIFT_DEFAULTS = {k: v for k, v in MANGO_DEFAULTS.items() if k not in ("join_left", "join_right", "restore")}
+
+
 def defaults():
+    if other():
+        return SWAY_DEFAULTS if other() == "sway" else DRIFT_DEFAULTS
     return NIRI_DEFAULTS if niri() else MANGO_DEFAULTS if mango() else DEFAULTS
 KEY_RX = re.compile(r"^((SUPER|CTRL|ALT|SHIFT) \+ ){0,4}[A-Za-z0-9_]{1,24}$")
 
@@ -141,6 +156,35 @@ SHEET_MANGO = [
     ("Desktop", "desktop_windows", [["Super + Alt + W", "Edit the desktop widgets", "widgets"],
                                     ["Super + Shift + P", "Screens off", ""], ["Super + M", "Log out", ""]]),
 ]
+SHEET_SWAY = [
+    ("Apps and menus", "apps", APPS),
+    ("Windows", "select_window", [
+        ["Super + Q", "Close the window", "close"], ["Super + Shift + V", "Float / tile the window", "float"], ["Super + Shift + F", "Fullscreen", "fullscreen"],
+        ["Super + J", "Split the other way", ""], ["Super + K", "The next layout of this workspace", ""], ["Super + Minus / Equal", "Narrower / wider (with Shift: lower / higher)", ""],
+        ["Super + Arrows", "Focus the window next to it", ""], ["Super + Ctrl + Arrows", "Move the window", ""], ["Super + H", "Minimize the window", "minimize"],
+        ["Super + Shift + H", "Bring back the last minimized window", "restore"], ["Super + P", "Pin on every workspace", ""], ["Super + Ctrl + T", "Put these windows into a stack, or out of it", ""],
+        ["Super + T", "The next window of the stack", "stack_next"], ["Super + Left mouse", "Drag to move the window", ""], ["Super + Right mouse", "Drag to resize the window", ""]]),
+    ("Workspaces", "view_carousel", [
+        ["Super + Tab", "Task view: every workspace and its windows", "taskview"], ["Alt + Tab", "Switch windows", "switcher"], ["Super + 1 … 0", "Go to workspace 1 … 10", ""],
+        ["Super + Shift + 1 … 0", "Move the window to a workspace", ""], ["Super + Mouse wheel", "Next / previous workspace", ""], ["Super + S", "The hidden scratch workspace", ""],
+        ["Super + Shift + Arrows", "Focus another screen", ""]]),
+] + COMMON_TAIL + [
+    ("Desktop", "desktop_windows", [["Super + Alt + W", "Edit the desktop widgets", "widgets"], ["Super + Shift + P", "Screens off", ""], ["Super + M", "Log out", ""]]),
+]
+SHEET_DRIFT = [
+    ("Apps and menus", "apps", APPS),
+    ("Windows", "select_window", [
+        ["Super + Q", "Close the window", "close"], ["Super + Shift + V", "Fill the free space around the window", "float"], ["Super + Shift + F", "Fullscreen", "fullscreen"],
+        ["Super + Ctrl + F", "Maximize (keep the bar)", "maximize"], ["Super + P", "Pin the window to the screen", ""], ["Super + Arrows", "Focus the window next to it", ""],
+        ["Super + Ctrl + Arrows", "Move the window", ""], ["Super + Minus / Equal", "Narrower / wider (with Shift: lower / higher)", ""], ["Super + H", "Put the app to sleep, a click starts it again", "minimize"],
+        ["Alt + Left mouse", "Drag to move the window", ""], ["Alt + Right mouse", "Drag to resize the window", ""]]),
+    ("The canvas", "view_carousel", [
+        ["Super + Tab", "Task view: every workspace and its windows", "taskview"], ["Alt + Tab", "Switch windows", "switcher"], ["Super + 1 … 9", "Fly to place 1 … 9", ""],
+        ["Super + Shift + 1 … 9", "Move the window to a place", ""], ["Super + Ctrl + 1 … 9", "Save this place under the number", ""], ["Super + O", "Every window at once, and back", ""],
+        ["Super + Left mouse", "Drag the canvas", ""], ["Super + Mouse wheel", "Zoom", ""], ["Super + 0", "Zoom to 100%", ""]]),
+] + COMMON_TAIL + [
+    ("Desktop", "desktop_windows", [["Super + Alt + W", "Edit the desktop widgets", "widgets"], ["Super + Shift + P", "Screens off", ""], ["Super + M", "Log out", ""]]),
+]
 NICE = {"SUPER": "Super", "CTRL": "Ctrl", "ALT": "Alt", "SHIFT": "Shift", "slash": "/", "period": ".", "comma": ",", "TAB": "Tab", "RETURN": "Return"}
 
 
@@ -154,14 +198,14 @@ def pretty(keys):
 
 def sheet(d):
     groups = []
-    for name, sym, keys in (SHEET_NIRI if niri() else SHEET_MANGO if mango() else SHEET_HYPR):
+    for name, sym, keys in ({"sway": SHEET_SWAY, "drift": SHEET_DRIFT}[other()] if other() else SHEET_NIRI if niri() else SHEET_MANGO if mango() else SHEET_HYPR):
         rows = []
         for k, what, aid in keys:
             if aid and aid not in defaults():
                 continue
             rows.append({"keys": pretty(d[aid]) if aid in d else k, "what": what, "yours": aid in d})
         groups.append({"name": name, "sym": sym, "keys": rows})
-    return {"niri": niri(), "mango": mango(), "groups": groups}
+    return {"niri": niri(), "mango": mango(), "wm": other(), "groups": groups}
 
 
 def read():
@@ -203,8 +247,8 @@ def apply():
     elif niri():
         # niri reads its config again by itself when the file changes
         subprocess.run([os.path.expanduser("~/.local/bin/rice-niri"), "apply"], capture_output=True, timeout=20)
-    elif mango():
-        subprocess.run([os.path.expanduser("~/.local/bin/rice-mango"), "apply"], capture_output=True, timeout=20)
+    elif mango() or other():
+        subprocess.run([os.path.expanduser("~/.local/bin/rice-" + (other() or "mango")), "apply"], capture_output=True, timeout=20)
 
 
 def niri_binds():
@@ -229,14 +273,14 @@ def niri_binds():
 def mango_binds():
     """the keys of the config rice-mango writes"""
     try:
-        j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/rice-mango"), "binds"], capture_output=True, text=True, timeout=10).stdout)
-        return [{"keys": norm(b["keys"].replace("+", " + ")), "what": b["what"][:80]} for b in j]
+        j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/rice-" + (other() or "mango")), "binds"], capture_output=True, text=True, timeout=10).stdout)
+        return [{"keys": norm(re.sub(r"(?i)\b(mod4|mod)\b", "SUPER", re.sub(r"(?i)\bmod1\b", "ALT", b["keys"])).replace("+", " + ")), "what": b["what"][:80]} for b in j]
     except Exception:
         return []
 
 
 def binds():
-    if mango():
+    if mango() or other():
         return mango_binds()
     if not hypr():
         return []
@@ -263,8 +307,8 @@ def main():
         return
     d = read()
     if a[0] == "list":
-        print(json.dumps({"hypr": bool(hypr()), "niri": niri(), "mango": mango(),
-                          "loaded": niri() or mango() or os.path.exists(os.path.expanduser("~/.config/hypr/rice-keymap.lua")),
+        print(json.dumps({"hypr": bool(hypr()), "niri": niri(), "mango": mango(), "wm": other(),
+                          "loaded": niri() or mango() or other() != "" or os.path.exists(os.path.expanduser("~/.config/hypr/rice-keymap.lua")),
                           "keys": {k: {"default": v, "now": d.get(k, v)} for k, v in defaults().items()},
                           "binds": niri_binds() if niri() else binds()}))
     elif a[0] == "sheet":

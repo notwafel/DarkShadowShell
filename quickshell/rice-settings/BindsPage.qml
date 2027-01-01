@@ -112,7 +112,13 @@ Column {
     Flow {
         width: parent.width; spacing: 6
         Repeater {
-            model: page.niri ? [] : Wmk.mango ? [
+            model: page.niri ? [] : Wmk.sway ? [
+                { n: "Minimize the window", c: "~/.local/bin/rice-win minimize" }, { n: "Bring back a minimized window", c: "~/.local/bin/rice-win restore" }, { n: "Fullscreen", c: "swaymsg fullscreen toggle" },
+                { n: "Web browser", c: "~/.local/bin/rice-browser open" }, { n: "Close the window", c: "swaymsg kill" }, { n: "Float / tile", c: "swaymsg floating toggle" }, { n: "Pin on every workspace", c: "swaymsg sticky toggle" },
+                { n: "Screenshot tool", c: "~/.local/bin/rice-hotcorner shot region" }, { n: "Files", c: "xdg-open ~" } ] : Wmk.drift ? [
+                { n: "Fullscreen", c: "driftwm msg action toggle-fullscreen" }, { n: "Maximize (keep the bar)", c: "driftwm msg action maximize-window-snapped" }, { n: "Web browser", c: "~/.local/bin/rice-browser open" },
+                { n: "Close the window", c: "driftwm msg action close-window" }, { n: "Every window at once", c: "driftwm msg action zoom-to-fit" },
+                { n: "Screenshot tool", c: "~/.local/bin/rice-hotcorner shot region" }, { n: "Files", c: "xdg-open ~" } ] : Wmk.mango ? [
                 { n: "Minimize the window", c: "~/.local/bin/rice-win minimize" }, { n: "Bring back a minimized window", c: "~/.local/bin/rice-win restore" },
                 { n: "Fullscreen", c: "mmsg dispatch togglefullscreen" }, { n: "Maximize (keep the bar)", c: "mmsg dispatch togglemaximizescreen" },
                 { n: "Web browser", c: "~/.local/bin/rice-browser open" }, { n: "Close the window", c: "mmsg dispatch killclient" },

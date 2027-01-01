@@ -36,7 +36,7 @@ if [ "${GENTOO_SOURCED:-0}" != 1 ] && [ "$GENTOO_SELF" = "$0" ]; then
     case "$a" in
       --pretend|-p|--dry-run) DRY_RUN=1 ;;
       --no-upgrade) NO_UPGRADE=1 ;;
-      --niri) WM=niri ;; --both) WM=both ;; --mango) WM=mango ;; --all) WM=hyprland+niri+mango ;;
+      --niri) WM=niri ;; --both) WM=both ;; --mango) WM=mango ;; --sway) WM=sway ;; --drift) WM=drift ;; --all) WM=hyprland+niri+mango+sway+drift ;;
       -h|--help) sed -n '2,22p' "$GENTOO_SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
       *) echo "unknown option: $a (see --help)"; exit 2 ;;
     esac
@@ -44,6 +44,8 @@ if [ "${GENTOO_SOURCED:-0}" != 1 ] && [ "$GENTOO_SELF" = "$0" ]; then
   has_hypr() { case "+$WM+" in *+hyprland+*|+both+) return 0 ;; esac; return 1; }
   has_niri() { case "+$WM+" in *+niri+*|+both+) return 0 ;; esac; return 1; }
   has_mango() { case "+$WM+" in *+mango+*) return 0 ;; esac; return 1; }
+  has_sway() { case "+$WM+" in *+sway+*) return 0 ;; esac; return 1; }
+  has_drift() { case "+$WM+" in *+drift+*) return 0 ;; esac; return 1; }
   GENTOO_ALONE=1
 else
   GENTOO_ALONE=0
@@ -56,6 +58,10 @@ GENTOO_DESKTOP=(gui-apps/hyprlock gui-apps/hypridle gui-apps/hyprsunset "sys-aut
 GENTOO_HYPR=(gui-wm/hyprland gui-libs/xdg-desktop-portal-hyprland)
 GENTOO_NIRI=(gui-wm/niri gui-apps/xwayland-satellite sys-apps/xdg-desktop-portal-gnome x11-misc/gammastep)
 GENTOO_MANGO=(gui-wm/mangowm x11-base/xwayland gui-apps/wlr-randr gui-libs/xdg-desktop-portal-wlr x11-misc/gammastep)
+GENTOO_SWAY=("gui-wm/sway|gui-wm/swayfx" x11-base/xwayland gui-apps/wlr-randr gui-libs/xdg-desktop-portal-wlr x11-misc/gammastep)
+# (DriftWM itself is built by install/build.sh when no repository has it: these are what it needs)
+GENTOO_DRIFT=(gui-apps/xwayland-satellite gui-apps/wlr-randr gui-libs/xdg-desktop-portal-wlr x11-misc/gammastep "dev-lang/rust-bin|dev-lang/rust" sys-auth/seatd
+              media-libs/libdisplay-info dev-libs/libinput x11-libs/libxkbcommon)
 GENTOO_SHELL=(gui-apps/quickshell dev-qt/qtmultimedia dev-qt/qtsvg dev-qt/qtdeclarative
               "gui-apps/awww|gui-apps/swww" media-sound/cava
               x11-terms/kitty app-shells/fish app-misc/fastfetch gnome-base/nautilus x11-misc/matugen)
@@ -150,6 +156,8 @@ gentoo_wanted() {
   if declare -F has_hypr >/dev/null && has_hypr; then list+=("${GENTOO_HYPR[@]}"); fi
   if declare -F has_niri >/dev/null && has_niri; then list+=("${GENTOO_NIRI[@]}"); fi
   if declare -F has_mango >/dev/null && has_mango; then list+=("${GENTOO_MANGO[@]}"); fi
+  if declare -F has_sway >/dev/null && has_sway; then list+=("${GENTOO_SWAY[@]}"); fi
+  if declare -F has_drift >/dev/null && has_drift; then list+=("${GENTOO_DRIFT[@]}"); fi
   [ "$INIT_SYS" = systemd ] || list+=("${GENTOO_NOSYSTEMD[@]}")
   # V6.83: the extras you left out (Choose what to install, --skip=, --minimal)
   local w d keep=()
@@ -343,9 +351,9 @@ gentoo_services() {
   if [ "$INIT_SYS" = systemd ] && gentoo_installed media-video/pipewire; then
     task "PipeWire for your user (systemd)" systemctl --user enable pipewire.socket pipewire-pulse.socket wireplumber.service || true
   fi
-  # the groups for the brightness keys
+  # the group for the brightness keys (not "input": the shell does not need it, install/lib/input-group.sh)
   local g add=() me="${USER:-$(id -un)}"
-  for g in video input; do getent group "$g" >/dev/null && ! id -nG "$me" | grep -qw "$g" && add+=("$g"); done
+  for g in video; do getent group "$g" >/dev/null && ! id -nG "$me" | grep -qw "$g" && add+=("$g"); done
   if [ "${#add[@]}" -gt 0 ]; then task "Adding you to the groups ${add[*]} (from the next login)" sudo usermod -aG "$(IFS=,; echo "${add[*]}")" "$me" || true; fi
   return 0
 }

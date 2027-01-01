@@ -65,6 +65,8 @@ def os_name():
 
 
 def compositor():
+    if "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower() or (os.environ.get("SWAYSOCK") and not any(os.environ.get(k) for k in ("HYPRLAND_INSTANCE_SIGNATURE", "NIRI_SOCKET", "MANGO_INSTANCE_SIGNATURE"))):
+        return sh([os.path.expanduser("~/.local/bin/rice-wm"), "version"]).strip()
     if os.environ.get("NIRI_SOCKET") or shutil.which("niri") and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return "niri " + sh(["niri", "--version"]).replace("niri ", "")
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):

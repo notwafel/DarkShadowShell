@@ -382,6 +382,10 @@ def apply(c):
         run([HOME + "/.local/bin/rice-niri", "apply"])
     elif os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         run([HOME + "/.local/bin/rice-mango", "apply"])
+    elif "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        run([HOME + "/.local/bin/rice-drift", "apply"])
+    elif os.environ.get("SWAYSOCK") and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        run([HOME + "/.local/bin/rice-sway", "apply"])
     else:
         run(["hyprctl", "setcursor", hypr, str(size)])
 

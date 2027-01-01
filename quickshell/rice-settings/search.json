@@ -445,7 +445,7 @@
 [49, "Helpers", "To put right", "", "row"],
 [49, "Network", "To put right", "", "row"],
 [49, "Room on the disk", "To put right", "", "row"],
-[50, "On this computer", "", "Your files stay the same in every one of them. The shell runs on Hyprland, niri and MangoWM; in the others it stays off.", "section"],
+[50, "On this computer", "", "Your files stay the same in every one of them. The shell runs on Hyprland, niri, MangoWM, sway and DriftWM; in the others it stays off.", "section"],
 [50, "One more", "", "The shell with the same bar, colors, keys and settings, on the other window manager", "section"],
 [51, "Sound", "", "Live wallpapers play their sound too", "row"],
 [51, "Playing now", "", "", "row"],

@@ -1230,5 +1230,17 @@
  "Old screen": "Старый экран",
  "Of your terminal": "Вашего терминала",
  "Of the shell": "Оболочки",
- "Click it on the desktop to type in it. Mark text with the mouse and it is copied. It stands still while windows cover it": "Нажмите на него на рабочем столе, чтобы печатать. Выделите текст мышью, и он скопируется. Он останавливается, пока его закрывают окна"
+ "Click it on the desktop to type in it. Mark text with the mouse and it is copied. It stands still while windows cover it": "Нажмите на него на рабочем столе, чтобы печатать. Выделите текст мышью, и он скопируется. Он останавливается, пока его закрывают окна",
+ "Drag the canvas": "Двигать холст",
+ "Every window at once, and back": "Все окна сразу и обратно",
+ "Fill the free space around the window": "Заполнить свободное место вокруг окна",
+ "Fly to place 1 … 9": "Лететь к месту 1 … 9",
+ "Move the window to a place": "Переместить окно на место",
+ "Pin the window to the screen": "Закрепить окно на экране",
+ "Put the app to sleep, a click starts it again": "Усыпить приложение, щелчок запустит его снова",
+ "Put these windows into a stack, or out of it": "Сложить эти окна в стопку или разобрать её",
+ "Save this place under the number": "Сохранить это место под номером",
+ "The canvas": "Холст",
+ "Zoom": "Масштаб",
+ "Zoom to 100%": "Масштаб 100%"
 }

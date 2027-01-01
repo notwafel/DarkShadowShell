@@ -43,9 +43,9 @@ Usage: ./install.sh [options]
       --no-upgrade   Arch: do not update the whole system first (faster; new packages may then need an update later)
       --update       get the newest version and update apps, scripts and packages (keeps your configs)
       --use-saved-settings  take the settings saved in this copy (settings/) even where you changed yours
-      --wm=hyprland|niri|mango  the window manager to set up (default: Hyprland). More than one: --wm=hyprland+mango, --wm=both
-                         (Hyprland and niri), --wm=all; you pick one at login
-      --add-wm=mango     this one as well; what you have stays (hyprland, niri or mango)
+      --wm=NAME          the window manager to set up: hyprland (default), niri, mango, sway or drift. More than one:
+                         --wm=hyprland+mango, --wm=both (Hyprland and niri), --wm=all; you pick one at login
+      --add-wm=NAME      this one as well; what you have stays
       --helper=yay|paru   Arch: the AUR helper to use (or build yay); default: the one you have, paru first
       --doctor       check cursor theme, AUR helper and session, print a report to paste and repair the cursor
       --aur          Arch: get yay and every AUR package (without it: only when the shell needs one)
@@ -70,13 +70,13 @@ for a in "$@"; do
 done
 # wm_set WORDS: "mango+hyprland" -> "hyprland+mango", "hyprland+niri" -> "both" (as older versions wrote it); fails for anything else
 wm_set() {
-  local w h=0 n=0 m=0 o=""
+  local w h=0 n=0 m=0 s=0 d=0 o=""
   [ -n "${1:-}" ] || return 1
   for w in ${1//[+,]/ }; do
-    case "$w" in hyprland) h=1 ;; niri) n=1 ;; mango|mangowm) m=1 ;; both) h=1; n=1 ;; all) h=1; n=1; m=1 ;; *) return 1 ;; esac
+    case "$w" in hyprland) h=1 ;; niri) n=1 ;; mango|mangowm) m=1 ;; sway|swayfx) s=1 ;; drift|driftwm) d=1 ;; both) h=1; n=1 ;; all) h=1; n=1; m=1; s=1; d=1 ;; *) return 1 ;; esac
   done
-  [ "$h$n$m" = 110 ] && { echo both; return 0; }
-  [ "$h" = 1 ] && o="$o+hyprland"; [ "$n" = 1 ] && o="$o+niri"; [ "$m" = 1 ] && o="$o+mango"
+  [ "$h$n$m$s$d" = 11000 ] && { echo both; return 0; }
+  [ "$h" = 1 ] && o="$o+hyprland"; [ "$n" = 1 ] && o="$o+niri"; [ "$m" = 1 ] && o="$o+mango"; [ "$s" = 1 ] && o="$o+sway"; [ "$d" = 1 ] && o="$o+drift"
   echo "${o#+}"
 }
 REINSTALL=0; SKIP_ARG=""; SKIP_SET=0; WM_ADD=""; LANG_ARG=""
@@ -91,7 +91,7 @@ for a in "$@"; do
     --pulled) MODE=update; PULLED=1 ;;
     --use-saved-settings) TAKE_SETTINGS_ARG=1 ;;
     --wm=*|--add-wm=*)
-      WM_ARG="$(wm_set "${a#*=}")" || { fail "$a: hyprland, niri, mango, more than one with a + between them, both or all"; exit 2; }
+      WM_ARG="$(wm_set "${a#*=}")" || { fail "$a: hyprland, niri, mango, sway, drift, more than one with a + between them, both or all"; exit 2; }
       case "$a" in --add-wm=*) WM_ADD="$WM_ARG"; WM_ARG="" ;; esac ;;
     --aur) AUR_ARG=yes ;;
     --no-aur) AUR_ARG=no ;;
@@ -140,6 +140,8 @@ LOG="${RICE_LOG:-$(mktemp "${TMPDIR:-/tmp}/darkshadows-shell-install-XXXXXX.log"
 IN_HYPR=0; [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1 && IN_HYPR=1
 IN_NIRI=0; [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null 2>&1 && IN_NIRI=1
 IN_MANGO=0; [ "$IN_HYPR$IN_NIRI" = 00 ] && [ -n "${MANGO_INSTANCE_SIGNATURE:-}" ] && command -v mmsg >/dev/null 2>&1 && IN_MANGO=1
+IN_DRIFT=0; case "${XDG_CURRENT_DESKTOP:-}" in *driftwm*) [ "$IN_HYPR$IN_NIRI$IN_MANGO" = 000 ] && IN_DRIFT=1 ;; esac
+IN_SWAY=0; [ "$IN_HYPR$IN_NIRI$IN_MANGO$IN_DRIFT" = 0000 ] && [ -n "${SWAYSOCK:-}" ] && command -v swaymsg >/dev/null 2>&1 && IN_SWAY=1
 BIN="$HOME/.local/bin"
 SUDO_PID=""
 cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; show_cursor; }
@@ -408,41 +410,64 @@ pretty_dir() {
   esac
 }
 
-# ------------------------------------------------------------------ window manager: Hyprland, niri, MangoWM, or more of them
+# ------------------------------------------------------------------ window manager: Hyprland, niri, MangoWM, sway, DriftWM, or more of them
 # what runs now, or what is installed, or what was set up before
 wm_guess() {
   # what was set up before says it best, as long as it has the one that runs now
   local saved now=""; saved="$(wm_set "$(cat "$HOME/.config/rice/wm" 2>/dev/null)" 2>/dev/null)"
-  [ "$IN_NIRI" = 1 ] && now=niri; [ "$IN_HYPR" = 1 ] && now=hyprland; [ "$IN_MANGO" = 1 ] && now=mango
-  if [ -n "$saved" ] && { [ -z "$now" ] || case "+$saved+" in *"+$now+"*) true ;; *) [ "$saved" = both ] && [ "$now" != mango ] ;; esac; }; then echo "$saved"; return; fi
+  [ "$IN_NIRI" = 1 ] && now=niri; [ "$IN_HYPR" = 1 ] && now=hyprland; [ "$IN_MANGO" = 1 ] && now=mango; [ "$IN_SWAY" = 1 ] && now=sway; [ "$IN_DRIFT" = 1 ] && now=drift
+  if [ -n "$saved" ] && { [ -z "$now" ] || case "+$saved+" in *"+$now+"*) true ;; *) [ "$saved" = both ] && { [ "$now" = hyprland ] || [ "$now" = niri ]; } ;; esac; }; then echo "$saved"; return; fi
   if [ "$IN_NIRI" = 1 ]; then echo niri; return; fi
   if [ "$IN_HYPR" = 1 ]; then
     if command -v niri >/dev/null 2>&1 && grep -qs "generated by rice-niri" "$HOME/.config/niri/config.kdl"; then echo both; else echo hyprland; fi
     return
   fi
   [ "$IN_MANGO" = 1 ] && { echo mango; return; }
+  [ "$IN_SWAY" = 1 ] && { echo sway; return; }
+  [ "$IN_DRIFT" = 1 ] && { echo drift; return; }
   if command -v niri >/dev/null 2>&1 && ! command -v Hyprland >/dev/null 2>&1; then echo niri; return; fi
   if command -v mango >/dev/null 2>&1 && ! command -v Hyprland >/dev/null 2>&1; then echo mango; return; fi
+  if command -v driftwm >/dev/null 2>&1 && ! command -v Hyprland >/dev/null 2>&1; then echo drift; return; fi
+  if command -v sway >/dev/null 2>&1 && ! command -v Hyprland >/dev/null 2>&1; then echo sway; return; fi
   echo hyprland
 }
 has_hypr() { case "+$WM+" in *+hyprland+*|+both+) return 0 ;; esac; return 1; }
 has_niri() { case "+$WM+" in *+niri+*|+both+) return 0 ;; esac; return 1; }
 has_mango() { case "+$WM+" in *+mango+*) return 0 ;; esac; return 1; }
+has_sway() { case "+$WM+" in *+sway+*) return 0 ;; esac; return 1; }
+has_drift() { case "+$WM+" in *+drift+*) return 0 ;; esac; return 1; }
 wm_name() {
-  local l=(); has_hypr && l+=(Hyprland); has_niri && l+=(niri); has_mango && l+=(MangoWM)
-  case "${#l[@]}" in 1) echo "${l[0]}" ;; 2) echo "${l[0]} and ${l[1]}" ;; *) echo "${l[0]}, ${l[1]} and ${l[2]}" ;; esac
+  local l=() i o; has_hypr && l+=(Hyprland); has_niri && l+=(niri); has_mango && l+=(MangoWM); has_sway && l+=(sway); has_drift && l+=(DriftWM)
+  o="${l[0]}"; for ((i = 1; i < ${#l[@]}; i++)); do if [ "$i" = $((${#l[@]} - 1)) ]; then o="$o and ${l[i]}"; else o="$o, ${l[i]}"; fi; done
+  echo "$o"
 }
-# the packages for that choice: niri's and MangoWM's are added; without Hyprland it (and its portal) is left out
+# the packages for that choice: those of the others are added; without Hyprland it (and its portal) is left out
 wm_packages() {
   local p keep=()
   if has_niri; then
     ARCH_PKGS+=("${PKG_NIRI[@]}"); FEDORA_PKGS+=("${FPKG_NIRI[@]}"); FEDORA_COPRS+=("$FEDORA_NIRI_COPR")
-    DEBIAN_PKGS+=("${DPKG_NIRI[@]}"); SUSE_PKGS+=("${SPKG_NIRI[@]}")
+    DEBIAN_PKGS+=("${DPKG_NIRI[@]}"); SUSE_PKGS+=("${SPKG_NIRI[@]}"); VOID_PKGS+=("${VPKG_NIRI[@]}")
     NEED_CMDS+=(niri xwayland-satellite)
   fi
   if has_mango; then
-    ARCH_PKGS+=("${PKG_MANGO[@]}"); FEDORA_PKGS+=("${FPKG_MANGO[@]}"); DEBIAN_PKGS+=("${DPKG_MANGO[@]}"); SUSE_PKGS+=("${SPKG_MANGO[@]}")
+    ARCH_PKGS+=("${PKG_MANGO[@]}"); FEDORA_PKGS+=("${FPKG_MANGO[@]}"); DEBIAN_PKGS+=("${DPKG_MANGO[@]}"); SUSE_PKGS+=("${SPKG_MANGO[@]}"); VOID_PKGS+=("${VPKG_MANGO[@]}")
     NEED_CMDS+=(mango mmsg wlr-randr)
+  fi
+  if has_sway; then
+    # a sway that is here already stays what it is: SwayFX and sway cannot both be installed
+    if command -v sway >/dev/null 2>&1; then
+      PKG_SWAY=("${PKG_SWAY[@]:1}"); FPKG_SWAY=("${FPKG_SWAY[@]:1}"); DPKG_SWAY=("${DPKG_SWAY[@]:1}"); SPKG_SWAY=("${SPKG_SWAY[@]:1}"); VPKG_SWAY=("${VPKG_SWAY[@]:1}")
+    fi
+    ARCH_PKGS+=("${PKG_SWAY[@]}"); FEDORA_PKGS+=("${FPKG_SWAY[@]}"); DEBIAN_PKGS+=("${DPKG_SWAY[@]}"); SUSE_PKGS+=("${SPKG_SWAY[@]}"); VOID_PKGS+=("${VPKG_SWAY[@]}")
+    NEED_CMDS+=(sway swaymsg)
+  fi
+  if has_drift; then
+    ARCH_PKGS+=("${PKG_DRIFT[@]}"); FEDORA_PKGS+=("${FPKG_DRIFT[@]}"); DEBIAN_PKGS+=("${DPKG_DRIFT[@]}"); SUSE_PKGS+=("${SPKG_DRIFT[@]}"); VOID_PKGS+=("${VPKG_DRIFT[@]}")
+    NEED_CMDS+=(driftwm wlr-randr)
+  fi
+  has_hypr && VOID_PKGS+=("${VPKG_HYPR[@]}")
+  if [ "$FAMILY" = void ] && ! has_hypr; then      # (there swayidle and the shell's own lock screen do it)
+    for p in "${NEED_CMDS[@]}"; do case "$p" in hyprlock|hypridle) ;; *) keep+=("$p") ;; esac; done; NEED_CMDS=("${keep[@]}" swayidle); keep=()
   fi
   if ! has_hypr; then
     for p in "${ARCH_PKGS[@]}"; do case "$p" in hyprland|xdg-desktop-portal-hyprland) ;; *) keep+=("$p") ;; esac; done
@@ -541,6 +566,7 @@ flavor_notes() {
     nobara)      note "Nobara: Fedora based, the Fedora steps below are used." ;;
     gentoo|funtoo|calculate|redcore)
                  note "Gentoo: the GURU and hyproverlay repositories are turned on and everything is emerged (install/gentoo.sh). The first time compiles for an hour or more." ;;
+    void)        note "Void: everything comes from Void's own repositories, services are turned on with runit. Hyprland is the exception: a community repository has it (install/void.sh)." ;;
     artix)       note "Artix ($INIT_SYS, no systemd): Arch's repositories are turned on when Hyprland is not in Artix's own, services are turned on with $INIT_SYS, and a login session with its own D-Bus is added." ;;
   esac
 }
@@ -629,6 +655,7 @@ nosystemd_setup() {
 # a display manager starts Hyprland without a D-Bus session when there is no systemd: notifications, the tray,
 # portals and the Bluetooth menu then do not work. These sessions start it inside dbus-run-session
 nosystemd_sessions() {
+  # (DriftWM's own session script brings a bus where there is none)
   command -v dbus-daemon >/dev/null 2>&1 || { echo "dbus-daemon not found (the dbus package)"; return 0; }
   # dbus-run-session makes a bus with an "abstract" address; Flatpak (Spotify, Discord ...) and the portals cannot use
   # that ("Unknown or unsupported transport disabled"). This starts the bus at $XDG_RUNTIME_DIR/bus, where systemd
@@ -665,6 +692,14 @@ SESSION
       sudo tee "$d/darkshadow-niri.desktop" >/dev/null || return 1
     echo "niri (DarkShadow)"
   fi
+  local n c
+  for c in "mango MangoWM mango;wlroots" "sway sway sway" "driftwm DriftWM driftwm"; do
+    read -r c n h <<<"$c"
+    command -v "$c" >/dev/null 2>&1 || continue
+    printf '[Desktop Entry]\nName=%s (DarkShadow)\nComment=%s with its own D-Bus session, for systems without systemd\nExec=%s %s\nType=Application\nDesktopNames=%s\n' "$n" "$n" "$w" "$c" "$h" |
+      sudo tee "$d/darkshadow-$c.desktop" >/dev/null || return 1
+    echo "$n (DarkShadow)"
+  done
   return 0
 }
 
@@ -803,6 +838,11 @@ step_packages() {
       native_packages
       [ "${NATIVE_STOP:-0}" = 1 ] && exit 1
       ;;
+    void)
+      # V10: xbps, in its own file (install/void.sh, sourced where the window manager is settled)
+      void_packages
+      [ "${NATIVE_STOP:-0}" = 1 ] && exit 1
+      ;;
     nixos)
       info "NixOS installs packages from your system configuration, not from this script."
       note "Add this line to /etc/nixos/configuration.nix:"
@@ -811,8 +851,8 @@ step_packages() {
       note "then run:  sudo nixos-rebuild switch"
       ;;
     *)
-      warn "$DISTRO_NAME: this script cannot install the packages here (it can on Arch, Artix, CachyOS, Fedora, Debian, Ubuntu, openSUSE, Gentoo, and NixOS with the module)."
-      note "The shell needs Hyprland $HYPR_MIN_MAJOR.$HYPR_MIN_MINOR+ or niri 25.05+, and Quickshell 0.3+ built with Qt 6."
+      warn "$DISTRO_NAME: this script cannot install the packages here (it can on Arch, Artix, CachyOS, Fedora, Debian, Ubuntu, openSUSE, Void, Gentoo, and NixOS with the module)."
+      note "The shell needs Hyprland $HYPR_MIN_MAJOR.$HYPR_MIN_MINOR+ or niri 25.05+ (or MangoWM, sway 1.10+, DriftWM), and Quickshell 0.3+ built with Qt 6."
       case " $DISTRO_ID $DISTRO_LIKE " in
         *" chimera "*)
           note "Chimera has Quickshell, niri, awww, kitty and cava (apk add), and no matugen, Hyprland, hypridle or fish. Its commands are"
@@ -820,13 +860,27 @@ step_packages() {
         *" freebsd "*)
           note "FreeBSD has the window managers and Quickshell as ports, but the shell reads its battery, sound, network and"
           note "sessions the Linux way (/sys, logind, NetworkManager): it does not run there yet." ;;
-        *" void "*)
-          note "Void has niri and MangoWM (mangowc); Hyprland and Quickshell come from community repositories." ;;
       esac
       note "These programs have to be there; then run ./install.sh again (it copies the shell and says what is still missing):"
       note "${NEED_CMDS[*]}"
       ;;
   esac
+}
+# V10: DriftWM has no package on Fedora, Void and Gentoo: built from its pinned source (install/build.sh)
+drift_from_source() {
+  has_drift || return 0
+  case "$FAMILY" in fedora|void|gentoo) ;; *) return 0 ;; esac
+  if [ "$DRY_RUN" = 1 ]; then info "would build DriftWM from its source (install/build.sh drift)"; return 0; fi
+  # shellcheck source=install/build.sh
+  . "$ROOT/install/build.sh"
+  if command -v driftwm >/dev/null 2>&1; then { [ -e "$DRIFT_PREFIX/version" ] && ! drift_built; } || return 0; fi
+  if [ "$FEDORA_ATOMIC" = 1 ]; then warn "DriftWM cannot be built into an atomic system: it is in the Terra repository (rpm-ostree install driftwm)"; return 0; fi
+  note "DriftWM has no package here: it is built from its source (three to ten minutes)."
+  case "$FAMILY" in
+    fedora) live "Getting what the build needs" sudo dnf install -y "${BUILD_DRIFT_DNF[@]}" ;;
+    void) live "Getting what the build needs" sudo xbps-install -y "${BUILD_DRIFT_XBPS[@]}" ;;
+  esac
+  live "Building DriftWM $DRIFT_VER" build_drift || warn "DriftWM could not be built (see $LOG). Try again later:  bash install/build.sh drift"
 }
 
 open_folders() {
@@ -1326,6 +1380,8 @@ ensure_power_modes() {
               sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends power-profiles-daemon || return 0 ;;
       suse)   sudo -n true 2>/dev/null || { echo "power-profiles-daemon: needs sudo, skipped"; return 0; }
               sudo -n zypper --non-interactive install --no-recommends power-profiles-daemon || return 0 ;;
+      void)   sudo -n true 2>/dev/null || { echo "power-profiles-daemon: needs sudo, skipped"; return 0; }
+              sudo -n xbps-install -y power-profiles-daemon || return 0 ;;
       *) echo "power-profiles-daemon: install it with your package manager"; return 0 ;;
     esac
   fi
@@ -1515,7 +1571,7 @@ step_finish() {
   task "Version V$RICE_LABEL" remember_version
   task "Shell language" remember_lang
   task "Default settings (kept if you have yours)" default_settings
-  case "$FAMILY" in arch|fedora|gentoo|debian|suse) true ;; *) false ;; esac && task "Power modes (power-profiles-daemon)" ensure_power_modes
+  case "$FAMILY" in arch|fedora|gentoo|debian|suse|void) true ;; *) false ;; esac && task "Power modes (power-profiles-daemon)" ensure_power_modes
   task "Window manager: $(wm_name)" remember_wm
   task "Graphics card (NVIDIA cursor)" write_gpu
   with_old_parts && task "Loading the shell's modules in Hyprland" wire_hypr
@@ -1571,6 +1627,13 @@ step_finish() {
      { has_mango && { [ "$MODE" != update ] || [ ! -e "$HOME/.config/mango/config.conf" ]; }; }; then
     task "MangoWM: keys, borders, corners, animations and blur" t "$BIN/rice-mango" apply --force
   fi
+  # sway and DriftWM (V10): the same
+  if grep -qs "generated by rice-sway" "$HOME/.config/sway/config" || { has_sway && { [ "$MODE" != update ] || [ ! -e "$HOME/.config/sway/config" ]; }; }; then
+    task "sway: keys, borders, gaps and colors" t "$BIN/rice-sway" apply --force
+  fi
+  if grep -qs "generated by rice-drift" "$HOME/.config/driftwm/config.toml" || { has_drift && { [ "$MODE" != update ] || [ ! -e "$HOME/.config/driftwm/config.toml" ]; }; }; then
+    task "DriftWM: keys, places, borders and blur" t "$BIN/rice-drift" apply --force
+  fi
   # the login screen (SDDM): it follows your wallpaper; a fresh install asks whether to use it
   if [ -x "$BIN/rice-sddm" ] && [ "$DRY_RUN" != 1 ]; then
     if [ -w /usr/share/sddm/themes/darkshadow-shell/user ]; then
@@ -1599,15 +1662,15 @@ step_finish() {
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
     task "Reloading Hyprland" t hyprctl reload
     task "Restarting the bar and the desktop widgets" restart_shell
-  elif [ "$IN_NIRI$IN_MANGO" != 00 ] && [ "$DRY_RUN" != 1 ]; then
-    # niri and mango load their new config by themselves
+  elif [ "$IN_NIRI$IN_MANGO$IN_SWAY$IN_DRIFT" != 0000 ] && [ "$DRY_RUN" != 1 ]; then
+    # they load their new config by themselves
     task "Restarting the bar and the desktop widgets" restart_shell
   else
-    note "Nothing was reloaded: $(wm_name) starts on your next login, and everything with it."
+    note "Nothing was reloaded. From your next login on: $(wm_name), and everything that comes with it."
   fi
-  if [ "$INIT_SYS" != systemd ] && { [ "$FAMILY" = arch ] || [ "$FAMILY" = gentoo ]; }; then
-    note "No systemd ($INIT_SYS): on the login screen pick \"Hyprland (DarkShadow)\" or \"niri (DarkShadow)\" (they bring D-Bus)."
-    note "From a text console:  rice-session Hyprland   (or: rice-session niri --session)"
+  if [ "$INIT_SYS" != systemd ] && { [ "$FAMILY" = arch ] || [ "$FAMILY" = gentoo ] || [ "$FAMILY" = void ]; }; then
+    note "No systemd ($INIT_SYS): on the login screen pick the entry that ends in \"(DarkShadow)\" (it brings D-Bus)."
+    note "From a text console:  rice-session Hyprland   (or niri --session, mango, sway, driftwm)"
   fi
 }
 # V8.10: the depth of the lock screen (rice-depth: two small models and onnxruntime, about 300 MB). Only when you say yes
@@ -1665,13 +1728,16 @@ flavor_notes
 if [ "$IN_HYPR" = 1 ]; then kv "Session" "Hyprland is running (changes apply right away)"
 elif [ "$IN_NIRI" = 1 ]; then kv "Session" "niri is running (changes apply right away)"
 elif [ "$IN_MANGO" = 1 ]; then kv "Session" "MangoWM is running (changes apply right away)"
-else kv "Session" "no Hyprland, niri or MangoWM running here (changes apply at next login)"; fi
+elif [ "$IN_SWAY" = 1 ]; then kv "Session" "sway is running (changes apply right away)"
+elif [ "$IN_DRIFT" = 1 ]; then kv "Session" "DriftWM is running (changes apply right away)"
+else kv "Session" "none of the window managers runs here (changes apply at next login)"; fi
 if [ "$FAMILY" = gentoo ]; then kv "Portage" "$(eselect profile show 2>/dev/null | tail -1 | tr -d ' ' || echo '?')"; fi
 if [ "$FAMILY" = arch ]; then h="$(aur_helper)"; kv "AUR" "${h:-no yay or paru yet (one can be installed for you: --helper=yay or --helper=paru)}"; fi
 [ "$DRY_RUN" = 1 ] && warn "Dry run: nothing will be changed."
 if [ "$DOCTOR" = 1 ]; then
   title "Check"
   kv "Hyprland" "$(command -v Hyprland || echo not found)"; kv "niri" "$(command -v niri || echo not found)"; kv "MangoWM" "$(command -v mango || echo not found)"
+  kv "sway" "$(command -v sway || echo not found)"; kv "DriftWM" "$(command -v driftwm || echo not found)"
   for h in paru yay; do kv "$h" "$(command -v $h || echo not installed)"; done
   [ -n "$HELPER_ARG" ] && kv "Chosen helper" "$HELPER_ARG"
   if [ -x "$ROOT/bin/rice-cursor" ]; then "$ROOT/bin/rice-cursor" doctor; elif command -v rice-cursor >/dev/null 2>&1; then rice-cursor doctor; fi
@@ -1752,7 +1818,7 @@ if [ "$MODE" = update ]; then
   WANT=(1 0 0 1 "$TAKE_SETTINGS_ARG")
   [ "$SKIP_PKGS" = 1 ] && WANT[0]=0
   # Gentoo: an update emerges only what is missing (nothing to compile when all is installed)
-  case "$FAMILY" in arch|fedora|gentoo|debian|suse) ;; *) WANT[0]=0 ;; esac
+  case "$FAMILY" in arch|fedora|gentoo|debian|suse|void) ;; *) WANT[0]=0 ;; esac
   # Import snapshots only on install or when the user requests --use-saved-settings.
   MENU_CHOICE=99
 else
@@ -1782,12 +1848,16 @@ if [ "$FAMILY" = debian ] || [ "$FAMILY" = suse ]; then
   # shellcheck source=install/native.sh
   NATIVE_SOURCED=1 . "$ROOT/install/native.sh"
   if [ "${WANT[0]}" = 1 ]; then native_ready || exit 1; fi
+elif [ "$FAMILY" = void ]; then
+  # shellcheck source=install/void.sh
+  VOID_SOURCED=1 . "$ROOT/install/void.sh"
+  if [ "${WANT[0]}" = 1 ]; then void_ready || exit 1; fi
 fi
 wm_packages
 # the terminal and the browser picked in install/tui.py
 if [ -n "${RICE_ADD_PKGS:-}" ]; then
   read -r -a add_pkgs <<<"$RICE_ADD_PKGS"
-  ARCH_PKGS+=("${add_pkgs[@]}"); FEDORA_PKGS+=("${add_pkgs[@]}"); DEBIAN_PKGS+=("${add_pkgs[@]}"); SUSE_PKGS+=("${add_pkgs[@]}")
+  ARCH_PKGS+=("${add_pkgs[@]}"); FEDORA_PKGS+=("${add_pkgs[@]}"); DEBIAN_PKGS+=("${add_pkgs[@]}"); SUSE_PKGS+=("${add_pkgs[@]}"); VOID_PKGS+=("${add_pkgs[@]}")
 fi
 # V6.83: the extras you left out: --skip= / --minimal now, or what you chose before (~/.config/rice/skip)
 SKIP_FILE="$HOME/.config/rice/skip"
@@ -1848,7 +1918,7 @@ fi
 
 STEP_TOTAL=$(( WANT[0] + WANT[1] + WANT[2] + WANT[3] + 1 ))
 n=0
-if [ "${WANT[0]}" = 1 ]; then n=$((n + 1)); step "$n" "Packages" "Everything the desktop needs, from your package manager"; step_packages; fi
+if [ "${WANT[0]}" = 1 ]; then n=$((n + 1)); step "$n" "Packages" "Everything the desktop needs, from your package manager"; step_packages; drift_from_source; fi
 if [ "${WANT[1]}" = 1 ]; then n=$((n + 1)); step "$n" "Fonts" "So text and icons look right"; step_fonts || warn "fonts skipped (run rice-fonts later)"; fi
 if [ "${WANT[3]}" = 1 ] && { [ -f "$HOME/.config/hypr/rice-canvas.lua" ] || [ -x "$BIN/rice-infinite" ] || [ -x "$BIN/rice-canvasd" ]; }; then
   task "Retiring the old Infinite Desktop input reader" retire_canvas || exit 1
@@ -1875,6 +1945,7 @@ for x in "${OLD_PKGS[@]}"; do
     fedora) rpm -q "$x" >/dev/null 2>&1 && old_there+=("$x") ;;
     gentoo) compgen -G "/var/db/pkg/$x-[0-9]*" >/dev/null && old_there+=("$x") ;;
     suse) rpm -q "$x" >/dev/null 2>&1 && old_there+=("$x") ;;
+    void) xbps-query "$x" >/dev/null 2>&1 && old_there+=("$x") ;;
     debian) dpkg-query -W -f '${Status}' "$x" 2>/dev/null | grep -q "ok installed" && old_there+=("$x") ;;
   esac
 done
@@ -1884,6 +1955,7 @@ if [ "${#old_there[@]}" -gt 0 ] && [ "$DRY_RUN" != 1 ]; then
     arch) note "If you do not either:  sudo pacman -Rns ${old_there[*]}" ;;
     fedora) note "If you do not either:  sudo dnf remove ${old_there[*]}" ;;
     debian) note "If you do not either:  sudo apt remove ${old_there[*]}" ;;
+    void) note "If you do not either:  sudo xbps-remove -R ${old_there[*]}" ;;
     suse) note "If you do not either:  sudo zypper remove ${old_there[*]}" ;;
     gentoo) note "If you do not either:  sudo emerge --ask --depclean ${old_there[*]}" ;;
   esac
@@ -1916,6 +1988,7 @@ if has_hypr && [ -n "$old_hypr" ] && [ "$DRY_RUN" != 1 ]; then
     arch)   note "Update it: sudo pacman -Syu hyprland (Manjaro: the new version can take a while to arrive)" ;;
     fedora) note "Update it: sudo dnf upgrade --refresh hyprland (the nett00n/hyprland COPR carries the newest)" ;;
     debian|suse) note "Your release has no newer one: niri or MangoWM run the shell too (./install.sh --add-wm=mango)" ;;
+    void)   note "Update it: sudo xbps-install -Su hyprland (the community repository carries the newest)" ;;
     gentoo) note "Update it: sudo emaint sync -r hyproverlay && sudo emerge -1u gui-wm/hyprland (hyproverlay carries the newest)" ;;
   esac
 fi
@@ -1930,19 +2003,28 @@ fi
 if has_mango && [ "$IN_MANGO" = 1 ] && [ "$DRY_RUN" != 1 ] && ! t mango -c "$HOME/.config/mango/config.conf" -p >/dev/null 2>&1; then
   warn "MangoWM reports mistakes in its config:"; t mango -c "$HOME/.config/mango/config.conf" -p 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | head -4 | sed 's/^/        /'
 fi
+for w in sway drift; do
+  if { [ "$w" = sway ] && has_sway && [ "$IN_SWAY" = 1 ]; } || { [ "$w" = drift ] && has_drift && [ "$IN_DRIFT" = 1 ]; }; then
+    [ "$DRY_RUN" = 1 ] || t "$BIN/rice-$w" check >/dev/null 2>&1 || { warn "There are mistakes in the config of $w:"; t "$BIN/rice-$w" check 2>&1 | head -4 | sed 's/^/        /'; }
+  fi
+done
 if [ "$MODE" != update ]; then
 title "Next"
-if [ "$IN_HYPR$IN_NIRI$IN_MANGO" != 000 ]; then info "Press SUPER + U to open Settings"
+if [ "$IN_HYPR$IN_NIRI$IN_MANGO$IN_SWAY$IN_DRIFT" != 00000 ]; then info "Press SUPER + U to open Settings"
 else
   case "$WM" in
     niri) info "Log out and pick niri on the login screen (or type niri-session on a TTY)" ;;
     mango) info "Log out and pick Mango on the login screen (or type mango on a TTY)" ;;
-    *+*|both) info "Log out and pick $(wm_name | sed 's/ and / or /') on the login screen (MangoWM is called Mango there)" ;;
+    sway) info "Log out and pick Sway on the login screen (or type sway on a TTY)" ;;
+    drift) info "Log out and pick driftwm on the login screen (or type driftwm-session on a TTY)" ;;
+    *+*|both) info "Log out and pick $(wm_name | sed 's/ and / or /') on the login screen$(has_mango && echo ' (MangoWM is called Mango there)')" ;;
     *)    info "Log out and pick Hyprland on the login screen (or type Hyprland on a TTY)" ;;
   esac
   info "Then press SUPER + U to open Settings"
 fi
 has_mango && info "MangoWM: SUPER + Tab shows every workspace, SUPER + K changes the layout, SUPER + / lists the keys"
+has_sway && info "sway: SUPER + Tab shows every workspace, SUPER + / lists the keys. Blur and rounded corners need SwayFX (a sway with effects); the shell notices it by itself"
+has_drift && info "DriftWM: SUPER + 1 to 9 fly to nine places of the canvas, SUPER + O shows every window, SUPER + / lists the keys"
 has_niri && info "niri: SUPER + Tab or the top-left corner shows the overview, SUPER + Shift + / lists the keys"
 if [ -d "$BK" ]; then
   info "Your old files are in ${BK/#$HOME/~} (every file this run replaced or changed)"

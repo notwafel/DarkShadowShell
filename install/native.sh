@@ -10,6 +10,7 @@
 #   3. only when they have no Quickshell (Ubuntu 26.04, Debian 13, openSUSE) or no niri: adds the repository of Dux Labs, which
 #      packages both for these systems (Ubuntu: ppa:duxlabs/dux-repo; Debian, openSUSE: home:duxlabs-dev:dux-repo on the
 #      openSUSE Build Service). To take it off again, see docs/INSTALL.md
+#      DriftWM comes from its author's repository (ppa:driftwm/driftwm, home:malbiruk:driftwm), only when you choose it
 #   4. gets the two programs no repository there has: the wallpaper daemon and MangoWM are built (install/build.sh), matugen
 #      comes from its GitHub release
 
@@ -110,10 +111,10 @@ native_ready() {
         WM="$(wm_set "$left")"
       elif [ -n "$asked" ]; then
         fail "$name has $has, and the shell needs $HYPR_MIN_MAJOR.$HYPR_MIN_MINOR."
-        note "The shell runs on niri and on MangoWM there:  ./install.sh --wm=niri   or   ./install.sh --wm=mango. Nothing was changed."
+        note "The shell runs on niri, sway, DriftWM and MangoWM there:  ./install.sh --wm=niri   or   --wm=sway, --wm=drift, --wm=mango. Nothing was changed."
         return 1
       else
-        warn "$name has $has, and the shell needs $HYPR_MIN_MAJOR.$HYPR_MIN_MINOR: niri is set up instead (MangoWM: --wm=mango)."
+        warn "$name has $has, and the shell needs $HYPR_MIN_MAJOR.$HYPR_MIN_MINOR: niri is set up instead (others: --wm=mango, --wm=sway, --wm=drift)."
         WM=niri
       fi
     fi
@@ -170,6 +171,38 @@ dux_add() {
   sudo install -D -m 644 "$k" /etc/apt/keyrings/rice-dux.asc; rm -f "$k"
   echo "deb [signed-by=/etc/apt/keyrings/rice-dux.asc] $DUX_OBS/$f/ /" | sudo tee /etc/apt/sources.list.d/rice-dux.list >/dev/null
   native_refresh
+}
+# DriftWM (V10): its author's repository, only when you want it and no repository of yours has it
+DRIFT_OBS="https://download.opensuse.org/repositories/home:/malbiruk:/driftwm"
+drift_add() {
+  local f k
+  if [ "$FAMILY" = suse ]; then
+    f="$(dux_folder)"; [ -n "$f" ] || return 1
+    zypper --non-interactive repos 2>/dev/null | grep -q driftwm ||
+      sudo zypper --non-interactive addrepo --refresh "$DRIFT_OBS/$f/home:malbiruk:driftwm.repo" || return 1
+    sudo zypper --non-interactive --gpg-auto-import-keys refresh
+    return
+  fi
+  if native_is_ubuntu; then
+    command -v add-apt-repository >/dev/null 2>&1 || native_install software-properties-common || return 1
+    sudo env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:driftwm/driftwm && native_refresh
+    return
+  fi
+  f="$(dux_folder)"; k="$(mktemp)"
+  curl -fsSL --max-time 60 "$DRIFT_OBS/$f/Release.key" -o "$k" && grep -q "BEGIN PGP PUBLIC KEY BLOCK" "$k" || { rm -f "$k"; return 1; }
+  sudo install -D -m 644 "$k" /etc/apt/keyrings/rice-driftwm.asc; rm -f "$k"
+  echo "deb [signed-by=/etc/apt/keyrings/rice-driftwm.asc] $DRIFT_OBS/$f/ /" | sudo tee /etc/apt/sources.list.d/rice-driftwm.list >/dev/null
+  native_refresh
+}
+native_drift() {
+  has_drift || return 0
+  command -v driftwm >/dev/null 2>&1 && return 0
+  native_pick driftwm
+  if [ "${#NATIVE_HAVE[@]}" = 0 ]; then
+    note "DriftWM has its own repository (its author's): it is added (docs/INSTALL.md says how to take it off)."
+    task "Adding the DriftWM repository" drift_add || { warn "It could not be added (offline, or it does not have your release): DriftWM is missing. Try again later: ./install.sh --add-wm=drift"; return 0; }
+  fi
+  task "DriftWM" native_install driftwm || warn "DriftWM could not be installed (see $LOG)"
 }
 # is anything the shell cannot do without in no repository of yours?
 native_want_dux() {
@@ -262,6 +295,7 @@ native_packages() {
   native_matugen
   native_walls
   native_mango
+  native_drift
   # power modes, unless TLP or auto-cpufreq already manage power
   if [ "$INIT_SYS" = systemd ]; then
     if native_there power-profiles-daemon && ! native_there tlp && ! native_there auto-cpufreq; then
@@ -277,6 +311,7 @@ native_can_go() {
   native_pick quickshell; command -v qs >/dev/null 2>&1 || [ "${#NATIVE_HAVE[@]}" -gt 0 ] || return 1
   has_hypr && return 0           # (native_ready looked)
   has_mango && return 0          # (it is built)
+  has_sway && return 0
   native_pick niri; command -v niri >/dev/null 2>&1 || [ "${#NATIVE_HAVE[@]}" -gt 0 ]
 }
 # the first install stops here when what everything stands on is not there: nothing in your home was touched yet
@@ -284,7 +319,8 @@ native_enough() {
   [ "$DRY_RUN" = 1 ] && return 0
   local w=()
   command -v qs >/dev/null 2>&1 || command -v quickshell >/dev/null 2>&1 || w+=("Quickshell (the shell is made of it)")
-  { has_hypr && command -v Hyprland >/dev/null 2>&1; } || { has_niri && command -v niri >/dev/null 2>&1; } || { has_mango && command -v mango >/dev/null 2>&1; } || w+=("$(wm_name)")
+  { has_hypr && command -v Hyprland >/dev/null 2>&1; } || { has_niri && command -v niri >/dev/null 2>&1; } || { has_mango && command -v mango >/dev/null 2>&1; } ||
+    { has_sway && command -v sway >/dev/null 2>&1; } || { has_drift && command -v driftwm >/dev/null 2>&1; } || w+=("$(wm_name)")
   [ "${#w[@]}" = 0 ] && return 0
   fail "Not there: $(printf '%s, ' "${w[@]}" | sed 's/, $//')."
   [ "$MODE" = update ] && return 0

@@ -790,7 +790,7 @@ def startup(f, s):
         # the wallpaper (not when Settings > Wallpaper says the shell sets none)
         b + "rice-walls awww",
         b + "rice-notifyd",
-        "hypridle",
+        b + "rice-lock idle",
         b + "rice-desktop start",
         b + "rice-cursor restore",
         # a password prompt for apps that need admin rights

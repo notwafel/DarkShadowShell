@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""rice-wm: which window manager runs DarkShadow's Shell (Hyprland, niri or MangoWM), and the few things the shell asks it.
+"""rice-wm: which window manager runs DarkShadow's Shell (Hyprland, niri, MangoWM, sway or DriftWM), and the few things the shell asks it.
 
-  rice-wm                          hyprland | niri | mango | none
-  rice-wm label                    Hyprland | niri | MangoWM
+  rice-wm                          hyprland | niri | mango | sway | drift | none
+  rice-wm label                    Hyprland | niri | MangoWM | sway | SwayFX | DriftWM
   rice-wm version                  "Hyprland 0.56.2" / "niri 26.04" / "MangoWM 0.19.22"
   rice-wm workspace N|e+1|e-1      go to workspace N (the next / previous one)
   rice-wm move-to N                move the focused window to workspace N
@@ -11,11 +11,12 @@
   rice-wm reload                   read the config again (niri, mango: rice-niri / rice-mango writes it again and it is reloaded)
   rice-wm monitors                 JSON: [{name, width, height, x, y, pw, ph, scale, rate, focused}]
                                    (width/height: logical size, pw/ph: pixels)
+  rice-wm size TITLE W H          this size for that window, in the middle (sway, DriftWM)
   rice-wm window TITLE             "MONITOR x y w h" of the window with this title (relative to its monitor)
   rice-wm kbd-next                 next keyboard layout
   rice-wm kbd                      JSON: {names: [...], active: "Polish"}
 
-Scripts and the Quickshell apps call this, so each of them works on all three window managers.
+Scripts and the Quickshell apps call this, so each of them works on all of them.
 """
 import json
 import os
@@ -27,9 +28,26 @@ HOME = os.path.expanduser("~")
 BIN = HOME + "/.local/bin"
 
 
+OTHERS = ("sway", "drift")
+
+
+def tool(name):
+    """rice-sway or rice-drift as a module"""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "rice-" + name)
+    ld = importlib.machinery.SourceFileLoader("rice_" + name, p)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
+
+
 def detect():
-    """niri, mango or hyprland: from the environment the compositor gives its programs, else from what runs"""
+    """niri, mango, sway, drift or hyprland: from the environment the compositor gives its programs, else from what runs"""
     run = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    if "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
     # (a mango started in a window of another desktop has that one's variables too: its own name says which it is)
     if mango_socket(False) and "mango" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
         return "mango"
@@ -46,8 +64,10 @@ def detect():
         return "hyprland"
     if mango_socket(False) or ("mango" in cur and mango_socket()):
         return "mango"
+    if os.environ.get("SWAYSOCK") and os.path.exists(os.environ["SWAYSOCK"]):
+        return "sway"
     # started from somewhere else (a TTY, ssh, a systemd unit): what runs now
-    for name, wm in (("niri", "niri"), ("Hyprland", "hyprland"), (".Hyprland-wrapp", "hyprland"), ("mango", "mango")):
+    for name, wm in (("driftwm", "drift"), ("sway", "sway"), ("niri", "niri"), ("Hyprland", "hyprland"), (".Hyprland-wrapp", "hyprland"), ("mango", "mango")):
         try:
             if subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL, timeout=2).returncode == 0:
                 return wm
@@ -163,6 +183,11 @@ def version():
     if wm == "hyprland":
         j = hj("version") or {}
         return ("Hyprland " + str(j.get("tag", "") or "").lstrip("v")).strip()
+    if wm == "sway":
+        v = tool(wm).version()
+        return "%s %s" % ("SwayFX" if v[1] else "sway", ".".join(str(x) for x in v[0])) if v else "sway"
+    if wm == "drift":
+        return "DriftWM " + ".".join(str(x) for x in tool(wm).version() or ())
     return ""
 
 
@@ -177,6 +202,8 @@ def mango_rates():
 
 def monitors():
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).screens_now()
     res = []
     if wm == "niri":
         outs = nj("outputs") or {}
@@ -210,6 +237,8 @@ def monitors():
 
 def window_rect(title):
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).rect(title)
     if wm == "hyprland":
         mons = {m.get("id"): m for m in hj("monitors") or []}
         for c in hj("clients") or []:
@@ -241,6 +270,8 @@ def window_rect(title):
 
 def workspace(n):
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).workspace(n)
     if wm == "niri":
         if n == "e+1":
             return quiet(["niri", "msg", "action", "focus-workspace-down"])
@@ -257,6 +288,8 @@ def workspace(n):
 
 def move_to(n):
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).move_to(n)
     if wm == "niri":
         return quiet(["niri", "msg", "action", "move-window-to-workspace", str(n)])
     if wm == "mango":
@@ -269,6 +302,8 @@ def move_to(n):
 
 def dpms(state):
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).dpms(state)
     if wm == "niri":
         return quiet(["niri", "msg", "action", "power-off-monitors" if state == "off" else "power-on-monitors"])
     if wm == "mango":
@@ -286,6 +321,8 @@ def dpms(state):
 
 def leave():
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).leave()
     if wm == "niri":
         return quiet(["niri", "msg", "action", "quit", "--skip-confirmation"])
     if wm == "mango":
@@ -299,6 +336,8 @@ def leave():
 
 def reload():
     wm = detect()
+    if wm in OTHERS:
+        return quiet([BIN + "/rice-" + wm, "apply", "--force"], timeout=20) if os.access(BIN + "/rice-" + wm, os.X_OK) else tool(wm).reload()
     if wm == "niri" or (wm == "none" and os.path.isdir(HOME + "/.config/niri")):
         # niri reads ~/.config/niri/config.kdl again by itself when it changes
         if os.access(BIN + "/rice-niri", os.X_OK):
@@ -315,6 +354,8 @@ def reload():
 
 def kbd():
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).kbd()
     if wm == "niri":
         j = nj("keyboard-layouts") or {}
         names = j.get("names") or []
@@ -331,6 +372,8 @@ def kbd():
 
 def kbd_next():
     wm = detect()
+    if wm in OTHERS:
+        return tool(wm).kbd_next()
     if wm == "niri":
         return quiet(["niri", "msg", "action", "switch-layout", "next"])
     if wm == "mango":
@@ -346,7 +389,7 @@ def main(a):
     if c in ("name", "detect"):
         print(detect())
     elif c == "label":
-        print({"niri": "niri", "hyprland": "Hyprland", "mango": "MangoWM"}.get(detect(), "Wayland"))
+        print({"niri": "niri", "hyprland": "Hyprland", "mango": "MangoWM", "drift": "DriftWM", "sway": version().split(" ")[0] if detect() == "sway" else ""}.get(detect(), "Wayland"))
     elif c == "version":
         print(version())
     elif c == "niri-version":
@@ -368,6 +411,8 @@ def main(a):
         if not s:
             sys.exit(1)
         print(s)
+    elif c == "size" and len(r) > 2:
+        sys.exit(0 if detect() in OTHERS and tool(detect()).size(r[0], r[1], r[2]) else 1)
     elif c == "kbd":
         print(json.dumps(kbd()))
     elif c == "kbd-next":

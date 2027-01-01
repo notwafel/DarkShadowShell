@@ -561,7 +561,7 @@ def environment():
 def startup(s):
     b = BIN + "/"
     # (mango tells systemd and D-Bus about the session by itself)
-    L = [b + "rice-sys session", b + "rice-walls awww", b + "rice-notifyd", "hypridle",
+    L = [b + "rice-sys session", b + "rice-walls awww", b + "rice-notifyd", b + "rice-lock idle",
          b + "rice-desktop start", b + "rice-cursor restore", b + "rice-sys polkit"]
     for c in s.get("autostart") or []:
         c = str(c).replace("\n", " ").strip()

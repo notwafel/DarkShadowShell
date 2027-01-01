@@ -20,7 +20,7 @@ The shell does not start, or a main part of it does not work, without these.
 
 | What | Command it gives | Notes |
 | --- | --- | --- |
-| Hyprland **0.55 or newer** (or niri, or MangoWM 0.18) | `Hyprland` / `niri` / `mango` | the config is written in Lua, which needs 0.55. niri: blur needs 26.04 |
+| Hyprland **0.55 or newer** (or niri, MangoWM 0.18, sway 1.10, DriftWM 0.20) | `Hyprland` / `niri` / `mango` / `sway` / `driftwm` | the config is written in Lua, which needs 0.55. niri: blur needs 26.04 |
 | Quickshell | `qs` | with Qt 6 Declarative, SVG, Multimedia and Wayland. Not packaged? Build it: quickshell.org |
 | awww | `awww` | the wallpaper daemon (it was called swww) |
 | matugen | `matugen` | the colors from the wallpaper. A release binary works: put it in `~/.local/bin` |
@@ -47,7 +47,7 @@ Each one adds a feature; without it that one feature is missing.
 | ffmpeg, ImageMagick | thumbnails, the wallpaper picker, the login screen picture |
 | zenity | file pickers of the scripts |
 | upower, power-profiles-daemon | the battery and power modes |
-| hyprsunset (niri, MangoWM: gammastep) | night light |
+| hyprsunset (the others: gammastep) | night light |
 | xdg-user-dirs, xdg-utils | your Pictures folder, default apps |
 | Papirus icons, adw-gtk theme, a cursor (Bibata) | the look of GTK apps; `rice-cursor` can download cursors |
 
@@ -133,7 +133,7 @@ Log out, start Hyprland and press `SUPER + U`. Hyprland starts the bar, the widg
 (the `hl.exec_cmd` lines at the top of `~/.config/hypr/hyprland.lua`).
 
 niri instead of Hyprland: copy everything the same way and run `rice-niri apply`, which writes
-`~/.config/niri/config.kdl` (your own niri settings go in `~/.config/niri/user.kdl`). MangoWM: `rice-mango apply`, `~/.config/mango/config.conf` and `user.conf`.
+`~/.config/niri/config.kdl` (your own niri settings go in `~/.config/niri/user.kdl`). MangoWM: `rice-mango apply`, `~/.config/mango/config.conf` and `user.conf`. sway: `rice-sway apply`, `~/.config/sway/config` and `user.conf`. DriftWM: `rice-drift apply`, `~/.config/driftwm/config.toml` and `user.toml`.
 
 ## Updating
 - Installed with 2A: `rice-update`, or Settings > Update Center.

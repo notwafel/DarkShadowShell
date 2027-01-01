@@ -175,11 +175,11 @@ Item {
         }
 
         // ---------- a layout for each workspace (Hyprland) ----------
-        Head { visible: !page.niri; icon: "grid_view"; glyph: "\uf009"; title: I18n.t("Layout of each workspace")
+        Head { visible: !page.niri && !Wmk.other; icon: "grid_view"; glyph: "\uf009"; title: I18n.t("Layout of each workspace")
                sub: I18n.t("Click a workspace until it stands the way you like: windows that split, one big one with a stack, a ribbon, or one at a time.") }
         Flow {
             id: spF
-            visible: !page.niri
+            visible: !page.niri && !Wmk.other
             width: parent.width; spacing: 8
             Repeater {
                 model: 10
@@ -360,6 +360,8 @@ Item {
                 x: 18; y: 16; width: parent.width - 36; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.ink
                 text: page.niri
                       ? I18n.t("Need more? Your own niri settings go in ~/.config/niri/user.kdl. It is loaded last and updates never touch it.")
+                      : Wmk.sway ? I18n.t("Need more? Your own sway settings go in ~/.config/sway/user.conf. It is read last and updates never touch it.")
+                      : Wmk.drift ? I18n.t("Need more? Your own DriftWM settings go in ~/.config/driftwm/user.toml. They win over the shell's and updates never touch them. Then run: rice-drift apply")
                       : Wmk.mango ? I18n.t("Need more? Your own MangoWM settings go in ~/.config/mango/user.conf. It is read last and updates never touch it.")
                       : I18n.t("Need more? Your own Hyprland settings go in ~/.config/hypr/user.lua. It is loaded last and updates never touch it. Edits to hyprland.lua are lost on update.")
             }

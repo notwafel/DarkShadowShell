@@ -5,9 +5,9 @@
   rice-sessions json            {"items": [{id, name, comment, wm, now, next, shell}], "dm": "sddm", "can": true, "get": ["niri", "mango"]}
   rice-sessions next ID         log in to this one next time (SDDM asks for your password once, GDM and LightDM do not)
   rice-sessions go ID           the same, and log out now
-  rice-sessions get niri|hyprland|mango    set the shell up on that one too (in a terminal; what you have stays)
+  rice-sessions get niri|hyprland|mango|sway|drift    set the shell up on that one too (in a terminal; what you have stays)
 
-Your files, colors, bar and wallpaper are the same on all that the shell knows: Hyprland, niri and MangoWM. In any other desktop the shell
+Your files, colors, bar and wallpaper are the same on all that the shell knows: Hyprland, niri, MangoWM, sway and DriftWM. In any other desktop the shell
 stays off, so it changes nothing there.
 """
 import configparser
@@ -20,7 +20,7 @@ import subprocess
 import sys
 
 HOME = os.path.expanduser("~")
-KNOWN = ("hyprland", "niri", "mango")
+KNOWN = ("hyprland", "niri", "mango", "sway", "drift")
 BIN = HOME + "/.local/bin"
 ROOTS = os.environ.get("RICE_SESSION_DIRS", "/usr/share/wayland-sessions:/usr/local/share/wayland-sessions:/usr/share/xsessions").split(":")
 STATE = os.environ.get("RICE_SDDM_STATE", "/var/lib/sddm/state.conf")
@@ -50,7 +50,7 @@ def kind(name, ex):
     """which window manager a session starts"""
     s = (name + " " + ex).lower()
     for k in KNOWN:
-        if re.search(r"(^|[^a-z])%s(wm|wc)?([^a-z]|$)" % k, s):
+        if re.search(r"(^|[^a-z])%s(wm|wc|fx)?([^a-z]|$)" % k, s):
             return k
     return ""
 
@@ -63,6 +63,10 @@ def now():
         return "hyprland"
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         return "mango"
+    if "driftwm" in (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower():
+        return "drift"
+    if os.environ.get("SWAYSOCK"):
+        return "sway"
     return c.split(":")[0]
 
 

@@ -24,7 +24,10 @@ NIRI = bool(os.environ.get("NIRI_SOCKET")) or (
     not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and "niri" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower())
 # MangoWM runs it: the same, with rice-mango. TOLD: the window manager gets a config of its own from these settings
 MANGO = not NIRI and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and bool(os.environ.get("MANGO_INSTANCE_SIGNATURE"))
-TOLD = NIRI or MANGO
+# sway and DriftWM (V10): rice-sway, rice-drift
+OTHER = "" if NIRI or MANGO else "drift" if "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower() else \
+    "sway" if os.environ.get("SWAYSOCK") and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else ""
+TOLD = NIRI or MANGO or OTHER != ""
 # what niri starts with when nothing was changed yet (the values of the shell's Hyprland config)
 NIRI_DEFAULTS = {
     "general.gaps_in": 5, "general.gaps_out": 10, "general.border_size": 2, "decoration.rounding": 9,
@@ -35,7 +38,7 @@ NIRI_DEFAULTS = {
     "input.touchpad.tap-to-click": True, "input.scroll_factor": 1.0, "input.touchpad.scroll_factor": 1.0,
 }
 
-if MANGO:
+if MANGO or OTHER:
     NIRI_DEFAULTS.update({
         "general.layout": "dwindle", "general.resize_on_border": True, "dwindle.preserve_split": True, "general.snap.enabled": False,
         "general.snap.window_gap": 10, "decoration.dim_inactive": False, "decoration.dim_strength": 0.5, "decoration.blur.xray": False,
@@ -59,7 +62,7 @@ OLD_BLUR_DEFAULTS = {
 
 def niri_apply():
     try:
-        subprocess.run([BIN + ("/rice-mango" if MANGO else "/rice-niri"), "apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        subprocess.run([BIN + ("/rice-" + OTHER if OTHER else "/rice-mango" if MANGO else "/rice-niri"), "apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
     except Exception:
         pass
 

@@ -636,6 +636,8 @@ def apply(key, t=None):
         tool("rice-niri", "apply")
     elif os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         tool("rice-mango", "apply")
+    elif wm_other():
+        tool("rice-" + wm_other(), "apply")
     # the font: only the monospace theme changes it (and gives yours back when you leave it)
     if t["font"] == MONO_FONT and not c.get("font_was"):
         try:
@@ -689,6 +691,14 @@ def apply(key, t=None):
     tool("rice-colors", "mode", t["colors"], t=180)
     sync()
     wave(key)
+
+
+def wm_other():
+    """V10: "sway" or "drift" when one of these runs the shell (rice-sway and rice-drift speak with them), else "" """
+    e = os.environ
+    if "driftwm" in e.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "drift"
+    return "sway" if e.get("SWAYSOCK") and not (e.get("HYPRLAND_INSTANCE_SIGNATURE") or e.get("NIRI_SOCKET") or e.get("MANGO_INSTANCE_SIGNATURE")) else ""
 
 
 def serif():
@@ -763,6 +773,8 @@ def style(key, colors=None):
             tool("rice-niri", "apply")
         elif os.environ.get("MANGO_INSTANCE_SIGNATURE"):
             tool("rice-mango", "apply")
+        elif wm_other():
+            tool("rice-" + wm_other(), "apply")
     for k, n in (("main", "font"), ("title", "title")):
         if want[n] != now[n]:
             tool("font-set", "set", k, want[n])

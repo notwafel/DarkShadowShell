@@ -93,7 +93,8 @@ def awake_on():
         return False
 
 
-NIRI = bool(os.environ.get("NIRI_SOCKET") or os.environ.get("MANGO_INSTANCE_SIGNATURE"))       # (or MangoWM: the same gamma protocol)
+NIRI = bool(os.environ.get("NIRI_SOCKET") or os.environ.get("MANGO_INSTANCE_SIGNATURE") or (os.environ.get("SWAYSOCK") and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+            or "driftwm" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower())       # (or MangoWM, sway, DriftWM: the same gamma protocol)
 
 
 def night_on():

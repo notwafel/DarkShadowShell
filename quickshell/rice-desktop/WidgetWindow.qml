@@ -252,8 +252,8 @@ PanelWindow {
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as
         // Hyprland does it for the layer: where it is more than a hint)
         // V9.7.1: MangoWM blurs behind the bar and the menus, but nothing that lies on the wallpaper: its widgets take the same
-        // glass, from the wallpaper itself
-        readonly property bool ownGlass: Wm.mango && !w.full && !w.passive && Look.blur && !Look.flat && Look.wallPath !== "" && w.bw > 0 && w.bh > 0 && w.bgv * Look.widgetAlpha > 0.05
+        // glass, from the wallpaper itself. The same on sway
+        readonly property bool ownGlass: (Wm.mango || Wm.sway) && !w.full && !w.passive && Look.blur && !Look.flat && Look.wallPath !== "" && w.bw > 0 && w.bh > 0 && w.bgv * Look.widgetAlpha > 0.05
         Loader {
             active: holder.ownGlass && w.contentActive
             z: -2; width: holder.width; height: holder.height

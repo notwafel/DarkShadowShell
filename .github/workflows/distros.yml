@@ -1,0 +1,30 @@
+# The whole installer on real distributions, in containers. It takes a while, so it runs when the installer changes or by hand.
+name: Distributions
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - install.sh
+      - install/**
+      - tests/distro-install.sh
+      - .github/workflows/distros.yml
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Arch, image: "archlinux:latest", wm: all }
+          - { name: Fedora, image: "fedora:latest", wm: all }
+          - { name: "Ubuntu 26.04", image: "ubuntu:26.04", wm: niri+mango+sway+drift }
+          - { name: "Debian 13", image: "debian:13", wm: niri+sway+drift }
+          - { name: "openSUSE Tumbleweed", image: "opensuse/tumbleweed:latest", wm: all }
+          - { name: Void, image: "ghcr.io/void-linux/void-glibc-full:latest", wm: all }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: ${{ matrix.name }}, ${{ matrix.wm }}
+        run: docker run --rm -v "$PWD:/w:ro" ${{ matrix.image }} sh -c 'command -v bash >/dev/null || xbps-install -Sy bash; exec bash /w/tests/distro-install.sh ${{ matrix.wm }}'

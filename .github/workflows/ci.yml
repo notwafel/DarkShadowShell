@@ -103,9 +103,10 @@ jobs:
           cargo test --locked
           ./build.sh --locked
           ../bin/rice-settings-rs-x86_64 --version
+          export RICE_SETTINGS_DIR="$PWD/../../quickshell/rice-settings"
           ../bin/rice-settings-rs-x86_64 --has 0
           sudo apt-get update && sudo apt-get install -y fontconfig fonts-noto-core
           # every page once: does it understand everything in the files of Settings
-          RICE_SETTINGS_DIR="$PWD/../../quickshell/rice-settings" ../bin/rice-settings-rs-x86_64 --check 0.4
-          RICE_SETTINGS_DIR="$PWD/../../quickshell/rice-settings" ../bin/rice-settings-rs-x86_64 --shot /tmp/home.png 0 1152 799 1 0.5
+          ../bin/rice-settings-rs-x86_64 --check 0.4
+          ../bin/rice-settings-rs-x86_64 --shot /tmp/home.png 0 1152 799 1 0.5
           test "$(stat -c %s /tmp/home.png)" -gt 50000

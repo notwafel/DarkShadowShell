@@ -22,7 +22,7 @@ Item {
     readonly property var made: nf && nf.bornAt ? nf.bornAt(n) : new Date()
     readonly property int fs: nf ? nf.fontSize : 13
     readonly property bool fromRight: !nf || nf.posX !== "left"
-    readonly property string img: n && n.image && (!nf || nf.images) ? Icons.src(n.image, "") : ""
+    readonly property string img: popup && n && n.image && (!nf || nf.images) ? Icons.src(n.image, "") : ""
     implicitHeight: body.implicitHeight + 30
     height: implicitHeight
 

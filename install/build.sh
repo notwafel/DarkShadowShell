@@ -20,6 +20,8 @@ MANGO_VER=0.19.22;   MANGO_REV=726a407768458af50c4f9c7e0c546375ac0574f0
 SCENEFX_VER=0.5;     SCENEFX_REV=37ccd723bef49e6891156ffafce8f549f01446cc
 WLROOTS_VER=0.20.2
 SWWW_VER=0.11.2;     SWWW_REV=a2864804e48533f4c70c63930d8cb24b394288ec
+# (0.11 wants Rust 1.89; Debian 13 has 1.85, which is enough for this one)
+SWWW_OLD=0.10.3;     SWWW_OLD_REV=44d3cdf82669c2bd7ea31cee3c158a838df1b5e4
 DRIFT_VER=0.25.0;    DRIFT_REV=d33e10e5e67dcd880721308f9aefeff2fb6ff7dd
 MANGO_PREFIX="${MANGO_PREFIX:-/opt/rice-mango}"
 DRIFT_PREFIX="${DRIFT_PREFIX:-/opt/rice-drift}"
@@ -113,9 +115,8 @@ remove_mango() {
 
 # DriftWM: one program in Rust (1.88 or newer); three to ten minutes
 build_drift() {
-  local d s="$DRIFT_PREFIX" r
-  r="$(rust_cargo --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)"
-  [ -n "$r" ] && [ "$(printf '1.88\n%s\n' "$r" | sort -V | head -1)" = 1.88 ] || { echo "Rust 1.88 or newer is needed (here: ${r:-none})"; return 1; }
+  local d s="$DRIFT_PREFIX"
+  rust_has 1.88 || { echo "Rust 1.88 or newer is needed (here: $(rust_cargo --version 2>/dev/null || echo none))"; return 1; }
   d="$(mktemp -d "${TMPDIR:-/tmp}/rice-drift-XXXXXX")" || return 1
   echo "== DriftWM $DRIFT_VER"
   git_pinned "${RICE_DRIFT_SRC:-https://github.com/malbiruk/driftwm}" "$DRIFT_REV" "$d/drift" &&
@@ -151,8 +152,10 @@ rust_cargo() {
   if [ -n "$c" ] && command -v "rustc-$n" >/dev/null 2>&1; then RUSTC="$(command -v "rustc-$n")" "$c" "$@"
   else cargo "$@"; fi
 }
+rust_has() { local r; r="$(rust_cargo --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)"; [ -n "$r" ] && [ "$(printf '%s\n%s\n' "$1" "$r" | sort -V | head -1)" = "$1" ]; }
 build_swww() {
-  local d b
+  local d b rev="$SWWW_REV"
+  rust_has 1.89 || { rev="$SWWW_OLD_REV"; echo "Rust here is older than 1.89: swww $SWWW_OLD"; }
   d="$(mktemp -d "${TMPDIR:-/tmp}/rice-swww-XXXXXX")" || return 1
   # its protocol reader stops at attributes newer Wayland files have (frozen, deprecated-since): it is pointed at a copy
   # without them
@@ -160,7 +163,7 @@ build_swww() {
   pc="$(pkg-config --variable=pcfiledir wayland-client 2>/dev/null)/wayland-client.pc"
   mkdir -p "$d/wl" && sed -E 's/ (frozen|deprecated-since)="[a-z0-9]*"//g' "$wl" >"$d/wl/wayland.xml" &&
     sed "s|^pkgdatadir=.*|pkgdatadir=$d/wl|" "$pc" >"$d/wl/wayland-client.pc" || { rm -rf "$d"; return 1; }
-  if git_pinned https://github.com/LGFae/swww "$SWWW_REV" "$d/swww" &&
+  if git_pinned https://github.com/LGFae/swww "$rev" "$d/swww" &&
      (cd "$d/swww" && PKG_CONFIG_PATH="$d/wl" CARGO_HOME="$d/cargo" rust_cargo build --release --locked); then
     mkdir -p "$HOME/.local/bin"
     for b in swww swww-daemon; do

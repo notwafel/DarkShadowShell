@@ -2,7 +2,7 @@
 # Checks the Void Linux part (install/void.sh) and the two window managers of V10 in the installer without Void: stand-ins for xbps,
 # sudo and runit's folders answer. Names with alternatives are picked, Hyprland brings its community repository and nothing else does,
 # the network that runs is left alone, and the words for --wm= are understood.
-# shellcheck disable=SC2034,SC1091,SC2329,SC2317,SC2015
+# shellcheck disable=SC2034,SC1091,SC2329,SC2317,SC2015,SC2016
 set -Euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"

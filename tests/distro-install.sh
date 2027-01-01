@@ -3,6 +3,7 @@
 #   docker run --rm -v "$PWD:/w:ro" archlinux:latest bash /w/tests/distro-install.sh niri+sway
 # It makes a user, lets install.sh do everything with its own hands (packages, builds, files), and then asks every program whether it
 # is there and takes the config that was written for it.
+# shellcheck disable=SC2016,SC2012
 set -Eeuo pipefail
 wm="${1:-niri}"; shift || true
 say() { printf '\n==> %s\n' "$*"; }
@@ -16,7 +17,7 @@ elif command -v xbps-install >/dev/null; then
   mkdir -p /run/runit/runsvdir/current; [ -e /var/service ] || ln -s /run/runit/runsvdir/current /var/service       # (as a booted Void has it)
 fi
 id tester >/dev/null 2>&1 || useradd -m -s /bin/bash tester
-mkdir -p /etc/sudoers.d; echo 'tester ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/tester; chmod 440 /etc/sudoers.d/tester
+mkdir -p /etc/sudoers.d; echo 'tester ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/tester; [ ! -f /usr/etc/sudoers ] || sed -i 's/^Defaults targetpw/# &/; s/^ALL .*ALL=(ALL) ALL/# &/' /usr/etc/sudoers; chmod 440 /etc/sudoers.d/tester
 cp -a /w /home/tester/shell; chown -R tester /home/tester/shell
 run() { sudo -u tester -H env USER=tester LANG=C.UTF-8 TERM=xterm RICE_TUI=0 PATH="/home/tester/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$@"; }
 say "install.sh --wm=$wm"
@@ -32,13 +33,15 @@ for c in qs matugen grim slurp wl-copy jq python3 rice-wm rice-settings; do need
 export XDG_RUNTIME_DIR=/tmp/rt; install -d -m 700 -o tester "$XDG_RUNTIME_DIR"
 case "+$wm+" in *+hyprland+*|*+all+*|*+both+*) need Hyprland; takes Hyprland --version ;; esac
 case "+$wm+" in *+niri+*|*+all+*|*+both+*) need niri; takes niri validate ;; esac
-case "+$wm+" in *+mango+*|*+all+*) need mango; takes mango -c /home/tester/.config/mango/config.conf -p ;; esac
+case "+$wm+" in *+mango+*|*+all+*) need mango; need mmsg; takes mango -c /home/tester/.config/mango/config.conf -p ;; esac
 case "+$wm+" in *+sway+*|*+all+*) need sway; takes rice-sway check ;; esac
 case "+$wm+" in *+drift+*|*+all+*) need driftwm; takes rice-drift check; takes driftwm --check-config ;; esac
 takes /home/tester/.local/bin/rice-settings-rs --version
 takes /home/tester/.local/bin/rice-check json
 ls /usr/share/wayland-sessions 2>/dev/null | tr '\n' ' '; echo
-[ "$bad" = 0 ] || { echo; echo "the last lines of the log:"; tail -n 60 /tmp/rice.log; exit 1; }
+grep -nE "^error|error:|rror: |ERROR|FAILED|could not|cannot find|No such file|No package|not found" /tmp/rice.log | grep -v dconf | tail -n 60 || true
+if command -v rpm >/dev/null && command -v mango >/dev/null; then rpm -qi "$(rpm -qf "$(command -v mango)")" | grep -E "^(Name|Version|Vendor|Source)"; rpm -ql "$(rpm -qf "$(command -v mango)")" | head -20; command -v dnf >/dev/null && dnf -q provides "*/mmsg" 2>/dev/null | head -8; fi
+[ "$bad" = 0 ] || { echo; echo "the last lines of the log:"; grep -v "dconf\|^(Reading\|^$" /tmp/rice.log | tail -n 60; exit 1; }
 say "a second run is quiet and changes nothing that matters"
 run bash -c 'cd ~/shell && RICE_LOG=/tmp/rice2.log ./install.sh -y --classic --no-packages --update --pulled' 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | grep -E '✘|!|rror' | head -12 || true
 say "fine"

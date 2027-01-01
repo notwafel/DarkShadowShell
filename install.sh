@@ -378,6 +378,8 @@ missing_cmds() {
     command -v "$c" >/dev/null 2>&1 && continue
     # (the wallpaper daemon by its older name, and Quickshell by its long one)
     [ "$c" = awww ] && command -v swww >/dev/null 2>&1 && continue
+    # (where there is no hypridle and no hyprlock, sway's do it)
+    case "$c" in hypridle) command -v swayidle >/dev/null 2>&1 && continue ;; hyprlock) command -v swaylock >/dev/null 2>&1 && continue ;; esac
     out+=("$c")
   done
   echo "${out[*]:-}"
@@ -488,7 +490,15 @@ remember_wm() { mkdir -p "$HOME/.config/rice"; echo "$WM" >"$HOME/.config/rice/w
 sudo_keepalive() {
   [ "$DRY_RUN" = 1 ] && return 0
   info "Some steps need administrator rights (sudo)."
-  sudo -v || { fail "sudo failed, skipping packages"; return 1; }
+  # (sudo true: some systems ask for a password with -v although none is needed)
+  if ! sudo -n true 2>/dev/null && ! sudo -v && ! sudo true; then
+    # a first install without its packages would leave a desktop that does not start
+    if [ "$MODE" != update ] && ! command -v qs >/dev/null 2>&1 && ! command -v quickshell >/dev/null 2>&1; then
+      fail "sudo did not work, and the packages the shell is made of are missing. Nothing was changed: run ./install.sh again."
+      exit 1
+    fi
+    fail "sudo failed, skipping packages"; return 1
+  fi
   ( while true; do sudo -n true 2>/dev/null; sleep 50; done ) &
   SUDO_PID=$!
 }
@@ -865,6 +875,13 @@ step_packages() {
       note "${NEED_CMDS[*]}"
       ;;
   esac
+}
+# V10: mmsg is how the shell speaks with MangoWM. Fedora can have it in a package of its own
+mango_talks() {
+  has_mango || return 0
+  [ "$FAMILY" = fedora ] && [ "$DRY_RUN" != 1 ] && [ "$FEDORA_ATOMIC" != 1 ] && command -v mango >/dev/null 2>&1 && ! command -v mmsg >/dev/null 2>&1 || return 0
+  task "mmsg (the shell speaks with MangoWM through it)" sudo dnf install -y /usr/bin/mmsg ||
+    warn "This MangoWM comes without mmsg, and the shell needs it to hear about workspaces and windows: take Hyprland, niri, sway or DriftWM for now"
 }
 # V10: DriftWM has no package on Fedora, Void and Gentoo: built from its pinned source (install/build.sh)
 drift_from_source() {
@@ -1918,7 +1935,7 @@ fi
 
 STEP_TOTAL=$(( WANT[0] + WANT[1] + WANT[2] + WANT[3] + 1 ))
 n=0
-if [ "${WANT[0]}" = 1 ]; then n=$((n + 1)); step "$n" "Packages" "Everything the desktop needs, from your package manager"; step_packages; drift_from_source; fi
+if [ "${WANT[0]}" = 1 ]; then n=$((n + 1)); step "$n" "Packages" "Everything the desktop needs, from your package manager"; step_packages; mango_talks; drift_from_source; fi
 if [ "${WANT[1]}" = 1 ]; then n=$((n + 1)); step "$n" "Fonts" "So text and icons look right"; step_fonts || warn "fonts skipped (run rice-fonts later)"; fi
 if [ "${WANT[3]}" = 1 ] && { [ -f "$HOME/.config/hypr/rice-canvas.lua" ] || [ -x "$BIN/rice-infinite" ] || [ -x "$BIN/rice-canvasd" ]; }; then
   task "Retiring the old Infinite Desktop input reader" retire_canvas || exit 1

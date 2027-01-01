@@ -114,8 +114,8 @@ FEDORA_PKGS=("${FPKG_DESKTOP[@]}" "${FPKG_SHELL[@]}" "${FPKG_TOOLS[@]}" "${FPKG_
 # V9.7.1: Debian and Ubuntu (apt), names of Ubuntu 26.04 and newer, Debian 13 and newer. What a release does not have is said and
 # left out. Quickshell, niri: from the release, else from the repository of Dux Labs (install/native.sh says when it is added).
 # The wallpaper daemon and MangoWM have no package there: install/build.sh builds them.
-DPKG_DESKTOP=(hyprland hyprlock hypridle hyprsunset hyprpolkitagent xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-              qt6-wayland qtwayland5 xwayland polkitd pkexec dbus-user-session "dbus-bin|dbus" libgl1-mesa-dri libegl-mesa0 libgles2)
+DPKG_DESKTOP=(hyprland "hyprlock|swaylock" "hypridle|swayidle" hyprsunset xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+              "hyprpolkitagent|policykit-1-gnome|mate-polkit" qt6-wayland qtwayland5 xwayland polkitd pkexec dbus-user-session "dbus-bin|dbus" libgl1-mesa-dri libegl-mesa0 libgles2)
 DPKG_SHELL=(quickshell qml6-module-qtmultimedia qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-effects qml6-module-qtquick-shapes
             qml6-module-qt-labs-folderlistmodel qt6-svg-plugins qt6-image-formats-plugins cava kitty fish fastfetch nautilus)
 DPKG_TOOLS=(wf-recorder grim slurp wl-clipboard cliphist wtype libnotify-bin xdg-user-dirs xdg-utils jq curl git python3 python3-pil playerctl brightnessctl
@@ -130,7 +130,7 @@ DPKG_SWAY=(sway xwayland wlr-randr xdg-desktop-portal-wlr)
 DPKG_DRIFT=(xwayland-satellite wlr-randr wlopm xdg-desktop-portal-wlr)
 
 # openSUSE (zypper), names of Tumbleweed
-SPKG_DESKTOP=(hyprland hyprlock hypridle hyprsunset hyprpolkitagent xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+SPKG_DESKTOP=(hyprland "hyprlock|swaylock" "hypridle|swayidle" hyprsunset hyprpolkitagent xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
               "qt6-wayland|qt6-wayland-client" libqt5-qtwayland xwayland)
 SPKG_SHELL=(quickshell qt6-multimedia-imports "qt6-declarative-imports" "libQt6Svg6|qt6-svg" qt6-imageformats "awww|swww" cava kitty fish fastfetch nautilus matugen)
 SPKG_TOOLS=(wf-recorder grim slurp wl-clipboard cliphist wtype "libnotify-tools|libnotify4" xdg-user-dirs xdg-utils jq curl git python3

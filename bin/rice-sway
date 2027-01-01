@@ -725,6 +725,9 @@ def validate(text):
         with os.fdopen(fd, "w") as fh:
             fh.write(text)
         env = dict(os.environ, WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1")
+        if not os.path.isdir(env.get("XDG_RUNTIME_DIR") or "-"):          # (installed from outside a session: sway insists on one)
+            env["XDG_RUNTIME_DIR"] = CACHE
+            os.makedirs(CACHE, exist_ok=True)
         r = subprocess.run(["sway", "--validate", "-c", tmp], capture_output=True, text=True, timeout=15, env=env)
         msg = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr).strip()
         bad = sorted({int(x) for x in re.findall(r"Error on line (\d+)", msg)})

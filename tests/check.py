@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as h:
     ok([x["id"] for x in j["items"]] == ["hyprland", "hyprland-uwsm", "niri", "plasma"] and [x["now"] for x in j["items"]] == [True, False, False, False] and j["get"] == ["mango", "sway", "drift"], "the desktops, the one that runs first")
     ok([x["shell"] for x in j["items"]] == [True, True, True, False], "where the shell runs")
     os.remove(s + "/niri.desktop")
-    ok(json.loads(run("rice-sessions", "json", **E).stdout)["get"] == ["niri", "mango"], "what could be added")
+    ok(json.loads(run("rice-sessions", "json", **E).stdout)["get"] == ["niri", "mango", "sway", "drift"], "what could be added")
     E["RICE_DM"] = "sddm"
     r = run("rice-sessions", "next", "plasma", **E)
     ok(r.returncode == 0 and open(st).read() == "[Last]\nSession=%s/plasma.desktop\nUser=bartek\n" % s, "SDDM: the next login, the rest of its file stays")

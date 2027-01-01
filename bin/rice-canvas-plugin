@@ -17,6 +17,13 @@ def command(*args):
     return subprocess.check_output(args, text=True, timeout=120).strip()
 
 
+def notify(title, body):
+    try:
+        command("notify-send", "--app-name=Infinite Desktop", title, body)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def build_path(src, cache, version):
     digest = hashlib.sha256(version.encode())
     for name in ("canvas.hpp", "canvas.cpp", "main.cpp"):
@@ -76,6 +83,7 @@ def sync():
                 raise ValueError(f"the canvas plugin targets Hyprland 0.56.2; running {info.get('version', 'unknown')}")
             library = build_path(src, cache, version)
             if not library.is_file():
+                notify("Building canvas zoom", "The first build can take a minute. You can keep using Infinite Desktop.")
                 print(f"Building {library.name}", flush=True)
                 build(src, library)
             elif library == previous:
@@ -101,6 +109,7 @@ def sync():
                 marker.write_text(str(previous) + "\n")
             raise
         marker.write_text(str(library) + "\n")
+        notify("Canvas zoom is ready", "Use Super + Ctrl + scroll to zoom in or out.")
 
         # Keep builds still loaded by another running Hyprland session.
         sessions = json.loads(command("hyprctl", "-j", "instances"))
@@ -119,4 +128,6 @@ if __name__ == "__main__":
     try:
         sync()
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        reason = str(exc) if isinstance(exc, ValueError) else "Check for compiler and Hyprland development headers."
+        notify("Canvas zoom unavailable", f"{reason}\nLog: ~/.cache/rice/canvas-plugin.log")
         sys.exit(f"rice-canvas-plugin: {exc}")

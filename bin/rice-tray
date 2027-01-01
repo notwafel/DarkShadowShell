@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """rice-tray: the apps in the bar's tray (StatusNotifierItems).
   rice-tray list        JSON: [{"id", "service", "pid", "name"}]
-  rice-tray quit ID     end the app behind the tray icon with that id (SIGTERM, then SIGKILL if it stays)"""
+  rice-tray quit ID     end the app behind the tray icon with that id (SIGKILL)"""
 import json
 import os
 import signal
-import select
 import subprocess
 import sys
 
@@ -67,7 +66,7 @@ def quit(iid):
     pid, entry = next(iter(hit.items()))
     if pid == os.getpid() or entry["name"] in ("quickshell", "qs", ".quickshell-wra", "rice-trayd"):
         sys.exit("rice-tray: the tray host cannot be closed from its own menu")
-    # Keep a process handle while waiting so the fallback cannot kill a reused PID.
+    # Use a process handle so the signal cannot reach a reused PID.
     try:
         fd = os.pidfd_open(pid)
     except ProcessLookupError:
@@ -77,11 +76,7 @@ def quit(iid):
     try:
         if process_id(entry["service"]) != pid:
             return
-        poll = select.poll()
-        poll.register(fd, select.POLLIN)
-        signal.pidfd_send_signal(fd, signal.SIGTERM)
-        if not poll.poll(5000):
-            signal.pidfd_send_signal(fd, signal.SIGKILL)
+        signal.pidfd_send_signal(fd, signal.SIGKILL)
     except ProcessLookupError:
         pass
     finally:

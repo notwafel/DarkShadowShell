@@ -12,8 +12,13 @@ Column {
     spacing: 2
 
     property var stack: []
-    onItemChanged: stack = []
-    readonly property var cur: stack.length > 0 ? stack[stack.length - 1] : (item ? item.menu : null)
+    onItemChanged: {
+        stack = []
+        if (!item && enabled) close()
+    }
+    onEnabledChanged: if (!enabled) stack = []
+    // Release the remote menu as soon as the card loses input, even while it animates away.
+    readonly property var cur: !enabled || !item ? null : stack.length > 0 ? stack[stack.length - 1] : item.menu
     QsMenuOpener { id: op; menu: tmu.cur }
     readonly property var entries: op.children ? op.children.values : []
 
@@ -117,8 +122,10 @@ Column {
         MouseArea {
             id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (tmu.item) Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-tray\" quit \"$1\"", "_", tmu.item.id])
+                const id = tmu.item ? tmu.item.id : ""
                 tmu.close()
+                if (id) Qt.callLater(() => Quickshell.execDetached(
+                    [Quickshell.env("HOME") + "/.local/bin/rice-tray", "quit", id]))
             }
         }
     }

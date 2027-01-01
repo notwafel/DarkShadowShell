@@ -148,6 +148,9 @@ viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
+ok("!enabled || !item ? null" in tm and "if (!item && enabled) close()" in tm
+   and tm.index("tmu.close()", tm.index("id: qm")) < tm.index("Qt.callLater", tm.index("id: qm")),
+   "the tray releases the remote menu before quitting its owner and closes if the owner disappears")
 bar_pop = read("BarPop.qml")
 leaf = read("CardLeaf.qml")
 ok("barPop.toggle(\"tray\", x, item, first)" in bar
@@ -176,7 +179,7 @@ ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "mark.heightAt(i, a) !== mark.heightAt(i, b)" in island
    and "height: eq.heightAt(index, eq.levels)" in island,
    "sharp audio changes settle progressively and stop once the displayed heights reach the target")
-ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: stack = []" in tm
+ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: {\n        stack = []" in tm
    and "entry.triggered()" in tm and "tmu.close()" in tm,
    "tray rows are virtualized and each app starts at its root menu")
 

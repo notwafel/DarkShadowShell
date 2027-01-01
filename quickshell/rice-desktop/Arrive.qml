@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Effects
 
 // V9.1.2: coming back from the lock screen. While the screen is locked this lies over the desktop with nothing but your wallpaper
 // on it, the same picture the lock screen ends on. When the password was right it opens (arrive.frag), the bar comes down and
@@ -50,16 +51,19 @@ PanelWindow {
     mask: Region { item: ar.going ? null : all }
     Item { id: all; anchors.fill: parent }
     MouseArea { anchors.fill: parent; enabled: !ar.going; hoverEnabled: true; onPositionChanged: ar.go(); onPressed: ar.go() }
-    Image { id: pic; visible: false; asynchronous: true; cache: false; sourceSize.width: ar.screen ? ar.screen.width : 1920; fillMode: Image.PreserveAspectCrop }
+    Image { id: pic; visible: false; asynchronous: true; cache: false; sourceSize.width: 480; anchors.fill: parent; fillMode: Image.PreserveAspectCrop }
+    // V10: soft, as the lock screen ends (LockView.qml): the desktop opens, sharp, in the middle of the blur
+    Item { id: soft; anchors.fill: parent; visible: false; layer.enabled: ar.open; clip: true
+        MultiEffect { anchors.fill: parent; source: pic; blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.2; brightness: -0.12; saturation: 0.1; scale: 1.11 }
+        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.28 } }
     ShaderEffect {
         anchors.fill: parent
         visible: pic.status === Image.Ready
         fragmentShader: Qt.resolvedUrl("arrive.frag.qsb")
-        property var source: pic
+        property var source: soft
         property real t: ar.t
         property real asp: width / Math.max(1, height)
-        readonly property real pa: pic.implicitHeight > 0 ? pic.implicitWidth / pic.implicitHeight : asp
-        property point sc: pa > asp ? Qt.point(asp / pa, 1) : Qt.point(1, pa / asp)
+        property point sc: Qt.point(1, 1)
         property color glow: Look.accentHi
     }
 }

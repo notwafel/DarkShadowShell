@@ -1301,7 +1301,7 @@ FloatingWindow {
             WheelScroll { flick: resultList }
             highlightFollowsCurrentItem: false
             // the chosen one: a tonal pill that glides
-            highlight: Rectangle { width: resultList.width; height: 54; radius: M3.sq ? 0 : 18; color: M3.secondaryContainer; y: Math.max(0, win.searchSel) * 56; Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1 } } }
+            highlight: Rectangle { opacity: win.results.length > 0 ? 1 : 0; width: resultList.width; height: 54; radius: M3.sq ? 0 : 18; color: M3.secondaryContainer; y: Math.max(0, win.searchSel) * 56; Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1 } } }
             add: Transition { id: addT
                 SequentialAnimation {
                     PropertyAction { property: "opacity"; value: 0 }

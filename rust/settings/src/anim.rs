@@ -16,13 +16,15 @@ enum Node {
 pub enum Then { No, Kill(Id) }
 struct Run { id: Id, beh: Option<Cl>, n: Node, last: f64, paused: bool, last_loop: bool, then: Then }
 #[derive(Default)]
-struct All { runs: Vec<Run>, frames: Vec<(Id, f64, f64)>, slides: HashMap<Id, (f64, f64, f64, f64, Ease)>, now: f64, still: bool }
+struct All { runs: Vec<Run>, frames: Vec<(Id, f64, f64)>, slides: HashMap<Id, (f64, f64, f64, f64, Ease)>, now: f64, still: bool, held: bool }
 thread_local! { static ALL: RefCell<All> = RefCell::new(Default::default()); }
 fn all<R>(f: impl FnOnce(&mut All) -> R) -> R { ALL.with(|a| f(&mut a.borrow_mut())) }
 pub fn set_now(t: f64) { all(|a| a.now = t) }
 pub fn now() -> f64 { all(|a| a.now) }
 /// for the tests: every motion is at its end at once
 pub fn still(b: bool) { all(|a| a.still = b) }
+/// a new window is not on the screen yet: everything waits for it
+pub fn hold(b: bool) { all(|a| a.held = b) }
 pub fn busy() -> bool { all(|a| a.runs.iter().any(|r| !r.paused) || !a.frames.is_empty() || !a.slides.is_empty()) }
 
 fn bez(x1: f64, y1: f64, x2: f64, y2: f64, t: f64) -> f64 { let f = |a: f64, b: f64, u: f64| { let v = 1.0 - u; 3.0 * v * v * u * a + 3.0 * v * u * u * b + u * u * u }; let (mut lo, mut hi) = (0.0, 1.0); for _ in 0..26 { let m = (lo + hi) / 2.0; if f(x1, x2, m) < t { lo = m } else { hi = m } } f(y1, y2, (lo + hi) / 2.0) }
@@ -95,8 +97,8 @@ pub fn frames(i: Id) { let on = yes(i, A().running) && !yes(i, A().paused); all(
 
 /// one picture further
 pub fn tick(t: f64) {
-    all(|a| a.now = t); let mut runs = all(|a| std::mem::take(&mut a.runs)); let mut ended = vec![];
-    for r in &mut runs { if r.paused { r.last = t; continue } if !alive(r.id) || r.beh.is_some_and(|b| !alive(b.0)) { r.id = 0; continue } let dt = ((t - r.last) * 1000.0).max(0.0); r.last = t; if step(&mut r.n, dt, r.last_loop).is_some() { ended.push((r.id, r.beh, std::mem::replace(&mut r.then, Then::No))); r.id = 0 } }
+    all(|a| a.now = t); let mut runs = all(|a| std::mem::take(&mut a.runs)); let mut ended = vec![]; let most = if all(|a| a.held) { 0.0 } else { 50.0 };
+    for r in &mut runs { if r.paused { r.last = t; continue } if !alive(r.id) || r.beh.is_some_and(|b| !alive(b.0)) { r.id = 0; continue } /* (a window that is made for the first time takes a moment: what moves in it starts when it can be seen, as in Qt) */ let dt = ((t - r.last) * 1000.0).clamp(0.0, most); r.last = t; if step(&mut r.n, dt, r.last_loop).is_some() { ended.push((r.id, r.beh, std::mem::replace(&mut r.then, Then::No))); r.id = 0 } }
     runs.retain(|r| r.id != 0); all(|a| { let new = std::mem::take(&mut a.runs); runs.retain(|r| !new.iter().any(|n| n.beh.is_some() && n.beh == r.beh || n.beh.is_none() && r.beh.is_none() && n.id == r.id && matches!(r.then, Then::No))); runs.extend(new); a.runs = runs });
     eng::flush(); for (i, b, then) in ended { if let Then::Kill(k) = then { eng::kill(k); continue } if b.is_none() { finish(i) } }
     // (a stop() in one of the scripts above: it is not running any more)

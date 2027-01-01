@@ -1168,5 +1168,11 @@
  "You have not copied a picture": "В буфере обмена нет картинки",
  "The wheel zooms, the middle button moves the sheet. Drop a picture here, or press Ctrl+V": "Колесо приближает, средняя кнопка двигает лист. Перетащите сюда картинку или нажмите Ctrl+V",
  "Pick and move": "Выбрать и переместить",
- "Move the sheet": "Двигать лист"
+ "Move the sheet": "Двигать лист",
+ "Copied: paste it anywhere": "Скопировано: вставьте куда угодно",
+ "Cutting…": "Обрезаю…",
+ "GIF saved": "GIF сохранён",
+ "Making a GIF…": "Создаю GIF…",
+ "That did not work": "Не получилось",
+ "The GIF is saved and copied": "GIF сохранён и скопирован"
 }

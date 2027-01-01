@@ -101,12 +101,17 @@ FocusScope {
     // the lock screen's own player (LockPlayer.qml): it ticks for the first screen, when music is shown
     LockPlayer { id: pl; running: lv.v("media", true) !== false && lv.first }
 
-    // V9.1.2: the way out: everything melts into the plain wallpaper, and the desktop opens out of that very picture (Arrive.qml)
-    Image { id: plain; anchors.fill: parent; z: 100; visible: opacity > 0.01 && status === Image.Ready; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; sourceSize.width: Math.max(640, lv.width)
+    // V9.1.2: the way out: everything melts into the wallpaper, and the desktop opens out of that very picture (Arrive.qml).
+    // V10: the soft one, as behind the password, and it stays soft until the desktop opens in the middle of it
+    Item { anchors.fill: parent; z: 100; visible: opacity > 0.01 && plain.status === Image.Ready
+        opacity: Math.max(0, Math.min(1, (lv.gone - 0.1) / 0.7))
         property bool soon: false
-        Timer { running: true; interval: 1500; onTriggered: plain.soon = true }
-        source: soon && lv.v("wall", "") !== "" ? "file://" + String(lv.v("wall", "")).split("/").map(encodeURIComponent).join("/") : ""
-        opacity: Math.max(0, Math.min(1, (lv.gone - 0.15) / 0.75)) }
+        Timer { running: true; interval: 1500; onTriggered: soft.soon = true }
+        id: soft
+        Image { id: plain; anchors.fill: parent; visible: false; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; sourceSize.width: 480
+            source: soft.soon && lv.v("wall", "") !== "" ? "file://" + String(lv.v("wall", "")).split("/").map(encodeURIComponent).join("/") : "" }
+        MultiEffect { anchors.fill: parent; source: plain; visible: soft.visible; blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.2; brightness: -0.12; saturation: 0.1; scale: 1.11 }
+        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.28 } }
 
     // ---------- the background ----------
     readonly property string bgKind: v("background", "screenshot")

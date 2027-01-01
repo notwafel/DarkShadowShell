@@ -829,6 +829,19 @@ step_packages() {
   esac
 }
 
+open_folders() {
+  # folders: our Files, unless you chose another file manager (every update used to put Nautilus back here)
+  if command -v xdg-mime >/dev/null 2>&1; then
+    local fm="" now; read -r fm 2>/dev/null <"$HOME/.config/rice/files"
+    now="$(xdg-mime query default inode/directory 2>/dev/null)"
+    case "$fm:$now" in
+      darkshadow:darkshadow-files.desktop) ;;
+      darkshadow:|darkshadow:org.gnome.Nautilus.desktop|:|:org.gnome.Nautilus.desktop)
+        [ -f "$HOME/.local/share/applications/darkshadow-files.desktop" ] && xdg-mime default darkshadow-files.desktop inode/directory ;;
+    esac
+  fi
+  return 0
+}
 set_look() {
   local theme=Bibata-Modern-Ice icons=Papirus-Dark gtk=adw-gtk3-dark f
   [ -d /usr/share/themes/adw-gtk3-dark ] || gtk=Adwaita-dark
@@ -859,9 +872,6 @@ set_look() {
   # a theme folder that has no cursors inside (a broken package) is no theme: rice-cursor gets a working one
   [ -f "$HOME/.config/rice/cursor.json" ] || { mkdir -p "$HOME/.config/rice"; echo '{"theme": "Bibata-Modern-Ice", "size": 24}' >"$HOME/.config/rice/cursor.json"; }
   [ -x "$ROOT/bin/rice-cursor" ] && T=120 t "$ROOT/bin/rice-cursor" restore
-  # Nautilus opens folders
-  command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/org.gnome.Nautilus.desktop ] &&
-    xdg-mime default org.gnome.Nautilus.desktop inode/directory
   return 0
 }
 put_wallpapers() {
@@ -1210,7 +1220,8 @@ step_apps() {
   # V4.85: our own apps in the app menu (Files, Photos, Music, Videos), their icons in the wallpaper's colors
   [ "$DRY_RUN" = 1 ] || { [ -x "$BIN/rice-app" ] && task "Files, Photos, Music and Videos in the app menu" "$BIN/rice-app" install
     # our Files is the file manager (picked, or nothing picked yet): the old one leaves the app menu
-    case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in ""|darkshadow) "$BIN/rice-app" hide-old on >/dev/null 2>&1 ;; esac; }
+    case "$(cat "$HOME/.config/rice/files" 2>/dev/null)" in ""|darkshadow) "$BIN/rice-app" hide-old on >/dev/null 2>&1 ;; esac
+    task "Folders open in your file manager" open_folders; }
   # (Debian and Ubuntu: your .profile adds it at the next login, as soon as the folder is there)
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:" && ! { [ "$FAMILY" = debian ] && grep -qs "HOME/.local/bin" "$HOME/.profile"; }; then
     warn "\$HOME/.local/bin is not in your PATH. Add it in your shell config (fish: fish_add_path \$HOME/.local/bin)"

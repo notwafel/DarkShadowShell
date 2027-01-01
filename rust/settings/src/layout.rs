@@ -21,7 +21,7 @@ pub fn native(n: &str) -> fn(Id) -> V {
         "cw" => |i| V::F(laid(i).w as f64), "ch" => |i| V::F(laid(i).h as f64), "lines" => |i| V::F(laid(i).lines.len() as f64), "cut" => |i| V::B(laid(i).cut), "icw" => |i| V::F(crate::input::edit_size(i).0), "ich" => |i| V::F(crate::input::edit_size(i).1),
         "layout" => arrange, "view" => crate::view::see, "img" => crate::img::state, "istat" => |i| { num(i, A().img); V::F(crate::img::status(i)) }, "pw" => |i| V::F(crate::img::painted(i).0), "ph" => |i| V::F(crate::img::painted(i).1),
         "axb" => |i| V::B(num(i, A().cx) <= crate::view::lim(i, false).0), "ayb" => |i| V::B(num(i, A().cy) <= crate::view::lim(i, true).0), "axe" => |i| V::B(num(i, A().cx) >= crate::view::lim(i, false).1), "aye" => |i| V::B(num(i, A().cy) >= crate::view::lim(i, true).1),
-        "vrect" => |i| crate::media::rect(i), "tmw" => |i| V::F(metric(i, &peek(i, A().text).s())), "tmh" => |i| V::F(with(|t| t.metrics(&font(i))).2 as f64), "fma" => |i| V::F(with(|t| t.metrics(&font(i))).0 as f64), "fmd" => |i| V::F(with(|t| t.metrics(&font(i))).1 as f64),
+        "vrect" => |i| crate::media::rect(i), "tmw" => |i| V::F(metric(i, &peek(i, A().text).s())), "tbx" => |i| V::F(ink(i)[0]), "tby" => |i| V::F(ink(i)[1]), "tbw" => |i| V::F(ink(i)[2]), "tbh" => |i| V::F(ink(i)[3]), "tmh" => |i| V::F(with(|t| t.metrics(&font(i))).2 as f64), "fma" => |i| V::F(with(|t| t.metrics(&font(i))).0 as f64), "fmd" => |i| V::F(with(|t| t.metrics(&font(i))).1 as f64),
         _ => panic!("native {n}"),
     }
 }
@@ -29,6 +29,8 @@ thread_local! { static TEXT: std::cell::RefCell<crate::text::Text> = std::cell::
 pub fn with<R>(f: impl FnOnce(&mut crate::text::Text) -> R) -> R { TEXT.with(|t| f(&mut t.borrow_mut())) }
 pub fn metric(i: Id, s: &str) -> f64 { let f = font(i); with(|t| t.lay(s, &f, &Want { wide: f32::MAX, wrap: 0, elide: 3, max: 1, format: 0, lh: 1.0, tall: f32::MAX })).nat as f64 }
 
+/// what the letters really cover, seen from the start of their line (x, y, width, height)
+fn ink(i: Id) -> [f64; 4] { let f = font(i); let s = peek(i, A().text).s(); with(|t| { let l = t.lay(&s, &f, &Want { wide: f32::MAX, wrap: 0, elide: 3, max: 1, format: 0, lh: 1.0, tall: f32::MAX }); match t.path(&l, l.w, 1) { Some(p) => { let b = p.bounds(); let (x, y) = (b.left().floor(), (b.top() - l.asc).floor()); [x as f64, y as f64, (b.right().ceil() - x) as f64, ((b.bottom() - l.asc).ceil() - y) as f64] } None => [0.0; 4] } }) }
 /// Qt's middle of an item: whole pixels
 fn mid(v: f64) -> f64 { let i = v as i64; ((i + (i & 1)) / 2) as f64 }
 fn margin(i: Id, a: crate::js::Atom) -> f64 { match peek(i, a) { V::U => num(i, A().margins), v => v.num() } }

@@ -151,6 +151,10 @@ def bg(cmd):
 
 
 def notify(title, body, icon="dialog-information"):
+    if os.environ.get("RICE_QUIET"):                       # the recording card says it itself (RecCard.qml)
+        if icon == "dialog-warning":
+            sys.exit("%s. %s" % (title.rstrip("."), body))
+        return
     if shutil.which("notify-send"):
         # resident: clicking it in the notification center does not remove it
         bg(["notify-send", "-a", "DarkShadowShell Reimagined", "-h", "boolean:resident:true", "-i", icon, title, body])

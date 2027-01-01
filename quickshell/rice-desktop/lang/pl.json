@@ -1169,5 +1169,11 @@
  "You have not copied a picture": "W schowku nie ma obrazka",
  "The wheel zooms, the middle button moves the sheet. Drop a picture here, or press Ctrl+V": "Kółko przybliża, środkowy przycisk przesuwa kartkę. Upuść tu obrazek albo wciśnij Ctrl+V",
  "Pick and move": "Zaznacz i przesuń",
- "Move the sheet": "Przesuń kartkę"
+ "Move the sheet": "Przesuń kartkę",
+ "Copied: paste it anywhere": "Skopiowane: wklej gdzie chcesz",
+ "Cutting…": "Przycinam…",
+ "GIF saved": "GIF zapisany",
+ "Making a GIF…": "Robię GIF…",
+ "That did not work": "To się nie udało",
+ "The GIF is saved and copied": "GIF jest zapisany i skopiowany"
 }

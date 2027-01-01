@@ -71,6 +71,17 @@ install_entries() {
     echo "Categories=Settings;System;"
     echo "Keywords=settings;preferences;control;config;ustawienia;"
   } >"$LA/darkshadow-settings.desktop"
+  # V10: "Show in folder" of browsers and other programs: in the file manager you chose, not always in Nautilus (rice-files1)
+  local ds="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services" sf
+  if [ -x "$BIN/rice-files1" ]; then
+    sf="$ds/org.freedesktop.FileManager1.service"; mkdir -p "$ds"
+    if [ ! -e "$sf" ] || grep -q rice-files1 "$sf"; then
+      if ! grep -qsx "Exec=$BIN/rice-files1" "$sf"; then
+        printf '[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=%s\n' "$BIN/rice-files1" >"$sf"
+        command -v gdbus >/dev/null 2>&1 && gdbus call --session --timeout 2 --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1
+      fi
+    fi
+  fi
   # V4.85's first names
   rm -f "$LA/darkshadow-player.desktop"
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$LA" 2>/dev/null

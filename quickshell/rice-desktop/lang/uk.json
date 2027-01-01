@@ -218,5 +218,11 @@
  "You are up to date": "У вас остання версія",
  "Your system": "Ваша система",
  "week ": "тиждень ",
- "Width  ·  ": "Ширина  ·  "
+ "Width  ·  ": "Ширина  ·  ",
+ "Copied: paste it anywhere": "Скопійовано: вставте будь-куди",
+ "Cutting…": "Обрізаю…",
+ "GIF saved": "GIF збережено",
+ "Making a GIF…": "Створюю GIF…",
+ "That did not work": "Не вдалося",
+ "The GIF is saved and copied": "GIF збережено й скопійовано"
 }

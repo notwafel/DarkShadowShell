@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# rice-folder PATH|URI: shows a file in its folder (or opens a folder) in the file manager you chose (Settings > Apps and startup).
+# The recording card uses it, and rice-files1 for what other programs ask for ("Show in folder" in a browser).
+p="${1:-$HOME}"
+case "$p" in file://*) p="$(python3 -c 'import sys,urllib.parse;print(urllib.parse.unquote(urllib.parse.urlsplit(sys.argv[1]).path))' "$p")" ;; esac
+[ -e "$p" ] || p="$(dirname -- "$p")"
+[ -e "$p" ] || { echo "rice-folder: $1 is not there" >&2; exit 1; }
+case "$(xdg-mime query default inode/directory 2>/dev/null)" in
+  darkshadow-files.desktop) exec "$HOME/.local/bin/rice-app" files "$p" ;;
+  org.gnome.Nautilus.desktop) [ -d "$p" ] || exec nautilus --select "$p" ;;
+  nemo.desktop) [ -d "$p" ] || exec nemo "$p" ;;
+  org.kde.dolphin.desktop) [ -d "$p" ] || exec dolphin --select "$p" ;;
+esac
+[ -d "$p" ] || p="$(dirname -- "$p")"
+exec xdg-open "$p"

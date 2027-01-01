@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""rice-files1: "Show in folder" of a browser and other programs (org.freedesktop.FileManager1). Nautilus answers it wherever it is
+installed, whatever file manager you chose; this answers in its place with yours (rice-folder). D-Bus starts it when somebody
+asks (rice-app writes its service file) and it is gone again a minute later. Nothing but GLib is needed."""
+import ctypes as c
+import os
+import shutil
+import subprocess
+import sys
+
+NAME = b"org.freedesktop.FileManager1"
+PATH = b"/org/freedesktop/FileManager1"
+BUS, BUS_PATH = b"org.freedesktop.DBus", b"/org/freedesktop/DBus"
+ARGS = '<arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/>'
+XML = ('<node><interface name="org.freedesktop.FileManager1">'
+       + "".join('<method name="%s">%s</method>' % (m, ARGS) for m in ("ShowFolders", "ShowItems", "ShowItemProperties"))
+       + "</interface></node>").encode()
+P, S, I, U = c.c_void_p, c.c_char_p, c.c_int, c.c_uint
+Method = c.CFUNCTYPE(None, P, S, S, S, S, P, P, P)
+Tick = c.CFUNCTYPE(I, P)
+
+
+class VTable(c.Structure):
+    _fields_ = [("method", Method), ("get", P), ("set", P), ("padding", P * 8)]
+
+
+def bind(lib, name, result, *args):
+    f = getattr(lib, name)
+    f.restype, f.argtypes = result, args
+    return f
+
+
+def show(uris):
+    """each folder once, five at most"""
+    seen = []
+    for u in uris:
+        if u.startswith("file://") and u not in seen:
+            seen.append(u)
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rice-folder")
+    alone = ["sh", "-c", 'r="systemd-run --user --scope --quiet --collect"; if $r true; then exec $r "$@"; fi; exec "$@"', "sh"] if shutil.which("systemd-run") and os.path.isdir("/run/systemd/system") else []
+    for u in seen[:5]:
+        # (started by systemd: in a scope of its own, or the file manager would go when this does)
+        subprocess.Popen(alone + [tool, u], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def main():
+    gio, glib = c.CDLL("libgio-2.0.so.0"), c.CDLL("libglib-2.0.so.0")
+    conn = bind(gio, "g_bus_get_sync", P, I, P, P)(2, None, None)
+    if not conn:
+        raise RuntimeError("no session bus")
+    info = bind(gio, "g_dbus_node_info_new_for_xml", P, S, P)(XML, None)
+    face = bind(gio, "g_dbus_node_info_lookup_interface", P, P, S)(info, NAME)
+    reply = bind(gio, "g_dbus_method_invocation_return_value", None, P, P)
+    child = bind(glib, "g_variant_get_child_value", P, P, c.c_size_t)
+    count = bind(glib, "g_variant_n_children", c.c_size_t, P)
+    text = bind(glib, "g_variant_get_string", S, P, P)
+    unref = bind(glib, "g_variant_unref", None, P)
+    loop = bind(glib, "g_main_loop_new", P, P, I)(None, False)
+    quit_ = bind(glib, "g_main_loop_quit", None, P)
+    after = bind(glib, "g_timeout_add_seconds", U, U, Tick, P)
+    calls = [0]
+
+    @Method
+    def method(_c, _who, _path, _iface, _name, params, invocation, _d):
+        calls[0] += 1
+        uris = child(params, 0)
+        out = []
+        for k in range(count(uris)):
+            v = child(uris, k)
+            out.append(text(v, None).decode("utf-8", "replace"))
+            unref(v)
+        unref(uris)
+        reply(invocation, None)
+        show(out)
+
+    last = [-1]
+
+    @Tick
+    def idle(_d):
+        if calls[0] != last[0]:
+            last[0] = calls[0]
+            return 1
+        quit_(loop)
+        return 0
+
+    table = VTable(method)
+    if not bind(gio, "g_dbus_connection_register_object", U, P, S, P, c.POINTER(VTable), P, P, P)(conn, PATH, face, c.byref(table), None, None, None):
+        raise RuntimeError("cannot export " + NAME.decode())
+    args = (P * 2)(bind(glib, "g_variant_new_string", P, S)(NAME), bind(glib, "g_variant_new_uint32", P, U)(4))
+    r = bind(gio, "g_dbus_connection_call_sync", P, P, S, S, S, S, P, P, U, I, P, P)(
+        conn, BUS, BUS_PATH, BUS, b"RequestName", bind(glib, "g_variant_new_tuple", P, c.POINTER(P), c.c_size_t)(args, 2), None, 0, 3000, None, None)
+    got = bind(glib, "g_variant_get_uint32", U, P)(child(r, 0)) if r else 0
+    if got not in (1, 4):
+        raise RuntimeError("another file manager answers already")
+    after(30, idle, None)
+    bind(glib, "g_main_loop_run", None, P)(loop)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError) as e:
+        sys.exit("rice-files1: %s" % e)

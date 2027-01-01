@@ -92,7 +92,7 @@ types! {
     Translate Object 0: "x:r y:r";
     Scale Object 0: "xScale:r=1 yScale:r=1 origin.x:r origin.y:r";
     Rotation Object 0: "angle:r origin.x:r origin.y:r axis.x:r axis.y:r axis.z:r=1 axis:v";
-    TextMetrics Object 0: "font:v text:s elide:i elideWidth:r font.family:s font.pixelSize:i=13 font.weight:i=400 font.bold:b font.letterSpacing:r font.variableAxes:v font.features:v width:r@tmw height:r@tmh advanceWidth:r@tmw boundingRect.width:r@tmw boundingRect.height:r@tmh tightBoundingRect.width:r@tmw tightBoundingRect.height:r@tmh";
+    TextMetrics Object 0: "font:v text:s elide:i elideWidth:r font.family:s font.pixelSize:i=13 font.weight:i=400 font.bold:b font.letterSpacing:r font.variableAxes:v font.features:v width:r@tmw height:r@tmh advanceWidth:r@tmw boundingRect.width:r@tmw boundingRect.height:r@tmh tightBoundingRect.x:r@tbx tightBoundingRect.y:r@tby tightBoundingRect.width:r@tbw tightBoundingRect.height:r@tbh";
     FontMetrics Object 0: "font:v font.family:s font.pixelSize:i=13 font.weight:i=400 font.bold:b ascent:r@fma descent:r@fmd height:r@tmh lineSpacing:r@tmh averageCharacterWidth:r";
     FontLoader Object 0: "source:s status:i=1 name:s font:v";
     ListModel Object 0: "count:i dynamicRoles:b";

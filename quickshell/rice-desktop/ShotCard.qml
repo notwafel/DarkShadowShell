@@ -110,7 +110,7 @@ PanelWindow {
                 Act { icon: "edit"; tip: Tr.t("Edit"); onHit: { sc.run(["shot-edit", sc.file]); sc.open = false } }
                 Act { icon: "content_copy"; tip: Tr.t("Copy"); onHit: { Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < \"$1\"", "_", sc.file]); away.restart() } }
                 Act { icon: "push_pin"; tip: Tr.t("Pin it on the screen"); onHit: { sc.run(["shot-pin", sc.file]); sc.open = false } }
-                Act { icon: "folder_open"; tip: Tr.t("Open the folder"); onHit: { sc.run(["folder", "screenshots"]); sc.open = false } }
+                Act { icon: "folder_open"; tip: Tr.t("Open the folder"); onHit: { Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-folder", sc.file]); sc.open = false } }
                 Act { icon: sc.askDel ? "delete_forever" : "delete"; danger: sc.askDel; tip: sc.askDel ? Tr.t("Click again to delete") : Tr.t("Delete")
                     onHit: {
                         if (!sc.askDel) { sc.askDel = true; away.restart(); return }

@@ -78,7 +78,7 @@ pub fn lookup_id(c: &Rc<Ctx>, a: Atom) -> Option<Id> { let mut c = Some(c); whil
 // ---------- reading ----------
 pub fn get(i: Id, a: Atom) -> V { if !alive(i) { return V::U } match cell(i, a) { Some(p) => read(i, p), None => V::U } }
 /// for drawing: no property is made just because it is looked at
-pub fn peek(i: Id, a: Atom) -> V { match ob(i).find(a).filter(|p| pr(i, *p).fl & OWN == 0) { Some(p) => read(i, p), None => match types::info(ob(i).ty, a) { Some(x) => match x.nat { Some(n) => { let _ = n; get(i, a) } None => x.def.clone() }, None => V::U } } }
+pub fn peek(i: Id, a: Atom) -> V { match ob(i).find(a).filter(|p| pr(i, *p).fl & OWN == 0) { Some(p) => read(i, p), None => match types::info(ob(i).ty, a) { Some(x) => match x.nat { Some(n) => { let _ = n; get(i, a) } None => { /* (somebody else is worked out with it: it has to hear when it is set for the first time) */ if let Some(t) = e().track.last() { if t.on && t.who.0 != 0 && t.who.0 != i { return get(i, a) } } x.def.clone() } }, None => V::U } } }
 pub fn num(i: Id, a: Atom) -> f64 { peek(i, a).num() }
 pub fn yes(i: Id, a: Atom) -> bool { peek(i, a).b() }
 pub fn read(i: Id, p: u16) -> V {
@@ -103,7 +103,7 @@ fn eval(i: Id, p: u16) {
     if t.deps.len() > 6 { t.deps.sort_unstable_by_key(|d| (d.0, d.1)); t.deps.dedup_by_key(|d| (d.0, d.1)) } let serial = ext(i, p).serial;
     for d in &t.deps { if !alive(d.0) { continue } let x = ext(d.0, d.1); if x.subs.len() as u32 >= x.full.max(12) { let mut s = std::mem::take(&mut ext(d.0, d.1).subs); s.retain(|s| valid(s)); let x = ext(d.0, d.1); x.full = s.len() as u32 * 2; x.subs = s } ext(d.0, d.1).subs.push((i, p, serial)) }
     t.deps.shrink_to_fit(); ext(i, p).deps = t.deps; pr(i, p).fl &= !EVAL;
-    match r { /* (what comes from what is in it, not from the files, never goes through a Behavior) */ Ok(v) if nat.is_some() => { pr(i, p).fl &= !NEW; let ty = pr(i, p).ty; if let Some(v) = types::conv(ty, v) { set_raw(i, p, v) } } Ok(v) => arrive(i, p, v, false), Err(m) => { pr(i, p).fl &= !NEW; if std::env::var_os("RICE_RS_STACK").is_some() { eprintln!("  in {}.{} under {}", ob(i).what, name(ob(i).names[p as usize]), e().track.iter().rev().filter(|t| t.who.0 != 0 && alive(t.who.0)).map(|t| format!("{}.{}", ob(t.who.0).what, name(ob(t.who.0).names[t.who.1 as usize]))).collect::<Vec<_>>().join(" < ")) } say(&m) } }
+    match r { /* (what comes from what is in it, not from the files, never goes through a Behavior) */ Ok(v) if nat.is_some() && !(pr(i, p).fl & EXPL != 0 && ext(i, p).beh != 0) => { pr(i, p).fl &= !NEW; let ty = pr(i, p).ty; if let Some(v) = types::conv(ty, v) { set_raw(i, p, v) } } Ok(v) => arrive(i, p, v, false), Err(m) => { pr(i, p).fl &= !NEW; if std::env::var_os("RICE_RS_STACK").is_some() { eprintln!("  in {}.{} under {}", ob(i).what, name(ob(i).names[p as usize]), e().track.iter().rev().filter(|t| t.who.0 != 0 && alive(t.who.0)).map(|t| format!("{}.{}", ob(t.who.0).what, name(ob(t.who.0).names[t.who.1 as usize]))).collect::<Vec<_>>().join(" < ")) } say(&m) } }
 }
 fn valid(s: &(Id, u16, u32)) -> bool { alive(s.0) && pr(s.0, s.1).x.as_ref().is_some_and(|x| x.serial == s.2) }
 /// the explicit value of a property the engine works out itself (a width: what is written there, without anchors)
@@ -116,14 +116,14 @@ pub fn short(f: &str) -> &str { f.rsplit('/').next().unwrap_or(f) }
 fn arrive(i: Id, p: u16, v: V, js: bool) {
     let pp = pr(i, p); let ty = pp.ty; let new = pp.fl & NEW != 0; pp.fl &= !NEW; let Some(v) = types::conv(ty, v) else { if js { say(&format!("{}: cannot write to {}", ob(i).what, name(ob(i).names[p as usize]))) } return };
     let b = pp.x.as_ref().map(|x| x.beh).unwrap_or(0);
-    if b != 0 && alive(b) { let had = ext(i, p).goal.is_some(); let same = ext(i, p).goal.as_ref().is_some_and(|g| g.same(&v)); if same { return } ext(i, p).goal = Some(v.clone()); if had && !new && ob(i).done && crate::anim::behave(b, i, p, &v) { return } }
+    if b != 0 && alive(b) { /* (the files write to it for the first time: it moves there too, only what it starts with does not) */ let had = js || ext(i, p).goal.is_some(); let same = ext(i, p).goal.as_ref().is_some_and(|g| g.same(&v)); if same { return } ext(i, p).goal = Some(v.clone()); if had && !new && ob(i).done && crate::anim::behave(b, i, p, &v) { return } }
     set_raw(i, p, v)
 }
 pub fn set_raw(i: Id, p: u16, v: V) {
     let pp = pr(i, p); if pp.val.same(&v) { return } pp.val = v; pp.ver = pp.ver.wrapping_add(1); let fl = pp.fl; mark(i, p, true); let en = e(); if en.spy && en.complain { say(&format!("while drawing: {}.{}", ob(i).what, name(ob(i).names[p as usize]))) } en.redraw = true; if fl & (HAND | WATCH) != 0 { en.fire.push_back((i, p)) }
 }
 /// an animation moves the property: its binding stays
-pub fn set_moving(i: Id, p: u16, v: V) { let Some(v) = types::conv(pr(i, p).ty, v) else { return }; if let Some(x) = pr(i, p).x.as_mut() { if x.bind.is_none() && x.nat.is_some() { x.base = Some(v.clone()); pr(i, p).fl |= EXPL } } let fl = pr(i, p).fl; if fl & (DIRTY | MAYBE) != 0 { refresh(i, p) } set_raw(i, p, v) }
+pub fn set_moving(i: Id, p: u16, v: V) { let Some(v) = types::conv(pr(i, p).ty, v) else { return }; if let Some(x) = pr(i, p).x.as_mut() { if x.bind.is_none() && x.nat.is_some() && (x.beh == 0 || x.goal.is_none()) { x.base = Some(v.clone()); pr(i, p).fl |= EXPL } } let fl = pr(i, p).fl; if fl & (DIRTY | MAYBE) != 0 { refresh(i, p) } set_raw(i, p, v) }
 fn mark(i: Id, p: u16, sure: bool) {
     let Some(x) = pr(i, p).x.as_mut() else { return }; if x.subs.is_empty() { return } let mut s = std::mem::take(&mut x.subs); s.retain(valid);
     for &(c, cp, _) in &s { let pp = pr(c, cp); let was = pp.fl & (DIRTY | MAYBE); if sure { pp.fl |= DIRTY } else if was == 0 { pp.fl |= MAYBE } if was == 0 { if pp.fl & LIVE != 0 { e().queue.push_back((c, cp)) } mark(c, cp, false) } }
@@ -138,7 +138,7 @@ pub fn put(i: Id, a: Atom, v: V) -> bool {
     if !alive(i) { return true } let a = own_name(i, a); let new = ob(i).find(a).is_none(); let Some(p) = cell(i, a) else { if ob(i).ty == T::Data || name(a).starts_with("__") { say_prop(i, a, v); return true } return false }; if new { touched(i) } let Some((i, p)) = real(i, p).and_then(|(o, p)| p.map(|p| (o, p))) else { return true };
     if let V::J(j) = &v { if is_binding(j) { let f = js::gets(j.0, "__qmlBinding"); let x = ext(i, p); x.bind = Some(Bind::Fn(f)); x.serial += 1; pr(i, p).fl |= DIRTY | EXPL; mark(i, p, false); read_untracked(i, p); flush_soon(); return true } }
     let pp = pr(i, p); pp.fl |= EXPL; let ty = pp.ty; let nat = pp.x.as_ref().is_some_and(|x| x.nat.is_some());
-    if nat { let Some(v) = types::conv(ty, v) else { if a == A().width || a == A().height || a == A().implicitWidth || a == A().implicitHeight { let x = ext(i, p); x.bind = None; x.base = None; pr(i, p).fl = pr(i, p).fl & !EXPL | DIRTY; mark(i, p, false); read_untracked(i, p); } return true }; let x = ext(i, p); x.bind = None; x.base = Some(v); pr(i, p).fl |= DIRTY; mark(i, p, false); read_untracked(i, p); }
+    if nat { let Some(v) = types::conv(ty, v) else { if a == A().width || a == A().height || a == A().implicitWidth || a == A().implicitHeight { let x = ext(i, p); x.bind = None; x.base = None; pr(i, p).fl = pr(i, p).fl & !EXPL | DIRTY; mark(i, p, false); read_untracked(i, p); } return true }; let was = pr(i, p).val.clone(); let x = ext(i, p); if x.beh != 0 && x.goal.is_none() { x.goal = Some(was) } x.bind = None; x.base = Some(v); pr(i, p).fl |= DIRTY; mark(i, p, false); read_untracked(i, p); }
     else { if let Some(x) = pr(i, p).x.as_mut() { x.bind = None; x.deps = vec![]; x.serial += 1 } pr(i, p).fl &= !(DIRTY | MAYBE | NEW); arrive(i, p, v, true) }
     flush_soon(); true
 }

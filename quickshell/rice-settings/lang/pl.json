@@ -2962,5 +2962,12 @@
  "Your own video or GIF as the boot animation is loaded bit by bit now. If you have one in, press Use this one once": "Twój własny film lub GIF jako animacja startu wczytuje się teraz po kawałku. Jeśli już go masz, naciśnij raz „Użyj tej”",
  "Island panel layout": "Układ panelu wyspy",
  "Narrow": "Wąski",
- "Wide panels add a summary next to the selected tab": "Szeroki panel pokazuje podsumowanie obok aktywnej zakładki"
+ "Wide panels add a summary next to the selected tab": "Szeroki panel pokazuje podsumowanie obok aktywnej zakładki",
+ " shapes, all drawn by the shell.": " kształtów rysowanych przez powłokę.",
+ "1.0 is the Material 3 look; lower is squarer": "1,0 odpowiada stylowi Material 3. Niższa wartość daje ostrzejsze rogi.",
+ "Corners grow and shrink with the slider.": "Suwak zmienia zaokrąglenie rogów.",
+ "How round cards, lists, menus, buttons and fields are in Settings.": "Zaokrąglenie kart, list, menu, przycisków i pól w Ustawieniach.",
+ "Terminal ": "Terminal ",
+ "Wi-Fi  ·  connected": "Wi-Fi  ·  połączono",
+ "Your shape: ": "Twój kształt: "
 }

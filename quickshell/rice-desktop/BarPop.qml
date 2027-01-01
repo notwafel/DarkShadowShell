@@ -128,6 +128,7 @@ Item {
     }
     SampledMotion {
         id: fold
+        frameInterval: 0
         target: pop
         property: "t"
         to: 0.02
@@ -174,7 +175,7 @@ Item {
     }
     SampledMotion {
         id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear
-        frameInterval: pop.kind === "tray" ? 0 : 1000 / 90
+        frameInterval: 0
         onFinished: if (!pop.open && pop.kind === "tray") pop.leaf.trayItem = null
     }
     visible: embeddedInto !== null || t > 0.01
@@ -278,7 +279,7 @@ Item {
             id: reveal
             glass: jt
             settledSize: Qt.size(Math.min(pop.width, pop.areaW), pop.height)
-            rounding: pop.hug && (pop.joinSpan > 0 || pop.grows) && pop.t < 0.999 && !Look.sq
+            rounding: pop.hug && pop.joinSpan > 0 && !pop.rooted && pop.t < 0.999 && !Look.sq
             // For an island, reveal the page in its final position at natural size.
             // Only the growing viewport changes. Other bar styles keep their existing motion.
             Item {
@@ -289,7 +290,8 @@ Item {
                 y: pop.embeddedInto ? (pop.down ? 0 : parent.height - height)
                     : pop.down ? 0 : shape.height - height
                 width: pop.width; height: pop.height
-                opacity: pop.joinSpan > 0 || pop.rooted ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
+                opacity: pop.grows ? P.smooth(P.clamp((pop.kh - 0.2) / 0.55))
+                    : pop.joinSpan > 0 || pop.rooted ? 1 : P.seen(pop.kw, pop.kh, pop.pours, Look.broad)
                 scale: pop.joinSpan > 0 || pop.rooted ? 1 : pop.fit
                 transformOrigin: pop.down ? Item.Top : Item.Bottom
                 CardLeaf { id: la; pop: pop }

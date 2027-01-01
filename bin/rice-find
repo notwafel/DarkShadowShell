@@ -2,7 +2,8 @@
 """rice-find: what the launcher looks up for you (V4.92; it was part of the toolbox, which is gone).
 
   rice-find files TEXT     JSON: up to 8 files and folders in your home whose name has TEXT in it
-                           (the launcher, after a few letters). fd, else locate, else a short walk
+                           (the launcher, after a few letters), using a cached filename index
+  rice-find index          refresh the filename index if it is stale
   rice-find rates          JSON: currency rates (European Central Bank, through frankfurter.dev), fetched at
                            most twice a day, kept in ~/.cache/rice/rates.json ("100 usd pln" in the launcher)
 """
@@ -49,55 +50,81 @@ def rates():
 
 
 # ---------------- files for the launcher ----------------
-SKIP = {".cache", ".local", ".git", "node_modules", ".var", ".cargo", ".rustup", ".npm", ".mozilla", "__pycache__",
-        ".steam", "Steam", ".wine", ".config"}
+SKIP = {"node_modules", "__pycache__", "Steam"}
+INDEX = CACHE + "/launcher-files.sqlite"
+MAX_AGE = 60
+
+
+def refresh_index():
+    import fcntl
+    import sqlite3
+    import tempfile
+
+    os.makedirs(CACHE, exist_ok=True)
+    with open(INDEX + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.isfile(INDEX) and 0 <= time.time() - os.stat(INDEX).st_mtime < MAX_AGE:
+            return False
+
+        def entries():
+            for root, dirs, names in os.walk(HOME):
+                dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIP]
+                for name in dirs + names:
+                    if not name.startswith("."):
+                        key = name.casefold().encode("utf-8", "surrogateescape")
+                        yield os.fsencode(os.path.join(root, name)), key, root.count("/")
+
+        fd, tmp = tempfile.mkstemp(prefix=".launcher-files-", dir=CACHE)
+        os.close(fd)
+        try:
+            db = sqlite3.connect(tmp)
+            try:
+                with db:
+                    db.execute("CREATE TABLE files (path BLOB, name BLOB, depth INTEGER)")
+                    db.executemany("INSERT INTO files VALUES (?, ?, ?)", entries())
+            finally:
+                db.close()
+            os.replace(tmp, INDEX)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        return True
 
 
 def files(q):
-    import shutil
-    import subprocess
+    import sqlite3
+    from pathlib import Path
+
     q = q.strip()
     if len(q) < 2 or len(q) > 100:
         return out([])
-    found = []
-    fd = shutil.which("fd") or shutil.which("fdfind")
-    try:
-        if fd:
-            r = subprocess.run([fd, "-i", "-F", "--max-results", "40", "--exclude", ".cache", "--exclude", "node_modules",
-                                "--exclude", ".git", "--", q, HOME], capture_output=True, text=True, timeout=2)
-            found = [x.rstrip("/") for x in r.stdout.splitlines() if x]
-        elif shutil.which("plocate") or shutil.which("locate"):
-            r = subprocess.run([shutil.which("plocate") or shutil.which("locate"), "-i", "-l", "200", "-b", q],
-                               capture_output=True, text=True, timeout=2)
-            found = [x for x in r.stdout.splitlines() if x.startswith(HOME + "/") and "/." not in x[len(HOME):]]
-    except Exception:
-        found = []
-    if not found:
-        ql, end = q.lower(), time.time() + 0.7
-        for root, dirs, fs in os.walk(HOME):
-            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIP]
-            if root[len(HOME):].count("/") >= 6:
-                dirs[:] = []
-            for n in dirs + fs:
-                if ql in n.lower():
-                    found.append(os.path.join(root, n))
-            if len(found) >= 40 or time.time() > end:
-                break
-    ql = q.lower()
-
-    def rank(p):
-        n = os.path.basename(p).lower()
-        return (0 if n == ql else 1 if n.startswith(ql) else 2, p.count("/"), len(n))
+    if not os.path.isfile(INDEX):
+        refresh_index()
+    key = q.casefold().encode("utf-8", "surrogateescape")
     res = []
-    for p in sorted(set(found), key=rank)[:8]:
-        res.append({"path": p, "name": os.path.basename(p), "dir": os.path.isdir(p),
-                    "where": os.path.dirname(p).replace(HOME, "~", 1)})
+    db = sqlite3.connect(Path(INDEX).as_uri() + "?mode=ro", uri=True)
+    try:
+        for path, in db.execute(
+            "SELECT path FROM files WHERE instr(name, :q) > 0 "
+            "ORDER BY name = :q DESC, instr(name, :q) = 1 DESC, depth, length(name), path",
+            {"q": key},
+        ):
+            p = os.fsdecode(path)
+            if not os.path.exists(p):
+                continue
+            res.append({"path": p, "name": os.path.basename(p), "dir": os.path.isdir(p),
+                        "where": "~" + os.path.dirname(p)[len(HOME):]})
+            if len(res) == 8:
+                break
+    finally:
+        db.close()
     out(res)
-
 
 def main(a):
     cmd = a[1] if len(a) > 1 else ""
-    if cmd == "rates":
+    if cmd == "index":
+        out(refresh_index())
+    elif cmd == "rates":
         out(rates())
     elif cmd == "files":
         files(" ".join(a[2:]))

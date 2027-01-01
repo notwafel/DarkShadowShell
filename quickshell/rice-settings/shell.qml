@@ -141,21 +141,26 @@ FloatingWindow {
     // ---------- search: every setting on every page, found by its name, its section, its page or its text ----------
     property var results: []
     property int searchSel: 0
-    // V9.4.1: what can be found is written down (search.json, made by tests/search-index.py). The first letter you typed used
-    // to make all sixty pages at once to look into them: half a gigabyte of memory, and Settings stood still while they came
-    // and again twenty seconds later, when they went
+    // The catalog is generated from the pages at build time. Read it once per process.
+    property var searchRows: []
     property var searchIndex: []
-    Connections { target: I18n; function onTableChanged() { Qt.callLater(win.refreshSearchIndex) } }
+    property bool searchDirty: true
+    function invalidateSearchIndex() {
+        searchDirty = true
+        if (lastQuery.trim() !== "") runSearch(lastQuery)
+    }
+    Connections { target: I18n; function onTableChanged() { Qt.callLater(win.invalidateSearchIndex) } }
     FileView {
-        id: searchF
         path: Quickshell.shellDir + "/search.json"
         printErrors: false
-        onLoaded: Qt.callLater(win.refreshSearchIndex)
-        onLoadFailed: Qt.callLater(win.refreshSearchIndex)
-    }
-    function refreshSearchIndex() {
-        buildIndex()
-        if (lastQuery !== "") runSearch(lastQuery)
+        onLoaded: {
+            try {
+                const rows = JSON.parse(text())
+                if (Array.isArray(rows)) win.searchRows = rows
+            } catch (e) { console.warn("search.json: " + e) }
+            win.invalidateSearchIndex()
+        }
+        onLoadFailed: console.warn("Settings catalog is missing: " + path)
     }
     readonly property var synonyms: ({
         colour: ["color"], colors: ["color", "theme", "scheme"],
@@ -183,18 +188,16 @@ FloatingWindow {
             // only pages you can go to: one that is gone, or in no group of the rail, is never found
             const n = pages[i].name
             if (n === "" || (i !== 0 && !navTree.some(g => g.pages && g.pages.indexOf(i) >= 0))) continue
-            out.push({ page: i, label: I18n.t(n), section: "", desc: I18n.t("Page"), pageName: I18n.t(n), kind: "page" })
+            out.push({ page: i, label: I18n.t(n), section: "", desc: I18n.t("Page"), pageName: I18n.t(n), kind: "page", english: n })
         }
         const here = {}
         for (const e of out) here[e.page] = e.pageName
-        try {
-            // [page, name, section, line under it, "section" or "row"], in English
-            for (const r of JSON.parse(searchF.text())) if (here[r[0]] !== undefined)
-                out.push({ page: r[0], label: I18n.t(r[1]), section: r[2] ? I18n.t(r[2]) : "", desc: r[3] ? I18n.t(r[3]) : "", pageName: here[r[0]], kind: r[4] || "row" })
-        } catch (e) { console.log("search.json: " + e) }
+        for (const r of searchRows) if (here[r[0]] !== undefined)
+            out.push({ page: r[0], label: I18n.t(r[1]), section: r[2] ? I18n.t(r[2]) : "", desc: r[3] ? I18n.t(r[3]) : "", pageName: here[r[0]], kind: r[4] || "row", english: r[1], context: r[2] + " " + r[3] + " " + pages[r[0]].name })
         // as it is typed: small letters, without the marks ("glosnosc" finds "Głośność"), and the English name finds it too
-        for (const e of out) { e.L = plain(e.label); e.S = plain(e.section); e.P = plain(e.pageName); e.D = plain(e.desc); e.E = plain(I18n.en(e.label)) }
+        for (const e of out) { e.L = plain(e.label); e.S = plain(e.section); e.P = plain(e.pageName); e.D = plain(e.desc); e.E = plain(e.english); e.C = plain(e.context) }
         searchIndex = out
+        searchDirty = false
     }
     // the settings of one page, as they stand there now: call back(name, section, line under it, kind, item) until it says true
     function eachSetting(slot, back) {
@@ -228,6 +231,7 @@ FloatingWindow {
         q = plain(q.trim())
         searchSel = 0
         if (!q.length) { results = []; return }
+        if (searchDirty) buildIndex()
         const toks = q.split(/\s+/).map(t => [t].concat(win.synonyms[t] || []))
         const scored = []
         for (const e of searchIndex) {
@@ -242,7 +246,7 @@ FloatingWindow {
                     else if (E.indexOf(a) >= 0) best = Math.max(best, 4 * w)
                     if (S.indexOf(a) >= 0) best = Math.max(best, 3 * w)
                     if (P.indexOf(a) >= 0) best = Math.max(best, 3 * w)
-                    if (D.indexOf(a) >= 0) best = Math.max(best, 1.5 * w)
+                    if (D.indexOf(a) >= 0 || e.C.indexOf(a) >= 0) best = Math.max(best, 1.5 * w)
                 }
                 if (best === 0) { ok = false; break }
                 score += best
@@ -786,29 +790,12 @@ FloatingWindow {
     Rectangle {
         id: card
         anchors.fill: parent
-        // solid while blur and transparency are off (gaming mode)
-        // see-through enough that the blur behind it shows (Hyprland: its window blur; niri: a window rule)
         color: M3.alpha(M3.surface, win.solid)
         Behavior on color { ColorAnimation { duration: 300 } }
         focus: true
         Keys.onEscapePressed: win.closeNow()
-        // somebody is here: the decorations move (Prefs.moves)
-        HoverHandler {
-            property point last: Qt.point(-100, -100)
-            onPointChanged: {
-                const p = point.position
-                if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 2) return
-                last = p
-                Prefs.poke()
-            }
-        }
         Connections { target: win; function onPageChanged() { Prefs.poke() } }
         Connections { target: win.scroller; ignoreUnknownSignals: true; function onContentYChanged() { Prefs.poke() } }
-        // opening: fades in and settles from a touch smaller (Material 3 emphasized-decelerate)
-        NumberAnimation on opacity { from: 0; to: 1; duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
-        NumberAnimation on scale { from: 0.965; to: 1; duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
-
-
         // ================= the side: you, the search, the groups =================
         // V9.1.2: a whole column with names, every group with its own color (a small window: only the signs)
         Item { id: railBg; x: 0; y: 0; width: win.railW; height: parent.height }
@@ -831,9 +818,9 @@ FloatingWindow {
         // nobody does anything: no star stops half way, the last ones fade first
         Loader {
             anchors.fill: parent
-            active: Prefs.stars && !M3.light && !M3.sq && !win.flat
+            active: win.visible && Prefs.stars && !M3.light && !M3.sq && !win.flat
             sourceComponent: Sky {
-                kind: "stars"; low: true; light: true; amount: 0.3; glow: M3.primary; opacity: 0.72; dpr: win.screen ? Math.max(1, win.screen.devicePixelRatio || 1) : 1
+                kind: "stars"; low: true; light: true; amount: 0.3; glow: M3.primary; opacity: 0.72; renderScale: 0.5; dpr: win.screen ? Math.max(1, win.screen.devicePixelRatio || 1) : 1
                 property bool go: Prefs.moves && !Fest.settings
                 fall: go ? 1 : 0
                 Behavior on fall { NumberAnimation { duration: 300; easing.type: Easing.InOutSine } }
@@ -1219,7 +1206,7 @@ FloatingWindow {
                 font.pixelSize: 14
                 clip: true
                 selectByMouse: true
-                onTextChanged: { Prefs.poke(); if (activeFocus) Sfx.play("type"); win.runSearch(text) }
+                onTextChanged: { if (activeFocus) Sfx.play("type"); win.runSearch(text) }
                 Keys.onDownPressed: win.searchSel = Math.min(win.searchSel + 1, win.results.length - 1)
                 Keys.onUpPressed: win.searchSel = Math.max(0, win.searchSel - 1)
                 Keys.onReturnPressed: win.openResult(win.results[win.searchSel])
@@ -1340,7 +1327,7 @@ FloatingWindow {
                 Behavior on opacity { NumberAnimation { duration: 260 } }
                 x: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 16
                 Item { width: 56; height: 56; anchors.verticalCenter: parent.verticalCenter
-                    Blob { anchors.fill: parent; kind: Prefs.accentShape; color: M3.secondaryContainer; RotationAnimator on rotation { from: 0; to: 360; duration: 9000; loops: Animation.Infinite; running: resultBox.open && win.results.length === 0 } }
+                    Blob { anchors.fill: parent; kind: Prefs.accentShape; color: M3.secondaryContainer }
                     Icon { anchors.centerIn: parent; name: "search_off"; glyph: "\uf002"; size: 24; color: M3.inkSecondaryC } }
                 T { anchors.verticalCenter: parent.verticalCenter; width: 280; text: I18n.t("Nothing found. Try other words, like \"blur\" or \"bar position\"."); wrapMode: Text.WordWrap; font.pixelSize: 13; color: M3.inkDim }
             }

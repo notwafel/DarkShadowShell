@@ -942,5 +942,20 @@
  "Terminal 2": "Терминал 2",
  "Terminal 3": "Терминал 3",
  "Boot animation": "Анимация загрузки",
- "Ctrl+C copies": "Ctrl+C копирует"
+ "Ctrl+C copies": "Ctrl+C копирует",
+ "%1 audio streams": "Аудиопотоки: %1",
+ "%1 days left": "Осталось дней: %1",
+ "Behind the wallpaper subject": "За объектом на обоях",
+ "CPU": "ЦП",
+ "Day %1 of %2": "День %1 из %2",
+ "Day elapsed": "Прошедшая часть дня",
+ "Daylight elapsed": "Прошедшее время с восхода",
+ "Humidity": "Влажность",
+ "Line %1 of %2": "Строка %1 из %2",
+ "Next holiday": "Следующий праздник",
+ "Share of elapsed day": "Доля прошедшего времени дня",
+ "Since the previous holiday": "С предыдущего праздника",
+ "Synchronized lyrics": "Синхронизированный текст песни",
+ "Usage": "Загрузка",
+ "Year elapsed": "Прошедшая часть года"
 }

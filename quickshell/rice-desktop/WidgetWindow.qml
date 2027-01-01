@@ -42,7 +42,9 @@ PanelWindow {
     readonly property real gone: 1 - Desk.ease(wp)        // the way that is left
     // the clock behind something in your wallpaper: it stays in its place (what stands in front must not move), its
     // digits come up in it
-    property bool fixed: false
+    property bool fixed: depthVisible
+    property bool wallDepth: wc.wallDepth === true
+    readonly property bool depthVisible: depthMask.item !== null && depthMask.item.ready
     readonly property real tx: fixed ? 0 : gone * (free ? 0 : (Desk.edge === "left" ? -44 : (Desk.edge === "right" ? 44 : 0)))
     readonly property real ty: fixed ? 0 : gone * (free ? (py > bh / 2 ? 60 : -60) : (Desk.edge === "top" ? -44 : (Desk.edge === "bottom" ? 44 : 0)))
     readonly property real ts: fixed || free ? 1 : 1 - 0.1 * gone
@@ -168,7 +170,7 @@ PanelWindow {
     // of blur around them, and a widget made of a few cards gets it behind each card
     readonly property var blurCards: holder.cards
     NiriBlur { win: w; items: w.blurCards; radius: w.pal.radius
-        on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing }
+        on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing && !w.depthVisible }
     Item { id: nothing; width: 0; height: 0 }
     Item {
         id: holder
@@ -187,6 +189,35 @@ PanelWindow {
         visible: w.fk > 0
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
+
+        layer.enabled: w.depthVisible
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            maskEnabled: true
+            maskInverted: true
+            maskSource: depthMask
+        }
+        Loader {
+            id: depthMask
+            anchors.fill: parent
+            visible: false
+            clip: true
+            layer.enabled: w.depthVisible
+            active: w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
+                && (!w.screen || !Walls.of(w.screen.name) || Walls.of(w.screen.name) === Depth.current)
+            sourceComponent: Item {
+                readonly property bool ready: cutout.status === Image.Ready
+                Image {
+                    id: cutout
+                    x: -w.px; y: -w.py
+                    width: w.bw; height: w.bh
+                    source: "file://" + Depth.cut
+                    sourceSize.width: w.bw
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+            }
+        }
 
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as
         // Hyprland does it for the layer: where it is more than a hint)

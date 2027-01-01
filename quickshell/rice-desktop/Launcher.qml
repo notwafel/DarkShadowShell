@@ -282,17 +282,30 @@ PanelWindow {
             if (fq === ln.filesFor) return
             if (fileP.running) { fileT.restart(); return }     // one at a time: asked again when this one is done
             fileP.want = fq
+            fileP.revision = ln.fileIndexRevision
             fileP.running = true
         }
     }
+    property int fileIndexRevision: 0
+    Process {
+        id: refreshFiles
+        command: [Quickshell.env("HOME") + "/.local/bin/rice-find", "index"]
+        stdout: StdioCollector { onStreamFinished: {
+            if (text.trim() !== "true") return
+            ln.fileIndexRevision++
+            ln.filesFor = ""
+            if (ln.query.trim() !== "") fileT.restart()
+        } }
+    }
     Process {
         id: fileP
+        property int revision: 0
         property string want: ""
         command: ["bash", "-c", "exec \"$HOME/.local/bin/rice-find\" files \"$1\" 2>/dev/null", "_", want]
         stdout: StdioCollector { onStreamFinished: {
             let l = []
             try { l = JSON.parse(text) } catch (e) { l = [] }
-            if (fileP.want !== ln.query.trim().replace(/^\//, "").trim()) { fileT.restart(); return }
+            if (fileP.revision !== ln.fileIndexRevision || fileP.want !== ln.query.trim().replace(/^\//, "").trim()) { fileT.restart(); return }
             ln.files = l; ln.filesFor = fileP.want
             const keep = ln.cur; ln.recompute(); ln.cur = Math.min(keep, Math.max(0, ln.results.length - 1))
         } }
@@ -303,6 +316,7 @@ PanelWindow {
     // ---------- opening and closing ----------
     function show() {
         if (pre) return
+        if (!refreshFiles.running) refreshFiles.running = true
         if (!visible) at = Mon.here()
         hoverAt = Qt.point(-1, -1)
         if (!visible) {
@@ -325,6 +339,7 @@ PanelWindow {
         pre = false
         mapped = false
         revealT.stop()
+        files = []; filesFor = ""
         open = false
     }
     // V9.1.2: back to the start once it is closed (what you used most may have changed), so the next opening only shows what

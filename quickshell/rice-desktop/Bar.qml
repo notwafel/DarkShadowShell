@@ -346,7 +346,7 @@ PanelWindow {
     readonly property var glassParts: {
         const l = [recIsland]
         if (flow || card) l.push(bodyBg, footL, footR)
-        else if (notch) l.push(footL, footR, nl, nc, nr)
+        else if (notch) l.push(footL, footR, ...nl.skin, ...nc.skin, ...nr.skin)
         else if (sty === "pills") { for (const s of slots) if (s && s.pill) l.push(s.pillBg) }
         else l.push(zl, zc, zr)
         if (!roots) l.push(isl.shell)
@@ -488,12 +488,10 @@ PanelWindow {
     component BarForeground: Item {
         id: foreground
         property int padding: 0
-        property bool stayWithCards: false
         readonly property alias paintItem: ink
         readonly property rect bounds: {
             if (!Wm.hypr || !bar.screen || !bar.on || !bar.visible || !visible || !bar.shownBar
                     || Look.locked || bar.swap !== 0 || bar.slideOffset !== 0
-                    || (!stayWithCards && bar.joinedVisible)
                     || width <= 0 || height <= 0) return Qt.rect(0, 0, 0, 0)
             let x = 0, y = 0
             for (let item = foreground; item; item = item.parent) {
@@ -653,7 +651,6 @@ PanelWindow {
             height: bar.barH
             BarForeground {
                 id: traySurface
-                stayWithCards: true
                 anchors.centerIn: parent
                 width: parent.width
                 height: bar.traySize
@@ -918,7 +915,7 @@ PanelWindow {
             covers.push({ x, y, path, bounds: Qt.rect(x - margin, y - margin, w + 2 * margin, h + 2 * margin) })
         }
         const pop = barPop.joint, island = isl.joint
-        // The strips start at the edge of the bar. Only the corners and cards extend past it.
+        // Let the wire attach inside the bar while the corners and cards can cover it.
         for (const foot of [footL, footR]) {
             if (foot.visible) covers.push({ x: 0, y: 0, path: pop.contour(foot),
                 bounds: Qt.rect(foot.x, foot.y, foot.width, foot.height) })
@@ -1353,19 +1350,19 @@ PanelWindow {
             anchors.fill: parent; opacity: bar.barK
             sourceComponent: Item {
                 Repeater {
-                    model: bar.flow || bar.card ? [body] : bar.notch ? [nl.block, nc.block, nr.block] : [zl, zc.onlyIsland ? isl : zc, zr]
+                    model: bar.flow || bar.card ? [body] : bar.notch ? [nl, nc, nr] : [zl, zc.onlyIsland ? isl : zc, zr]
                     delegate: BarForeground {
                         id: strip
                         required property var modelData
                         readonly property bool whole: modelData === body
-                        readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        // Moving the strip between surfaces flashes while a panel opens.
-                        stayWithCards: true
-                        visible: modelData.visible && modelData.width > 70
-                        x: (whole ? 0 : modelData.x) + pad
-                        width: Math.max(1, modelData.width - 2 * pad)
+                        readonly property real pad: bar.roots ? 20 : bar.barH / 2
+                        readonly property real hostWidth: bar.notch ? modelData.hw : modelData.width
+                        readonly property real hostX: whole ? 0 : bar.notch ? modelData.hx : modelData.x
+                        visible: modelData.visible && (!bar.notch || modelData.there) && hostWidth > 48
+                        x: hostX + Math.min(pad, hostWidth / 4)
+                        width: Math.max(1, hostWidth - 2 * (x - hostX))
                         height: lights.height
-                        y: bar.atBottom ? -height : body.height
+                        y: bar.atBottom ? 4 - height : body.height - 4
                         FairyLights {
                             id: lights
                             parent: strip.paintItem

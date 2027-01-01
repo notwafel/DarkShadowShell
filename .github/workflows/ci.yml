@@ -70,6 +70,7 @@ jobs:
           python3 tests/snow.py
           python3 tests/viz.py
           python3 tests/search-index.py
+          python3 tests/search-files.py
           python3 tests/update.py
           python3 tests/update-cancel.py
       - name: Hyprland Infinite Desktop and input group migration

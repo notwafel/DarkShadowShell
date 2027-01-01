@@ -72,8 +72,7 @@ ok('WlrLayershell.namespace: "rice-bar-foreground"' in foreground
    and "mask: Region {}" in foreground and "ExclusionMode.Ignore" in foreground
    and "parent: surface.visible ? surface.contentItem : foreground" in foreground
    and "bar.swap !== 0 || bar.slideOffset !== 0" in foreground
-   and "(!stayWithCards && bar.joinedVisible)" in foreground
-   and "stayWithCards: true" in tray
+   and "bar.joinedVisible" not in foreground
    and "height: bar.traySize" in tray and "parent: traySurface.paintItem" in tray
    and "ti.mapToItem(body, ti.width / 2, 0)" in tray,
    "tray images keep their click-through surface while bar panels open or close and keep their bar hitboxes")
@@ -101,10 +100,12 @@ ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
    and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; openT.stop()' in island
    and 'hovering && !hoverBlocked && Player.playing' in island,
    "an island click cancels the longer hover dwell until the pointer leaves")
-ok('rounding: (card.joinSpan > 0 || jt.grows) && card.t < 0.999' in island
-   and 'rounding: pop.hug && (pop.joinSpan > 0 || pop.grows)' in read("BarPop.qml")
-   and 'rounding: (pw.joinSpan > 0 || joint.grows)' in read("Pour.qml"),
-   "Notch reveals round the island, tray and attached cards")
+ok("rounding: card.joinSpan > 0 && !jt.grows" in island and "opacity: jt.grows ? P.smooth(" in island
+   and "rounding: pop.hug && pop.joinSpan > 0 && !pop.rooted" in read("BarPop.qml")
+   and "opacity: pop.grows ? P.smooth(" in read("BarPop.qml")
+   and "rounding: pw.joinSpan > 0 && !joint.grows" in read("Pour.qml")
+   and "opacity: joint.grows ? P.smooth(" in read("Pour.qml"),
+   "Notch fades in content inside its rounded glass without rendering a second outline to a texture")
 music = read("MusicCardWidget.qml")
 ok("running: mc.running && mc.open && mc.wordsState.loading" in music
    and 'readonly property var liveSong: running' in music
@@ -216,18 +217,19 @@ caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
 ok("lightsPath: merged ? joinedPath(false, true) : paintPath" in joint
    and "pop.lightsPath" in bar and "island.lightsPath" in bar
    and "for (const foot of [footL, footR])" in bar and "path: pop.contour(foot)" in bar
-   and "y: bar.atBottom ? -height : body.height" in lights
+   and "y: bar.atBottom ? 4 - height : body.height - 4" in lights
+   and "bar.notch ? modelData.hw : modelData.width" in lights
    and "cuts: bar.lightCovers" in lights and "cutOrigin: Qt.point(strip.x, strip.y)" in lights
    and "ctx.path = cut.path" in lights_art and '"destination-out"' in lights_art
    and "ctx.stroke()" not in lights_art and "up: bar.atBottom" in lights
-   and "stayWithCards: true" in lights and "parent: strip.paintItem" in lights
+   and "parent: strip.paintItem" in lights
    and "maskInverted: true" in lights_art and "maskSource: shapeMask.item" in lights_art
-   and "x: index * ga.step" in lights_art and "width: ga.step" in lights_art
+   and "model: ga.swags" in lights_art and "width: Math.round((index + 1) * ga.width / ga.swags) - x" in lights_art
    and "opacity: modelData.visible ? 1 : 0" in caps,
-   "lamps mask the panel contour without clipping the host or adding padding")
-ok('frameInterval: pop.kind === "tray" ? 0' in bar_pop
+   "complete swags attach to the fixed bar edge and are occluded by the panel contour")
+ok("frameInterval: 0" in bar_pop and "frameInterval: 0" in pour
    and 'if (frameInterval <= 0) {\n            target[property] = sample' in read("SampledMotion.qml"),
-   "tray reveal follows every Qt animation tick")
+   "bar and game panel reveals follow every Qt animation tick")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 ok('Player.playing\n        && on("island_hover")' in island and "hoverOpen && Player.playing" in island,

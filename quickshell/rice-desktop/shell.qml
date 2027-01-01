@@ -464,7 +464,9 @@ ShellRoot {
             wc: root.placement === "draggable" ? (root.cfg.clock ? root.cfg.clock : ({})) : ({})
             draggable: root.placement === "draggable"
             editing: root.editingWidget(wid)
-            fixed: clk.masked
+            fixed: clk.masked || depthVisible
+            wallDepth: root.cfg.clock && root.cfg.clock.wallDepth === true
+            readonly property bool autoDepth: clk.masked
             active: !!(root.cfg.clock && root.cfg.clock.enabled === true && (root.cfg.clock.onlyLocked !== true || root.locked || root.editing))
             screen: root.widgetScreen(wid)
             cw: clk.natW
@@ -486,7 +488,7 @@ ShellRoot {
                 pal: clockWin.pal
                 fontKey: root.cfg.clock && root.cfg.clock.font ? root.cfg.clock.font : "default"
                 readonly property var kc: root.cfg.clock || ({})
-                stack: kc.stack === true; tall: kc.tall !== undefined ? kc.tall : 2; lift: kc.lift !== undefined ? kc.lift : 1; tint: kc.tint || "accent"; behind: kc.depth !== false
+                stack: kc.stack === true; tall: kc.tall !== undefined ? kc.tall : 2; lift: kc.lift !== undefined ? kc.lift : 1; tint: kc.tint || "accent"; behind: kc.wallDepth === undefined && kc.depth !== false && (!clockWin.screen || !Walls.of(clockWin.screen.name) || Walls.of(clockWin.screen.name) === Depth.current)
                 ox: clockWin.px; oy: clockWin.py; osc: clockWin.sc; gone: clockWin.gone
             }
         }
@@ -866,6 +868,11 @@ ShellRoot {
         onAskCard: function(kind, y) { root.menu(kind, "0 " + (vertical ? 1 : Math.round(root.sw / 2)) + " " + y) }
     }
     readonly property var barRef: mainBar
+    Timer {
+        interval: 5000; running: true
+        onTriggered: Quickshell.execDetached([root.home + "/.local/bin/rice-find", "index"])
+    }
+
     // V8.10: the person in your wallpaper, cut out when the wallpaper changes (rice-depth: only once it is set up)
     Connections { target: Depth; function onCurrentChanged() { depthT.restart() } }
     Timer { id: depthT; interval: 1500; running: true; onTriggered: if (Depth.current !== "" && Depth.current !== Depth.wall) Quickshell.execDetached([root.home + "/.local/bin/rice-depth", "make"]) }

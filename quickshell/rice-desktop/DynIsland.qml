@@ -650,7 +650,7 @@ Item {
                 tA.duration = Math.max(1, out ? Look.ms(enter) * (1 - t) : Look.ms(leave) * t)
                 tA.start()
             }
-            SampledMotion { id: tA; target: card; property: "t"; frameInterval: 1000 / (isl.cardMode === "notif" ? 60 : 90)
+            SampledMotion { id: tA; target: card; property: "t"; frameInterval: isl.cardMode === "notif" ? 1000 / 60 : 0
                 easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
             visible: t > 0.01
             readonly property real give: Math.min(1.3, 0.8 * Look.give)
@@ -692,13 +692,14 @@ Item {
             CardReveal {
               glass: jt
               settledSize: Qt.size(Math.min(isl.cw, isl.areaW), isl.ch)
-              rounding: (card.joinSpan > 0 || jt.grows) && card.t < 0.999 && !Look.sq
+              rounding: card.joinSpan > 0 && !jt.grows && card.t < 0.999 && !Look.sq
               Item {
                 id: hold
                 x: card.joinSpan > 0 ? card.leftFor(width) - card.x : (card.width - width) / 2
                 y: isl.down ? 0 : card.height - height
                 width: card.cwA; height: card.chA
-                opacity: card.joinSpan > 0 || card.rooted ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
+                opacity: jt.grows ? P.smooth(P.clamp((card.kh - 0.2) / 0.55))
+                    : card.joinSpan > 0 || card.rooted ? 1 : P.seen(card.kw, card.kh, card.out, Look.broad)
                 scale: card.joinSpan > 0 || card.rooted ? 1 : card.fit
                 transformOrigin: isl.down ? Item.Top : Item.Bottom
 

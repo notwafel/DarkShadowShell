@@ -23,7 +23,7 @@ MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "p
 FAMILY = {"sky": ("sky", "forecast"), "player": ("media", "music", "player")}
 # what the widget editor stores per widget (Settings > Desktop > Edit widgets, or SUPER+ALT+W)
 GEOM = ("output", "x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
-        "stack", "tall", "lift", "tint", "depth", "cities", "day", "title", "photo", "every", "cmd", "px")
+        "stack", "tall", "lift", "tint", "depth", "wallDepth", "cities", "day", "title", "photo", "every", "cmd", "px")
 # the visualizer's bars (Edit mode > Visualizer)
 VIZ = {"bars": ["16", "32", "48", "64"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
        "edge": ["bottom", "top", "left", "right"]}
@@ -177,7 +177,7 @@ def clean_geom(wid, k, v):
             return round(max(0.4, min(3.0, float(v))), 3)
         if k in ("opacity", "bg"):
             return round(max(0.0 if k == "bg" else 0.1, min(1.0, float(v))), 2)
-        if k == "flip":
+        if k in ("flip", "wallDepth"):
             return v is True or str(v).lower() in ("1", "true", "on", "yes")
         if k == "style":
             return v if v in STYLES.get(wid, []) else None

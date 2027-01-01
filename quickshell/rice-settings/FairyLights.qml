@@ -13,6 +13,7 @@ Item {
     property string bulbs: Fest.bulbs
     property bool still: Fest.lights !== "twinkle" || Fest.calm
     property real step: 120                    // about as wide as one swag
+    readonly property int swags: Math.max(1, Math.round(width / step))
     height: 34
     clip: true
     transform: Scale { origin.y: ga.height / 2; yScale: ga.up ? -1 : 1 }
@@ -30,16 +31,17 @@ Item {
         anchors.fill: parent
         source: Fest.art("lights-" + ga.bulbs + part + ".svg")
         sourceSize: Qt.size(240, 68)
+        fillMode: Image.Stretch
         smooth: true
         mipmap: true
     }
     Repeater {
-        model: Math.ceil(ga.width / ga.step)
+        model: ga.swags
         delegate: Item {
             id: tile
             required property int index
-            x: index * ga.step
-            width: ga.step; height: ga.height
+            x: Math.round(index * ga.width / ga.swags)
+            width: Math.round((index + 1) * ga.width / ga.swags) - x; height: ga.height
             readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
             readonly property real barX: ga.cutOrigin.x + x
             readonly property real barY: ga.cutOrigin.y

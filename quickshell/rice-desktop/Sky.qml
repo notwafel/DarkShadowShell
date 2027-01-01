@@ -14,6 +14,7 @@ Item {
     property bool low: false                  // stars: also low on the picture (over a wallpaper they fade above the ground)
     property real fall: 1                     // stars: the shooting ones
     property real dpr: 1
+    property real renderScale: 1
     property real near: 1                     // less: a piece of the picture, larger (small previews)
     // the time starts again before the numbers get too big to be exact; it is dark for a moment then
     property real t: 40 + Math.random() * 300
@@ -42,7 +43,7 @@ Item {
 
     // drawn no larger than this many lines (a 4K screen has four times the pixels, and nobody sees it in rain); the glowing
     // ones are soft anyway: at half the size
-    readonly property real lines: Math.max(1, Math.round(Math.min(height * dpr * (kind === "fireflies" ? 0.5 : 1), kind === "fireflies" ? 640 : 1440)))
+    readonly property real lines: Math.max(1, Math.round(Math.min(height * dpr * renderScale * (kind === "fireflies" ? 0.5 : 1), kind === "fireflies" ? 640 : 1440)))
     ShaderEffect {
         anchors.fill: parent
         fragmentShader: Qt.resolvedUrl("sky.frag.qsb")

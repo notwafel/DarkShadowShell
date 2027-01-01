@@ -631,6 +631,7 @@
  "All in your color": "Całość w kolorze",
  "White": "Biały",
  "The drawn digits have these; the others follow your theme": "Mają je rysowane cyfry, pozostałe idą za motywem",
+ "Behind the wallpaper subject": "Za obiektem na tapecie",
  "Behind the person": "Za postacią",
  "Turn it on in Settings > Lock screen first": "Najpierw włącz głębię w ekranie blokady",
  "The clock stands behind what is in front": "Zegar stoi za tym, co z przodu",
@@ -958,5 +959,18 @@
  "Next holiday": "Najbliższe święto",
  "Share of elapsed day": "Udział w minionej części dnia",
  "Since the previous holiday": "Od poprzedniego święta",
- "Year elapsed": "Postęp roku"
+ "Year elapsed": "Postęp roku",
+ "CPU": "CPU",
+ "Humidity": "Wilgotność",
+ "Usage": "Wykorzystanie",
+ "Christmas Day": "Boże Narodzenie",
+ "Christmas Eve": "Wigilia",
+ "Easter": "Wielkanoc",
+ "Good Friday": "Wielki Piątek",
+ "Halloween": "Halloween",
+ "Labour Day": "Święto Pracy",
+ "New Year's Day": "Nowy Rok",
+ "New Year's Eve": "Sylwester",
+ "Valentine's Day": "Walentynki",
+ "d": "d"
 }

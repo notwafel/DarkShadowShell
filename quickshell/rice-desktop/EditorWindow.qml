@@ -129,6 +129,7 @@ PanelWindow {
         if (k === "style") return root.styleOf("clock")
         if (k === "size") return selWin ? selWin.sc : 1
         const c = root.cfg.clock || {}
+        if (k === "depth" && c.wallDepth !== undefined) return c.wallDepth
         return c[k] !== undefined ? c[k] : d
     }
     function clockSet(k, v, live) {
@@ -154,6 +155,7 @@ PanelWindow {
             if (!live) root.saveGeom("clock")
             return
         }
+        if (k === "depth" && root.cfg.clock && root.cfg.clock.wallDepth !== undefined) k = "wallDepth"
         const o = {}; o[k] = v; root.patch("clock", o)
         if (!live) root.wset("clock", k, v === true ? "on" : v === false ? "off" : v)
     }
@@ -600,6 +602,19 @@ PanelWindow {
                     const w = ed.selWin
                     if (ed.selFlat) { w.flp = !w.flp; ed.book.wset(ed.sel, "flip", w.flp ? "on" : "off") }
                     else { w.px = Math.round((ed.pw - w.dispW) / 2); w.py = Math.round((ed.ph - w.dispH) / 2); ed.book.saveGeom(ed.sel) }
+                }
+            }
+            EdIcon {
+                visible: ed.mode === "desktop"
+                icon: "\uf03e"
+                tip: Depth.why === "setup" ? Tr.t("Turn it on in Settings > Lock screen first")
+                    : Tr.t("Behind the wallpaper subject")
+                active: ed.selWin !== null && (ed.selWin.wallDepth || (ed.sel === "clock" && ed.selWin.autoDepth))
+                onClicked: {
+                    const value = !active
+                    if (ed.sel === "clock" && ed.selWin.draggable && ed.selWin.autoDepth) ed.root.saveGeom("clock")
+                    ed.root.patch(ed.sel, { wallDepth: value })
+                    ed.root.wset(ed.sel, "wallDepth", value ? "on" : "off")
                 }
             }
             EdIcon { icon: ""; tip: Tr.t("Reset"); onClicked: ed.book.resetWidget(ed.sel) }

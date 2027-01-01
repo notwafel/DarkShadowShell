@@ -126,9 +126,9 @@ ok("running: mc.running && mc.open && mc.wordsState.loading" in music
    "a covered music widget keeps the last frame and pauses its now-playing and lyric bindings")
 widget = read("WidgetWindow.qml")
 ok(widget.index("id: depthMask") < widget.index("id: holder")
-   and "parent: holder.parent" in widget
-   and "depthMask.Window.window === holder.Window.window" in widget,
-   "the wallpaper mask lives outside the widget texture and only binds within the same window")
+   and "parent: w.contentItem" in widget
+   and "active: !w.full && w.wallDepth && Depth.on" in widget,
+   "the wallpaper mask lives outside the widget texture and stays in the desktop window during editing")
 ok("WlrLayershell.layer: WlrLayer.Bottom" in widget and "visible: w.fk > 0" in widget
    and "interval: 350; onTriggered: w.occluded = w.coveredByWindows" in widget
    and "exposureMask" not in widget,

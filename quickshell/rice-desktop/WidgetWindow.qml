@@ -44,9 +44,7 @@ PanelWindow {
     // digits come up in it
     property bool fixed: depthVisible
     property bool wallDepth: wc.wallDepth === true
-    readonly property bool depthVisible: depthMask.layer.enabled && holder.Window.window !== null
-        && depthMask.Window.window === holder.Window.window
-        && (full ? !Look.editLeaving : backingWindowVisible)
+    readonly property bool depthVisible: !full && depthMask.layer.enabled
     readonly property real tx: fixed ? 0 : gone * (free ? 0 : (Desk.edge === "left" ? -44 : (Desk.edge === "right" ? 44 : 0)))
     readonly property real ty: fixed ? 0 : gone * (free ? (py > bh / 2 ? 60 : -60) : (Desk.edge === "top" ? -44 : (Desk.edge === "bottom" ? 44 : 0)))
     readonly property real ts: fixed || free ? 1 : 1 - 0.1 * gone
@@ -174,17 +172,17 @@ PanelWindow {
     NiriBlur { win: w; items: w.blurCards; radius: w.pal.radius
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing && !w.depthVisible }
     Item { id: nothing; width: 0; height: 0 }
-    // Keep the mask outside the widget texture during editor reparenting.
+    // The desktop mask stays in its own window when the widget moves into the editor.
     Loader {
         id: depthMask
-        parent: holder.parent
+        parent: w.contentItem
         width: holder.width; height: holder.height
         visible: false
         clip: true
         layer.enabled: active && item !== null && item.ready
-            && (w.full ? !Look.editLeaving : w.backingWindowVisible)
+            && w.backingWindowVisible
         layer.smooth: true
-        active: w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
+        active: !w.full && w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
             && (!w.screen || !Walls.of(w.screen.name) || Walls.of(w.screen.name) === Depth.current)
         sourceComponent: Item {
             readonly property bool ready: cutout.status === Image.Ready
@@ -245,7 +243,7 @@ PanelWindow {
             }
         }
         Loader {
-            active: w.full && Look.editSoft !== null && holder.Window.window !== null && holder.Window.window === Look.editSoft.Window.window && w.bgv * Look.widgetAlpha > 0.05
+            active: w.full && !w.wallDepth && Look.editSoft !== null && holder.Window.window !== null && holder.Window.window === Look.editSoft.Window.window && w.bgv * Look.widgetAlpha > 0.05
             z: -2; width: holder.width; height: holder.height
             sourceComponent: Item {
                 ShaderEffectSource { id: gm; anchors.fill: parent; visible: false; sourceItem: inner; live: true }

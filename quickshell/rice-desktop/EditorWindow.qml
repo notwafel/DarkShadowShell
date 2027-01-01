@@ -36,7 +36,6 @@ PanelWindow {
     // ---------- the picture: 0 the whole screen .. 1 in its frame ----------
     property bool ready: false                // the wallpaper and the bar's picture are there
     property bool leaving: false
-    Binding { target: Look; property: "editLeaving"; value: ed.leaving }
     property real pv: ready && outputsReady && !leaving && mode !== "dock" ? 1 : 0
     Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()

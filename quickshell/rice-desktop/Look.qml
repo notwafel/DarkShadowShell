@@ -16,6 +16,7 @@ Singleton {
     // Edit mode: every widget is drawn inside the editor's own window (EditorWindow.qml) while you edit. Before, each one
     // had a window as big as the screen, and the compositor blended and blurred all of them on every frame
     property Item editHost: null
+    property bool editLeaving: false
     // V8.40: the wallpaper, small and soft, for the glass of the widgets in Edit mode (one window: no compositor blurs in it)
     property Item editSoft: null
     property real editSoftK: 1                     // its size : the screen's

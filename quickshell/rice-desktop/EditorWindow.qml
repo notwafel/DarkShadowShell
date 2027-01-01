@@ -36,6 +36,7 @@ PanelWindow {
     // ---------- the picture: 0 the whole screen .. 1 in its frame ----------
     property bool ready: false                // the wallpaper and the bar's picture are there
     property bool leaving: false
+    Binding { target: Look; property: "editLeaving"; value: ed.leaving }
     property real pv: ready && outputsReady && !leaving && mode !== "dock" ? 1 : 0
     Behavior on pv { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
@@ -215,7 +216,7 @@ PanelWindow {
         }
         Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
-        Binding { target: Look; property: "editSoft"; value: softImg.status === Image.Ready && Look.blur && !Look.flat ? softWall : null }
+        Binding { target: Look; property: "editSoft"; value: !ed.leaving && softImg.status === Image.Ready && Look.blur && !Look.flat ? softWall : null }
         Binding { target: Look; property: "editSoftK"; value: 480 / Math.max(1, stage.width) }
         // the desktop, or the lock screen in its place
         Item {

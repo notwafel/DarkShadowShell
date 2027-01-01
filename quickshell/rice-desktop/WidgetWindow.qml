@@ -46,6 +46,7 @@ PanelWindow {
     property bool wallDepth: wc.wallDepth === true
     readonly property bool depthVisible: depthMask.layer.enabled && holder.Window.window !== null
         && depthMask.Window.window === holder.Window.window
+        && (full ? !Look.editLeaving : backingWindowVisible)
     readonly property real tx: fixed ? 0 : gone * (free ? 0 : (Desk.edge === "left" ? -44 : (Desk.edge === "right" ? 44 : 0)))
     readonly property real ty: fixed ? 0 : gone * (free ? (py > bh / 2 ? 60 : -60) : (Desk.edge === "top" ? -44 : (Desk.edge === "bottom" ? 44 : 0)))
     readonly property real ts: fixed || free ? 1 : 1 - 0.1 * gone
@@ -181,6 +182,7 @@ PanelWindow {
         visible: false
         clip: true
         layer.enabled: active && item !== null && item.ready
+            && (w.full ? !Look.editLeaving : w.backingWindowVisible)
         layer.smooth: true
         active: w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
             && (!w.screen || !Walls.of(w.screen.name) || Walls.of(w.screen.name) === Depth.current)

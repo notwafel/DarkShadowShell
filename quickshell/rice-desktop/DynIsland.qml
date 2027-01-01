@@ -678,7 +678,6 @@ Item {
             x: islandBox ? islandBox.x - isl.x : leftFor(width)
             y: isl.down ? isl.bh : -height
             Joint { id: jt; anchors.fill: parent; fill: isl.fill; down: isl.down; at: isl.x + card.x
-                fixedHost: !!isl.bar && isl.bar.notch
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
                 roundedJoin: card.joinSpan > 0

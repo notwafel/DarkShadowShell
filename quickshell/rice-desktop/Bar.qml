@@ -1197,6 +1197,7 @@ PanelWindow {
     // 1 in the right one, 0 between them ----------
     component Notch: Item {
         id: nt
+        readonly property bool flushEdge: true
         property int side: 0
         property bool there: false
         property real hx: 0
@@ -1208,7 +1209,9 @@ PanelWindow {
         x: 0; y: 0; width: parent.width; height: bar.barH; opacity: bar.barK
         Rectangle {
             id: nb
-            x: nt.hx; width: Math.max(0, nt.hw); height: parent.height; color: bar.flowFill
+            x: nt.hx; width: Math.max(0, nt.hw); height: parent.height
+            readonly property bool blurThrough: bar.hostPainted(nt)
+            color: blurThrough ? "transparent" : bar.flowFill
             topLeftRadius: bar.atBottom ? nt.oL : 0; topRightRadius: bar.atBottom ? nt.oR : 0
             bottomLeftRadius: bar.atBottom ? 0 : nt.oL; bottomRightRadius: bar.atBottom ? 0 : nt.oR
             Frame { visible: Look.sq && Look.frameIn > 0 }

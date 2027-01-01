@@ -35,7 +35,6 @@ Item {
     property var host: null
     property var controlPage: null
     property real neckH: 0
-    readonly property bool fixedHost: !!ownerBar && ownerBar.notch
     property bool wall: true
     readonly property alias joint: jt
     readonly property Item look: hug ? jt : bg          // what is drawn behind it (NiriBlur.qml)
@@ -184,7 +183,7 @@ Item {
     property bool folding: false
     readonly property bool pours: open && !folding
     readonly property bool startsAtHost: joinSpan > 0 && !!host && host.hw < width
-    readonly property real originW: !fixedHost && host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
+    readonly property real originW: host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
     readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
     readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : rooted ? P.smooth(t) : P.high(t, pours, give)
@@ -237,7 +236,7 @@ Item {
     function gb(v) { return v === undefined ? "?" : (v >= 100 ? Math.round(v) : Number(v).toFixed(1)) }
 
     property real edgeAt: NaN                   // beside a side bar: it grows out of here (within the card)
-    readonly property real cx: fixedHost ? gx - x : startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
+    readonly property real cx: startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
     readonly property real w: Math.max(20, width * kw)
     readonly property real h: Math.max(0, height * kh)
     readonly property var islandBox: joinSpan <= 0 ? null
@@ -268,7 +267,7 @@ Item {
         Joint { id: jt; anchors.fill: parent;
             paintRoot: pop.ownerBar ? pop.ownerBar.islandGlass : null; hostHeight: pop.barH
             visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
-            neckH: pop.neckH; fixedHost: pop.fixedHost; wallL: pop.nearL; wallR: pop.nearR
+            neckH: pop.neckH; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
             panelShoulder: pop.leaf.wide ? 30 : seamRise

@@ -4,15 +4,13 @@ import QtQuick.Shapes
 // V9.1.7: the skin of a card that is one piece with the part of the bar it comes out of, in every style of the bar: the card
 // itself, a short neck up to its host (a pill, a notch, the whole bar) and soft inward corners wherever one is wider than the
 // other. It lies in the card's shape (same size). The host reads `outL`, `outR` (how round its corners on this side may still
-// be). A fixed host paints the bar independently, so the join only paints the card side of the seam.
+// be). The panel takes over the glass fill while the host keeps its layout.
 Item {
     id: j
     property Item paintRoot: null
     property real hostHeight: 0
-    property bool fixedHost: false
-    readonly property bool shapedJoin: visible && !!paintRoot && !!host && roundedJoin && !Look.sq
-        && hostHeight > 0 && (fixedHost ? height > 0.01 : height > 0.5 && hr > 0 && hl < width)
-    readonly property bool merged: shapedJoin && !fixedHost
+    readonly property bool merged: visible && !!paintRoot && !!host && roundedJoin && !Look.sq
+        && hostHeight > 0 && height > 0.5 && hr > hl && hr > 0 && hl < width
     property color fill: "#141414"
     property bool down: true
     property var host: null                    // { hx, hw, hr }: where it is in the bar, how wide, how round
@@ -69,9 +67,9 @@ Item {
     readonly property real br: bend * (1 - wallR)
 
     readonly property string mergedPath: merged ? joinedPath() : ""
-    readonly property string cardPath: shapedJoin ? joinedPath(true) : contour(bg)
+    readonly property string cardPath: merged ? joinedPath(true) : contour(bg)
     readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
-    readonly property string paintPath: merged ? mergedPath : shapedJoin ? cardPath : skinPath(skin)
+    readonly property string paintPath: merged ? mergedPath : skinPath(skin)
     readonly property string lightsPath: merged ? joinedPath(false, true) : paintPath
 
     function skinPath(pieces) {
@@ -143,12 +141,7 @@ Item {
     function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
-        if (fixedHost && cardOnly) {
-            const overhang = Math.max(Math.abs(hl), Math.abs(width - hr))
-            const slopeDepth = Math.min(seamRise, overhang / 2, height - bend)
-            return [[hostX, 0], [panelX, slopeDepth], [panelX, height - farRadius],
-                    [panelX, height, panelX - out * farRadius, height]]
-        }
+        const outerCorner = host.flushEdge ? 0 : base
         const kappa = 4 * (Math.sqrt(2) - 1) / 3
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
         const rise = Math.min(seamRise * hostBlend, Math.abs(d) / 2, hostHeight - base)
@@ -174,8 +167,8 @@ Item {
             points = d > 0 ? [[mid, 0]] : [[panelX, 0]]
         } else {
             points = [
-                [hostX - out * base, -hostHeight],
-                [hostX, -hostHeight, hostX, -hostHeight + base],
+                [hostX - out * outerCorner, -hostHeight],
+                [hostX, -hostHeight, hostX, -hostHeight + outerCorner],
                 [hostX, -Math.max(hostRise, restCorner)],
                 upper
             ]

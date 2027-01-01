@@ -112,11 +112,12 @@ ok("x: nt.hx; width: Math.max(0, nt.hw)" in notch and "height: parent.height" in
    and "readonly property real oL: side < 0 ? 0 : hr" in notch
    and "readonly property real oR: side > 0 ? 0 : hr" in notch
    and "wideOf(" not in bar and "hostJoined(" not in notch
-   and "merged: shapedJoin && !fixedHost" in read("Joint.qml")
-   and "[[hostX, 0], [panelX, slopeDepth]" in read("Joint.qml")
+   and "blurThrough: bar.hostPainted(nt)" in notch
+   and 'color: blurThrough ? "transparent" : bar.flowFill' in notch
+   and "outerCorner = host.flushEdge ? 0 : base" in read("Joint.qml")
    and "P.joinInset(jt.host, t, joinSpan), jt.host ? jt.host.hw : 0" in island
    and "rounding: card.joinSpan > 0 && card.t < 0.999" in island,
-   "the Notch geometry stays fixed and only the attached card paints its animated outline")
+   "Notch keeps its layout and replaces the host fill with the shared Island contour")
 music = read("MusicCardWidget.qml")
 ok("running: mc.running && mc.open && mc.wordsState.loading" in music
    and 'readonly property var liveSong: running' in music
@@ -203,7 +204,7 @@ ok(all("model: SystemTray.items" in read(name) and "model: " + bar_id + ".trayIt
 joint = read("Joint.qml")
 ok("roundedJoin && host ? Math.min(24" in joint and "(j.sl > 0 ? -r" in joint,
    "a wider island card draws its concave shoulder above the seam")
-ok("ShapePath.WindingFill" in joint and "paintPath: merged ? mergedPath : shapedJoin ? cardPath : skinPath(skin)" in joint
+ok("ShapePath.WindingFill" in joint and "paintPath: merged ? mergedPath : skinPath(skin)" in joint
    and "parent: j.merged ? j.paintRoot : j" in joint and "bar.hostPainted(zone)" in bar,
    "one continuous contour replaces the ordinary host fill while an island panel is open")
 ok("isl.togglePanel(k)" in bar and "embeddedInto: panelPage" in island
@@ -217,7 +218,7 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
    and "Math.abs(d) / 2, panelShoulder" in joint
    and "const cornerStart = panelX - out * panelRun" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
-ok("cardPath: shapedJoin ? joinedPath(true)" in joint
+ok("cardPath: merged ? joinedPath(true)" in joint
    and "points = d > 0 ? [[mid, 0]]" in joint and "points.push(lower)" in joint
    and "d > hostRun + panelRun" in joint
    and 'return "C" + (reverse ?' in joint and "control(left[i], true)" in joint,

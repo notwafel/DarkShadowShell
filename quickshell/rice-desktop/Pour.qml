@@ -141,7 +141,6 @@ PanelWindow {
             paintRoot: pw.joined ? pw.bar.islandGlass : null
             hostHeight: pw.joined ? pw.bar.barH : 0
             down: !pw.up
-            fixedHost: pw.hug && pw.bar.notch
             roundedJoin: pw.joinSpan > 0
             revealRounding: pw.joined ? 1 - P.smooth(pw.t) : 0
             progress: P.clamp(pw.t / (pw.joinSpan || 0.6))

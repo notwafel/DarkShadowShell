@@ -799,13 +799,17 @@ local function sync_zoom()
     if not file then return end
     file:close()
     if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and hl.dsp.exec_cmd then
-        run(hl.dsp.exec_cmd(string.format('%q >>"$HOME/.cache/rice/canvas-plugin.log" 2>&1', plugin)))
+        run(hl.dsp.exec_cmd(string.format('mkdir -p "$HOME/.cache/rice" && %q >>"$HOME/.cache/rice/canvas-plugin.log" 2>&1', plugin)))
     end
 end
 
 function RI.set(on)
     on = on and true or false
-    if on == RI.on or not TIMER then return end
+    if not TIMER then return end
+    if on == RI.on then
+        if on then pcall(sync_zoom) end
+        return
+    end
     if on then
         RI.ws = active_ws()
         if RI.ws == nil then return end

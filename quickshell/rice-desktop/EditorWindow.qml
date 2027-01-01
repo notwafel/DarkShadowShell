@@ -76,7 +76,7 @@ PanelWindow {
     // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
     // there and something can show it (not while the dock is edited, nor while the wallpaper is a video)
     readonly property bool glassOn: solid && Look.blur && !Look.flat && mode !== "dock"
-    function leave() { if (leaving) return; ld.flush(); if (pv < 0.002) { root.finishEditing(); return } sel = ""; leaving = true; leaveT.start() }
+    function leave() { if (leaving) return; ld.flush(); sel = ""; leaving = true; if (pv < 0.002) root.finishEditing(); else leaveT.start() }
     Timer { id: leaveT; interval: 900; onTriggered: ed.root.finishEditing() }
     // Cancel: the first look again, and the lock screen as it was
     property string first: ""
@@ -438,7 +438,7 @@ PanelWindow {
         color: "transparent"; border.color: pal.line
         opacity: ed.pv
     }
-    Timer { interval: 16; repeat: true; running: Look.editHost !== host && ed.visible; triggeredOnStart: false
+    Timer { interval: 16; repeat: true; running: !ed.leaving && Look.editHost !== host && ed.visible; triggeredOnStart: false
         onTriggered: if (ed.backingWindowVisible) Look.editHost = host }
     Component.onDestruction: { if (Look.editHost === host) Look.editHost = null; Look.editSoft = null }
 

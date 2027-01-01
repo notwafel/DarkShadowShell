@@ -46,7 +46,7 @@ PanelWindow {
     property bool wallDepth: wc.wallDepth === true
     readonly property bool wantsDepth: wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
         && (!screen || !Walls.of(screen.name) || Walls.of(screen.name) === Depth.current)
-    readonly property bool depthVisible: !full && depthMask.layer.enabled
+    readonly property bool depthVisible: !full && holder.parent === w.contentItem && depthMask.layer.enabled
     readonly property real tx: fixed ? 0 : gone * (free ? 0 : (Desk.edge === "left" ? -44 : (Desk.edge === "right" ? 44 : 0)))
     readonly property real ty: fixed ? 0 : gone * (free ? (py > bh / 2 ? 60 : -60) : (Desk.edge === "top" ? -44 : (Desk.edge === "bottom" ? 44 : 0)))
     readonly property real ts: fixed || free ? 1 : 1 - 0.1 * gone
@@ -146,9 +146,10 @@ PanelWindow {
     }
     Timer { id: coverDelay; interval: 350; onTriggered: w.occluded = w.coveredByWindows }
     readonly property bool contentActive: active && (visible || full) && fk > 0 && !occluded && !Look.locked
-    visible: active && !full && (Desk.warm || fk > 0)
+    visible: active && !full && !editorHandoff && (Desk.warm || fk > 0)
     // Edit mode: its content moves into the editor's window (Look.editHost), and back when you are done
     color: "transparent"
+    readonly property bool editorHandoff: editing && Look.editHandoff
     readonly property bool full: editing && Look.editHost !== null
     readonly property int pad: 56                  // room around the widget for its shadow and the way in
     readonly property int mx: Math.max(0, Math.round(px) - pad)
@@ -203,7 +204,7 @@ PanelWindow {
         id: holder
         readonly property bool widgetHolder: true
         property var cards: []                    // the Card items inside (they add themselves)
-        parent: w.full ? Look.editHost : w.contentItem
+        parent: w.editorHandoff ? null : w.full ? Look.editHost : w.contentItem
         z: w.dragging ? 1 : 0                     // the one you hold is on top of the others
         x: w.full ? w.px : w.px - w.mx
         y: w.full ? w.py : w.py - w.my
@@ -222,8 +223,6 @@ PanelWindow {
             autoPaddingEnabled: false
             maskEnabled: true
             maskInverted: true
-            maskThresholdMin: 0.18
-            maskThresholdMax: 0.82
             maskSource: depthMask
         }
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as

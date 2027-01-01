@@ -200,7 +200,27 @@ ShellRoot {
         if (w) { w.sc = 1; w.op = 1; w.bgv = 1; w.flp = false; w.px = w.defX; w.py = w.defY; w.fw = w.defW; w.fh = w.defH }
     }
     function resetAll() { ds(["reset-pos"]) }
-    function finishEditing() { const c = JSON.parse(JSON.stringify(cfg)); c.editing = false; cfg = c; editSec = ""; editOutput = null; ds(["edit", "off"]) }
+    function finishEditing() {
+        if (finishEdit.running || !editing) return
+        // Detach widgets while the editor window and its scene graph still exist.
+        Look.editHandoff = true
+        Look.editSoft = null
+        Look.editHost = null
+        finishEdit.start()
+    }
+    Timer {
+        id: finishEdit
+        interval: 80
+        onTriggered: {
+            const c = JSON.parse(JSON.stringify(root.cfg))
+            c.editing = false
+            root.cfg = c
+            Look.editHandoff = false
+            root.editSec = ""
+            root.editOutput = null
+            root.ds(["edit", "off"])
+        }
+    }
     // V4.89: Edit mode on one of its tabs (the dock's menu: Edit dock, Add apps, Icons): "dock", "dock-add", "icons"
     property string editSec: ""
     function startEditing(sec, output) {

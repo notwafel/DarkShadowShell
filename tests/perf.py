@@ -124,6 +124,10 @@ ok("running: mc.running && mc.open && mc.wordsState.loading" in music
    and 'readonly property var liveWords: running && open' in music
    and 'onLiveSongChanged: if (liveSong !== null) song = liveSong' in music,
    "a covered music widget keeps the last frame and pauses its now-playing and lyric bindings")
+ok("Look.editHost = null\n        finishEdit.start()" in read("shell.qml")
+   and "running: !ed.leaving && Look.editHost !== host" in read("EditorWindow.qml")
+   and "parent: w.editorHandoff ? null" in read("WidgetWindow.qml"),
+   "widgets leave the editor while its window is still alive")
 widget = read("WidgetWindow.qml")
 ok(widget.index("id: depthMask") < widget.index("id: holder")
    and "parent: w.contentItem" in widget

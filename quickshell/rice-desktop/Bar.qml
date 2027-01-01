@@ -912,17 +912,21 @@ PanelWindow {
     function heldBy(h) { let k = 0; for (const c of [pourer, isl.joint, barPop.joint]) if (c && c.host === h) k = Math.max(k, c.k); return k }
     readonly property real lightInset: 5
     readonly property var lightCovers: {
+        if (Fest.lights === "") return []
         const covers = []
-        for (const joint of [isl.joint, barPop.joint, pourer ? pourer.joint : null]) {
-            if (!joint || !joint.visible || joint.width <= 0 || joint.height <= 0.01) continue
-            // The curve on the panel side can extend into the host by at most its rise.
-            const left = joint.merged ? Math.min(joint.seamRise, Math.max(0, -joint.hl) / 2) : joint.el
-            const right = joint.merged ? Math.min(joint.seamRise, Math.max(0, joint.hr - joint.width) / 2) : joint.er
-            covers.push([Math.floor(joint.at - left) - 2, Math.ceil(joint.at + joint.width + right) + 2])
+        function add(x, y, w, h, path, margin) {
+            if (w <= 0 || h <= 0.01 || !path) return
+            covers.push({ x, y, path, bounds: Qt.rect(x - margin, y - margin, w + 2 * margin, h + 2 * margin) })
         }
-        if (pourer && !pourer.joint && pourer.height > 0.01)
-            covers.push([Math.floor(pourer.at) - 24, Math.ceil(pourer.at + pourer.width) + 24])
-        return covers.sort((a, b) => a[0] - b[0])
+        const pop = barPop.joint, island = isl.joint
+        if (pop.visible) add(pop.at, barPop.rect.y, pop.width, pop.height, pop.lightsPath, Math.max(24, pop.neck))
+        if (island.visible) add(island.at, isl.y + isl.cardItem.y, island.width, island.height, island.lightsPath, Math.max(24, island.neck))
+        if (pourer) {
+            const joint = pourer.joint
+            const path = joint ? joint.lightsPath : pop.skinPath(pourer.skin)
+            add(pourer.at, atBottom ? -pourer.height : barH, pourer.width, pourer.height, path, 24)
+        }
+        return covers
     }
     // Geometry is in the body's coordinates. Sample the painted skin rather than the
     // input region, which deliberately stays at the menu's full size during its animation.
@@ -1343,7 +1347,7 @@ PanelWindow {
                         required property var modelData
                         readonly property bool whole: modelData === body
                         readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        stayWithCards: true
+                        // Match the glass in the same frame while its outline animates.
                         visible: modelData.visible && modelData.width > 70
                         x: (whole ? 0 : modelData.x) + pad
                         width: Math.max(1, modelData.width - 2 * pad)
@@ -1355,7 +1359,7 @@ PanelWindow {
                             width: strip.width
                             up: bar.atBottom
                             cuts: bar.lightCovers
-                            cutX: strip.x
+                            cutOrigin: Qt.point(strip.x, strip.y)
                         }
                     }
                 }

@@ -210,13 +210,14 @@ ok("cardPath: merged ? joinedPath(true)" in joint
 lights = bar[bar.index("                        FairyLights {"):bar.index("active: Fest.caps && bar.on")]
 lights_art = read("FairyLights.qml")
 caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
-ok("Math.floor(joint.at - left) - 2" in bar and "Math.ceil(joint.at + joint.width + right) + 2" in bar
-   and "cuts: bar.lightCovers" in lights and "cutX: strip.x" in lights
-   and "ga.visibleSpans(ga.cutX + x, width)" in lights_art
-   and "model: tile.spans.length" in lights_art and "clip: width < tile.width" in lights_art
-   and "Canvas" not in lights_art and "up: bar.atBottom" in lights
-   and "parent: strip.paintItem" in lights and "opacity: modelData.visible ? 1 : 0" in caps,
-   "lamps only draw in uncovered spans, including on the foreground surface and bottom bar")
+ok("lightsPath: merged ? joinedPath(false, true) : paintPath" in joint
+   and "pop.lightsPath" in bar and "island.lightsPath" in bar
+   and "cuts: bar.lightCovers" in lights and "cutOrigin: Qt.point(strip.x, strip.y)" in lights
+   and "ctx.path = cut.path" in lights_art and '"destination-out"' in lights_art
+   and "ctx.stroke()" not in lights_art and "up: bar.atBottom" in lights
+   and "stayWithCards" not in lights and "parent: strip.paintItem" in lights
+   and "opacity: modelData.visible ? 1 : 0" in caps,
+   "lamps mask the panel contour without clipping the host or adding padding")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 ok('Player.playing\n        && on("island_hover")' in island and "hoverOpen && Player.playing" in island,

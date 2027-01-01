@@ -1557,6 +1557,10 @@ step_finish() {
   offer_depth
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
     task "Reloading Hyprland" t hyprctl reload
+    if [ "$MODE" = update ] && [ "${WANT[3]}" = 1 ] && [ -x "$BIN/rice-canvas-plugin" ]; then
+      task "Preparing Infinite Desktop zoom" "$BIN/rice-canvas-plugin" --prepare ||
+        warn "Canvas zoom could not be prepared. See $LOG for the compiler or compositor error."
+    fi
     task "Restarting the bar and the desktop widgets" restart_shell
   elif [ "$IN_NIRI$IN_MANGO" != 00 ] && [ "$DRY_RUN" != 1 ]; then
     # niri and mango load their new config by themselves

@@ -22,6 +22,7 @@
 #endif
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 using Pointer::CPointerManager;
 using Render::CRenderPass;
@@ -206,22 +207,24 @@ static Vector2D hkWaylandToXWaylandCoords(CHyprXWaylandManager* self, const Vect
 }
 
 static CFunctionHook* hook(const char* name, const char* qualified, void* dest) {
+    const auto matches = HyprlandAPI::findFunctionsByName(PHANDLE, name);
     void* address = nullptr;
-    for (const auto& match : HyprlandAPI::findFunctionsByName(PHANDLE, name)) {
+    for (const auto& match : matches) {
         if (match.demangled.find(qualified) == std::string::npos)
             continue;
         if (address && address != match.address)
-            return nullptr;
+            throw std::runtime_error(std::string("hypr-canvas: ambiguous compositor symbol ") + qualified);
         address = match.address;
     }
     if (!address)
-        return nullptr;
+        throw std::runtime_error(std::string("hypr-canvas: compositor symbol unavailable: ") + qualified +
+                                 (matches.empty() ? " (check the compositor build and nm/llvm-nm)" : ""));
     auto result = HyprlandAPI::createFunctionHook(PHANDLE, address, dest);
     if (result && result->hook())
         return result;
     if (result)
         HyprlandAPI::removeFunctionHook(PHANDLE, result);
-    return nullptr;
+    throw std::runtime_error(std::string("hypr-canvas: compositor refused hook ") + qualified);
 }
 
 void CCanvas::installHooks() {
@@ -235,8 +238,7 @@ void CCanvas::installHooks() {
     m_renderHook = hook("renderAllClientsForWorkspace", "IHyprRenderer::renderAllClientsForWorkspace(", (void*)&hkRenderAllClientsForWorkspace);
 #endif
     m_waylandToXWCoordHook = hook("waylandToXWaylandCoords", "waylandToXWaylandCoords(Hyprutils::Math::Vector2D const&)", (void*)&hkWaylandToXWaylandCoords);
-    if (ready())
-        m_wheelListener = Event::bus()->m_events.input.mouse.axis.listen(onMouseWheel);
+    m_wheelListener = Event::bus()->m_events.input.mouse.axis.listen(onMouseWheel);
 }
 
 CCanvas::~CCanvas() {
@@ -246,11 +248,6 @@ CCanvas::~CCanvas() {
             HyprlandAPI::removeFunctionHook(PHANDLE, item);
     if (zoom != 1.0)
         scheduleFrame();
-}
-
-bool CCanvas::ready() const {
-    return m_positionHook && m_popupPositionHook && m_shouldRenderHook &&
-           m_renderPassHook && m_renderHook && m_waylandToXWCoordHook;
 }
 
 Vector2D CCanvas::screenToCanvas(const Vector2D& screen) const { return offset + screen / zoom; }

@@ -12,10 +12,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
 
     g_pCanvas = std::make_unique<CCanvas>();
-    g_pCanvas->installHooks();
-    if (!g_pCanvas->ready()) {
+    try {
+        g_pCanvas->installHooks();
+    } catch (...) {
         g_pCanvas.reset();
-        throw std::runtime_error("hypr-canvas: required compositor hooks unavailable");
+        throw;
     }
 
     return {"rice-hypr-canvas", "Canvas zoom for DarkShadowShell", "DarkShadowShell contributors; Aaron", "0.1"};

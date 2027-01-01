@@ -10,7 +10,6 @@ class CCanvas {
   public:
     void installHooks();
     ~CCanvas();
-    bool ready() const;
     bool isTransformed() const;
     Vector2D screenToCanvas(const Vector2D& screen) const;
     Vector2D canvasToScreen(const Vector2D& canvas) const;

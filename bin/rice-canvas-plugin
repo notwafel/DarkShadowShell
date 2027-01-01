@@ -59,7 +59,7 @@ def load(library):
         raise ValueError(result)
 
 
-def sync(status=None):
+def sync(status=None, prepare=False):
     if status is None:
         status = {}
     signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
@@ -70,7 +70,9 @@ def sync(status=None):
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     state = home / ".config/rice/infinite.state"
     src = home / ".local/share/rice/hypr-canvas"
-    marker = cache / ("session-" + hashlib.sha256(signature.encode()).hexdigest())
+    session = hashlib.sha256(signature.encode()).hexdigest()
+    marker = cache / ("session-" + session)
+    rejected = cache / ("failed-" + session)
 
     def wanted():
         try:
@@ -89,7 +91,7 @@ def sync(status=None):
 
         enabled = wanted()
         library = None
-        if enabled:
+        if enabled or prepare:
             if platform.machine() != "x86_64":
                 raise ValueError("the canvas plugin currently requires x86-64")
             version = command("hyprctl", "-j", "version")
@@ -100,7 +102,11 @@ def sync(status=None):
             if not (0, 56, 2) <= release <= (0, 57, 2):
                 raise ValueError(f"canvas zoom supports Hyprland 0.56.2 through 0.57.2; running {running}")
             library = build_path(src, cache, version)
-            if library.is_file() and library == previous:
+            if library.is_file() and library == previous and enabled:
+                return
+            if prepare:
+                rejected.unlink(missing_ok=True)
+            elif rejected.is_file() and rejected.read_text().strip() == library.name:
                 return
 
         needs_build = library is not None and not library.is_file()
@@ -108,13 +114,13 @@ def sync(status=None):
             headers = command("pkg-config", "--modversion", "hyprland")
             if headers != running:
                 raise ValueError(f"Hyprland headers are {headers}, but the session is {running}. Restart Hyprland after a system update.")
-            if not wanted():
+            if enabled and not wanted():
                 return
 
         paused = False
         ready = False
         try:
-            if needs_build:
+            if needs_build and enabled:
                 canvas_eval("RiceInfinite.pause_build()")
                 paused = True
 
@@ -129,12 +135,17 @@ def sync(status=None):
                 return
 
             if needs_build:
-                status["notice"] = notify("Building canvas zoom", "Infinite Desktop is paused while the plugin compiles.")
+                if not prepare:
+                    status["notice"] = notify("Building canvas zoom", "Infinite Desktop is paused while the plugin compiles.")
                 print(f"Building {library.name}", flush=True)
                 build(src, library, release)
+            if not enabled:
+                print(f"Canvas zoom build is ready: {library.name}", flush=True)
+                return
             try:
                 load(library)
             except (OSError, ValueError, subprocess.SubprocessError):
+                rejected.write_text(library.name + "\n")
                 if not paused and previous and previous != library and previous.is_file():
                     load(previous)
                     marker.write_text(str(previous) + "\n")
@@ -148,7 +159,8 @@ def sync(status=None):
                     if command("hyprctl", "plugin", "unload", str(library)) in ("ok", "plugin not loaded"):
                         marker.unlink()
                     return
-        notify("Canvas zoom is ready", "Use Super + Ctrl + scroll to zoom in or out.", status.get("notice"))
+        if not prepare:
+            notify("Canvas zoom is ready", "Use Super + Ctrl + scroll to zoom in or out.", status.get("notice"))
 
         # Keep builds still loaded by another running Hyprland session.
         sessions = json.loads(command("hyprctl", "-j", "instances"))
@@ -165,9 +177,11 @@ def sync(status=None):
 
 if __name__ == "__main__":
     status = {}
+    prepare = sys.argv[1:] == ["--prepare"]
     try:
-        sync(status)
+        sync(status, prepare=prepare)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) else "Check for compiler and Hyprland development headers."
-        notify("Canvas zoom unavailable", f"{reason}\nLog: ~/.cache/rice/canvas-plugin.log", status.get("notice"))
+        if not prepare:
+            notify("Canvas zoom unavailable", f"{reason}\nLog: ~/.cache/rice/canvas-plugin.log", status.get("notice"))
         sys.exit(f"rice-canvas-plugin: {exc}")

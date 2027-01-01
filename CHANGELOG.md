@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
-- **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. It needs no input group membership, input daemon, or plugin download.
+## V9.9.0: battery, tray and desktop fixes
+- **Battery** follows charger events. Widgets keep their last values when the next sample is identical.
+- **Settings** opens at its saved size and stays in place when reopened. Bright flares fade when the background comes to rest.
+- **Tray and dock** release their menus when closing an app. On Hyprland the dock gives an unresponsive app five seconds to close before force quitting it.
+- **Music** animates the bar's playback bars when the player is audible. Panel reveals follow the display's animation clock.
+- **Window borders** on upgrades from older releases follow the saved colors. In Minimal mode the Double frame has a separate outer line width and uses the desktop colors.
+- **Terminal** can clear Kitty's scrollback when you run `clear` in Fish. Find the switch in Settings > Terminal.
+- **Notifications** use the shell's notification center and island. Urgent pop-ups are still available.
+- **Infinite Desktop** runs in Lua on Hyprland 0.56 or newer. Use **Super + Ctrl + scroll** to zoom the canvas around the pointer.
 
 ## V9.8.8: a video at the start no longer slows it down
 - **Fixed: your own video or GIF as the boot animation made the start of the computer 1 to 6 seconds longer** (much more on a 4K screen at full size). Plymouth made all its pictures ready before it showed the first one, and the system waited. Now they come one at a time: measured with Plymouth's own code, 5.5 seconds became 0.06.

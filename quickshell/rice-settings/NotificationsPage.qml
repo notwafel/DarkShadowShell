@@ -30,27 +30,6 @@ Item {
     }
     Timer { id: refresh; interval: 800; onTriggered: stateProc.running = true }
 
-    // who shows notifications: the shell itself (pop-ups + the control center) or swaync (rice-cc engine)
-    property string engine: "shell"
-    // the choice is only there with swaync installed (the shell does not bring it any more)
-    property bool swaync: false
-    Process {
-        command: ["bash", "-c", "command -v swaync"]
-        running: true
-        stdout: StdioCollector { onStreamFinished: page.swaync = text.trim() !== "" }
-    }
-    Process {
-        id: engProc
-        command: ["bash", "-c", "\"$HOME/.local/bin/rice-cc\" engine state"]
-        running: true
-        stdout: StdioCollector { onStreamFinished: page.engine = text.trim() === "shell" ? "shell" : "swaync" }
-    }
-    function setEngine(v) {
-        engine = v
-        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-cc\" engine \"$1\"", "_", v])
-        page.ctl.status = v === "shell" ? I18n.t("Notifications: the shell shows them") : I18n.t("Notifications: swaync shows them")
-    }
-
     // the themes, the same colors the shell uses (rice-desktop/NPal.qml)
     readonly property var themes: [
         { k: "shell", n: "DarkShadow", d: "Your theme color, softly" },
@@ -124,15 +103,6 @@ Item {
 
     PageScroll {
         anchors.fill: parent
-
-        SegRow {
-            visible: page.swaync
-            label: I18n.t("Shown by")
-            desc: page.engine === "shell" ? I18n.t("DarkShadow: its own pop-ups and the control center (SUPER + N)") : I18n.t("swaync: its pop-ups and its panel")
-            options: [{ label: I18n.t("DarkShadow"), value: "shell" }, { label: "swaync", value: "swaync" }]
-            current: page.engine
-            onChosen: function(x) { page.setEngine(x) }
-        }
 
         // ---------- live sample: a little screen with the pop-up where it will be ----------
         Rectangle {
@@ -264,16 +234,6 @@ Item {
             label: I18n.t("Blur behind the control center"); desc: I18n.t("Frosted glass")
             dflt: true; checked: page.v("blur", true) === true
             onToggled: function(x) { page.setv("blur", x ? "on" : "off") }
-        }
-
-        // ---------- swaync only ----------
-        SectionTitle { visible: page.engine === "swaync"; text: "swaync"; sub: I18n.t("Only while swaync shows your notifications.") }
-        ToggleRow {
-            visible: page.engine === "swaync"
-            label: I18n.t("Keep notifications when clicked")
-            desc: I18n.t("Clicking opens the app and the notification stays in swaync's panel")
-            dflt: true; checked: page.v("keep_clicked", true)
-            onToggled: function(x) { page.setv("keep_clicked", x ? "on" : "off") }
         }
 
         // ---------- the sound (V5.02: here too, with its volume) ----------

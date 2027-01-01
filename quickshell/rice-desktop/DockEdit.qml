@@ -120,7 +120,7 @@ PanelWindow {
             MItem { idx: 4; visible: !!de.it && de.dock.isPinned(de.it); sym: de.vert ? "arrow_downward" : "arrow_forward"; glyph: de.vert ? "\uf063" : "\uf061"
                 text: de.vert ? Tr.t("Move down") : Tr.t("Move right"); onPicked: de.dock.move(de.it, 1) }
             MItem { idx: 5; visible: !!(de.it && de.it.running); sym: "close"; glyph: "\uf00d"; text: Tr.t("Close"); danger: true
-                onPicked: { const t = de.dock.tlOf(de.it); if (t) t.close(); de.close() } }
+                onPicked: { de.dock.closeApp(de.it); de.close() } }
             Item { visible: !!de.it; width: parent.width; height: 9
                 Rectangle { anchors.centerIn: parent; width: parent.width - 16; height: 1; color: pal.line } }
             MItem { idx: 6; sym: "add_circle"; glyph: "\uf055"; text: Tr.t("Add apps ..."); onPicked: de.edit("dock-add") }

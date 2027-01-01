@@ -14,9 +14,9 @@ Item {
     readonly property var bat: UPower.displayDevice
     readonly property bool has: bat && bat.isPresent && bat.isLaptopBattery
     readonly property int pct: bat ? Math.round(bat.percentage * 100) : 0
-    readonly property bool full: has && (bat.state === UPowerDeviceState.FullyCharged || (pct >= 100 && !UPower.onBattery))
-    readonly property bool charging: has && (bat.state === UPowerDeviceState.Charging || full)
     readonly property bool plugged: has && !UPower.onBattery
+    readonly property bool full: plugged && (bat.state === UPowerDeviceState.FullyCharged || pct >= 100)
+    readonly property bool charging: plugged && (bat.state === UPowerDeviceState.Charging || full)
     // what was read the last time is there at once (the card grew by a row a second after it opened)
     property var info: (bp && bp.memo.batt) || ({ devices: [] })
     property var pp: (bp && bp.memo.pp) || ({ installed: false, running: false, profiles: [], active: "", why: "" })
@@ -50,8 +50,20 @@ Item {
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-battery\" 2>/dev/null; echo; \"$HOME/.local/bin/rice-services\" pp state 2>/dev/null; echo; \"$HOME/.local/bin/rice-services\" is awake 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: {
             const l = text.split("\n").filter(function(x) { return x.trim() !== "" })
-            try { ba.info = JSON.parse(l[0]); ba.bp.memo.batt = ba.info } catch (e) { }
-            try { ba.pp = JSON.parse(l[1]); ba.bp.memo.pp = ba.pp } catch (e) { }
+            try {
+                const info = JSON.parse(l[0])
+                if (JSON.stringify(ba.info) !== JSON.stringify(info)) {
+                    ba.info = info
+                    ba.bp.memo.batt = info
+                }
+            } catch (e) { }
+            try {
+                const profiles = JSON.parse(l[1])
+                if (JSON.stringify(ba.pp) !== JSON.stringify(profiles)) {
+                    ba.pp = profiles
+                    ba.bp.memo.pp = profiles
+                }
+            } catch (e) { }
             ba.awake = (l[2] || "").trim() === "true"
         } }
     }

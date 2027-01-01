@@ -1,4 +1,5 @@
 import Quickshell.Io
+import Quickshell.Services.UPower
 import QtQuick
 
 // Battery: this computer's battery as a ring, plus wireless devices (mouse, headset, ...).
@@ -20,19 +21,50 @@ Item {
     readonly property bool hasMain: main !== null && main !== undefined
     readonly property int pct: hasMain ? main.pct : -1
     readonly property string status: hasMain ? main.status : ""
-    readonly property bool charging: status === "Charging" || status === "Full"
+    readonly property var battery: UPower.displayDevice
+    readonly property bool charging: hasMain && (battery && battery.isPresent
+        ? !UPower.onBattery && (battery.state === UPowerDeviceState.Charging || battery.state === UPowerDeviceState.FullyCharged)
+        : status === "Charging" || status === "Full")
+    readonly property bool full: charging && status === "Full"
+    property string snapshot: ""
+    property bool refreshPending: false
+    function refresh() {
+        if (!running || !visible) return
+        if (proc.running) refreshPending = true
+        else proc.running = true
+    }
+    Connections {
+        target: UPower
+        function onOnBatteryChanged() { bt.refresh() }
+    }
+    Connections {
+        target: bt.battery
+        function onStateChanged() { bt.refresh() }
+        function onPercentageChanged() { bt.refresh() }
+    }
     readonly property bool low: hasMain && pct <= 15 && !charging
 
     Process {
         id: proc
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-battery\""]
+        onExited: if (bt.refreshPending) {
+            bt.refreshPending = false
+            bt.refresh()
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                try { const j = JSON.parse(text); bt.main = j.main; bt.devs = j.devices || [] } catch (e) { }
+                if (text === bt.snapshot) return
+                try {
+                    const j = JSON.parse(text)
+                    bt.snapshot = text
+                    const devices = j.devices || []
+                    if (JSON.stringify(bt.main) !== JSON.stringify(j.main)) bt.main = j.main
+                    if (JSON.stringify(bt.devs) !== JSON.stringify(devices)) bt.devs = devices
+                } catch (e) { }
             }
         }
     }
-    Timer { interval: 300000; running: bt.running && bt.visible; repeat: true; triggeredOnStart: true; onTriggered: if (!proc.running) proc.running = true }
+    Timer { interval: bt.battery && bt.battery.isPresent ? 60000 : 15000; running: bt.running && bt.visible; repeat: true; triggeredOnStart: true; onTriggered: bt.refresh() }
 
     function devIcon(k) {
         return k === "mouse" ? "" : k === "keyboard" ? "" : (k === "headset" || k === "headphones") ? ""
@@ -71,8 +103,8 @@ Item {
             T {
                 width: parent.width
                 elide: Text.ElideRight
-                text: bt.status === "Full" ? Tr.t("Fully charged")
-                    : (bt.charging ? "Charging" : "On battery") + (bt.main && bt.main.left ? "  ·  " + bt.main.left + (bt.charging ? " to full" : " left") : "")
+                text: bt.full ? Tr.t("Fully charged")
+                    : (bt.charging ? "Charging" : "On battery") + (bt.main && bt.main.left && bt.charging === (bt.status === "Charging") ? "  ·  " + bt.main.left + (bt.charging ? " to full" : " left") : "")
                 font.pixelSize: 12; color: bt.cFg3
             }
             // first wireless device under it, when there is one

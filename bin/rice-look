@@ -81,7 +81,7 @@ DEFAULTS = {"files": "", "files_colors": True, "files_glass": True, "shell": "",
 
 # V9.2.3 Settings > Terminal: what you changed there, for every terminal we write a file for. Nothing set: nothing written
 TERM_KEYS = {"size": (7, 28, 11), "pad": (0, 60, 10), "lines": (200, 100000, 2000), "cursor": ("block", "beam", "underline"),
-             "blink": (True, False), "trail": (False, True)}
+             "blink": (True, False), "trail": (False, True), "clear_scrollback": (False, True)}
 
 
 def term_look(c):
@@ -625,6 +625,21 @@ def apply_terms(c):
             s = read(kc)
             if "rice-term.conf" not in s:
                 write(kc, s.rstrip("\n") + "\ninclude rice-term.conf\n")
+    # Fish reads this on startup. Limit clear's scrollback erase to interactive Kitty terminals.
+    clear_conf = CFG + "/fish/conf.d/rice-clear.fish"
+    if tl.get("clear_scrollback"):
+        write(clear_conf, "# %s: Settings > Terminal\n" % MARK + r"""
+if status is-interactive; and set -q KITTY_WINDOW_ID; and not functions -q clear
+    function clear --wraps=clear
+        if test (count $argv) -eq 0; and isatty stdout
+            printf '\e[3J'
+        end
+        command clear $argv
+    end
+end
+""")
+    elif read(clear_conf).startswith("# " + MARK):
+        os.unlink(clear_conf)
     term = current_term(c)
 
     def wanted(t, main):
@@ -1107,7 +1122,7 @@ def main(a):
                 if a[2] not in term_look({"term": t}):
                     sys.exit("rice-look term %s: not a value for it: %s" % (a[2], a[3]))
         else:
-            sys.exit("usage: rice-look term size|pad|lines|cursor|blink|trail VALUE|default, or term reset")
+            sys.exit("usage: rice-look term size|pad|lines|cursor|blink|trail|clear_scrollback VALUE|default, or term reset")
         c["term"] = term_look({"term": t})
         save(c)
         apply_terms(c)

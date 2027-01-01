@@ -38,7 +38,7 @@ Item {
         ["SUPER + F", I18n.t("Toggle Infinite Desktop")],
         ["SUPER + ALT + " + I18n.t("mouse"), I18n.t("move the canvas")],
         ["SUPER + ALT + " + I18n.t("arrows"), I18n.t("move the canvas")],
-        ["CTRL + " + I18n.t("wheel"), I18n.t("zoom in and out")],
+        ["SUPER + CTRL + " + I18n.t("wheel"), I18n.t("zoom in and out")],
         ["SUPER + CTRL + " + I18n.t("arrows"), I18n.t("go to the next window that way")],
         ["SUPER + ALT + 0", I18n.t("back to 100 %")]
     ]

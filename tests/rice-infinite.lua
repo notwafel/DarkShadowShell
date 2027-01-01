@@ -492,6 +492,9 @@ local function msgfile()
     return t
 end
 check(msgfile():find("Infinite Desktop on", 1, true) ~= nil, "turning it on writes a short island message")
+check(binds["SUPER + CTRL + mouse_down"] and binds["SUPER + CTRL + mouse_up"],
+    "Super and Ctrl together bind the canvas wheel")
+check(not binds["CTRL + mouse_down"] and not binds["CTRL + mouse_up"], "Ctrl alone stays with applications")
 RiceInfinite.set(false)
 check(msgfile():find("Infinite Desktop off", 1, true) ~= nil, "turning it off writes a short island message")
 

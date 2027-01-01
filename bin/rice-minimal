@@ -6,10 +6,10 @@ screen), window frames like a classic floating window manager, a plain bar and a
 
   rice-minimal state                  JSON: {on, frame, width, solid, bar}
   rice-minimal on|off|toggle
-  rice-minimal set KEY VALUE          frame double|single|thin   (double: a frame in your theme color with a dark
-                                                                  line outside it; single: the color frame only;
+  rice-minimal set KEY VALUE          frame double|single|thin   (double: two lines in your theme colors; single: the color frame only;
                                                                   thin: one quiet line)
                                       width 1-8                  (how thick the color frame of the windows is)
+                                      outer_width 1-8            (the outer line of a double frame)
                                       solid on|off               (windows without transparency and blur; off
                                                                   by default)
                                       bar on|off                 (the bar turns flat, with numbered workspaces,
@@ -39,7 +39,7 @@ KLINE = "globinclude rice-minimal.conf"
 KMARK = "# DarkShadow's Shell: Minimal mode (Settings > Look & Feel)"
 BIN = HOME + "/.local/bin"
 
-DEFAULTS = {"on": False, "frame": "double", "width": 3, "solid": False, "bar": True}
+DEFAULTS = {"on": False, "frame": "double", "width": 3, "outer_width": 2, "solid": False, "bar": True}
 FRAMES = ("double", "single", "thin")
 
 
@@ -62,10 +62,11 @@ def load():
         pass
     if c["frame"] not in FRAMES:
         c["frame"] = "double"
-    try:
-        c["width"] = int(max(1, min(8, int(c["width"]))))
-    except Exception:
-        c["width"] = 3
+    for key in ("width", "outer_width"):
+        try:
+            c[key] = max(1, min(8, int(c[key])))
+        except (ValueError, TypeError, OverflowError):
+            c[key] = DEFAULTS[key]
     for k in ("on", "solid", "bar"):
         c[k] = c[k] is True
     return c
@@ -95,22 +96,27 @@ def q(cmd, timeout=10):
         return ""
 
 
-def border_color():
-    """the first wallpaper border color (border-sync), or your own (Settings > Hyprland > Borders)"""
+def border_color(outer=False):
+    """Use the current palette or the saved active and inactive border colors."""
     try:
         s = json.load(open(DIR + "/hypr.json"))
         b = s.get("borders", {})
-        if b.get("mode") == "custom" and b.get("active"):
-            return b["active"].lstrip("#")[:6]
+        saved = b.get("inactive" if outer else "active")
+        mode = b.get("mode", "custom" if os.path.isfile(DIR + "/border-custom") else "wallpaper")
+        if mode == "custom" and isinstance(saved, str) and re.fullmatch(r"#?[0-9a-fA-F]{6}", saved):
+            return saved.lstrip("#")
     except Exception:
         pass
     try:
         with open(DIR + "/palette.json") as f:
             p = json.load(f)
-        if all(re.fullmatch(r"#?[0-9a-fA-F]{6}", p.get(k, "")) for k in ("primary", "tertiary")):
-            return p["primary"].lstrip("#")
+        color = p.get("surface" if outer else "primary", "")
+        if re.fullmatch(r"#?[0-9a-fA-F]{6}", color):
+            return color.lstrip("#")
     except (OSError, ValueError, AttributeError, TypeError):
         pass
+    if outer:
+        return "161616"
     try:
         c = open(HYPR + "/border-colors.txt").read().split()[0].lstrip("#")[:6]
         if len(c) == 6:
@@ -141,11 +147,11 @@ def lua_text(c):
         out.append('pcall(hl.config, { general = { border_size = %d, col = { active_border = "rgba(%sff)", '
                    'inactive_border = "rgba(2e2e2eff)" } } })\n' % (w, col))
         if c["frame"] == "double":
-            # the dark line outside the frame: a hard shadow without blur or offset
-            out.append("pcall(hl.config, { decoration = { shadow = { enabled = true, range = 2, render_power = 1, "
-                       "color = 0xff0b0b0b } } })\n")
+            # The outer line is a hard shadow without blur or offset.
+            outer = border_color(outer=True)
+            out.append("pcall(hl.config, { decoration = { shadow = { enabled = true, range = %d, render_power = 1, "
+                       "color = 0xff%s, color_inactive = 0xff%s } } })\n" % (c["outer_width"], outer, outer))
             out.append("pcall(hl.config, { decoration = { shadow = { sharp = true } } })\n")
-            out.append("pcall(hl.config, { decoration = { shadow = { color_inactive = 0xff0b0b0b } } })\n")
         else:
             out.append("pcall(hl.config, { decoration = { shadow = { enabled = false } } })\n")
     if c["solid"]:
@@ -286,11 +292,11 @@ def main(a):
             if v not in FRAMES:
                 sys.exit("frame: " + "|".join(FRAMES))
             c[k] = v
-        elif k == "width":
+        elif k in ("width", "outer_width"):
             try:
-                c[k] = int(max(1, min(8, int(float(v)))))
-            except ValueError:
-                sys.exit("width: 1-8")
+                c[k] = max(1, min(8, int(float(v))))
+            except (ValueError, OverflowError):
+                sys.exit(k + ": 1-8")
         elif k in ("solid", "bar"):
             c[k] = v.lower() in ("1", "true", "on", "yes")
         else:

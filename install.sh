@@ -12,6 +12,7 @@ HAVE_VERSION="$(tr -d ' \r\n' 2>/dev/null <"$HOME/.config/rice/version" || true)
 # never hear of the update; bin/rice-update label does the same)
 vlabel() {
   case "$1" in
+    9.90) printf 9.9.0 ;;
     9.[1-9]0|[1-9][0-9].[1-9]0) printf '%s' "${1%0}" ;;
     9.0[1-9]|9.[1-9][1-9]|[1-9][0-9].0[1-9]|[1-9][0-9].[1-9][1-9]) printf '%s.%s' "${1%?}" "${1#"${1%?}"}" ;;
     *) printf '%s' "$1" ;;
@@ -1567,6 +1568,9 @@ step_finish() {
   offer_depth
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
     task "Reloading Hyprland" t hyprctl reload
+    if with_old_parts && [ -x "$BIN/border-sync" ]; then
+      task "Restoring the saved border colors" t "$BIN/border-sync"
+    fi
     task "Restarting the bar and the desktop widgets" restart_shell
   elif [ "$IN_NIRI$IN_MANGO" != 00 ] && [ "$DRY_RUN" != 1 ]; then
     # niri and mango load their new config by themselves

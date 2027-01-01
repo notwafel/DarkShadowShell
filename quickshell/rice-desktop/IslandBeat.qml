@@ -28,7 +28,8 @@ Singleton {
             onRead: function(line) {
                 if (beat.service === "" || !reader.running || retry.running) return
                 const levels = line.split(" ").map(Number)
-                if (levels.length === 4 && levels.every(v => Number.isInteger(v) && v >= 0 && v <= 10))
+                if (levels.length === 4 && levels.every(v => Number.isInteger(v) && v >= 0 && v <= 10)
+                        && levels.some((v, i) => v !== beat.levels[i]))
                     beat.levels = levels
             }
         }

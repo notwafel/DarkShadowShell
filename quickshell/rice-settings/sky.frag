@@ -62,10 +62,10 @@ void stars(vec2 p, vec2 uv) {
         float s = h2(id + 7.7 + fl); s *= s; float tw = 0.62 + 0.38 * sin(t * (0.7 + 2.2 * s) + s * 40.0);
         float rad = max(px * 0.75, (0.0007 + 0.0011 * s) * (0.7 + fl * 0.45));
         float core = smoothstep(rad + px * 0.8, rad - px * 0.3, dist);
-        float halo = rad * rad / (dist * dist + rad * rad * 1.5) * 0.35 * step(1.0, fl);
-        // the brightest have four fine rays
+        float halo = rad * rad / (dist * dist + rad * rad * 1.5) * 0.35 * step(1.0, fl) * (l == 2 ? fall : 1.0);
+        // The bright rays and their glow fade before the sky clock stops.
         float ray = 0.0;
-        if (l == 2) { vec2 a = abs(d); ray = (exp(-a.x * 900.0) * exp(-a.y * 130.0) + exp(-a.y * 900.0) * exp(-a.x * 130.0)) * 0.55 * s * tw; }
+        if (l == 2 && fall > 0.004) { vec2 a = abs(d); ray = (exp(-a.x * 900.0) * exp(-a.y * 130.0) + exp(-a.y * 900.0) * exp(-a.x * 130.0)) * 0.55 * s * tw * fall; }
         vec3 col = mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.88, 0.72), step(0.66, r.y));
         light += mix(col, glow.rgb, 0.16) * (core * (0.28 + 0.72 * s) + halo * (0.4 + s) + ray) * tw * sky;
     }

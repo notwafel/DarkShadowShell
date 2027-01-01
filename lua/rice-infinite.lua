@@ -1,7 +1,7 @@
 -- Infinite Desktop is based on the idea of Sarods2D: https://github.com/sarodscommits/hyprland-infinitie-desktop-v2 (MIT)
 -- DarkShadow's Shell: Infinite Desktop (Settings > Desktop > Infinite Desktop, or SUPER + F)
 -- The windows of a workspace float on an endless canvas. While it is on:
---   CTRL + mouse wheel          zoom out / in around the pointer (the windows get smaller and come together)
+--   SUPER + CTRL + mouse wheel  zoom out / in around the pointer (the windows get smaller and come together)
 --   SUPER + SHIFT + wheel        pan sideways
 --   SUPER + ALT + arrows         pan the canvas
 --   hold SUPER + ALT             pan with the pointer
@@ -56,7 +56,7 @@ local bind_keys, unbind_keys
 
 -- your keys (Settings > Desktop > Infinite Desktop > Keys): on / off, the keys you hold (with the mouse or the
 -- arrows), the ones for going to the next window, and the one for zooming with the wheel
-RI.keys = { key_toggle = "SUPER + F", mod_hold = "SUPER + ALT", mod_go = "SUPER + CTRL", mod_zoom = "CTRL" }
+RI.keys = { key_toggle = "SUPER + F", mod_hold = "SUPER + ALT", mod_go = "SUPER + CTRL", mod_zoom = "SUPER + CTRL" }
 
 function RI.load_cfg()
     local f = io.open(CONF, "r")
@@ -646,7 +646,7 @@ local function notify(text)
     run(hl.dsp.exec_cmd("command -v notify-send >/dev/null && notify-send -t 1600 -a 'Infinite Desktop' 'Infinite Desktop' '" .. text .. "'"))
 end
 
--- keys that only exist while it is on (CTRL + wheel goes back to your apps when it is off). Made from your keys
+-- keys that only exist while it is on (wheel events are consumed by the compositor). Made from your keys
 local KEYS = {}
 local function k(mod, key) return mod .. " + " .. key end
 

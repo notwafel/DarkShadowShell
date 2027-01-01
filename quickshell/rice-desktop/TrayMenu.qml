@@ -12,13 +12,18 @@ Column {
     spacing: 2
 
     property var stack: []
+    property bool quitting: false
     onItemChanged: {
+        quitting = false
         stack = []
         if (!item && enabled) close()
     }
-    onEnabledChanged: if (!enabled) stack = []
+    onEnabledChanged: {
+        if (enabled) quitting = false
+        else stack = []
+    }
     // Release the remote menu as soon as the card loses input, even while it animates away.
-    readonly property var cur: !enabled || !item ? null : stack.length > 0 ? stack[stack.length - 1] : item.menu
+    readonly property var cur: !enabled || quitting || !item ? null : stack.length > 0 ? stack[stack.length - 1] : item.menu
     QsMenuOpener { id: op; menu: tmu.cur }
     readonly property var entries: op.children ? op.children.values : []
 
@@ -126,6 +131,7 @@ Column {
             id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: {
                 const id = tmu.item ? tmu.item.id : ""
+                tmu.quitting = true
                 tmu.close()
                 if (id) Qt.callLater(() => Quickshell.execDetached(
                     [Quickshell.env("HOME") + "/.local/bin/rice-tray", "quit", id]))

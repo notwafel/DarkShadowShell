@@ -299,6 +299,10 @@ def load():
         s = {}
     for k, d in (("opts", {}), ("borders", {}), ("anim", {}), ("monitors", {}), ("binds", []), ("autostart", []), ("kbd", {}), ("off", [])):
         s.setdefault(k, d)
+    if not isinstance(s["borders"], dict):
+        s["borders"] = {}
+    if "mode" not in s["borders"] and os.path.isfile(FLAG):
+        s["borders"]["mode"] = "custom"
     if not isinstance(s["kbd"], dict):
         s["kbd"] = {}
     # a broken value saved by an older version is mended here; a plain "us" is the default, so nothing is set
@@ -554,6 +558,9 @@ def cmd_set(key, raw):
 
 def apply_border_live(s):
     b = s["borders"]
+    if "general.border_size" in minimal_keys() and os.access(BIN + "/rice-minimal", os.X_OK):
+        subprocess.run([BIN + "/rice-minimal", "apply"])
+        return
     ev("hl.config({ general = { col = { active_border = %s, inactive_border = %s } } })"
        % (json.dumps(rgba(b.get("active"))), json.dumps(rgba(b.get("inactive") or "#444444"))))
 
@@ -597,6 +604,8 @@ def cmd_border_mode(mode):
     else:
         if os.path.exists(FLAG):
             os.remove(FLAG)
+        if "general.border_size" in minimal_keys() and os.access(BIN + "/rice-minimal", os.X_OK):
+            subprocess.run([BIN + "/rice-minimal", "apply"])
         subprocess.run([HOME + "/.local/bin/border-sync"])
 
 

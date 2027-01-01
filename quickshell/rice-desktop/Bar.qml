@@ -434,8 +434,8 @@ PanelWindow {
     readonly property var batt: UPower.displayDevice
     readonly property bool hasBatt: batt && batt.isPresent && batt.isLaptopBattery
     readonly property real battPct: batt ? Math.round(batt.percentage * 100) : 0
-    readonly property bool charging: batt && (batt.state === UPowerDeviceState.Charging || batt.state === UPowerDeviceState.FullyCharged)
     readonly property bool plugged: hasBatt && !UPower.onBattery
+    readonly property bool charging: plugged && (batt.state === UPowerDeviceState.Charging || batt.state === UPowerDeviceState.FullyCharged)
 
     readonly property var svc: BarSvc.state
 
@@ -677,7 +677,7 @@ PanelWindow {
                         Image {
                             id: trayIcon
                             parent: traySurface.paintItem
-                            visible: bar.showTrayItem(ti.modelData)
+                            visible: ti.visible
                             x: ti.x
                             width: bar.traySize; height: width
                             sourceSize.width: Math.ceil(width * (Screen.devicePixelRatio || 1))
@@ -782,8 +782,7 @@ PanelWindow {
         Item {
             id: ip
             property bool shown: true
-            width: Math.round(isl.restW); height: bar.barH
-            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
+            width: isl.width; height: bar.barH
             // where it is in the bar (follows the slot, the row and the zone as they move)
             readonly property real bx: parent && parent.parent && parent.parent.parent && parent.parent.parent.parent
                 ? x + parent.x + parent.parent.x + parent.parent.parent.x + parent.parent.parent.parent.x : 0
@@ -1092,10 +1091,39 @@ PanelWindow {
                 }
                 Row { anchors.verticalCenter: parent.verticalCenter; x: mu.wide ? 10 : (parent.width - width) / 2; spacing: 3
                     MIcon { visible: !mu.wide; anchors.verticalCenter: parent.verticalCenter; size: 16; name: "music_note"; glyph: String.fromCodePoint(0xF075A); color: mu.ic }
-                    Row { visible: mu.playing; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 12
-                        Repeater { model: [7, 12, 9]
-                            Rectangle { required property int modelData; width: 3; radius: Look.sq ? 0 : 1.5; anchors.bottom: parent.bottom; color: mu.ic
-                                height: modelData } } }
+                    Item {
+                        id: musicMeter
+                        visible: mu.playing
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 13; height: 12
+                        readonly property bool listening: visible && bar.shownBar && !Look.calm && !Look.locked && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+                        Instantiator {
+                            model: musicMeter.listening ? 1 : 0
+                            delegate: QtObject {
+                                Component.onCompleted: IslandBeat.users++
+                                Component.onDestruction: IslandBeat.users = Math.max(0, IslandBeat.users - 1)
+                            }
+                        }
+                        BarForeground {
+                            id: musicInk
+                            anchors.fill: parent
+                            Row {
+                                parent: musicInk.paintItem
+                                spacing: 2
+                                height: 12
+                                Repeater {
+                                    model: 3
+                                    Rectangle {
+                                        required property int index
+                                        width: 3; radius: Look.sq ? 0 : 1.5
+                                        y: 12 - height
+                                        color: mu.ic
+                                        height: 2 + 2 * Math.round((musicMeter.listening ? IslandBeat.levels[index] || 0 : 0) / 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             MouseArea { id: mum; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); bar.popAt(parent, "music") } }
@@ -1308,7 +1336,7 @@ PanelWindow {
         Notch { id: nr; side: 1; there: bar.notchSides && zr.any; visible: there && bar.barK > 0.01; hx: zr.x - 16; hw: body.width - hx }
         // (with nothing in the middle it is still there for the launcher)
         Notch { id: nc; readonly property real pad: body.nW > 0 ? 18 : 0; there: bar.notch && body.nW > 0; visible: bar.notch && (there || rx - lx > 1) && bar.barK > 0.01
-            hx: Math.round(body.width / 2 - body.nHalf) - pad; hw: 2 * (body.width / 2 - hx) }
+            hx: body.width / 2 - body.nHalf - pad; hw: 2 * (body.width / 2 - hx) }
 
         Zone { id: zl; mods: bar.lay.left || []; soft: body.soft; opacity: bar.barK; visible: any && bar.barK > 0.01
             x: bar.notchAll ? body.nX : body.edge }

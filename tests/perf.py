@@ -97,9 +97,9 @@ ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.
    and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "both playback meters share sampled levels and draw on their own small surfaces")
-ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
-   and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; openT.stop()' in island
-   and 'hovering && !hoverBlocked && Player.playing' in island,
+ok('interval: 550; running: isl.canHoverOpen' in island
+   and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; closeT.restart()' in island
+   and 'hov.hovered && !hoverBlocked && Player.playing' in island,
    "an island click cancels the longer hover dwell until the pointer leaves")
 ok('rounding: (card.joinSpan > 0 || jt.grows) && card.t < 0.999' in island
    and 'rounding: pop.hug && (pop.joinSpan > 0 || pop.grows)' in read("BarPop.qml")
@@ -148,7 +148,7 @@ viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
-ok("!enabled || !item ? null" in tm and "if (!item && enabled) close()" in tm
+ok("!enabled || quitting || !item ? null" in tm and "if (!item && enabled) close()" in tm
    and tm.index("tmu.close()", tm.index("id: qm")) < tm.index("Qt.callLater", tm.index("id: qm")),
    "the tray releases the remote menu before quitting its owner and closes if the owner disappears")
 bar_pop = read("BarPop.qml")
@@ -179,7 +179,7 @@ ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "mark.heightAt(i, a) !== mark.heightAt(i, b)" in island
    and "height: eq.heightAt(index, eq.levels)" in island,
    "sharp audio changes settle progressively and stop once the displayed heights reach the target")
-ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: {\n        stack = []" in tm
+ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: {" in tm and "stack = []" in tm
    and "entry.triggered()" in tm and "tmu.close()" in tm,
    "tray rows are virtualized and each app starts at its root menu")
 
@@ -222,9 +222,9 @@ ok("lightsPath: merged ? joinedPath(false, true) : paintPath" in joint
    and "x: index * ga.step" in lights_art and "width: ga.step" in lights_art
    and "opacity: modelData.visible ? 1 : 0" in caps,
    "lamps mask the panel contour without clipping the host or adding padding")
-ok('frameInterval: pop.kind === "tray" ? 0' in bar_pop
+ok('frameInterval: 0' in bar_pop
    and 'if (frameInterval <= 0) {\n            target[property] = sample' in read("SampledMotion.qml"),
-   "tray reveal follows every Qt animation tick")
+   "bar panel reveals follow every Qt animation tick")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 ok('Player.playing\n        && on("island_hover")' in island and "hoverOpen && Player.playing" in island,

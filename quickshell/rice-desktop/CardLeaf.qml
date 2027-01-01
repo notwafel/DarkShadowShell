@@ -30,6 +30,7 @@ Item {
     readonly property var st: pop.st
     readonly property var sink: pop.sink
     readonly property bool open: pop.open && front
+    enabled: open
     readonly property int tab: pop.tabs[kind] || 0
     readonly property var memo: pop.memo
     function setTab(i) { pop.setTab(kind, i) }

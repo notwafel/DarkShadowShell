@@ -1,11 +1,14 @@
 //! Letters: the same variable fonts, the same weights and the same line heights as Qt draws in the Quickshell version.
-use crate::gfx::{over, C};
+use crate::gfx::{over, split, C};
 use memmap2::Mmap;
 use std::{collections::HashMap, fs::File, process::Command, rc::Rc, sync::{Arc, OnceLock}};
 use swash::{scale::{Render, ScaleContext, Source}, shape::ShapeContext, zeno::{Command as Cm, PathData, Vector}, CacheKey, FontRef};
 
-struct Face { data: Mmap, off: u32, key: CacheKey, symbols: bool, var: bool, wt: u16 }
-impl Face { fn font(&self) -> FontRef<'_> { FontRef { data: &self.data, offset: self.off, key: self.key } } }
+struct Face { data: Mmap, off: u32, key: CacheKey, symbols: bool, var: bool, wt: u16, /// emoji as pictures: how large they are (pixels of the em, above and below the line)
+    pics: Option<(f32, f32, f32)> }
+impl Face { fn font(&self) -> FontRef<'_> { FontRef { data: &self.data, offset: self.off, key: self.key } }
+    /// Qt takes the height of the whole line for the size of such a font, not the em
+    fn size(&self, px: f32) -> f32 { self.pics.map(|(e, a, d)| px * e / (a + d)).unwrap_or(px) } }
 #[derive(Clone, PartialEq)]
 pub struct Font { pub fam: Rc<str>, pub px: f32, pub wt: u16, pub letter: f32, pub tnum: bool, pub rond: f32, pub caps: u8, pub italic: bool }
 #[derive(Clone, Copy, PartialEq)]
@@ -17,11 +20,12 @@ pub struct Sty { pub wt: u16, pub px: f32, pub rond: u8, pub slant: bool, pub co
 pub struct Line { pub g: Vec<G>, pub w: f32, pub y: f32, pub ends: Vec<f32>, /// where it starts in the text
     pub from: usize }
 pub struct Laid { pub w: f32, pub nat: f32, pub h: f32, pub key: u64, pub empty: bool, pub cut: bool, pub asc: f32, pub lh: f32, pub lines: Vec<Line>, pub st: Vec<Sty> }
-pub struct Bits { l: i32, t: i32, w: i32, h: i32, d: Vec<u8> }
+pub struct Bits { l: i32, t: i32, w: i32, h: i32, d: Vec<u8>, /// an emoji: its own colors
+    c: Vec<u32> }
 type Key = (u16, u16, u32, u16, u8, u8);
 struct Seg { t: String, st: u8 }
 pub struct Text {
-    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<char, u16>, helper: Vec<u16>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext,
+    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<(char, u16, u16), u16>, order: HashMap<(Rc<str>, u16), Vec<(String, u32, String)>>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext,
 }
 struct Known { fam: String, file: String, index: u32, wt: u16, var: bool, slant: bool, base: String }
 static LIST: OnceLock<Vec<Known>> = OnceLock::new();
@@ -43,22 +47,24 @@ impl Line {
     pub fn len(&self) -> usize { self.g.len() }
 }
 impl Text {
-    pub fn new() -> Self { Text { faces: vec![], names: None, open: HashMap::new(), fams: HashMap::new(), extra: HashMap::new(), helper: vec![], laid: HashMap::new(), bits: HashMap::new(), held: 0, shape: ShapeContext::new(), scale: ScaleContext::new() } }
+    pub fn new() -> Self { Text { faces: vec![], names: None, open: HashMap::new(), fams: HashMap::new(), extra: HashMap::new(), order: HashMap::new(), laid: HashMap::new(), bits: HashMap::new(), held: 0, shape: ShapeContext::new(), scale: ScaleContext::new() } }
     pub fn load(&mut self, path: &str, index: u32, var: bool, wt: u16) -> Option<u16> { let k = (path.to_string(), index); if let Some(i) = self.open.get(&k) { return Some(*i) } let f = File::open(path).ok()?; let data = unsafe { Mmap::map(&f).ok()? }; let r = FontRef::from_index(&data, index as usize)?; let (off, key) = (r.offset, r.key); let symbols = path.contains("MaterialSymbols"); let var = var || r.variations().len() > 0;
-        self.faces.push(Face { data, off, key, symbols, var, wt }); let i = self.faces.len() as u16 - 1; self.open.insert(k, i); Some(i) }
+        let pics = r.table(swash::tag_from_bytes(b"CBLC")).filter(|t| t.len() >= 56).map(|t| { let n = u32::from_be_bytes([t[4], t[5], t[6], t[7]]) as usize; (0..n).filter_map(|k| t.get(8 + k * 48..56 + k * 48)).map(|s| (s[45] as f32, (s[16] as i8).max(0) as f32, -(s[17] as i8).min(0) as f32)).fold((0.0, 0.0, 0.0), |a: (f32, f32, f32), b| if b.0 > a.0 { b } else { a }) }).filter(|p| p.0 > 0.0 && p.1 + p.2 > 0.0);
+        self.faces.push(Face { data, off, key, symbols, var, wt, pics }); let i = self.faces.len() as u16 - 1; self.open.insert(k, i); Some(i) }
     fn family(&mut self, n: &Rc<str>, wt: u16) -> u16 {
         if let Some(i) = self.fams.get(&(n.clone(), wt)) { return *i }
         let best = list().iter().filter(|k| k.fam.eq_ignore_ascii_case(n)).min_by_key(|k| (k.slant, if k.var { 0 } else { (k.wt as i32 - wt as i32).abs() }));
         let got = best.map(|k| (k.file.clone(), k.index, k.var, k.wt)).or_else(|| fc(if n.is_empty() { "sans-serif" } else { n }).map(|(f, i)| (f, i, false, 400))); let id = got.and_then(|(f, i, v, w)| self.load(&f, i, v, w)).or_else(|| list().first().and_then(|k| self.load(&k.file, k.index, k.var, k.wt))).unwrap_or(0); self.fams.insert((n.clone(), wt), id); id
     }
-    fn face_of(&mut self, c: char, first: u16) -> u16 {
-        if c.is_control() || c == ' ' || c == '\u{a0}' || self.faces[first as usize].font().charmap().map(c) != 0 { return first } if let Some(f) = self.extra.get(&c) { return *f }
-        // one that helped out before, then what fontconfig says, then any that is open
-        let mut used: Vec<u16> = self.extra.values().copied().filter(|i| *i != first).collect(); used.sort(); used.dedup(); if let Some(i) = used.into_iter().find(|i| self.helper.contains(i) && self.faces[*i as usize].font().charmap().map(c) != 0) { self.extra.insert(c, i); return i }
-        if let Some(i) = fc(&format!("sans-serif:charset={:x}", c as u32)).and_then(|(p, i)| self.load(&p, i, false, 400)).filter(|i| self.faces[*i as usize].font().charmap().map(c) != 0) { self.helper.push(i); self.extra.insert(c, i); return i }
-        let id = (0..self.faces.len()).find(|i| !self.faces[*i].symbols && self.faces[*i].font().charmap().map(c) != 0).map(|i| i as u16).unwrap_or(first); self.extra.insert(c, id); id
+    /// a letter this font does not have: the first one that has it, in the order fontconfig puts all of them in beside this font (like Qt)
+    fn face_of(&mut self, c: char, first: u16, fam: &Rc<str>, wt: u16) -> u16 {
+        if c.is_control() || c == ' ' || c == '\u{a0}' || self.faces[first as usize].font().charmap().map(c) != 0 { return first } if let Some(f) = self.extra.get(&(c, first, wt)) { return *f }
+        let k = (fam.clone(), wt); if !self.order.contains_key(&k) { let w = match wt { 0..=250 => 40, 251..=350 => 50, 351..=450 => 80, 451..=550 => 100, 551..=650 => 180, 651..=750 => 200, 751..=850 => 205, _ => 210 }; let n = if fam.is_empty() { "sans-serif" } else { &**fam }; let o = Command::new("fc-match").args(["-a", "-f", "%{file}|%{index}|%{charset}\n", &format!("{}:weight={w}", n.replace('-', "\\-"))]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default(); let mut v: Vec<(String, u32, String)> = vec![]; for l in o.lines() { let mut p = l.splitn(3, '|'); if let (Some(f), Some(i), Some(s)) = (p.next(), p.next(), p.next()) { let i = i.parse::<u32>().unwrap_or(0) & 0xffff; if !v.iter().any(|x| x.0 == f && x.1 == i) { v.push((f.into(), i, s.into())) } } } self.order.insert(k.clone(), v); }
+        let n = c as u32; let has = |s: &str| s.split(' ').any(|r| { let (a, b) = r.split_once('-').unwrap_or((r, r)); let h = |x| u32::from_str_radix(x, 16).unwrap_or(u32::MAX); h(a) <= n && n <= h(b) && h(b) != u32::MAX }); let l: Vec<(String, u32)> = self.order[&k].iter().filter(|x| has(&x.2)).take(4).map(|x| (x.0.clone(), x.1)).collect();
+        for (p, i) in l { if let Some(i) = self.load(&p, i, false, wt).filter(|i| self.faces[*i as usize].font().charmap().map(c) != 0) { self.extra.insert((c, first, wt), i); return i } }
+        let id = (0..self.faces.len()).find(|i| !self.faces[*i].symbols && self.faces[*i].font().charmap().map(c) != 0).map(|i| i as u16).unwrap_or(first); self.extra.insert((c, first, wt), id); id
     }
-    pub fn metrics(&mut self, f: &Font) -> (f32, f32, f32) { let i = self.family(&f.fam, f.wt); let m = self.faces[i as usize].font().metrics(&[]).scale(f.px); let q = |v: f32| (v * 64.0 + 0.001).floor() / 64.0; (q(m.ascent), q(m.descent), (q(m.ascent) + q(m.descent)).ceil()) }
+    pub fn metrics(&mut self, f: &Font) -> (f32, f32, f32) { let i = self.family(&f.fam, f.wt); if let Some((_, a, d)) = self.faces[i as usize].pics { let k = f.px / (a + d); return (a * k, d * k, f.px.ceil()) } let m = self.faces[i as usize].font().metrics(&[]).scale(f.px); let q = |v: f32| (v * 64.0 + 0.001).floor() / 64.0; (q(m.ascent), q(m.descent), (q(m.ascent) + q(m.descent)).ceil()) }
     pub fn lay(&mut self, s: &str, f: &Font, w: &Want) -> Rc<Laid> {
         let key = hash(s, f, w); if let Some(l) = self.laid.get(&key) { return l.clone() } if self.laid.len() > 4000 { self.laid.retain(|_, l| Rc::strong_count(l) > 1) }
         let first = self.family(&f.fam, f.wt); let (asc, _, lh0) = self.metrics(f); let sym = self.faces[first as usize].symbols; let rond = if sym { 0 } else { f.rond.min(100.0) as u8 };
@@ -102,9 +108,9 @@ impl Text {
         let (mut out, mut chars, mut ends) = (vec![], vec![], vec![]); let mut x = 0.0f32;
         for q in segs { let sty = st[q.st as usize]; let s = &q.t; let first = if sty.wt == st[0].wt { first0 } else { self.family(&f.fam, sty.wt) }; let mut i = 0; let cs: Vec<(usize, char)> = s.char_indices().collect();
             while i < cs.len() {
-                let fc = self.face_of(cs[i].1, first); let mut j = i + 1; while j < cs.len() && self.face_of(cs[j].1, first) == fc { j += 1 } let part = &s[cs[i].0..if j < cs.len() { cs[j].0 } else { s.len() }];
-                let font = self.faces[fc as usize].font(); let up = font.metrics(&[]).units_per_em as f64; let fix = (sty.px as f64 * 64.0 * 65536.0 / up).round(); let mut b = self.shape.builder(font).size(sty.px).variations(&Self::axes(sty.wt, sty.rond)); if f.tnum { b = b.features(&[("tnum", 1)]) } let mut sh = b.build(); sh.add_str(part);
-                sh.shape_with(|c| { let ch = part[c.source.start as usize..].chars().next().unwrap_or(' '); let n = part[c.source.start as usize..c.source.end as usize].chars().count().max(1); let x0 = x; for g in c.glyphs { out.push(G { face: fc, id: g.id, x: x + g.x, st: q.st }); chars.push(ch); if ch == '\t' { out.last_mut().unwrap().id = 0xffff; x = ((x + 0.01) / 80.0).floor() * 80.0 + 80.0; continue } x += ((((g.advance as f64) * up / sty.px as f64).round() * fix / 65536.0).floor() / 64.0) as f32 } if f.letter != 0.0 { x += f.letter } for k in 1..=n { ends.push(x0 + (x - x0) * k as f32 / n as f32) } }); i = j;
+                let fc = self.face_of(cs[i].1, first, &f.fam, sty.wt); let mut j = i + 1; while j < cs.len() && (matches!(cs[j].1, '\u{200d}' | '\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}') || cs[j - 1].1 == '\u{200d}' && self.faces[fc as usize].font().charmap().map(cs[j].1) != 0 || self.face_of(cs[j].1, first, &f.fam, sty.wt) == fc) { j += 1 } let part = &s[cs[i].0..if j < cs.len() { cs[j].0 } else { s.len() }];
+                let font = self.faces[fc as usize].font(); let px = self.faces[fc as usize].size(sty.px); let up = font.metrics(&[]).units_per_em as f64; let fix = (px as f64 * 64.0 * 65536.0 / up).round(); let mut b = self.shape.builder(font).size(px).variations(&Self::axes(sty.wt, sty.rond)); if f.tnum { b = b.features(&[("tnum", 1)]) } let mut sh = b.build(); sh.add_str(part);
+                sh.shape_with(|c| { let ch = part[c.source.start as usize..].chars().next().unwrap_or(' '); let n = part[c.source.start as usize..c.source.end as usize].chars().count().max(1); let x0 = x; for g in c.glyphs { out.push(G { face: fc, id: g.id, x: x + g.x, st: q.st }); chars.push(ch); if ch == '\t' { out.last_mut().unwrap().id = 0xffff; x = ((x + 0.01) / 80.0).floor() * 80.0 + 80.0; continue } x += ((((g.advance as f64) * up / px as f64).round() * fix / 65536.0).floor() / 64.0) as f32 } if f.letter != 0.0 { x += f.letter } for k in 1..=n { ends.push(x0 + (x - x0) * k as f32 / n as f32) } }); i = j;
             } } (out, x, chars, ends)
     }
     /// Qt counts what the last letter reaches out over its own width, in whole pixels
@@ -116,7 +122,7 @@ impl Text {
         let pm = |col: C| { let k = col[3].clamp(0.0, 1.0); let q = |v: f32| (v.clamp(0.0, 1.0) * k * 255.0 + 0.5) as u32; [q(col[0]), q(col[1]), q(col[2]), (k * 255.0 + 0.5) as u32] }; let own: Vec<[u32; 4]> = l.st.iter().map(|t| pm(t.col.map(|t| [t[0], t[1], t[2], t[3] * col[3]]).unwrap_or(col))).collect();
         for ln in &l.lines { let base = y + (l.asc + ln.y) * s; let x0 = x + Self::left(ln.w * s, wide, align);
             for g in &ln.g { let t = &l.st[g.st as usize]; let Some(b) = self.bits.get(&key(g, t, s, x0 + g.x * s, base)) else { continue }; let p = own[g.st as usize]; let (gx, gy) = ((x0 + g.x * s).floor() as i32 + b.l, base.floor() as i32 - b.t);
-                for yy in gy.max(c[1])..(gy + b.h).min(c[3]) { let row = ((yy - gy) * b.w) as usize; for xx in gx.max(c[0])..(gx + b.w).min(c[2]) { let v = b.d[row + (xx - gx) as usize]; if v > 0 { let d = &mut buf[(yy as usize - up) * w + xx as usize]; *d = over(*d, p, v as u32) } } } } }
+                for yy in gy.max(c[1])..(gy + b.h).min(c[3]) { let row = ((yy - gy) * b.w) as usize; if !b.c.is_empty() { for xx in gx.max(c[0])..(gx + b.w).min(c[2]) { let v = b.c[row + (xx - gx) as usize]; if v >> 24 > 0 { let d = &mut buf[(yy as usize - up) * w + xx as usize]; *d = over(*d, split(v), p[3]) } } continue } for xx in gx.max(c[0])..(gx + b.w).min(c[2]) { let v = b.d[row + (xx - gx) as usize]; if v > 0 { let d = &mut buf[(yy as usize - up) * w + xx as usize]; *d = over(*d, p, v as u32) } } } } }
     }
     /// make the letters a picture needs; painting itself only reads them (several threads at once)
     #[allow(clippy::too_many_arguments)]
@@ -125,11 +131,17 @@ impl Text {
     fn bold(&self, face: u16, wt: u16, px: f32) -> f32 { let f = &self.faces[face as usize]; if wt >= 700 && (f.var || f.wt < 600) && !f.symbols { px / 48.0 } else if !f.var && wt >= 600 && f.wt < 600 { px / 48.0 } else { 0.0 } }
     fn glyph(&mut self, g: &G, t: &Sty, k: f32, x: f32, y: f32) {
         let key = key(g, t, k, x, y); let (sx, sy) = (key.4 & 3, key.4 >> 2); if self.bits.contains_key(&key) { return } let px = t.px * k; let em = self.bold(g.face, t.wt, px);
+        // an emoji of a font with pictures: read as large as it is in the font and laid down to the quarter of a pixel
+        { let font = self.faces[g.face as usize].font(); let has = font.table(swash::tag_from_bytes(b"CBDT")).is_some() || font.table(swash::tag_from_bytes(b"sbix")).is_some(); if let Some(pp) = if has { font.color_strikes().map(|s| s.ppem()).max() } else { None } { let mut sc = self.scale.builder(font).size(pp as f32).hint(false).build();
+            if let Some(im) = Render::new(&[Source::ColorBitmap(swash::scale::StrikeWith::LargestSize)]).render(&mut sc, g.id).filter(|i| i.data.len() == (i.placement.width * i.placement.height * 4) as usize && !i.data.is_empty()) { let k = self.faces[g.face as usize].size(px) / pp as f32; let (w, h) = (im.placement.width as i32, im.placement.height as i32); let (l, t) = (im.placement.left as f32 * k + sx as f32 / 4.0 + 0.125, -im.placement.top as f32 * k + sy as f32 / 4.0 + 0.125); let (x0, y0) = (l.floor(), t.floor()); let (nw, nh) = ((l + w as f32 * k).ceil() as i32 - x0 as i32, (t + h as f32 * k).ceil() as i32 - y0 as i32); let mut c = Vec::with_capacity((nw * nh) as usize);
+                let side = |n: i32, o: f32, of: i32| (0..n).map(|q| { let a = ((o.floor() + q as f32 - o) / k).max(0.0); let b = ((o.floor() + q as f32 + 1.0 - o) / k).min(of as f32); (a, b.max(a)) }).collect::<Vec<_>>(); let (xs, ys) = (side(nw, l, w), side(nh, t, h)); let all = (1.0 / k) * (1.0 / k);
+                for &(ya, yb) in &ys { for &(xa, xb) in &xs { let mut s = [0.0f32; 4]; for y in ya as i32..(yb.ceil() as i32).min(h) { let fy = (yb.min(y as f32 + 1.0) - ya.max(y as f32)).max(0.0); for x in xa as i32..(xb.ceil() as i32).min(w) { let f = (xb.min(x as f32 + 1.0) - xa.max(x as f32)).max(0.0) * fy; let p = &im.data[((y * w + x) * 4) as usize..][..4]; let a = p[3] as f32 * f; for i in 0..3 { s[i] += p[i] as f32 * a / 255.0 } s[3] += a } } let q = |v: f32| (v / all + 0.5).min(255.0) as u32; let a = q(s[3]); c.push(a << 24 | q(s[0]).min(a) << 16 | q(s[1]).min(a) << 8 | q(s[2]).min(a)) } }
+                let b = Arc::new(Bits { l: x0 as i32, t: -(y0 as i32), w: nw, h: nh, d: vec![], c }); self.held += b.c.len() * 4 + 64; self.bits.insert(key, b); return } } }
         let font = self.faces[g.face as usize].font(); let mut sc = self.scale.builder(font).size(px).hint(false).variations(&Self::axes(t.wt, t.rond)).build();
         let mut src = vec![Source::Outline]; if font.table(swash::tag_from_bytes(b"CBDT")).is_some() || font.table(swash::tag_from_bytes(b"COLR")).is_some() { src.push(Source::Bitmap(swash::scale::StrikeWith::BestFit)) }
         let slant = if t.slant { Some(swash::zeno::Transform::skew(swash::zeno::Angle::from_degrees(12.0), swash::zeno::Angle::from_degrees(0.0))) } else { None };
         let im = Render::new(&src).embolden(em).transform(slant).offset(Vector::new(sx as f32 / 4.0 + 0.125, -(sy as f32 / 4.0 + 0.125))).render(&mut sc, g.id);
-        let b = Arc::new(match im { Some(i) if i.data.len() == (i.placement.width * i.placement.height) as usize => Bits { l: i.placement.left, t: i.placement.top, w: i.placement.width as i32, h: i.placement.height as i32, d: i.data }, _ => Bits { l: 0, t: 0, w: 0, h: 0, d: vec![] } }); self.held += b.d.len() + 64; self.bits.insert(key, b);
+        let b = Arc::new(match im { Some(i) if i.data.len() == (i.placement.width * i.placement.height) as usize => Bits { l: i.placement.left, t: i.placement.top, w: i.placement.width as i32, h: i.placement.height as i32, d: i.data, c: vec![] }, _ => Bits { l: 0, t: 0, w: 0, h: 0, d: vec![], c: vec![] } }); self.held += b.d.len() + 64; self.bits.insert(key, b);
     }
     /// the letters as outlines, for text that is turned or squeezed
     pub fn path(&mut self, l: &Laid, wide: f32, align: u8) -> Option<tiny_skia::Path> {

@@ -21,6 +21,8 @@ Rectangle {
         highlightRangeMode: ListView.ApplyRange; highlightMoveDuration: 380
         preferredHighlightBegin: width / 2 - 58; preferredHighlightEnd: width / 2 + 58
         boundsBehavior: Flickable.StopAtBounds
+        // (it gets its width a moment later: it stayed a little to the side, and the first one was cut off)
+        onWidthChanged: if (count > 0) positionViewAtIndex(ws.picker.sel, ListView.Center)
         delegate: Item {
             id: it
             required property int index

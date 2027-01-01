@@ -10,6 +10,26 @@ pub fn matrix(i: Id) -> Transform {
     if ob(i).find(a.transform).is_some() { for t in eng::list(&peek(i, a.transform)).into_iter().rev() { if !alive(t) { continue } match ob(t).ty { T::Translate => m = m.pre_translate(num(t, a.x) as f32, num(t, a.y) as f32), T::Scale => { let (ox, oy) = (num(t, a.ox) as f32, num(t, a.oy) as f32); m = m.pre_translate(ox, oy).pre_scale(num(t, a.sx) as f32, num(t, a.sy) as f32).pre_translate(-ox, -oy) } T::Rotation => { let (ox, oy) = (num(t, a.ox) as f32, num(t, a.oy) as f32); let ang = num(t, a.angle); let (x, y) = axis(t); m = m.pre_translate(ox, oy); m = if x != 0.0 { m.pre_scale(1.0, ang.to_radians().cos() as f32) } else if y != 0.0 { m.pre_scale(ang.to_radians().cos() as f32, 1.0) } else { m.pre_concat(Transform::from_rotate(ang as f32)) }; m = m.pre_translate(-ox, -oy) } _ => {} } } }
     let (s, r) = (num(i, a.scale), num(i, a.rotation)); if s != 1.0 || r != 0.0 { let (ox, oy) = origin(i); m = m.pre_translate(ox as f32, oy as f32); if s != 1.0 { m = m.pre_scale(s as f32, s as f32) } if r != 0.0 { m = m.pre_concat(Transform::from_rotate(r as f32)) } m = m.pre_translate(-ox as f32, -oy as f32) } m
 }
+/// turned out of the plane (Coverflow): from the item to its parent in nine numbers, like Qt does it: the eye is 1024 pixels away
+pub type Far = [f32; 9];
+fn mul(a: &Far, b: &Far) -> Far { std::array::from_fn(|k| (0..3).map(|q| a[k / 3 * 3 + q] * b[q * 3 + k % 3]).sum()) }
+fn flat(m: &Transform) -> Far { [m.sx, m.kx, m.tx, m.ky, m.sy, m.ty, 0.0, 0.0, 1.0] }
+pub fn far_at(m: &Far, x: f32, y: f32) -> (f32, f32) { let w = m[6] * x + m[7] * y + m[8]; let w = if w.abs() < 1e-6 { 1e-6 } else { w }; ((m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w) }
+fn back(m: &Far) -> Option<Far> { let c = |a: usize, b: usize, c: usize, d: usize| m[a] * m[d] - m[b] * m[c]; let r = [c(4, 5, 7, 8), c(2, 1, 8, 7), c(1, 2, 4, 5), c(5, 3, 8, 6), c(0, 2, 6, 8), c(2, 0, 5, 3), c(3, 4, 6, 7), c(1, 0, 7, 6), c(0, 1, 3, 4)]; let d = m[0] * r[0] + m[1] * r[3] + m[2] * r[6]; if d.abs() < 1e-9 { return None } Some(r.map(|v| v / d)) }
+pub fn tilt(i: Id) -> Option<Far> {
+    let a = A(); ob(i).find(a.transform)?; let l = eng::list(&peek(i, a.transform)); if !l.iter().any(|t| alive(*t) && ob(*t).ty == T::Rotation && num(*t, a.angle) != 0.0 && axis(*t) != (0.0, 0.0)) { return None } let (sx, sy) = anim::slide(i); let mut m = flat(&Transform::from_translate((num(i, a.x) + sx) as f32, (num(i, a.y) + sy) as f32));
+    for t in l.into_iter().rev() { if !alive(t) { continue } let (ox, oy) = (num(t, a.ox) as f32, num(t, a.oy) as f32); let mid = |q: Far| mul(&mul(&flat(&Transform::from_translate(ox, oy)), &q), &flat(&Transform::from_translate(-ox, -oy)));
+        let q = match ob(t).ty { T::Translate => flat(&Transform::from_translate(num(t, a.x) as f32, num(t, a.y) as f32)), T::Scale => mid(flat(&Transform::from_scale(num(t, a.sx) as f32, num(t, a.sy) as f32))), T::Rotation => { let (x, y) = axis(t); let (s, c) = (num(t, a.angle) as f32).to_radians().sin_cos(); let e = 1.0 / 1024.0; if y != 0.0 { let s = if y < 0.0 { -s } else { s }; mid([c, 0.0, 0.0, 0.0, 1.0, 0.0, s * e, 0.0, 1.0]) } else if x != 0.0 { let s = if x < 0.0 { -s } else { s }; mid([1.0, 0.0, 0.0, 0.0, c, 0.0, 0.0, -s * e, 1.0]) } else { mid(flat(&Transform::from_rotate(num(t, a.angle) as f32))) } } _ => continue }; m = mul(&m, &q) }
+    let (s, r) = (num(i, a.scale), num(i, a.rotation)); if s != 1.0 || r != 0.0 { let (ox, oy) = origin(i); let q = Transform::from_translate(ox as f32, oy as f32).pre_scale(s as f32, s as f32).pre_concat(Transform::from_rotate(r as f32)).pre_translate(-ox as f32, -oy as f32); m = mul(&m, &flat(&q)) } Some(m)
+}
+/// a point of the parent, in the item
+pub fn into(i: Id, x: f32, y: f32) -> Option<(f32, f32)> { if let Some(m) = tilt(i) { return Some(far_at(&back(&m)?, x, y)) } Some(gfx::map(&matrix(i).invert()?, x, y)) }
+/// such an item is drawn flat, as a picture, and the picture is laid into the room
+fn tilted(i: Id, m: Far, cv: &mut Canvas, sc: f32) {
+    let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w > 0.0 && h > 0.0) { return } let m = mul(&flat(&cv.st.m), &m); let pad = 14.0; let c: [(f32, f32); 4] = [(-pad, -pad), (w + pad, -pad), (-pad, h + pad), (w + pad, h + pad)].map(|p| far_at(&m, p.0, p.1)); if [-pad, w + pad].iter().any(|x| m[6] * x + m[8] < 0.05) { return }
+    let f = |g: fn(f32, f32) -> f32, s: f32, k: usize| c.iter().map(|p| if k == 0 { p.0 } else { p.1 }).fold(s, g); let bb = [f(f32::min, f32::MAX, 0), f(f32::min, f32::MAX, 1), f(f32::max, f32::MIN, 0), f(f32::max, f32::MIN, 1)]; let cl = cv.st.clip; if bb[2] <= cl[0] || bb[0] >= cl[2] || bb[3] <= cl[1] || bb[1] >= cl[3] { return }
+    let k = strength(cv, sc); let mut p = sub(w + 2.0 * pad, h + 2.0 * pad, k); p.st.m = p.st.m.pre_translate(pad, pad); body(i, &mut p, k); if p.items.is_empty() { return } let key = p.key(); let im = kept(key, || layout::with(|t| p.picture(t))); let to = Transform::from_translate(-pad, -pad).pre_scale((w + 2.0 * pad) / im.w as f32, (h + 2.0 * pad) / im.h as f32); let Some(inv) = back(&mul(&m, &flat(&to))) else { return }; cv.far(&im, key, inv, bb)
+}
 fn axis(t: Id) -> (f64, f64) { let v = peek(t, crate::js::at("axis")); if let V::J(j) = v { let g = |k| crate::js::from(crate::js::gets(j.0, k).0).num(); (g("x"), g("y")) } else { (num(t, crate::js::at("axis.x")), num(t, crate::js::at("axis.y"))) } }
 pub fn scene(i: Id) -> Transform { let mut m = Transform::identity(); let mut i = i; while i != 0 && alive(i) && visual(ob(i).ty) && !is(ob(i).ty, T::Window) { m = m.post_concat(matrix(i)); i = ob(i).up } m }
 fn col(v: V) -> C { if let V::C(c) = v { c } else { [0.0; 4] } }
@@ -29,7 +49,7 @@ pub fn frame(win: Id, cv: &mut Canvas, w: f64, h: f64, scale: f32) {
 /// which: 0 those behind the item (z below 0), 1 those before it, 2 all
 fn kids(i: Id, cv: &mut Canvas, sc: f32, which: u8) { let k = ob(i).kids.clone(); let zs: Vec<f64> = k.iter().map(|c| if ob(*c).find(A().z).is_some() { num(*c, A().z) } else { 0.0 }).collect(); if zs.iter().all(|z| *z == 0.0) { if which != 0 { for c in k { item(c, cv, sc) } } return } let mut o: Vec<usize> = (0..k.len()).collect(); o.sort_by(|a, b| zs[*a].total_cmp(&zs[*b])); for q in o { if (which == 0 && zs[q] >= 0.0) || (which == 1 && zs[q] < 0.0) { continue } if alive(k[q]) { item(k[q], cv, sc) } } }
 fn item(i: Id, cv: &mut Canvas, sc: f32) {
-    let a = A(); let t = ob(i).ty; if t == T::Repeater || !yes(i, a.shown) { return } let op = num(i, a.opacity); if op < 0.002 { return } cv.save(); cv.st.op *= op.min(1.0) as f32; cv.st.m = cv.st.m.pre_concat(matrix(i));
+    let a = A(); let t = ob(i).ty; if t == T::Repeater || !yes(i, a.shown) { return } let op = num(i, a.opacity); if op < 0.002 { return } cv.save(); cv.st.op *= op.min(1.0) as f32; if let Some(m) = tilt(i) { if !cv.hidden() { tilted(i, m, cv, sc) } cv.restore(); return } cv.st.m = cv.st.m.pre_concat(matrix(i));
     if cv.st.m.sx.abs() + cv.st.m.kx.abs() < 1e-4 || cv.st.m.sy.abs() + cv.st.m.ky.abs() < 1e-4 { cv.restore(); return }
     if yes(i, a.layer) && !cv.hidden() { layer(i, cv, sc) } else { body(i, cv, sc) } cv.restore()
 }
@@ -87,7 +107,7 @@ fn paint(i: Id, cv: &mut Canvas, sc: f32) {
 pub fn picture_of(cv: &mut Canvas, s: &img::Shown, w: f32, h: f32, mode: i32, ha: i32, va: i32) {
     if !(w > 0.0 && h > 0.0) { return } let (iw, ih) = (s.w as f32, s.h as f32); let m = &cv.st.m; let dev = (m.sx * m.sx + m.ky * m.ky).sqrt(); let al = |room: f32, v: i32| match v { 1 | 32 => 0.0, 2 | 64 => room, _ => room / 2.0 };
     let (k, part, r) = match mode { 1 => { let k = (w / iw).min(h / ih); (k, [0.0, 0.0, iw, ih], [al(w - iw * k, ha), al(h - ih * k, va), iw * k, ih * k]) } 2 => { let k = (w / iw).max(h / ih); let (pw, ph) = (w / k, h / k); (k, [al(iw - pw, ha), al(ih - ph, va), pw, ph], [0.0, 0.0, w, h]) } 3 => (1.0, [0.0, 0.0, w, h], [0.0, 0.0, w, h]), 6 => { (1.0, [0.0, 0.0, iw, ih], [al(w - iw, ha), al(h - ih, va), iw, ih]) } _ => ((w / iw).max(h / ih), [0.0, 0.0, iw, ih], [0.0, 0.0, w, h]) };
-    let (im, q, key) = s.at(k * dev); cv.img(&im, key ^ 0x5bd1_e995 << 20, r[0], r[1], r[2], r[3], part.map(|v| v * q), None, mode == 3)
+    let (im, q, key) = s.at(k * dev); cv.solid = im.w * im.h > 20_000 && s.whole(); cv.img(&im, key ^ 0x5bd1_e995 << 20, r[0], r[1], r[2], r[3], part.map(|v| v * q), None, mode == 3)
 }
 fn field(i: Id, cv: &mut Canvas, w: f32, h: f32) {
     let a = A(); let l = input::edit_laid(i); let (pl, pr) = (num(i, a.pl) as f32, num(i, a.pr) as f32); let Nat::Edit(ed) = &ob(i).n else { return }; let (off, cur, mark) = (ed.off as f32, ed.cur, ed.mark); let room = w - pl - pr; let v = num(i, a.valign) as i32; let y = match v { 128 => (h - l.h) / 2.0, 64 => h - l.h, _ => 0.0 }; let al = num(i, a.halign) as i32; let free = (room - l.w).max(0.0); let x = pl - off + match al { 4 => free / 2.0, 2 => free, _ => 0.0 };

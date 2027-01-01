@@ -39,6 +39,13 @@ pub fn item(i: Id, cv: &mut Canvas, w: f32, h: f32, k: f32) {
             if f.contains("round.frag") { let own = ob(i).find(at("radius")).is_some(); let r = num(i, at(if own { "radius" } else { "r" })) as f32; let pt = |n: &str| if let V::J(j) = eng::get(i, at("sc")) { js::from(js::gets(j.0, n).0).num() as f32 } else { 1.0 }; let (sx, sy) = (pt("x"), pt("y")); if !alive(src) { return } let dev = { let m = &cv.st.m; (m.sx * m.sx + m.ky * m.ky).sqrt() };
                 if matches!(ob(src).ty, T::Image | T::IconImage) { num(src, a.img); if let Nat::Image(s) = &ob(src).n { let s = s.clone(); let (iw, ih) = (s.w as f32, s.h as f32); let (pw, ph) = (iw * sx, ih * sy); let (im, q, key) = s.at((w / pw).max(h / ph) * dev); cv.img(&im, key, 0.0, 0.0, w, h, [(iw - pw) / 2.0 * q, (ih - ph) / 2.0 * q, pw * q, ph * q], Some(([0.0, 0.0, w, h], r)), false) } }
                 else if let Some((im, key)) = draw::picture(src, k) { let (iw, ih) = (im.w as f32, im.h as f32); cv.img(&im, key, 0.0, 0.0, w, h, [iw * (1.0 - sx) / 2.0, ih * (1.0 - sy) / 2.0, iw * sx, ih * sy], Some(([0.0, 0.0, w, h], r)), false) } }
+            // a card of the wallpaper picker: its color, the picture over it as far as it has come, and darker the farther it is
+            else if f.contains("wallcard.frag") { let g = |n: &str| num(i, at(n)) as f32; let (r, show, dim) = (g("rad"), g("show").clamp(0.0, 1.0), g("dim").clamp(0.0, 1.0)); let col = if let V::C(c) = peek(i, at("base")) { c } else { [0.0; 4] }; let q = [r; 4]; let none = [0.0f32; 4];
+                let pt = |n: &str| if let V::J(j) = eng::get(i, at("sc")) { js::from(js::gets(j.0, n).0).num() as f32 } else { 1.0 }; let (sx, sy) = (pt("x"), pt("y")); let pic = if alive(src) && show > 0.002 { num(src, a.img); if let Nat::Image(s) = &ob(src).n { Some(s.clone()) } else { None } } else { None };
+                if col[3] > 0.002 && !(show > 0.998 && pic.as_ref().is_some_and(|p| p.whole())) { cv.rect(0.0, 0.0, w, h, q, col, None, 0.0, none) }
+                if let Some(s) = pic { let dev = { let m = &cv.st.m; (m.sx * m.sx + m.ky * m.ky).sqrt() }; let (iw, ih) = (s.w as f32, s.h as f32); let (pw, ph) = (iw * sx, ih * sy); let (im, q, key) = s.at((w / pw).max(h / ph) * dev); cv.save(); cv.st.op *= show; cv.solid = s.whole(); cv.img(&im, key, 0.0, 0.0, w, h, [(iw - pw) / 2.0 * q, (ih - ph) / 2.0 * q, pw * q, ph * q], Some(([0.0, 0.0, w, h], r)), false); cv.restore() }
+                if dim > 0.002 { cv.rect(0.0, 0.0, w, h, q, [0.0, 0.0, 0.0, dim], None, 0.0, none) } }
+            else if f.contains("wallstage.frag") { crate::sky::stage(i, cv, w, h, k) }
             else if f.contains("sky.frag") { crate::sky::paint(i, cv, w, h) } else { crate::sky::shader(i, &f, cv, w, h, k) } }
         _ => {}
     }

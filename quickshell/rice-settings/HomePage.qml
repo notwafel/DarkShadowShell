@@ -407,7 +407,7 @@ Item {
         ToggleRow {
             visible: page.rust
             label: I18n.t("Switch to Rust")
-            desc: I18n.t("A test: Settings, Files, Photos, Music, Videos, Clips and the welcome run in Rust instead of Quickshell. The bar and everything else stay as they are")
+            desc: I18n.t("A test: Settings, the apps, the launcher, the wallpaper picker and the welcome run in Rust instead of Quickshell. The bar and everything else stay as they are")
             checked: Quickshell.env("RICE_IN_RUST") === "1"
             onToggled: function(v) { Quickshell.execDetached([page.home + "/.local/bin/rice-engine", v ? "rust" : "quickshell", "0"]) }
         }

@@ -21,12 +21,12 @@ pub fn busy() -> bool { st(|s| !s.throws.is_empty()) || crate::view::gliding() }
 fn raw(i: Id, a: Atom, v: V) { if let Some(c) = cell(i, a) { set_raw(i, c, v) } }
 
 // ---------- who is there ----------
-fn local(i: Id, x: f64, y: f64) -> Option<(f64, f64)> { let m = draw::scene(i).invert()?; let p = map(&m, x as f32, y as f32); Some((p.0 as f64, p.1 as f64)) }
+fn local(i: Id, x: f64, y: f64) -> Option<(f64, f64)> { let mut v = vec![]; let mut q = i; while q != 0 && alive(q) && visual(ob(q).ty) && !is(ob(q).ty, T::Window) { v.push(q); q = ob(q).up } let mut p = (x as f32, y as f32); for q in v.into_iter().rev() { p = draw::into(q, p.0, p.1)? } Some((p.0 as f64, p.1 as f64)) }
 fn inside(i: Id, x: f64, y: f64) -> bool { let (w, h) = (num(i, A().width), num(i, A().height)); x >= 0.0 && y >= 0.0 && x < w && y < h }
 /// everything under a point, the uppermost first
 fn under(root: Id, x: f64, y: f64) -> Vec<(Id, f64, f64)> {
     fn go(i: Id, px: f64, py: f64, out: &mut Vec<(Id, f64, f64)>) {
-        if !yes(i, A().shown) || !yes(i, A().able) { return } let Some(m) = draw::matrix(i).invert() else { return }; let p = map(&m, px as f32, py as f32); let (x, y) = (p.0 as f64, p.1 as f64); let own = inside(i, x, y); if yes(i, A().clip) && !own { return }
+        if !yes(i, A().shown) || !yes(i, A().able) { return } let Some(p) = draw::into(i, px as f32, py as f32) else { return }; let (x, y) = (p.0 as f64, p.1 as f64); let own = inside(i, x, y); if yes(i, A().clip) && !own { return }
         let mut k: Vec<Id> = ob(i).kids.clone(); k.sort_by(|a, b| num(*a, A().z).total_cmp(&num(*b, A().z))); for c in k.iter().rev().filter(|c| num(**c, A().z) >= 0.0) { go(*c, x, y, out) } if own { out.push((i, x, y)) } for c in k.iter().rev().filter(|c| num(**c, A().z) < 0.0) { go(*c, x, y, out) }
     } let mut o = vec![]; eng::quiet(|| go(root, x, y, &mut o)); o
 }
@@ -48,7 +48,7 @@ fn hover(root: Id) {
     for (i, lx, ly) in &l { for h in handlers(*i) { if ob(h).ty == T::HoverHandler { now.push((h, *lx, *ly)); if cur < 0 { let c = num(h, A().cursor) as i32; if c >= 0 { cur = c } } } }
         if ob(*i).ty == T::MouseArea { if cur < 0 { if let Some(c) = ob(*i).find(A().cursor) { cur = eng::quiet(|| eng::read(*i, c)).num() as i32 } } if yes(*i, A().hover) { now.push((*i, *lx, *ly)); if cur < 0 { cur = 0 } break } } }
     st(|s| s.cursor = cur.max(0)); let old = st(|s| std::mem::replace(&mut s.hov, now.iter().map(|n| n.0).collect())); for i in &old { if alive(*i) && !now.iter().any(|n| n.0 == *i) { out(*i) } }
-    for (i, lx, ly) in now { if !alive(i) { continue } let new = !old.contains(&i); if ob(i).ty == T::MouseArea { let ch = num(i, A().mouseX) != lx || num(i, A().mouseY) != ly; raw(i, A().mouseX, V::F(lx)); raw(i, A().mouseY, V::F(ly)); if new { raw(i, A().contains, V::B(true)); eng::flush_soon(); emit(i, at("entered"), &[]) } if ch && alive(i) { eng::flush_soon(); let m = mouse(lx, ly, 0); emit(i, at("positionChanged"), &[m.0]) } }
+    for (i, lx, ly) in now { if !alive(i) { continue } let new = !old.contains(&i); if ob(i).ty == T::MouseArea { let ch = num(i, A().mouseX) != lx || num(i, A().mouseY) != ly; raw(i, A().mouseX, V::F(lx)); raw(i, A().mouseY, V::F(ly)); if new { raw(i, A().contains, V::B(true)); eng::flush_soon(); emit(i, at("entered"), &[]) } if ch && !new && alive(i) { eng::flush_soon(); let m = mouse(lx, ly, 0); emit(i, at("positionChanged"), &[m.0]) } }
         else { let p = Jv(point(lx, ly)); raw(i, at("point.position"), V::J(p)); if new { raw(i, A().hovered, V::B(true)) } eng::flush_soon(); if alive(i) && heard(i, at("pointChanged")) { emit(i, at("pointChanged"), &[]) } } }
 }
 pub fn pressed(root: Id, b: i32, x: f64, y: f64, t: f64) {
@@ -120,7 +120,7 @@ pub fn tick(t: f64) { crate::view::tick(t); let v = st(|s| std::mem::take(&mut s
 
 // ---------- the keyboard ----------
 pub fn focus_set(i: Id) { if yes(i, A().focus) { let f = st(|s| s.foc.last().copied().unwrap_or(0)); if alive(f) && usable(f) && f != i && ob(f).ty == T::TextInput { return } focus(i) } else { st(|s| s.foc.retain(|x| *x != i)); active() } }
-fn usable(i: Id) -> bool { yes(i, A().visible) && yes(i, A().enabled) }
+fn usable(i: Id) -> bool { yes(i, A().visible) && yes(i, A().enabled) && { let w = crate::view::window_of(i); w == 0 || !alive(w) || yes(w, A().shown) } }
 fn active() { let now = holder(); let all = st(|s| s.foc.clone()); for i in all { if alive(i) { let on = i == now || is_up(i, now); if yes(i, A().activeFocus) != on { raw(i, A().activeFocus, V::B(on)) } } } eng::flush_soon() }
 fn is_up(p: Id, i: Id) -> bool { let mut x = i; while x != 0 && alive(x) { x = ob(x).up; if x == p { return scope(p) } } false }
 pub fn holder() -> Id { let v = st(|s| s.foc.clone()); v.iter().rev().copied().find(|i| alive(*i) && usable(*i)).unwrap_or(0) }

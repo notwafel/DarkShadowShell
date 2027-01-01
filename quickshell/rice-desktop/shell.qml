@@ -249,31 +249,13 @@ ShellRoot {
             Look.adapt = j.widgetAdapt !== false
         } catch (e) { }
     }
-    // a flag file there or not (rice-effects writes them): no program needed to look
-    FileView { id: flatF; path: root.home + "/.cache/rice/flat"; printErrors: false; watchChanges: true
-        onFileChanged: reload(); onLoaded: root.flatFile = true; onLoadFailed: root.flatFile = false }
-    // no blur and no transparency: gaming mode (the flag file), or Minimal mode with solid windows
-    property bool flatFile: false
-    property bool minSolid: false
-    Binding { target: Look; property: "flat"; value: root.flatFile || root.minSolid }
+    Follow { id: follow }
     // Christmas (Fest.qml): lighter on battery, quiet in gaming mode; once an hour: is the season over? (rice-season)
     Binding { target: Fest; property: "battery"; value: Look.eco }
     Binding { target: Fest; property: "quiet"; value: Look.flat }
     Timer { interval: 3600000; repeat: true; triggeredOnStart: true; running: Fest.on; onTriggered: Quickshell.execDetached([root.home + "/.local/bin/rice-season", "check"]) }
-    // V4.92: the theme color is taken the moment the new wallpaper's colors are written (it was read every 10 s with
-    // the rest, so the colors came long after the wallpaper); it flows in (Look.qml)
-    function setAccent(ac) {
-        if (!/^#[0-9a-fA-F]{6}$/.test(ac)) return
-        const want = ac.toLowerCase()
-        if (Look.accent.toString() !== want) Look.accent = want
-        Look.accentReady = true
-    }
-    Trigger { path: root.home + "/.config/rice/colors.css"; every: 2000
-        onContent: function(t) { const r = /@define-color accent *(#[0-9a-fA-F]{6})/.exec(t); if (r) root.setAccent(r[1]) } }
     // desktop.json is read as soon as it changes (no more starting a program 5 times a second to look at it);
     // the flat flag and the accent color every 3 seconds
-    // V4.98 Minimal mode (rice-minimal): square corners and plain frames
-    Trigger { path: root.home + "/.config/rice/hypr.json"; every: 3000; onContent: function(t) { Look.moveLike(t) } }
     // V9.1.5: lighter while the laptop runs on its battery (rice-performance eco; on unless you turned it off)
     property bool ecoOn: true
     Trigger { path: root.home + "/.config/rice/performance.json"; every: 5000; onContent: function(t) { try { root.ecoOn = JSON.parse(t).eco !== false } catch (e) { root.ecoOn = true } } }
@@ -306,77 +288,16 @@ ShellRoot {
     }
     // apps that were updated get their new entry, with the icon you gave them (rice-entries)
     Timer { interval: 25000; running: true; onTriggered: Quickshell.execDetached([root.home + "/.local/bin/rice-entries", "sync"]) }
-    // V9.2.2: dark or light (rice-tone). "auto": the shell looks at the clock and says when it is time
-    property var tone: ({ mode: "dark", light: false, from: "07:00", to: "19:00" })
-    Trigger { path: root.home + "/.config/rice/tone.json"; every: 4000
-        onContent: function(t) { try { const j = JSON.parse(t); root.tone = j; Look.light = j.light === true } catch (e) { } } }
     function mins(s) { const p = String(s || "").split(":"); return Number(p[0]) * 60 + Number(p[1]) }
     Timer {
-        interval: 20000; repeat: true; triggeredOnStart: true; running: root.tone.mode === "auto"
+        interval: 20000; repeat: true; triggeredOnStart: true; running: follow.tone.mode === "auto"
         onTriggered: {
-            const d = new Date(), n = d.getHours() * 60 + d.getMinutes(), a = root.mins(root.tone.from), b = root.mins(root.tone.to)
-            if ((a <= b ? n >= a && n < b : n >= a || n < b) !== (root.tone.light === true)) Quickshell.execDetached([root.home + "/.local/bin/rice-tone", "tick"])
+            const d = new Date(), n = d.getHours() * 60 + d.getMinutes(), a = root.mins(follow.tone.from), b = root.mins(follow.tone.to)
+            if ((a <= b ? n >= a && n < b : n >= a || n < b) !== (follow.tone.light === true)) Quickshell.execDetached([root.home + "/.local/bin/rice-tone", "tick"])
         }
     }
-    Trigger { path: root.home + "/.config/rice/minimal.json"; every: 3000
-        onContent: function(t) {
-            let j = {}
-            try { j = JSON.parse(t) } catch (e) { j = {} }
-            Look.sq = j.on === true
-            Look.frame = j.frame === "single" || j.frame === "thin" ? j.frame : "double"
-            root.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2
-        } }
     Trigger { path: root.home + "/.config/rice/desktop.json"; every: 1500
         onContent: function(t) { root.applyCfg(t) } }
-    Timer {
-        interval: 60000
-        running: true
-        repeat: true
-        onTriggered: { flatF.reload() }
-    }
-
-    // wavy progress (the theme keeps it in settings-app.json)
-    Trigger {
-        path: root.home + "/.config/rice/settings-app.json"
-        every: 4000
-        onContent: function(t) {
-            let j = {}
-            try { j = t.trim() !== "" ? JSON.parse(t) : {} } catch (e) { j = {} }
-            Look.wavy = j.wavy !== false
-            // the language from Settings > System > Languages
-            Tr.lang = (typeof j.lang === "string" && /^[a-zA-Z-]{2,6}$/.test(j.lang)) ? j.lang : "en"
-            if (typeof j.accentShape === "string" && j.accentShape !== "") Look.shape = j.accentShape
-            Look.waveThick = j.progressThick !== undefined ? Math.max(2, Math.min(8, Number(j.progressThick))) : 4
-        }
-    }
-    // V8.20: how see-through the menus and panels are (rice-glass)
-    Trigger {
-        path: root.home + "/.config/rice/glass.json"
-        every: 6000
-        onContent: function(t) {
-            let j = {}
-            try { j = t.trim() !== "" ? JSON.parse(t) : {} } catch (e) { j = {} }
-            Look.glass = j.alpha !== undefined ? Math.max(0.3, Math.min(1, Number(j.alpha))) : 0.76
-            Look.glassBlur = j.blur !== false
-        }
-    }
-    // shell shadows (rice-shadows)
-    Trigger {
-        path: root.home + "/.config/rice/shadows.json"
-        every: 4000
-        onContent: function(t) {
-            let j = {}
-            try { j = t.trim() !== "" ? JSON.parse(t) : {} } catch (e) { j = {} }
-            Look.shadowsAll = j.enabled !== false
-            Look.shadowBar = j.bar !== false
-            Look.shadowPanels = j.panels !== false
-            Look.shadowWidgets = j.widgets !== false
-            Look.shadowNotif = j.notifications !== false
-            Look.shadowSize = j.size !== undefined ? j.size : 18
-            Look.shadowStrength = (j.strength !== undefined ? j.strength : 45) / 100
-        }
-    }
-
     // the wallpaper comes from the file the wallpaper tools write (inotify: instantly, no process); the awww
     // query is only a safety net for a wallpaper set by something other than this shell
     Trigger { path: root.home + "/.cache/hyprquickpaper-current"; every: 30000
@@ -853,8 +774,8 @@ ShellRoot {
     LazyLoader { active: root.editing; EditorWindow { root: deskRoot } }
 
     // The launcher builds its index on demand and releases it after a short idle period.
-    LazyPanel { id: launchP; name: "launcher-open"; keep: 30000; Launcher { bar: root.barRef } }
-    Catch { output: launchP.item && launchP.item.screen ? launchP.item.screen : Mon.screen; on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
+    Panels { id: panels; bar: root.barRef; off: rustSide.on }
+    RustSide { id: rustSide; bar: root.barRef; busy: panels.busy }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // V10: the wheel of modes (SUPER + SHIFT + M)
@@ -866,7 +787,6 @@ ShellRoot {
     LazyPanel { name: "board-open"; keep: 3600000; file: "Board.qml" }
     // the clipboard history (SUPER + V)
     LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: dockObj.bottomClearance } }
-    LazyPanel { name: "walls-open"; WallPicker { } }
     // V9.00: our own animations of a new wallpaper (made for the moment it takes)
     // V9.1.2: back from the lock screen (the file is there from the start, so the first time is noticed at once too)
     Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; cd \"$HOME/.cache/rice\"; touch -a arrive tools-open board-open osk-open"])

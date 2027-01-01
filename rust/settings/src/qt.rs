@@ -31,6 +31,7 @@ f!(component, a, _t, { let p = crate::view::path(&arg(a, 0).s()); let bad = std:
 f!(make, a, _t, { let up = arg(a, 1).o(); if !alive(up) { return q::JS_NULL } let name = format!("{}/@{}", e().dir, e().files.len()); match crate::qml::parse(&name, &arg(a, 0).s()) { Ok(f) => { let s = Rc::new(eng::Src { f }); let cx = Rc::new(eng::Ctx { up: Some(ob(up).ctx.clone()), ids: Default::default(), root: Default::default(), file: s.clone(), data: Default::default() }); match eng::make(&s.f.root, &cx, up, |_| {}) { Ok(i) => eng::wrap(i), Err(_) => q::JS_NULL } } Err(m) => { eng::say(&m); q::JS_NULL } } });
 f!(quit, _a, _t, { e().quit = true; js::UNDEF });
 f!(log, a, _t, { if e().complain { eprintln!("qml: {}", a.iter().map(|v| js::to_text(*v)).collect::<Vec<_>>().join(" ")) } js::UNDEF });
+f!(say, a, _t, { use std::io::Write; let mut o = std::io::stdout(); if writeln!(o, "{}", arg(a, 0).s()).and_then(|_| o.flush()).is_err() { e().quit = true } js::UNDEF });
 f!(gc, _a, _t, { io::soon(0.0, io::Do::Call(Jv(js::eval("(function(){})", "").map(|v| v.keep()).unwrap_or(js::UNDEF)))); e().clean = true; js::UNDEF });
 f!(env, a, _t, { if &*arg(a, 0).s() == "RICE_IN_RUST" { return js::text("1") } std::env::var(&*arg(a, 0).s()).map(|s| js::text(&s)).unwrap_or(q::JS_NULL) });
 f!(run, a, _t, { io::detached(&arg(a, 0)); js::UNDEF });
@@ -58,7 +59,7 @@ unsafe extern "C" fn col_get(_: *mut js::JSContext, t: JSValue, _: c_int, a: *mu
     js::to(&V::F(match k { 0..=3 => v[k as usize], 4 | 7 => h, 5 => if mx > 0.0 { (mx - mn) / mx } else { 0.0 }, 6 => mx, 8 => if mx <= mn { 0.0 } else { (mx - mn) / (1.0 - (2.0 * l - 1.0).abs()).max(1e-6) }, _ => l } as f64))
 }
 pub fn start() { unsafe {
-    let o = js::obj(); for (k, f) in [("rgba", rgba as js::Cfn), ("hsla", hsla), ("hsva", hsva), ("shade", shade), ("tint", tint), ("color", color_), ("alpha", alpha), ("later", later), ("url", url), ("families", families), ("component", component), ("make", make), ("quit", quit), ("log", log), ("gc", gc), ("env", env), ("run", run), ("lang", lang), ("words", words), ("single", single), ("apps", apps)] { js::def(o, k, 0, f) }
+    let o = js::obj(); for (k, f) in [("rgba", rgba as js::Cfn), ("hsla", hsla), ("hsva", hsva), ("shade", shade), ("tint", tint), ("color", color_), ("alpha", alpha), ("later", later), ("url", url), ("families", families), ("component", component), ("make", make), ("quit", quit), ("log", log), ("gc", gc), ("env", env), ("run", run), ("lang", lang), ("words", words), ("single", single), ("apps", apps), ("say", say), ("mpris", want_mpris)] { js::def(o, k, 0, f) }
     js::set(o, "dir", js::text(&e().dir)); js::set(o, "pid", js::to(&V::F(std::process::id() as f64))); let g = js::eval("globalThis", "").unwrap(); js::set(g.0, "__qt", o); if let Err(m) = js::eval(include_str!("prelude.js"), "prelude") { panic!("{m}") }
     let p = q::JS_GetClassProto(js::cx(), js::COLOR as _); let fl = (q::JS_PROP_CONFIGURABLE | q::JS_PROP_ENUMERABLE) as c_int; for (i, k) in ["r", "g", "b", "a", "hsvHue", "hsvSaturation", "hsvValue", "hslHue", "hslSaturation", "hslLightness"].iter().enumerate() { let get = q::JS_NewCFunctionData(js::cx(), Some(col_get), 0, i as c_int, 0, std::ptr::null_mut()); let set = if i < 4 { q::JS_NewCFunctionData(js::cx(), Some(col_get), 1, 100 + i as c_int, 0, std::ptr::null_mut()) } else { js::UNDEF }; q::JS_DefinePropertyGetSet(js::cx(), p, at(k), get, set, fl); }
     js::set(p, "toString", q::JS_NewCFunctionData(js::cx(), Some(col_get), 0, 20, 0, std::ptr::null_mut())); js::set(p, "toJSON", q::JS_NewCFunctionData(js::cx(), Some(col_get), 0, 20, 0, std::ptr::null_mut())); q::JS_FreeValue(js::cx(), p);
@@ -71,11 +72,31 @@ pub fn odd(i: Id, n: &str) -> Option<JSValue> {
     if let Some(p) = n.strip_suffix("Changed") { let a = at(p); if cell(i, a).is_some() { unsafe extern "C" fn f(_: *mut js::JSContext, _: JSValue, _: c_int, _: *mut JSValue, _: c_int, d: *mut JSValue) -> JSValue { eng::shout(q::JS_VALUE_GET_INT(*d) as Id, q::JS_VALUE_GET_INT(*d.add(1)) as u32); js::UNDEF } unsafe { let mut d = [js::int(i as i32), js::int(a as i32)]; return Some(q::JS_NewCFunctionData(js::cx(), Some(f), 0, 0, 2, d.as_mut_ptr())) } } } None
 }
 
+// ---------- what the desktop is like: its screens, the window in front, the screen you are on ----------
+thread_local! { static WORLD: RefCell<std::collections::HashMap<&'static str, Id>> = RefCell::new(Default::default()); }
+fn thing(k: &'static str, v: &[(&str, V)]) -> Id { let c = ob(e().root.max(1)).ctx.clone(); let p = eng::alloc(T::Data, &c, 0, k); ob(p).done = true; for (n, v) in v { eng::say_prop(p, at(n), v.clone()) } WORLD.with(|w| w.borrow_mut().insert(k, p)); p }
+pub fn tell(k: &'static str, n: &str, v: V) { let Some(p) = WORLD.with(|w| w.borrow().get(k).copied()) else { return }; if let Some(c) = cell(p, at(n)) { set_raw(p, c, v); eng::flush_soon() } }
+/// Quickshell.screens, ToplevelManager.activeToplevel, Hyprland.focusedMonitor: bindings on them follow
+pub fn world() {
+    let none = || { let o = js::obj(); js::set(o, "values", js::array(vec![])); V::J(Jv(o)) }; let g = js::eval("globalThis", "").unwrap(); let q = thing("quick", &[("screens", V::J(Jv(js::array(vec![]))))]); js::set(g.0, "__quick", eng::wrap(q)); let _ = js::eval("Object.defineProperty(Quickshell, 'screens', { get() { return __quick.screens }, set(v) { __quick.screens = v } }); Quickshell.__is = __quick", "");
+    let t = thing("tops", &[("activeToplevel", V::N), ("toplevels", none())]); js::set(g.0, "ToplevelManager", eng::wrap(t)); let h = thing("hypr", &[("focusedMonitor", V::N), ("focusedWorkspace", V::N), ("activeToplevel", V::N), ("monitors", none()), ("workspaces", none()), ("toplevels", none())]); js::set(g.0, "Hyprland", eng::wrap(h));
+}
+/// Connections to Quickshell itself
+pub fn is_quick(v: &V) -> Id { if let V::J(j) = v { if unsafe { q::JS_IsObject(j.0) } { return js::from(js::gets(j.0, "__is").0).o() } } 0 }
+/// Hyprland says which screen you are on
+pub fn hypr() {
+    let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") else { return }; let dir = [std::env::var("XDG_RUNTIME_DIR").map(|d| format!("{d}/hypr/{sig}")).unwrap_or_default(), format!("/tmp/hypr/{sig}")].into_iter().find(|d| std::path::Path::new(d).join(".socket.sock").exists()); let Some(dir) = dir else { return };
+    fn on(n: String) { io::tell(io::Ev::Call(Box::new(move || { let o = js::obj(); js::set(o, "name", js::text(&n)); tell("hypr", "focusedMonitor", V::J(Jv(o))) }))) }
+    fn ask(d: &str) -> Option<String> { use std::io::{Read, Write}; let mut c = std::os::unix::net::UnixStream::connect(format!("{d}/.socket.sock")).ok()?; c.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok()?; c.write_all(b"activeworkspace").ok()?; let mut s = String::new(); c.read_to_string(&mut s).ok()?; let r = s.split(" on monitor ").nth(1)?; Some(r.split(':').next()?.trim().to_string()) }
+    let _ = io::small().spawn(move || loop { if let Some(n) = ask(&dir) { on(n) } if let Ok(c) = std::os::unix::net::UnixStream::connect(format!("{dir}/.socket2.sock")) { use std::io::{BufRead, BufReader}; for l in BufReader::new(c).split(b'\n').map_while(Result::ok) { let l = String::from_utf8_lossy(&l); if let Some(r) = l.strip_prefix("focusedmon>>") { on(r.split(',').next().unwrap_or("").to_string()) } } } std::thread::sleep(std::time::Duration::from_secs(2)) });
+}
+
 // ---------- the players (playerctl) ----------
 thread_local! { static MP: RefCell<(Id, Vec<Id>)> = const { RefCell::new((0, vec![])) }; }
 const FORM: &str = "{{playerInstance}}\u{1f}{{status}}\u{1f}{{title}}\u{1f}{{artist}}\u{1f}{{album}}\u{1f}{{mpris:artUrl}}\u{1f}{{mpris:length}}\u{1f}{{position}}\u{1f}{{playerName}}";
 /// Mpris.players.values: made when a file wants Mpris
-pub fn mpris() { let c = ob(e().root.max(1)).ctx.clone(); let p = eng::alloc(T::Data, &c, 0, "players"); ob(p).done = true; eng::say_prop(p, at("values"), V::J(Jv(js::array(vec![])))); MP.with(|m| m.borrow_mut().0 = p); let g = js::eval("globalThis", "").unwrap(); let o = js::obj(); js::set(o, "players", eng::wrap(p)); js::set(g.0, "Mpris", o); look(); follow() }
+pub fn mpris() { let c = ob(e().root.max(1)).ctx.clone(); let p = eng::alloc(T::Data, &c, 0, "players"); ob(p).done = true; eng::say_prop(p, at("values"), V::J(Jv(js::array(vec![])))); MP.with(|m| m.borrow_mut().0 = p); let g = js::eval("globalThis", "").unwrap(); let o = js::obj(); js::set(o, "players", eng::wrap(p)); if crate::panels() { js::set(g.0, "__mpris", o) } else { js::set(g.0, "Mpris", o) } look(); follow() }
+f!(want_mpris, _a, _t, { if MP.with(|m| m.borrow().0) == 0 { eng::quiet(mpris) } js::UNDEF });
 pub fn look() { let _ = io::small().spawn(|| { let o = std::process::Command::new("playerctl").args(["-a", "metadata", "-f", FORM]).stderr(std::process::Stdio::null()).output(); io::tell(io::Ev::Players(o.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default())) }); }
 /// playerctl says it when a player does something; then all of them are looked at again
 fn follow() { let _ = io::small().spawn(|| { use std::io::{BufRead, BufReader}; let Ok(mut p) = std::process::Command::new("playerctl").args(["-a", "-F", "metadata", "-f", "{{playerInstance}}{{status}}{{title}}{{mpris:artUrl}}"]).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn() else { return }; FOLLOWS.store(p.id(), std::sync::atomic::Ordering::Relaxed); if let Some(o) = p.stdout.take() { let mut last = std::time::Instant::now() - std::time::Duration::from_secs(9); for _ in BufReader::new(o).lines().map_while(Result::ok) { if last.elapsed().as_millis() > 120 { std::thread::sleep(std::time::Duration::from_millis(120)); last = std::time::Instant::now(); io::tell(io::Ev::Call(Box::new(look))) } } } let _ = p.wait(); }); }

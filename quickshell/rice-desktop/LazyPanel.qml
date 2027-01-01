@@ -13,7 +13,10 @@ Scope {
     // V10: or its file: then not even its code is read before the first time
     property string file: ""
     readonly property var item: file !== "" ? lf.item : ld.item
-    function load() { if (file !== "") lf.active = true; else ld.active = true; idle.restart() }
+    // another program draws it now (RustSide.qml): this one lets go of it and does not answer
+    property bool off: false
+    onOffChanged: if (off) ld.active = lf.active = false
+    function load() { if (off) return; if (file !== "") lf.active = true; else ld.active = true; idle.restart() }
     // made by itself a few seconds after the start, and kept (what has to be there at once)
     property bool ready: false
     property bool retain: false

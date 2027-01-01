@@ -155,14 +155,14 @@ PanelWindow {
             const fv = favs.indexOf(e.row.id)
             const fb = fv >= 0 ? 100000 - fv : 0
             if (lay !== "spotlight" && cat !== "" && !inCat(e, cat, fv >= 0)) continue
-            if (q === "") list.push({ e: e, s: u * 10 + fb })
-            else { const sc = score(e.name, q, e.terms, e.comment); if (sc >= 0) list.push({ e: e, s: sc + u * 4 + (fv >= 0 ? 150 : 0) }) }
+            if (q === "") list.push({ e: e, i: i, s: u * 10 + fb })
+            else { const sc = score(e.name, q, e.terms, e.comment); if (sc >= 0) list.push({ e: e, i: i, s: sc + u * 4 + (fv >= 0 ? 150 : 0) }) }
         }
         // the drawer and the side sheet before you type: the grid goes A to Z (the most used are the big icons above it)
         const az = lay !== "spotlight" && q === ""
-        if (az) { freqList = list.slice().sort(function(a, b) { return b.s - a.s }).filter(function(x) { return x.s > 0 }).slice(0, 8).map(function(x) {
+        if (az) { freqList = list.slice().sort(function(a, b) { return b.s - a.s || a.i - b.i }).filter(function(x) { return x.s > 0 }).slice(0, 8).map(function(x) {
                       return x.e.row }) }
-        if (!az) list.sort((a, b) => b.s - a.s)
+        if (!az) list.sort((a, b) => b.s - a.s || a.i - b.i)         // (equally good ones by their name: they came in any order)
         const c = q !== "" ? calc(query) : null
         if (c !== null) out.push({ kind: "calc", name: "= " + c, sub: Tr.t("Press Enter to copy the result"), val: c })
         // "10 km in mi", "100 usd pln": units and money (Conv.qml; the rates are fetched only when you type money)
@@ -508,7 +508,10 @@ PanelWindow {
     onOnFlowChanged: if (!visible) settle()
     onWhereChanged: if (!visible) settle()
     onSidewChanged: if (!visible) settle()
-    Component.onCompleted: settle()
+    // V10: its settings are there from the first moment: what it is asked for below comes a little later, and the first time it
+    // opened in the middle as the Drawer, whatever you had chosen (and the Side sheet was cut off)
+    FileView { id: rsF; path: Quickshell.env("HOME") + "/.config/rice/rofi.json"; blockLoading: true; printErrors: false }
+    Component.onCompleted: { try { const j = JSON.parse(rsF.text()); if (j && !rs.layout) rs = j } catch (e) { } settle() }
     readonly property int padX: 26
     readonly property int padY: 12
     readonly property int padEdge: hug ? 0 : (Fest.launcher && Fest.caps ? 10 : 6)

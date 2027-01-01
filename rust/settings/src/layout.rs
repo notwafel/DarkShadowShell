@@ -7,7 +7,7 @@ pub struct Pos { pub at: Vec<(Id, f64, f64)>, pub w: f64, pub h: f64, n: f64 }
 pub fn native(n: &str) -> fn(Id) -> V {
     match n {
         "x" => |i| V::F(place(i, true)), "y" => |i| V::F(place(i, false)), "w" => |i| V::F(size(i, true)), "h" => |i| V::F(size(i, false)), "iw" => |i| V::F(implicit(i, true)), "ih" => |i| V::F(implicit(i, false)),
-        "vis" => |i| V::B(yes(i, A().shown) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || yes(p, A().visible) }), "en" => |i| V::B(yes(i, A().able) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || yes(p, A().enabled) }),
+        "vis" => |i| V::B(yes(i, A().shown) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || is(ob(p).ty, T::Window) || yes(p, A().visible) }), "en" => |i| V::B(yes(i, A().able) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || yes(p, A().enabled) }),
         "parent" => |i| { if let Some(V::O(p)) = explicit(i, cell(i, A().parent).unwrap()) { return V::O(p) } let mut p = ob(i).up; while p != 0 && !types::visual(ob(p).ty) { p = ob(p).up } if p == 0 { V::N } else { V::O(p) } }, "self" => V::O, "content" => |i| V::O(crate::view::content(i)),
         "children" => |i| { let c = types::content(i); num(c, A().kids); V::J(crate::js::Jv(crate::js::array(ob(c).kids.iter().map(|k| eng::wrap(*k)).collect()))) },
         "own" => |i| V::J(crate::js::Jv(crate::js::array(ob(i).own.iter().filter(|k| eng::alive(**k) && ob(**k).ty != T::Data).map(|k| eng::wrap(*k)).collect()))),
@@ -89,7 +89,7 @@ fn arrange(i: Id) -> V {
 
 // ---------- text ----------
 pub fn font(i: Id) -> Font {
-    let a = A(); let mut o = i; if matches!(ob(i).ty, T::FontMetrics | T::TextMetrics) { if let V::J(j) = peek(i, a.font) { let p = unsafe { crate::js::opaque(j.0, crate::js::GROUP) } as usize; let g = (p >> 32) as Id; if eng::alive(g) { o = g } else if ob(i).find(a.family).is_none() { let g = |k: &str| crate::js::from(crate::js::gets(j.0, k).0); let wt = g("weight"); return Font { fam: g("family").s(), px: { let p = g("pixelSize").num(); if p > 0.0 { p as f32 } else { 13.0 } }, wt: if matches!(wt, V::U) { if g("bold").b() { 700 } else { 400 } } else { wt.num() as u16 }, letter: g("letterSpacing").num() as f32, tnum: false, rond: 0.0, caps: 0, italic: false } } } }
+    let a = A(); let mut o = i; if matches!(ob(i).ty, T::FontMetrics | T::TextMetrics) || ob(i).find(a.font).is_some() { if let V::J(j) = peek(i, a.font) { let p = unsafe { crate::js::opaque(j.0, crate::js::GROUP) } as usize; let g = (p >> 32) as Id; if eng::alive(g) { o = g } else if ob(i).find(a.family).is_none() { let g = |k: &str| crate::js::from(crate::js::gets(j.0, k).0); let wt = g("weight"); return Font { fam: g("family").s(), px: { let p = g("pixelSize").num(); if p > 0.0 { p as f32 } else { 13.0 } }, wt: if matches!(wt, V::U) { if g("bold").b() { 700 } else { 400 } } else { wt.num() as u16 }, letter: g("letterSpacing").num() as f32, tnum: false, rond: 0.0, caps: 0, italic: false } } } }
     let rond = match peek(o, a.axes) { V::J(j) => crate::js::from(crate::js::gets(j.0, "ROND").0).num() as f32, _ => 0.0 }; let tnum = match peek(o, a.features) { V::J(j) => crate::js::from(crate::js::gets(j.0, "tnum").0).num() > 0.0, _ => false };
     let wt = if yes(o, a.bold) { 700 } else { num(o, a.weight) as u16 }; Font { fam: peek(o, a.family).s(), px: num(o, a.px).max(1.0) as f32, wt, letter: num(o, a.letter) as f32, tnum, rond, caps: num(o, a.caps) as u8, italic: yes(o, a.italic) }
 }

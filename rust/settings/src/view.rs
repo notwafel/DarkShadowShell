@@ -105,10 +105,10 @@ fn position(i: Id, k: usize, mode: i32) {
 
 // ---------- Loader ----------
 pub fn loader(i: Id) {
-    if !ob(i).done { return } let a = A(); let on = yes(i, a.active); let (c, s) = (peek(i, a.scomp).o(), peek(i, a.source).s().to_string()); let want = if !on { (0, String::new()) } else if alive(c) { (c, String::new()) } else { (0, s) }; let have = LOADED.with(|l| l.borrow().get(&i).cloned()).unwrap_or_default(); if have == want { return }
-    LOADED.with(|l| l.borrow_mut().insert(i, want.clone())); let ic = cell(i, a.item).unwrap(); let st = cell(i, a.status).unwrap(); let old = pr(i, ic).val.o(); if old != 0 { set_raw(i, ic, V::N); set_raw(i, st, V::F(0.0)); eng::kill(old) } if !alive(i) || (want.0 == 0 && want.1.is_empty()) { eng::flush_soon(); return }
+    if !ob(i).done { return } let a = A(); let lazy = ob(i).ty == T::LazyLoader; let on = yes(i, a.active) || lazy && yes(i, at("activeAsync")); let (c, s) = (peek(i, if lazy { at("component") } else { a.scomp }).o(), peek(i, a.source).s().to_string()); let want = if !on { (0, String::new()) } else if alive(c) { (c, String::new()) } else { (0, s) }; let have = LOADED.with(|l| l.borrow().get(&i).cloned()).unwrap_or_default(); if have == want { return }
+    LOADED.with(|l| l.borrow_mut().insert(i, want.clone())); let ic = cell(i, a.item).unwrap(); let st = cell(i, if lazy { at("loading") } else { a.status }).unwrap(); let set_raw = |o: Id, c: u16, v: V| if !(lazy && o == i && c == st) { set_raw(o, c, v) }; let old = pr(i, ic).val.o(); if old != 0 { set_raw(i, ic, V::N); set_raw(i, st, V::F(0.0)); eng::kill(old) } if !alive(i) || (want.0 == 0 && want.1.is_empty()) { eng::flush_soon(); return }
     let comp = if want.0 != 0 { want.0 } else { let p = path(&want.1); let cx = ob(i).ctx.clone(); match eng::file_comp(&p, Some(cx)) { Ok(c) => { ob(i).own.push(c); c } Err(m) => { eng::say(&m); set_raw(i, st, V::F(3.0)); return } } };
-    let props = PROPS.with(|p| p.borrow_mut().remove(&i)); let o = spawn(comp, i, 0, |o| { if let Some(p) = props { for (k, v) in pairs(p.0) { put(o, at(&k), v); } } let c = cell(i, a.item).unwrap(); set_raw(i, c, V::O(o)); for k in [a.width, a.height] { if let Some(c) = ob(o).find(k) { pr(o, c).fl |= eng::DIRTY } } }); if !alive(i) { return } match o { Some(_) => { set_raw(i, st, V::F(1.0)); eng::flush_soon(); emit(i, at("loaded"), &[]) } None => set_raw(i, st, V::F(3.0)) }
+    let props = PROPS.with(|p| p.borrow_mut().remove(&i)); let o = spawn(comp, i, 0, |o| { if let Some(p) = props { for (k, v) in pairs(p.0) { put(o, at(&k), v); } } let c = cell(i, a.item).unwrap(); set_raw(i, c, V::O(o)); if !lazy { for k in [a.width, a.height] { if let Some(c) = ob(o).find(k) { pr(o, c).fl |= eng::DIRTY } } } }); if !alive(i) { return } match o { Some(_) => { set_raw(i, st, V::F(1.0)); eng::flush_soon(); if !lazy { emit(i, at("loaded"), &[]) } } None => set_raw(i, st, V::F(3.0)) }
 }
 thread_local! { static PROPS: RefCell<HashMap<Id, Jv>> = RefCell::new(HashMap::new()); }
 pub fn path(s: &str) -> String { let s = s.strip_prefix("file://").unwrap_or(s); if s.starts_with('/') { s.to_string() } else { format!("{}/{s}", e().dir) } }
@@ -116,9 +116,11 @@ pub fn path(s: &str) -> String { let s = s.strip_prefix("file://").unwrap_or(s);
 /// the list an item belongs to: what ListView.view says
 pub fn list_of(i: Id) -> (Id, Id) { let mut j = i; while j != 0 && alive(j) { let u = ob(j).up; if u != 0 && alive(u) { let l = ob(u).up; if l != 0 && alive(l) && is(ob(l).ty, T::ListView) && ob(l).kids.first() == Some(&u) { return (l, j) } } j = u } (0, 0) }
 /// ListView.view, GridView.isCurrentItem, Window.activeFocusItem: what a type says about an item
+/// the window an item is in
+pub fn window_of(i: Id) -> Id { let mut p = i; while p != 0 && alive(p) { if crate::types::is(ob(p).ty, T::Window) { return p } p = ob(p).up } e().root }
 pub fn attached(i: Id, n: &str) -> JSValue {
     let o = js::eval("(function(n){return Object.create(globalThis[n] || null)})", "").and_then(|f| js::call(f.0, js::UNDEF, &[Jv(js::text(n)).0])).map(|v| v.keep()).unwrap_or(js::UNDEF); let w = |i: Id| if alive(i) { eng::wrap(i) } else { rquickjs_sys::JS_NULL };
-    if n == "Window" { js::set(o, "activeFocusItem", w(crate::input::holder())); let r = e().root; js::set(o, "window", w(r)); js::set(o, "active", js::to(&V::B(true))); js::set(o, "visibility", js::to(&V::F(2.0))); for (k, a) in [("width", A().width), ("height", A().height)] { js::set(o, k, js::to(&eng::get(r, a))) } } else { let (l, j) = list_of(i); js::set(o, "view", w(l)); if l != 0 { js::set(o, "isCurrentItem", js::to(&V::B(eng::get(l, A().curItem).o() == j))) } } o
+    if n == "Window" { js::set(o, "activeFocusItem", w(crate::input::holder())); let r = window_of(i); js::set(o, "window", w(r)); js::set(o, "active", js::to(&V::B(true))); js::set(o, "visibility", js::to(&V::F(2.0))); for (k, a) in [("width", A().width), ("height", A().height)] { js::set(o, k, js::to(&eng::get(r, a))) } } else { let (l, j) = list_of(i); js::set(o, "view", w(l)); if l != 0 { js::set(o, "isCurrentItem", js::to(&V::B(eng::get(l, A().curItem).o() == j))) } } o
 }
 pub fn call(i: Id, n: &str, a: &[JSValue]) -> JSValue {
     let k = js::arg(a, 0).num() as i64;

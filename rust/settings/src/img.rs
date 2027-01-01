@@ -2,7 +2,7 @@
 use crate::{eng::{self, alive, num, ob, peek, yes}, gfx::Img, io, js::{self, Id, V}, types::{Nat, A}};
 use std::{cell::{Cell, RefCell}, collections::HashMap, rc::Rc, sync::{mpsc, Arc, Mutex, OnceLock}};
 
-pub struct Shown { pub img: Arc<Img>, pub w: f64, pub h: f64, pub n: u64, mips: RefCell<Vec<Arc<Img>>> }
+pub struct Shown { pub img: Arc<Img>, pub w: f64, pub h: f64, pub n: u64, mips: RefCell<Vec<Arc<Img>>>, whole: std::cell::OnceCell<bool> }
 enum Slot { Coming(Vec<Id>), Here(Rc<Shown>), Not }
 struct All { m: HashMap<String, Slot>, n: u64 }
 thread_local! { static ALL: RefCell<All> = RefCell::new(All { m: HashMap::new(), n: 0 }); static CUT: Cell<f64> = const { Cell::new(0.0) }; }
@@ -13,7 +13,7 @@ fn jobs() -> &'static Mutex<mpsc::Sender<Job>> { JOBS.get_or_init(|| { let (tx, 
 
 fn load_size(o: (u32, u32), r: (i32, i32), mode: i32, svg: bool) -> Option<(u32, u32)> { if (r.0 <= 0 && r.1 <= 0) || o.0 == 0 || o.1 == 0 { return None } let keep = mode == 1 || mode == 2; let mut q = 0.0f64; if r.0 > 0 && (keep || svg || (r.0 as u32) < o.0) { q = r.0 as f64 / o.0 as f64 } if r.1 > 0 && (keep || svg || (r.1 as u32) < o.1) { let h = r.1 as f64 / o.1 as f64; if q == 0.0 { q = h } else if !keep && h < q { q = h } else if mode == 2 { q = q.max(h) } else if mode == 1 { q = q.min(h) } } if q > 0.0 { Some((((o.0 as f64 * q).round() as u32).max(1), ((o.1 as f64 * q).round() as u32).max(1))) } else { None } }
 fn read(j: &Job) -> Option<Img> {
-    let b = std::fs::read(&j.path).ok()?; let head = String::from_utf8_lossy(&b[..b.len().min(400)]).into_owned(); if j.path.ends_with(".svg") || j.path.ends_with(".svgz") || head.contains("<svg") || (head.starts_with("<?xml") && !head.contains("<html")) { return svg(&b, j) }
+    if let Some(t) = j.path.strip_prefix("data:image/svg+xml") { return svg(t.split_once(',')?.1.as_bytes(), j) } let b = std::fs::read(&j.path).ok()?; let head = String::from_utf8_lossy(&b[..b.len().min(400)]).into_owned(); if j.path.ends_with(".svg") || j.path.ends_with(".svgz") || head.contains("<svg") || (head.starts_with("<?xml") && !head.contains("<html")) { return svg(&b, j) }
     let r = image::ImageReader::new(std::io::Cursor::new(&b)).with_guessed_format().ok()?; let mut d = match r.decode() { Ok(d) => d, Err(_) => other(&j.path)? }; if let Some((w, h)) = load_size((d.width(), d.height()), (j.rw, j.rh), j.mode, false) { if (w, h) != (d.width(), d.height()) { d = d.resize_exact(w, h, if w < d.width() { image::imageops::FilterType::Triangle } else { image::imageops::FilterType::CatmullRom }) } }
     let d = d.into_rgba8(); let (w, h) = (d.width() as i32, d.height() as i32); Some(Img { w, h, d: d.as_raw().chunks_exact(4).map(|p| pre(p[0], p[1], p[2], p[3])).collect() })
 }
@@ -31,13 +31,13 @@ pub fn file_of(s: &str) -> String { if let Some(n) = s.strip_prefix("image://ico
 /// what an Image shows now; asks for it when it is another one
 pub fn state(i: Id) -> V {
     let (s, w, h, mode) = asked(i); let old = eng::pr(i, eng::cell(i, A().img).unwrap()).val.num(); let next = V::F(old + 1.0); if s.is_empty() { ob(i).n = Nat::None; return next } let keep = yes(i, A().keep);
-    let path = file_of(&s); let path = path.split('?').next().unwrap_or("").to_string(); let stamp = if yes(i, eng_at("cache")) { String::new() } else { std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis().to_string()).unwrap_or_default() }; let rev = s.split_once('?').map(|x| x.1).unwrap_or(""); let key = format!("{path}|{w}|{h}|{}|{stamp}|{rev}", if w > 0 || h > 0 { mode } else { 0 });
+    let path = if s.starts_with("data:") { s.to_string() } else { let p = file_of(&s); p.split('?').next().unwrap_or("").to_string() }; let stamp = if yes(i, eng_at("cache")) { String::new() } else { std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis().to_string()).unwrap_or_default() }; let rev = s.split_once('?').map(|x| x.1).unwrap_or(""); let key = format!("{path}|{w}|{h}|{}|{stamp}|{rev}", if w > 0 || h > 0 { mode } else { 0 });
     ALL.with(|a| { let mut a = a.borrow_mut(); match a.m.get_mut(&key) { Some(Slot::Here(r)) => { ob(i).n = Nat::Image(r.clone()) } Some(Slot::Coming(v)) => { if !v.contains(&i) { v.push(i) } if !keep { ob(i).n = Nat::Conn(1) } } Some(Slot::Not) => ob(i).n = Nat::Conn(2), None => {
         if !yes(i, A().async_) { let r = read(&Job { key: key.clone(), path: path.clone(), rw: w, rh: h, mode }); finish(&mut a, &key, r); if let Some(Slot::Here(r)) = a.m.get(&key) { ob(i).n = Nat::Image(r.clone()) } else { ob(i).n = Nat::Conn(2) } }
         else { a.m.insert(key.clone(), Slot::Coming(vec![i])); if !keep || !matches!(ob(i).n, Nat::Image(_)) { ob(i).n = Nat::Conn(1) } let _ = jobs().lock().unwrap().send(Job { key: key.clone(), path, rw: w, rh: h, mode }); } } } }); next
 }
 fn eng_at(s: &str) -> js::Atom { js::at(s) }
-fn finish(a: &mut All, key: &str, r: Option<Img>) { a.n += 1; let n = a.n; a.m.insert(key.to_string(), match r { Some(i) => { let (w, h) = (i.w as f64, i.h as f64); Slot::Here(Rc::new(Shown { img: Arc::new(i), w, h, n, mips: RefCell::new(vec![]) })) } None => Slot::Not }); }
+fn finish(a: &mut All, key: &str, r: Option<Img>) { a.n += 1; let n = a.n; a.m.insert(key.to_string(), match r { Some(i) => { let (w, h) = (i.w as f64, i.h as f64); Slot::Here(Rc::new(Shown { img: Arc::new(i), w, h, n, mips: RefCell::new(vec![]), whole: Default::default() })) } None => Slot::Not }); }
 pub fn arrived(_: &str) { let v = std::mem::take(&mut *DONE.lock().unwrap()); for (k, r) in v { let who = ALL.with(|a| { let mut a = a.borrow_mut(); let w = if let Some(Slot::Coming(w)) = a.m.remove(&k) { w } else { vec![] }; finish(&mut a, &k, r); w }); for i in who { if alive(i) { eng::poke(i, A().img); num(i, A().status); } } } }
 /// pictures nobody shows any more
 pub fn tidy() { ALL.with(|a| a.borrow_mut().m.retain(|_, s| match s { Slot::Here(r) => Rc::strong_count(r) > 1, Slot::Not => false, _ => true })) }
@@ -45,6 +45,8 @@ pub fn size(i: Id) -> (f64, f64) { match &ob(i).n { Nat::Image(s) => (s.w, s.h),
 pub fn status(i: Id) -> f64 { match &ob(i).n { Nat::Image(_) => 1.0, Nat::Conn(1) => 2.0, Nat::Conn(2) => 3.0, _ => 0.0 } }
 pub fn painted(i: Id) -> (f64, f64) { num(i, A().img); let (w, h) = (num(i, A().width), num(i, A().height)); let (iw, ih) = size(i); if iw <= 0.0 || ih <= 0.0 { return (0.0, 0.0) } match num(i, A().fillMode) as i32 { 1 => { let k = (w / iw).min(h / ih); (iw * k, ih * k) } 2 => { let k = (w / iw).max(h / ih); (iw * k, ih * k) } 6 => (iw, ih), _ => (w, h) } }
 impl Shown {
+    /// no pixel of it lets anything through
+    pub fn whole(&self) -> bool { *self.whole.get_or_init(|| self.img.d.iter().all(|p| p >> 24 == 255)) }
     /// the picture itself, or a smaller one made of it when it is shown much smaller
     pub fn at(&self, scale: f32) -> (Arc<Img>, f32, u64) {
         let mut l = 0; let mut s = scale; while s < 0.6 && l < 8 { s *= 2.0; l += 1 } if l == 0 || self.img.w < 4 || self.img.h < 4 { return (self.img.clone(), 1.0, self.n * 16) }

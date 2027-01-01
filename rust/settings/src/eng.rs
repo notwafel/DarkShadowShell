@@ -24,7 +24,8 @@ pub struct Obj {
 }
 #[derive(Default)]
 pub struct Eng { pub objs: Vec<Option<Box<Obj>>>, pub queue: VecDeque<(Id, u16)>, pub fire: VecDeque<(Id, u16)>, track: Vec<Track>, evals: u32, depth: u32, pub redraw: bool, pub files: HashMap<String, Rc<Src>>, pub dir: String, pub root: Id, pub singles: HashMap<String, Id>, pub fresh: Vec<Vec<Id>>, last: (usize, Atom, Place), pub quit: bool, pub clean: bool, pub complain: bool, /// (tests: who changes something while a picture is made)
-    pub spy: bool, pub count: (u64, u64, u64), pub names: HashMap<String, bool>, pub said: HashMap<String, u32> }
+    pub spy: bool, pub count: (u64, u64, u64), pub names: HashMap<String, bool>, pub said: HashMap<String, u32>, /// every window there is
+    pub wins: Vec<Id> }
 struct Track { who: (Id, u16), on: bool, deps: Vec<(Id, u16, u32)> }
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Place { #[default] No, Is(Id), At(Id), /// ListView.view, Window.window
@@ -171,7 +172,7 @@ pub fn hand(i: Id, h: &Hand, names: &[String], args: &[JSValue]) {
     let r = quiet(|| match h {
         Hand::Via(c, k) => { if alive(*c) && get(*c, A().able).b() | (ob(*c).find(A().enabled).is_none()) | get(*c, A().enabled).b() { let h = ob(*c).hands[*k].1.clone(); hand(*c, &h, names, args) } Ok(()) }
         Hand::Fn(by, f) => { if *by != 0 && !alive(*by) { return Ok(()) } js::call(f.0, js::UNDEF, args).map(|_| ()) }
-        Hand::Js(j, c) => { let mk = compile_hand(j, names)?; let s = scope(i, c); let f = js::call(mk, s, &[])?; if js::is_fn(f.0) { js::call(f.0, js::UNDEF, args).map_err(|m| format!("{}:{}: {m}", short(&j.file), j.line)).map(|_| ()) } else { Ok(()) } }
+        Hand::Js(j, c) => { let mk = compile_hand(j, names)?; let s = scope(i, c); let f = js::call(mk, s, &[])?; if js::is_fn(f.0) { let me = Jv(wrap(i)); js::call(f.0, me.0, args).map_err(|m| format!("{}:{}: {m}", short(&j.file), j.line)).map(|_| ()) } else { Ok(()) } }
     });
     e().evals = ev; if let Err(m) = r { say(&m) }
 }
@@ -192,7 +193,7 @@ fn group(i: Id, a: Atom) -> JSValue { unsafe { let o = q::JS_NewObjectClass(js::
 /// does this object know the name at all
 fn knows(i: Id, a: Atom) -> bool { let o = ob(i); o.find(a).is_some() || types::info(o.ty, a).is_some() || o.funcs.iter().any(|f| f.name == a) || o.sigs.iter().any(|s| s.0 == a) || types::method(o.ty, a) || types::is_group(o.ty, a) }
 fn member(i: Id, a: Atom, bound: bool) -> Option<JSValue> {
-    if let Some(p) = cell(i, a) { return Some(js::to(&read(i, p))) }
+    if let Some(p) = cell(i, a) { let v = read(i, p); if matches!(v, V::U) && types::is_group(ob(i).ty, a) { return Some(group(i, a)) } return Some(js::to(&v)) }
     let o = ob(i); if let Some(k) = o.funcs.iter().rposition(|f| f.name == a) { return Some(unsafe { q::JS_DupValue(js::cx(), func(i, k)) }) }
     if o.sigs.iter().any(|s| s.0 == a) || types::is_signal(o.ty, a) { return Some(method(i, a, 1)) } if types::method(o.ty, a) { let _ = bound; return Some(method(i, a, 0)) } if types::is_group(o.ty, a) { return Some(group(i, a)) } None
 }
@@ -241,7 +242,7 @@ fn kind(ty: &str, s: &Rc<Src>) -> Result<Kind, String> {
     if there { let f = load(&path)?; if let Some(b) = b { return f.f.parts.iter().find(|p| p.0 == b).map(|p| Kind::Part(p.1.clone(), f.clone())).ok_or(format!("no {ty}")) } return Ok(Kind::File(f)) }
     types::by_name(b.unwrap_or(a)).map(Kind::Native).ok_or_else(|| format!("{}: no type {ty}", s.f.path))
 }
-pub fn alloc(ty: T, ctx: &Rc<Ctx>, up: Id, what: &str) -> Id { let en = e(); let i = en.objs.len() as Id; en.objs.push(Some(Box::new(Obj { ty, up, kids: vec![], own: vec![], names: vec![], map: None, props: vec![], ctx: ctx.clone(), funcs: vec![], sigs: vec![], hands: vec![], scopes: vec![], js: None, dflt: None, done: false, anch: false, n: types::nat(ty), what: what.into() }))); if let Some(f) = en.fresh.last_mut() { f.push(i) } i }
+pub fn alloc(ty: T, ctx: &Rc<Ctx>, up: Id, what: &str) -> Id { let en = e(); let i = en.objs.len() as Id; en.objs.push(Some(Box::new(Obj { ty, up, kids: vec![], own: vec![], names: vec![], map: None, props: vec![], ctx: ctx.clone(), funcs: vec![], sigs: vec![], hands: vec![], scopes: vec![], js: None, dflt: None, done: false, anch: false, n: types::nat(ty), what: what.into() }))); if let Some(f) = en.fresh.last_mut() { f.push(i) } if types::is(ty, T::Window) { en.wins.push(i) } i }
 fn build(d: &Rc<Def>, ctx: &Rc<Ctx>, up: Id) -> Result<Id, String> {
     if d.ty == "Component" { return Ok(component(d, ctx, up)) }
     let i = match kind(&d.ty, &ctx.file)? {
@@ -290,7 +291,9 @@ pub fn adopt(up: Id, o: Id) { ob(o).up = up; if types::visual(ob(o).ty) && types
 fn set_first(i: Id, p: u16, v: V) { let ty = pr(i, p).ty; let v = types::conv(ty, v).unwrap_or(V::U); let pp = pr(i, p); pp.fl |= EXPL; if let Some(x) = pp.x.as_mut() { x.bind = None; if x.nat.is_some() { x.base = Some(v); pp.fl |= DIRTY; return } if x.beh != 0 { x.goal = Some(v.clone()) } } pp.fl &= !(DIRTY | NEW); pp.val = v; if pp.fl & WATCH != 0 { e().fire.push_back((i, p)) } }
 pub fn component(d: &Rc<Def>, ctx: &Rc<Ctx>, up: Id) -> Id { if d.ty == "Component" { let o = alloc(T::Component, ctx, up, "Component"); if !d.id.is_empty() { ctx.ids.borrow_mut().push((at(&d.id), o)) } if let Some(k) = d.kids.first() { ob(o).n = types::Nat::Comp(k.clone(), ctx.clone()) } return o } let o = alloc(T::Component, ctx, up, "Component"); ob(o).n = types::Nat::Comp(d.clone(), ctx.clone()); o }
 fn bind(i: Id, a: Atom, v: &Val, ctx: &Rc<Ctx>) -> Result<(), String> {
-    let a = own_name(i, a); let Some(p) = cell(i, a) else { let n = name(a); if !types::ignored(&n) { say(&format!("{}: {} has no property {n}", short(&ctx.file.f.path), ob(i).what)) } return Ok(()) };
+    let a = own_name(i, a); let Some(p) = cell(i, a) else { let n = name(a);
+        // easing.type, where easing is another name for the easing of something in there
+        if let Some((g, r)) = n.split_once('.') { if let Some(c) = ob(i).find(at(g)).filter(|c| pr(i, *c).fl & ALIAS != 0) { let (j, cx) = { let x = ext(i, c).alias.as_ref().unwrap(); (x.0.clone(), x.1.clone()) }; if let Some((o, q)) = j.src.split_once('.') { if let Some(o) = lookup_id(&cx, at(o)) { if let Val::Js(j) = v { if let Some(c) = cell(o, at(&format!("{q}.{r}"))) { if let Ok(f) = compile(j).and_then(|f| js::call(f, scope(i, ctx), &[])) { set_first(o, c, js::from(f.0)) } return Ok(()) } } else if let Some(c) = cell(o, at(&format!("{q}.{r}"))) { if let Val::Lit(l) = v { set_first(o, c, lit(l)) } return Ok(()) } } } } } if !types::ignored(&n) { say(&format!("{}: {} has no property {n}", short(&ctx.file.f.path), ob(i).what)) } return Ok(()) };
     let (i, p) = match real(i, p) { Some((o, Some(p))) => (o, p), _ => (i, p) }; let ty = pr(i, p).ty;
     match v {
         Val::Lit(l) => set_first(i, p, lit(l)),
@@ -327,6 +330,6 @@ pub fn single(n: &str) -> Id { if let Some(i) = e().singles.get(n) { return *i }
 pub fn kill(i: Id) {
     if !alive(i) { return } let c = at("Component.destruction"); if heard(i, c) { emit(i, c, &[]) } if !alive(i) { return }
     let up = ob(i).up; if alive(up) { let u = ob(up); let n = u.kids.len(); u.kids.retain(|k| *k != i); u.own.retain(|k| *k != i); if u.kids.len() != n { poke(up, A().kids) } }
-    ob(i).up = 0; for k in std::mem::take(&mut ob(i).kids) { ob(k).up = 0; kill(k) } if !alive(i) { return } for k in std::mem::take(&mut ob(i).own) { if alive(k) { ob(k).up = 0; kill(k) } } if !alive(i) { return } types::gone(i);
+    ob(i).up = 0; for k in std::mem::take(&mut ob(i).kids) { ob(k).up = 0; kill(k) } if !alive(i) { return } for k in std::mem::take(&mut ob(i).own) { if alive(k) { ob(k).up = 0; kill(k) } } if !alive(i) { return } types::gone(i); if types::is(ob(i).ty, T::Window) { e().wins.retain(|w| *w != i) }
     let o = e().objs[i as usize].take(); e().redraw = true; drop(o)
 }

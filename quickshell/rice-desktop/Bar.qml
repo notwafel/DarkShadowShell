@@ -1359,7 +1359,8 @@ PanelWindow {
                         required property var modelData
                         readonly property bool whole: modelData === body
                         readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        // Match the glass in the same frame while its outline animates.
+                        // Moving the strip between surfaces flashes while a panel opens.
+                        stayWithCards: true
                         visible: modelData.visible && modelData.width > 70
                         x: (whole ? 0 : modelData.x) + pad
                         width: Math.max(1, modelData.width - 2 * pad)

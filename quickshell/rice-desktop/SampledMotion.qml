@@ -18,7 +18,7 @@ QtObject {
 
     property real sample: 0
     property double nextFrame: 0
-    property real frameInterval: 1000 / 90
+    property real frameInterval: 1000 / 90 // zero follows every animation tick
 
     function start() {
         clock.stop()
@@ -34,6 +34,10 @@ QtObject {
 
     onSampleChanged: {
         if (!clock.running) return
+        if (frameInterval <= 0) {
+            target[property] = sample
+            return
+        }
         const now = Date.now()
         if (now < nextFrame) return
         nextFrame += (Math.floor((now - nextFrame) / frameInterval) + 1) * frameInterval

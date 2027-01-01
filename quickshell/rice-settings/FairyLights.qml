@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Effects
+import QtQuick.Shapes
 
 // A string of lights made from the wire and two alternating bulb images (xmas/*.svg).
 // Each affected swag masks the wire and bulbs with the same outline as the panel.
@@ -11,9 +13,8 @@ Item {
     property string bulbs: Fest.bulbs
     property bool still: Fest.lights !== "twinkle" || Fest.calm
     property real step: 120                    // about as wide as one swag
-    readonly property int n: Math.max(1, Math.round(width / step))
-    readonly property real one: width / n
     height: 34
+    clip: true
     transform: Scale { origin.y: ga.height / 2; yScale: ga.up ? -1 : 1 }
     onVisibleChanged: count()
     property bool counted: false
@@ -33,24 +34,63 @@ Item {
         mipmap: true
     }
     Repeater {
-        model: ga.n
+        model: Math.ceil(ga.width / ga.step)
         delegate: Item {
             id: tile
             required property int index
-            x: Math.round(index * ga.one)
-            width: Math.round((index + 1) * ga.one) - x; height: ga.height
+            x: index * ga.step
+            width: ga.step; height: ga.height
+            readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
             readonly property real barX: ga.cutOrigin.x + x
             readonly property real barY: ga.cutOrigin.y
             readonly property var covers: ga.cuts.filter(c => c.bounds.x < barX + width
                 && c.bounds.x + c.bounds.width > barX && c.bounds.y < barY + height
                 && c.bounds.y + c.bounds.height > barY)
-            Art { id: wire; visible: !mask.active }
-            Art { id: bulbsA; visible: !mask.active; part: "-a"; opacity: ga.lightA }
-            Art { id: bulbsB; visible: !mask.active; part: "-b"; opacity: ga.lightB }
-            Loader {
-                id: mask
+            Item {
                 anchors.fill: parent
-                active: tile.covers.length > 0
+                visible: !softwareMask.active
+                layer.enabled: shapeMask.item !== null
+                layer.effect: MultiEffect {
+                    autoPaddingEnabled: false
+                    maskEnabled: true
+                    maskInverted: true
+                    maskSource: shapeMask.item
+                }
+                Art { id: wire }
+                Art { id: bulbsA; part: "-a"; opacity: ga.lightA }
+                Art { id: bulbsB; part: "-b"; opacity: ga.lightB }
+            }
+            Loader {
+                id: shapeMask
+                anchors.fill: parent
+                active: !tile.software && tile.covers.length > 0
+                sourceComponent: Item {
+                    visible: false
+                    layer.enabled: true
+                    Repeater {
+                        model: tile.covers.length
+                        Shape {
+                            id: silhouette
+                            required property int index
+                            readonly property var cut: tile.covers[index]
+                            x: cut ? cut.x - tile.barX : 0
+                            y: cut ? (ga.up ? tile.height + tile.barY - cut.y : cut.y - tile.barY) : 0
+                            transform: Scale { yScale: ga.up ? -1 : 1 }
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                fillColor: "white"
+                                strokeWidth: -1
+                                fillRule: ShapePath.WindingFill
+                                PathSvg { path: silhouette.cut ? silhouette.cut.path : "" }
+                            }
+                        }
+                    }
+                }
+            }
+            Loader {
+                id: softwareMask
+                anchors.fill: parent
+                active: tile.software && tile.covers.length > 0
                 sourceComponent: Canvas {
                     readonly property var covers: tile.covers
                     readonly property real originX: tile.barX

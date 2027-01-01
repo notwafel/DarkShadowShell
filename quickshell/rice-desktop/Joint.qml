@@ -75,6 +75,7 @@ Item {
     readonly property string cardPath: merged ? joinedPath(true) : contour(bg)
     readonly property var skin: [bg, neckRect, leftEar, rightEar, leftWall, rightWall]
     readonly property string paintPath: merged ? mergedPath : skinPath(skin)
+    readonly property string lightsPath: merged ? joinedPath(false, true) : paintPath
 
     function skinPath(pieces) {
         return pieces.filter(p => p.visible && p.width > 0.01 && p.height > 0.01).map(contour).join("")
@@ -171,9 +172,15 @@ Item {
     }
 
     // One closed contour for both pieces of glass. Trace the left edge in reverse.
-    function joinedPath(cardOnly = false) {
-        const right = edge(hr, width, 1, br, cardOnly)
-        const left = edge(hl, 0, -1, bl, cardOnly)
+    function joinedPath(cardOnly = false, omitHost = false) {
+        function side(hostX, panelX, out, farRadius) {
+            const points = edge(hostX, panelX, out, farRadius, cardOnly)
+            if (!omitHost) return points
+            // Keep the curved shoulder outside the host and close the mask at the seam.
+            return (panelX - hostX) * out > 0 ? [[hostX, 0]].concat(points.slice(2)) : points.slice(3)
+        }
+        const right = side(hr, width, 1, br)
+        const left = side(hl, 0, -1, bl)
         function point(x, y) { return x + "," + (down ? y : height - y) }
         function end(p) { return point(p[p.length - 2], p[p.length - 1]) }
         function control(p) { return p.length === 4 ? "Q" + point(p[0], p[1]) + " " : "L" }

@@ -154,15 +154,22 @@ Item {
         const panelRise = Math.min(shoulder, height - farRadius)
         const restCorner = base * (1 - hostBlend)
         const hostRise = smoothShoulder ? Math.min(9, rise) : rise
-        // The large cards turn into a rounded corner close to the panel edge.
+        const hostRun = Math.min(d / 2, hostRise)
+        const panelRun = Math.min(d - hostRun, panelRise)
         const mid = d < 0 ? hostX - out * Math.min(base, -d / 2)
-            : panelShoulder > seamRise ? panelX - out * Math.min(d / 2, panelShoulder) : (hostX + panelX) / 2
-        // The large shoulder has zero curvature at the seam, where the outline meets the panel clip.
-        const upper = smoothShoulder ? [hostX, 0, mid - (mid - hostX) * 0.4, 0, mid, 0] : [hostX, 0, mid, 0]
-        const lower = smoothShoulder ? [mid + (panelX - mid) * 0.4, 0, panelX, 0, panelX, panelRise] : [panelX, 0, panelX, panelRise]
+            : smoothShoulder ? hostX + out * hostRun : (hostX + panelX) / 2
+        const cornerStart = panelX - out * panelRun
+        // Quarter-ellipse handles keep both ends tangent to the straight edges.
+        const kappa = 4 * (Math.sqrt(2) - 1) / 3
+        const upper = smoothShoulder
+            ? [hostX, -hostRise * (1 - kappa), mid - out * hostRun * kappa, 0, mid, 0]
+            : [hostX, 0, mid, 0]
+        const lower = smoothShoulder
+            ? [cornerStart + out * panelRun * kappa, 0, panelX, panelRise * (1 - kappa), panelX, panelRise]
+            : [panelX, 0, panelX, panelRise]
         let points
         if (cardOnly) {
-            points = d > 0 ? [[mid, 0], lower] : [[panelX, 0]]
+            points = d > 0 ? [[mid, 0]] : [[panelX, 0]]
         } else {
             points = [
                 [hostX - out * base, -hostHeight],
@@ -172,8 +179,9 @@ Item {
             ]
             if (d < 0 && out * (mid - panelX) > panelRise)
                 points.push([panelX + out * panelRise, 0])
-            points.push(lower)
         }
+        if (smoothShoulder && d > hostRun + panelRun) points.push([cornerStart, 0])
+        if (!cardOnly || d > 0) points.push(lower)
         points.push([panelX, height - farRadius],
                     [panelX, height, panelX - out * farRadius, height])
         return points

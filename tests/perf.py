@@ -203,10 +203,11 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
    and "1 + d / base" in joint
    and "Math.max(hostRise, restCorner)" in joint
    and "Math.abs(d) / 2, panelShoulder" in joint
-   and "panelX - out * Math.min(d / 2, panelShoulder)" in joint,
+   and "const cornerStart = panelX - out * panelRun" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
 ok("cardPath: merged ? joinedPath(true)" in joint
-   and "points = d > 0 ? [[mid, 0], lower]" in joint and "points.push(lower)" in joint
+   and "points = d > 0 ? [[mid, 0]]" in joint and "points.push(lower)" in joint
+   and "d > hostRun + panelRun" in joint
    and 'return "C" + (reverse ?' in joint and "control(left[i], true)" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
 lights = bar[bar.index("        // ---------- Christmas (Fest.qml): lights"):bar.index("active: Fest.caps && bar.on")]

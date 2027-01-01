@@ -206,7 +206,8 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
    and "panelX - out * Math.min(d / 2, panelShoulder)" in joint,
    "the center island retains its resting corners until the panel shoulders grow")
 ok("cardPath: merged ? joinedPath(true)" in joint
-   and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
+   and "points = d > 0 ? [[mid, 0], lower]" in joint and "points.push(lower)" in joint
+   and 'return "C" + (reverse ?' in joint and "control(left[i], true)" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
 lights = bar[bar.index("        // ---------- Christmas (Fest.qml): lights"):bar.index("active: Fest.caps && bar.on")]
 lights_art = read("FairyLights.qml")

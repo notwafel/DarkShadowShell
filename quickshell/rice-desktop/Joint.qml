@@ -148,29 +148,31 @@ Item {
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
         const rise = Math.min(seamRise * hostBlend, Math.abs(d) / 2, hostHeight - base)
+        const smoothShoulder = panelShoulder > seamRise && d > 0
         const shoulder = panelShoulder > seamRise ? Math.min(Math.abs(d) / 2, panelShoulder)
             : d < 0 ? Math.min(seamRise, -d / 2) : rise
         const panelRise = Math.min(shoulder, height - farRadius)
         const restCorner = base * (1 - hostBlend)
-        const hostRise = panelShoulder > seamRise && d > 0 ? Math.min(9, rise) : rise
+        const hostRise = smoothShoulder ? Math.min(9, rise) : rise
         // The large cards turn into a rounded corner close to the panel edge.
         const mid = d < 0 ? hostX - out * Math.min(base, -d / 2)
             : panelShoulder > seamRise ? panelX - out * Math.min(d / 2, panelShoulder) : (hostX + panelX) / 2
+        // The large shoulder has zero curvature at the seam, where the outline meets the panel clip.
+        const upper = smoothShoulder ? [hostX, 0, mid - (mid - hostX) * 0.4, 0, mid, 0] : [hostX, 0, mid, 0]
+        const lower = smoothShoulder ? [mid + (panelX - mid) * 0.4, 0, panelX, 0, panelX, panelRise] : [panelX, 0, panelX, panelRise]
         let points
-        // Both half-curves have the same tangent across the join. The panel clip
-        // uses the exact lower half when the glass extends in from the host.
         if (cardOnly) {
-            points = d > 0 ? [[mid, 0], [panelX, 0, panelX, panelRise]] : [[panelX, 0]]
+            points = d > 0 ? [[mid, 0], lower] : [[panelX, 0]]
         } else {
             points = [
                 [hostX - out * base, -hostHeight],
                 [hostX, -hostHeight, hostX, -hostHeight + base],
                 [hostX, -Math.max(hostRise, restCorner)],
-                [hostX, 0, mid, 0]
+                upper
             ]
             if (d < 0 && out * (mid - panelX) > panelRise)
                 points.push([panelX + out * panelRise, 0])
-            points.push([panelX, 0, panelX, panelRise])
+            points.push(lower)
         }
         points.push([panelX, height - farRadius],
                     [panelX, height, panelX - out * farRadius, height])
@@ -189,11 +191,16 @@ Item {
         const left = side(hl, 0, -1, bl)
         function point(x, y) { return x + "," + (down ? y : height - y) }
         function end(p) { return point(p[p.length - 2], p[p.length - 1]) }
-        function control(p) { return p.length === 4 ? "Q" + point(p[0], p[1]) + " " : "L" }
+        function control(p, reverse = false) {
+            if (p.length === 6)
+                return "C" + (reverse ? point(p[2], p[3]) + " " + point(p[0], p[1])
+                    : point(p[0], p[1]) + " " + point(p[2], p[3])) + " "
+            return p.length === 4 ? "Q" + point(p[0], p[1]) + " " : "L"
+        }
         let path = "M" + end(left[0]) + " L" + end(right[0])
         for (let i = 1; i < right.length; i++) path += " " + control(right[i]) + end(right[i])
         path += " L" + end(left[left.length - 1])
-        for (let i = left.length - 1; i > 0; i--) path += " " + control(left[i]) + end(left[i - 1])
+        for (let i = left.length - 1; i > 0; i--) path += " " + control(left[i], true) + end(left[i - 1])
         return path + " Z"
     }
 

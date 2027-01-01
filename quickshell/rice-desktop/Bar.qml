@@ -1356,19 +1356,28 @@ PanelWindow {
             sourceComponent: Item {
                 Repeater {
                     model: bar.flow || bar.card ? [body] : bar.notch ? [nl.block, nc.block, nr.block] : [zl, zc.onlyIsland ? isl : zc, zr]
-                    delegate: FairyLights {
+                    delegate: BarForeground {
                         id: strip
                         required property var modelData
                         readonly property bool whole: modelData === body
                         readonly property real pad: bar.roots ? 14 : bar.barH / 2 - 4
-                        cuts: bar.lightCovers.filter(c => c.path
-                            && c.rect.x < x + width && c.rect.x + c.rect.width > x
-                            && c.rect.y < y + height && c.rect.y + c.rect.height > y)
+                        stayWithCards: true
                         visible: modelData.visible && modelData.width > 70
-                        up: bar.atBottom
                         x: (whole ? 0 : modelData.x) + pad
                         width: Math.max(1, modelData.width - 2 * pad)
+                        height: lights.height
                         y: bar.atBottom ? bar.lightInset - height : bar.barH - bar.lightInset
+                        FairyLights {
+                            id: lights
+                            parent: strip.paintItem
+                            width: strip.width
+                            up: bar.atBottom
+                            // Panel outlines are in bar coordinates. Keep them there when the lights move to their surface.
+                            cuts: bar.lightCovers.filter(c => c.path
+                                && c.rect.x < strip.x + width && c.rect.x + c.rect.width > strip.x
+                                && c.rect.y < strip.y + height && c.rect.y + c.rect.height > strip.y)
+                            cutOrigin: Qt.point(strip.x, strip.y)
+                        }
                     }
                 }
             }

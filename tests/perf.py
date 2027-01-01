@@ -199,7 +199,7 @@ ok("hostWidth + depth * Math.max" in read("pour.js")
 ok("cardPath: merged ? joinedPath(true)" in joint
    and "[hostX, 0, mid, 0]" in joint and "[panelX, 0, panelX, panelRise]" in joint,
    "one continuous curve joins each side and supplies the same edge to the content clip")
-lights = bar[bar.index("delegate: FairyLights {"):bar.index("active: Fest.caps && bar.on")]
+lights = bar[bar.index("                        FairyLights {"):bar.index("active: Fest.caps && bar.on")]
 lights_art = read("FairyLights.qml")
 caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
 ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in joint
@@ -209,6 +209,8 @@ ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in 
    and 'ctx.globalCompositeOperation = "destination-out"' in lights_art and "ctx.path = cut.path" in lights_art
    and "active: tile.visible && tile.covers.length > 0" in lights_art
    and "up: bar.atBottom" in lights
+   and "parent: strip.paintItem" in lights and "cutOrigin: Qt.point(strip.x, strip.y)" in lights
+   and "ga.cutOrigin.x + tile.x" in lights_art
    and "opacity: modelData.visible ? 1 : 0" in caps,
    "lamps mask the panel's painted outline while the exposed bulbs and snow stay visible")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,

@@ -7,6 +7,7 @@ Item {
     id: ga
     property bool up: false
     property var cuts: []
+    property point cutOrigin: Qt.point(x, y)
     property string bulbs: Fest.bulbs
     property bool still: Fest.lights !== "twinkle" || Fest.calm
     property real step: 120                    // about as wide as one swag
@@ -38,8 +39,8 @@ Item {
             required property int index
             x: Math.round(index * ga.one)
             width: Math.round((index + 1) * ga.one) - x; height: ga.height
-            readonly property var covers: ga.cuts.filter(c => c.rect.x < ga.x + x + width
-                && c.rect.x + c.rect.width > ga.x + x)
+            readonly property var covers: ga.cuts.filter(c => c.rect.x < ga.cutOrigin.x + x + width
+                && c.rect.x + c.rect.width > ga.cutOrigin.x + x)
             Art { id: wire; visible: !mask.active }
             Art { id: bulbsA; part: "-a"; visible: !mask.active; opacity: ga.lightA }
             Art { id: bulbsB; part: "-b"; visible: !mask.active; opacity: ga.lightB }
@@ -49,8 +50,8 @@ Item {
                 active: tile.visible && tile.covers.length > 0
                 sourceComponent: Canvas {
                     readonly property var covers: tile.covers
-                    readonly property real originX: ga.x + tile.x
-                    readonly property real originY: ga.y
+                    readonly property real originX: ga.cutOrigin.x + tile.x
+                    readonly property real originY: ga.cutOrigin.y
                     readonly property bool up: ga.up
                     readonly property real lightA: ga.lightA
                     readonly property real lightB: ga.lightB

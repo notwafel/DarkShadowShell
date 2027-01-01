@@ -52,7 +52,7 @@ PanelWindow {
     Item { id: all; anchors.fill: parent }
     MouseArea { anchors.fill: parent; enabled: !ar.going; hoverEnabled: true; onPositionChanged: ar.go(); onPressed: ar.go() }
     Image { id: pic; visible: false; asynchronous: true; cache: false; sourceSize.width: 480; anchors.fill: parent; fillMode: Image.PreserveAspectCrop }
-    // V10: soft, as the lock screen ends (LockView.qml): the desktop opens, sharp, in the middle of the blur
+    // V10: soft, as the lock screen ends (LockView.qml): a pane of glass opens in the middle of the blur, and the desktop gets clear in it
     Item { id: soft; anchors.fill: parent; visible: false; layer.enabled: ar.open; clip: true
         MultiEffect { anchors.fill: parent; source: pic; blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.2; brightness: -0.12; saturation: 0.1; scale: 1.11 }
         Rectangle { anchors.fill: parent; color: "black"; opacity: 0.28 } }

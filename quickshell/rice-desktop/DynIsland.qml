@@ -209,10 +209,12 @@ Item {
     readonly property real rest: Math.ceil((idleRow.implicitWidth + 30) / 4) * 4
     readonly property bool alone: !bar || bar.islAlone
     readonly property real levelW: alone ? 300 : Math.max(rest, 240)
+    // the word is there unless there are so many workspaces that the island would get very wide
+    readonly property bool wsWordFits: wsStrip.width + wsWord.implicitWidth + 37 <= Math.max(rest, 440)
     readonly property real tw: {
         switch (mode) {
         case "volume": case "mic": case "bright": return levelW
-        case "ws": return Math.max(rest, wsStrip.width + 28)
+        case "ws": return Math.max(rest, wsStrip.width + (wsWordFits ? wsWord.implicitWidth + 7 : 0) + 30)
         case "rec": return Math.max(rest, recRow.implicitWidth + 30)
         case "charge": return 340
         }
@@ -647,7 +649,7 @@ Item {
                 id: wsRow
                 anchors.centerIn: parent
                 spacing: 7
-                Text { visible: implicitWidth + wsStrip.width + 34 <= isl.rest; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Workspace"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium; rightPadding: 4 }
+                Text { id: wsWord; visible: isl.wsWordFits; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Workspace"); color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium; rightPadding: 4 }
                 // V6.80: the bar's own workspaces (WsStrip.qml): every style and the Animation of Settings > Bar
                 // (it showed only dots or numbers for the newer styles, and its own fixed movement)
                 Loader {

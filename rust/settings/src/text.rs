@@ -25,7 +25,8 @@ pub struct Bits { l: i32, t: i32, w: i32, h: i32, d: Vec<u8>, /// an emoji: its 
 type Key = (u16, u16, u32, u16, u8, u32);
 struct Seg { t: String, st: u8 }
 pub struct Text {
-    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<(char, u16, u16), u16>, order: HashMap<(Rc<str>, u16), Vec<(String, u32, String)>>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext,
+    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<(char, u16, u16), u16>, order: HashMap<(Rc<str>, u16), Vec<(String, u32, String)>>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext, /// outlines of whole texts (turned ones are drawn from them)
+    lines: HashMap<(u64, u32, u8), Option<Rc<tiny_skia::Path>>>,
 }
 struct Known { fam: String, file: String, index: u32, wt: u16, var: bool, slant: bool, base: String }
 static LIST: OnceLock<Vec<Known>> = OnceLock::new();
@@ -47,7 +48,7 @@ impl Line {
     pub fn len(&self) -> usize { self.g.len() }
 }
 impl Text {
-    pub fn new() -> Self { Text { faces: vec![], names: None, open: HashMap::new(), fams: HashMap::new(), extra: HashMap::new(), order: HashMap::new(), laid: HashMap::new(), bits: HashMap::new(), held: 0, shape: ShapeContext::new(), scale: ScaleContext::new() } }
+    pub fn new() -> Self { Text { faces: vec![], names: None, open: HashMap::new(), fams: HashMap::new(), extra: HashMap::new(), order: HashMap::new(), laid: HashMap::new(), bits: HashMap::new(), held: 0, shape: ShapeContext::new(), scale: ScaleContext::new(), lines: HashMap::new() } }
     pub fn load(&mut self, path: &str, index: u32, var: bool, wt: u16) -> Option<u16> { let k = (path.to_string(), index); if let Some(i) = self.open.get(&k) { return Some(*i) } let f = File::open(path).ok()?; let data = unsafe { Mmap::map(&f).ok()? }; let r = FontRef::from_index(&data, index as usize)?; let (off, key) = (r.offset, r.key); let symbols = path.contains("MaterialSymbols"); let var = var || r.variations().len() > 0;
         let pics = r.table(swash::tag_from_bytes(b"CBLC")).filter(|t| t.len() >= 56).map(|t| { let n = u32::from_be_bytes([t[4], t[5], t[6], t[7]]) as usize; (0..n).filter_map(|k| t.get(8 + k * 48..56 + k * 48)).map(|s| (s[45] as f32, (s[16] as i8).max(0) as f32, -(s[17] as i8).min(0) as f32)).fold((0.0, 0.0, 0.0), |a: (f32, f32, f32), b| if b.0 > a.0 { b } else { a }) }).filter(|p| p.0 > 0.0 && p.1 + p.2 > 0.0);
         self.faces.push(Face { data, off, key, symbols, var, wt, pics }); let i = self.faces.len() as u16 - 1; self.open.insert(k, i); Some(i) }
@@ -118,6 +119,7 @@ impl Text {
     /// where a line begins: align 1 left, 2 right, 4 middle
     #[inline] fn left(lw: f32, wide: f32, align: u8) -> f32 { match align { 2 => wide - lw, 4 => (wide - lw) / 2.0, _ => 0.0 } }
     #[allow(clippy::too_many_arguments)]
+    #[inline(always)]
     pub fn paint(&self, buf: &mut [u32], up: usize, w: usize, c: [i32; 4], l: &Laid, x: f32, y: f32, s: f32, col: C, wide: f32, align: u8) {
         let pm = |col: C| { let k = col[3].clamp(0.0, 1.0); let q = |v: f32| (v.clamp(0.0, 1.0) * k * 255.0 + 0.5) as u32; [q(col[0]), q(col[1]), q(col[2]), (k * 255.0 + 0.5) as u32] }; let own: Vec<[u32; 4]> = l.st.iter().map(|t| pm(t.col.map(|t| [t[0], t[1], t[2], t[3] * col[3]]).unwrap_or(col))).collect();
         for ln in &l.lines { let base = y + (l.asc + ln.y) * s; let x0 = x + Self::left(ln.w * s, wide, align);
@@ -145,7 +147,8 @@ impl Text {
         let b = Arc::new(match im { Some(i) if i.data.len() == (i.placement.width * i.placement.height) as usize => Bits { l: i.placement.left, t: i.placement.top, w: i.placement.width as i32, h: i.placement.height as i32, d: i.data, c: vec![] }, _ => Bits { l: 0, t: 0, w: 0, h: 0, d: vec![], c: vec![] } }); self.held += b.d.len() + 64; self.bits.insert(key, b);
     }
     /// the letters as outlines, for text that is turned or squeezed
-    pub fn path(&mut self, l: &Laid, wide: f32, align: u8) -> Option<tiny_skia::Path> {
+    pub fn path(&mut self, l: &Laid, wide: f32, align: u8) -> Option<Rc<tiny_skia::Path>> { let k = (l.key, (wide * 16.0) as i32 as u32, align); if let Some(p) = self.lines.get(&k) { return p.clone() } if self.lines.len() > 300 { self.lines.clear() } let p = self.outline(l, wide, align).map(Rc::new); self.lines.insert(k, p.clone()); p }
+    fn outline(&mut self, l: &Laid, wide: f32, align: u8) -> Option<tiny_skia::Path> {
         let mut pb = tiny_skia::PathBuilder::new(); for ln in &l.lines { let x0 = Self::left(ln.w, wide, align); for g in &ln.g { let t = l.st[g.st as usize]; let em = self.bold(g.face, t.wt, t.px, t.px); let font = self.faces[g.face as usize].font(); let mut sc = self.scale.builder(font).size(t.px).hint(false).variations(&Self::axes(&t)).build(); let Some(mut o) = sc.scale_outline(g.id) else { continue }; if em > 0.0 { o.embolden(em, em) } let (dx, dy) = (x0 + g.x, l.asc + ln.y);
             for c in o.path().commands() { match c { Cm::MoveTo(p) => pb.move_to(p.x + dx, dy - p.y), Cm::LineTo(p) => pb.line_to(p.x + dx, dy - p.y), Cm::QuadTo(a, p) => pb.quad_to(a.x + dx, dy - a.y, p.x + dx, dy - p.y), Cm::CurveTo(a, b, p) => pb.cubic_to(a.x + dx, dy - a.y, b.x + dx, dy - b.y, p.x + dx, dy - p.y), Cm::Close => pb.close() } } } } pb.finish()
     }

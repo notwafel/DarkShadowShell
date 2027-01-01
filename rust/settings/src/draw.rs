@@ -28,16 +28,18 @@ pub fn into(i: Id, x: f32, y: f32) -> Option<(f32, f32)> { if let Some(m) = tilt
 fn tilted(i: Id, m: Far, cv: &mut Canvas, sc: f32) {
     let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w > 0.0 && h > 0.0) { return } let m = mul(&flat(&cv.st.m), &m); let pad = 14.0; let c: [(f32, f32); 4] = [(-pad, -pad), (w + pad, -pad), (-pad, h + pad), (w + pad, h + pad)].map(|p| far_at(&m, p.0, p.1)); if [-pad, w + pad].iter().any(|x| m[6] * x + m[8] < 0.05) { return }
     let f = |g: fn(f32, f32) -> f32, s: f32, k: usize| c.iter().map(|p| if k == 0 { p.0 } else { p.1 }).fold(s, g); let bb = [f(f32::min, f32::MAX, 0), f(f32::min, f32::MAX, 1), f(f32::max, f32::MIN, 0), f(f32::max, f32::MIN, 1)]; let cl = cv.st.clip; if bb[2] <= cl[0] || bb[0] >= cl[2] || bb[3] <= cl[1] || bb[1] >= cl[3] { return }
-    let k = strength(cv, sc); let mut p = sub(w + 2.0 * pad, h + 2.0 * pad, k); p.st.m = p.st.m.pre_translate(pad, pad); body(i, &mut p, k); if p.items.is_empty() { return } let key = p.key(); let im = kept(key, || layout::with(|t| p.picture(t))); let to = Transform::from_translate(-pad, -pad).pre_scale((w + 2.0 * pad) / im.w as f32, (h + 2.0 * pad) / im.h as f32); let Some(inv) = back(&mul(&m, &flat(&to))) else { return }; cv.far(&im, key, inv, bb)
+    let k = strength(cv, sc); let mut p = sub(w + 2.0 * pad, h + 2.0 * pad, k); p.st.m = p.st.m.pre_translate(pad, pad); body(i, &mut p, k); if p.items.is_empty() { return } let (im, key) = made(i, 0, &p); let to = Transform::from_translate(-pad, -pad).pre_scale((w + 2.0 * pad) / im.w as f32, (h + 2.0 * pad) / im.h as f32); let Some(inv) = back(&mul(&m, &flat(&to))) else { return }; cv.far(&im, key, inv, bb)
 }
 fn axis(t: Id) -> (f64, f64) { let v = peek(t, crate::js::at("axis")); if let V::J(j) = v { let g = |k| crate::js::from(crate::js::gets(j.0, k).0).num(); (g("x"), g("y")) } else { (num(t, crate::js::at("axis.x")), num(t, crate::js::at("axis.y"))) } }
 pub fn scene(i: Id) -> Transform { let mut m = Transform::identity(); let mut i = i; while i != 0 && alive(i) && visual(ob(i).ty) && !is(ob(i).ty, T::Window) { m = m.post_concat(matrix(i)); i = ob(i).up } m }
 fn col(v: V) -> C { if let V::C(c) = v { c } else { [0.0; 4] } }
 
 #[derive(Default)]
-struct Kept { pics: HashMap<u64, (Arc<Img>, u32)>, fx: HashMap<Id, Id>, frame: u32, bytes: usize }
+struct Kept { pics: HashMap<u64, (Arc<Img>, u32)>, fx: HashMap<Id, Id>, frame: u32, bytes: usize, /// the number of the last picture of an item (see `made`)
+    before: HashMap<(Id, u8), u64>, /// how an item was turned and scaled the last time, and when it moved like that
+    lie: HashMap<Id, ([f32; 4], u32, u32)> }
 thread_local! { static KEPT: RefCell<Kept> = RefCell::new(Default::default()); }
-pub fn gone(i: Id) { let f = KEPT.with(|k| k.try_borrow_mut().ok().and_then(|mut k| k.fx.remove(&i))); if let Some(f) = f { eng::kill(f) } }
+pub fn gone(i: Id) { let f = KEPT.with(|k| k.try_borrow_mut().ok().and_then(|mut k| { k.lie.remove(&i); for q in 0..6 { k.before.remove(&(i, q)); } k.fx.remove(&i) })); if let Some(f) = f { eng::kill(f) } }
 /// pictures nobody drew lately
 pub fn tidy() { KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.pics.retain(|_, v| f - v.1 < 3); k.bytes = k.pics.values().map(|v| v.0.d.len() * 4).sum() }); layout::with(|t| t.tidy()) }
 /// the number of this picture of a window
@@ -45,6 +47,25 @@ pub fn turn() -> u32 { KEPT.with(|k| k.borrow().frame) }
 pub fn has(key: u64) -> bool { KEPT.with(|k| k.borrow().pics.contains_key(&key)) }
 /// a picture that was worked out before, or a new one
 pub fn kept(key: u64, make: impl FnOnce() -> Img) -> Arc<Img> { if let Some(i) = KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.pics.get_mut(&key).map(|p| { p.1 = f; p.0.clone() }) }) { return i } let i = Arc::new(make()); KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.bytes += i.d.len() * 4; k.pics.insert(key, (i.clone(), f)); }); i }
+/// the picture of a part of the window. Where only a piece of it is another one than the last time, only that piece is painted
+pub fn made(who: Id, what: u8, c: &Canvas) -> (Arc<Img>, u64) {
+    let key = c.key(); if let Some(i) = KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; let i = k.pics.get_mut(&key).map(|p| { p.1 = f; p.0.clone() }); if i.is_some() { k.before.insert((who, what), key); } i }) { return (i, key) }
+    (repaint(who, what, key, c), key)
+}
+fn repaint(who: Id, what: u8, key: u64, c: &Canvas) -> Arc<Img> {
+    let t0 = std::time::Instant::now(); let big = c.pw * c.ph >= 96 * 96; let tiles = if big { c.tiles() } else { vec![] };
+    let old = if big { KEPT.with(|k| { let mut k = k.borrow_mut(); let was = k.before.remove(&(who, what))?; let t = gfx::fine(was)?; let i = k.pics.remove(&was)?.0; k.bytes = k.bytes.saturating_sub(i.d.len() * 4); Some((i, t)) }) } else { None };
+    let img = match old { Some((i, t)) if i.w == c.pw && i.h == c.ph && t.len() == tiles.len() => { let r = gfx::changed(&tiles, &t, c.pw, c.ph); let size: i64 = r.iter().map(|a| ((a[2] - a[0]) * (a[3] - a[1])) as i64).sum(); if size * 10 < (c.pw as i64 * c.ph as i64) * 8 { let mut m = Arc::try_unwrap(i).unwrap_or_else(|i| Img { w: i.w, h: i.h, d: i.d.clone() }); layout::with(|t| c.paint(&mut m.d, &r, t)); m } else { layout::with(|t| c.picture(t)) } } _ => layout::with(|t| c.picture(t)) };
+    if std::env::var_os("RICE_RS_PICS").is_some() { eprintln!("pic {}x{}:{} {:.2} ms", c.pw, c.ph, what, t0.elapsed().as_secs_f64() * 1000.0) } let i = Arc::new(img); if big { gfx::fine_is(key, Arc::new(tiles)) } KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.bytes += i.d.len() * 4; k.pics.insert(key, (i.clone(), f)); if big { k.before.insert((who, what), key); } }); i
+}
+/// an effect that works on every pixel alone: done anew only where the picture under it is another one. `same`: everything but the picture
+pub fn over(who: Id, key: u64, src: u64, same: u64, im: &Img, go: impl Fn(&mut Img, [i32; 4])) -> Arc<Img> {
+    if let Some(i) = KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; let i = k.pics.get_mut(&key).map(|p| { p.1 = f; p.0.clone() }); if i.is_some() { k.before.insert((who, 5), key); } i }) { return i }
+    let t0 = std::time::Instant::now(); let fine = gfx::fine(src).map(|f| f.iter().map(|v| { let mut h = same; hh(&mut h, *v); h }).collect::<Vec<u64>>()); let whole = || { let mut o = Img { w: im.w, h: im.h, d: im.d.clone() }; go(&mut o, [0, 0, im.w, im.h]); o };
+    let img = match &fine { None => whole(), Some(t) => { let old = KEPT.with(|k| { let mut k = k.borrow_mut(); let was = k.before.remove(&(who, 5))?; let t = gfx::fine(was)?; let i = k.pics.remove(&was)?.0; k.bytes = k.bytes.saturating_sub(i.d.len() * 4); Some((i, t)) });
+        match old { Some((i, q)) if i.w == im.w && i.h == im.h && q.len() == t.len() => { let mut o = Arc::try_unwrap(i).unwrap_or_else(|i| Img { w: i.w, h: i.h, d: i.d.clone() }); for r in gfx::changed(t, &q, im.w, im.h) { for y in r[1]..r[3] { let (a, b) = ((y * im.w + r[0]) as usize, (y * im.w + r[2]) as usize); o.d[a..b].copy_from_slice(&im.d[a..b]) } go(&mut o, r) } o } _ => whole() } } };
+    if std::env::var_os("RICE_RS_PICS").is_some() { eprintln!("pic fx{}x{} {:.2} ms", im.w, im.h, t0.elapsed().as_secs_f64() * 1000.0) } let i = Arc::new(img); if let Some(t) = fine { gfx::fine_is(key, Arc::new(t)) } KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; k.bytes += i.d.len() * 4; k.pics.insert(key, (i.clone(), f)); k.before.insert((who, 5), key); }); i
+}
 pub fn frame(win: Id, cv: &mut Canvas, w: f64, h: f64, scale: f32) {
     gfx::frame_begins(); KEPT.with(|k| { let mut k = k.borrow_mut(); k.frame += 1; let f = k.frame; if f % 30 == 0 || k.bytes > 48 << 20 { k.pics.retain(|_, v| f - v.1 < 3); k.bytes = k.pics.values().map(|v| v.0.d.len() * 4).sum() } });
     cv.begin((w * scale as f64).round() as i32, (h * scale as f64).round() as i32, Transform::from_scale(scale, scale)); let c = col(peek(win, A().color)); if c[3] > 0.0 { cv.rect(0.0, 0.0, w as f32, h as f32, [0.0; 4], c, None, 0.0, [0.0; 4]) } kids(win, cv, scale, 2)
@@ -54,7 +75,19 @@ fn kids(i: Id, cv: &mut Canvas, sc: f32, which: u8) { let k = ob(i).kids.clone()
 fn item(i: Id, cv: &mut Canvas, sc: f32) {
     let a = A(); let t = ob(i).ty; if t == T::Repeater || !yes(i, a.shown) { return } let op = num(i, a.opacity); if op < 0.002 { return } cv.save(); cv.st.op *= op.min(1.0) as f32; if let Some(m) = tilt(i) { if !cv.hidden() { tilted(i, m, cv, sc) } cv.restore(); return } cv.st.m = cv.st.m.pre_concat(matrix(i));
     if cv.st.m.sx.abs() + cv.st.m.kx.abs() < 1e-4 || cv.st.m.sy.abs() + cv.st.m.ky.abs() < 1e-4 { cv.restore(); return }
-    if yes(i, a.layer) && !cv.hidden() { layer(i, cv, sc) } else { body(i, cv, sc) } cv.restore()
+    if yes(i, a.layer) && !cv.hidden() { layer(i, cv, sc) } else if !(moves(i) && !cv.hidden() && whirl(i, cv, sc)) { body(i, cv, sc) } cv.restore()
+}
+/// it was scaled or turned another way a moment ago (and there is something in it)
+fn moves(i: Id) -> bool {
+    let a = A(); let o = ob(i); if num(i, a.scale) == 1.0 && num(i, a.rotation) == 0.0 && o.find(a.transform).is_none() && !KEPT.with(|k| k.borrow().lie.contains_key(&i)) { return false } if o.kids.is_empty() && !is(o.ty, T::Text) { return false }
+    let m = matrix(i); let m = [m.sx, m.kx, m.ky, m.sy]; KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; let (was, at, seen) = k.lie.get(&i).copied().unwrap_or((m, u32::MAX, f)); let other = was.iter().zip(&m).any(|(a, b)| (a - b).abs() > 1e-5); let at = if other && f - seen < 12 { f } else { at }; k.lie.insert(i, (m, at, f)); at != u32::MAX && f - at < 8 })
+}
+/// while it moves it is a picture that is laid down larger, smaller or turned (the letters are not cut out anew in every size); as soon as it stands it is drawn again
+fn whirl(i: Id, cv: &mut Canvas, sc: f32) -> bool {
+    let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w >= 4.0 && h >= 4.0 && w * sc < 3000.0 && h * sc < 3000.0) { return false } let c = gfx::corners(&cv.st.m, 0.0, 0.0, w, h); let l = cv.st.clip; if c[2] <= l[0] || c[0] >= l[2] || c[3] <= l[1] || c[1] >= l[3] { return false }
+    let m = &cv.st.m; let now = (m.sx * m.sx + m.ky * m.ky).sqrt().max((m.sy * m.sy + m.kx * m.kx).sqrt()); let mut k = sc; while k < now * 0.9 && k < sc * 4.0 { k *= 2.0 } while k > now * 2.1 && k > sc / 8.0 { k /= 2.0 }
+    let pad = (w.max(h) * 0.12).clamp(16.0, 90.0).ceil(); let (pw, ph) = (((w + 2.0 * pad) * k).ceil().min(6000.0), ((h + 2.0 * pad) * k).ceil().min(6000.0)); let mut p = Canvas::default(); p.begin(pw as i32, ph as i32, Transform::from_scale(k, k).pre_translate(pad, pad)); body(i, &mut p, k); if p.items.is_empty() { return true } if p.over_the_edge() { return false }
+    let (im, key) = made(i, 4, &p); let (iw, ih) = (im.w as f32, im.h as f32); cv.bare = true; cv.img(&im, key, -pad, -pad, iw / k, ih / k, [0.0, 0.0, iw, ih], None, false); true
 }
 fn body(i: Id, cv: &mut Canvas, sc: f32) {
     let a = A(); let t = ob(i).ty;
@@ -62,9 +95,9 @@ fn body(i: Id, cv: &mut Canvas, sc: f32) {
     if t == T::ClippingRectangle { let (w, h) = (num(i, a.width) as f32, num(i, a.height) as f32); let r = num(i, a.radius) as f32; paint(i, cv, sc); if r <= 0.0 && cv.upright() { cv.save(); cv.clip(0.0, 0.0, w, h); if !cv.hidden() { kids(i, cv, sc, 2) } cv.restore() } else { cv.save(); turned_kids(i, cv, sc, w, h, r); cv.restore() } let bw = num(i, a.bw) as f32; if bw > 0.0 { cv.rect(0.0, 0.0, w, h, [r; 4], [0.0; 4], None, bw, col(peek(i, a.bc))) } return }
     if !ob(i).kids.is_empty() { kids(i, cv, sc, 0) } paint(i, cv, sc); if alive(i) && !ob(i).kids.is_empty() { kids(i, cv, sc, 1) }
 }
-fn turned_clip(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 0); paint(i, &mut c, k); kids(i, &mut c, k, 1); lay(cv, &c, w, h, r) }
-fn turned_kids(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 2); lay(cv, &c, w, h, r) }
-fn lay(cv: &mut Canvas, c: &Canvas, w: f32, h: f32, r: f32) { if c.items.is_empty() { return } let key = c.key(); let i = kept(key, || layout::with(|t| c.picture(t))); let (iw, ih) = (i.w as f32, i.h as f32); cv.img(&i, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], if r > 0.0 { Some(([0.0, 0.0, w, h], r)) } else { /* (a clip has hard edges in Qt: two halves that meet show no line between them) */ None }, false) }
+fn turned_clip(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 0); paint(i, &mut c, k); kids(i, &mut c, k, 1); lay(i, cv, &c, w, h, r) }
+fn turned_kids(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 2); lay(i, cv, &c, w, h, r) }
+fn lay(who: Id, cv: &mut Canvas, c: &Canvas, w: f32, h: f32, r: f32) { if c.items.is_empty() { return } let (i, key) = made(who, 1, c); let (iw, ih) = (i.w as f32, i.h as f32); cv.img(&i, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], if r > 0.0 { Some(([0.0, 0.0, w, h], r)) } else { /* (a clip has hard edges in Qt: two halves that meet show no line between them) */ None }, false) }
 /// a picture of its own is drawn as large as it is shown
 fn strength(cv: &Canvas, sc: f32) -> f32 { let m = &cv.st.m; let k = (m.sx * m.sx + m.ky * m.ky).sqrt().max((m.sy * m.sy + m.kx * m.kx).sqrt()); if (k - sc).abs() < sc * 0.3 { sc } else { k.clamp(0.05, sc * 3.0) } }
 fn sub(w: f32, h: f32, k: f32) -> Canvas { let mut c = Canvas::default(); let (pw, ph) = (((w * k).round().max(1.0)).min(6000.0), ((h * k).round().max(1.0)).min(6000.0)); c.begin(pw as i32, ph as i32, Transform::from_scale(pw / w.max(0.01), ph / h.max(0.01))); c }
@@ -72,8 +105,8 @@ fn sub(w: f32, h: f32, k: f32) -> Canvas { let mut c = Canvas::default(); let (p
 pub fn picture(i: Id, k: f32) -> Option<(Arc<Img>, u64)> {
     if !alive(i) { return None } let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w > 0.0 && h > 0.0) { return None }
     if ob(i).ty == T::ShaderEffectSource { let s = peek(i, A().sitem).o(); let (im, key) = picture(s, k)?; if let V::J(j) = peek(i, crate::js::at("textureSize")) { let g = |n| crate::js::from(crate::js::gets(j.0, n).0).num(); let (tw, th) = (g("width").ceil() as i32, g("height").ceil() as i32); if tw > 0 && th > 0 { let r = if let V::J(j) = peek(i, A().srect) { let g = |n| crate::js::from(crate::js::gets(j.0, n).0).num() as f32 * k; [g("x"), g("y"), g("width"), g("height")] } else { [0.0; 4] }; let r = if r[2] > 0.0 && r[3] > 0.0 { r } else { [0.0, 0.0, im.w as f32, im.h as f32] }; let mut q = key; for v in [tw, th, r[0] as i32, r[1] as i32, r[2] as i32, r[3] as i32] { hh(&mut q, v as u64) } return Some((kept(q, || fx::small(&im, r, tw, th)), q)) } } if let V::J(j) = peek(i, A().srect) { let g = |n| crate::js::from(crate::js::gets(j.0, n).0).num() as f32 * k; let (x, y, rw, rh) = (g("x").round() as i32, g("y").round() as i32, g("width").round() as i32, g("height").round() as i32); if rw > 0 && rh > 0 { let mut q = key; for v in [x, y, rw, rh] { hh(&mut q, v as u64) } return Some((kept(q, || fx::part(&im, x, y, rw, rh)), q)) } } return Some((im, key)) }
-    if yes(i, A().layer) { if let Some(ef) = effect(i) { let mut c = sub(w, h, k); shown(i, &mut c, k); let key = c.key(); let im = kept(key, || layout::with(|t| c.picture(t))); return fx::apply(ef, Some((im, key)), w, h, k) } }
-    let mut c = sub(w, h, k); shown(i, &mut c, k); let key = c.key(); Some((kept(key, || layout::with(|t| c.picture(t))), key))
+    if yes(i, A().layer) { if let Some(ef) = effect(i) { let mut c = sub(w, h, k); shown(i, &mut c, k); return fx::apply(ef, Some(made(i, 2, &c)), w, h, k) } }
+    let mut c = sub(w, h, k); shown(i, &mut c, k); Some(made(i, 2, &c))
 }
 fn shown(i: Id, c: &mut Canvas, k: f32) { kids(i, c, k, 0); if ob(i).ty == T::ClippingRectangle { body(i, c, k) } else { paint(i, c, k); kids(i, c, k, 1) } }
 thread_local! { static GRAB: RefCell<(u32, Option<Arc<Img>>)> = const { RefCell::new((0, None)) }; }
@@ -90,7 +123,7 @@ fn effect(i: Id) -> Option<Id> { let c = peek(i, A().effect).o(); if c == 0 { re
 fn layer(i: Id, cv: &mut Canvas, sc: f32) {
     let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); if !(w > 0.0 && h > 0.0) { return } let lim = gfx::corners(&cv.st.m, 0.0, 0.0, w, h); let c = cv.st.clip; if lim[2] <= c[0] || lim[0] >= c[2] || lim[3] <= c[1] || lim[1] >= c[3] { return }
     let ef = effect(i); if ef.is_none() && cv.st.op > 0.995 && num(i, crate::js::at("layer.samples")) == 0.0 && matches!(peek(i, crate::js::at("layer.textureSize")), V::U) { return body(i, cv, sc) } let mut k = strength(cv, sc); if let V::J(j) = peek(i, crate::js::at("layer.textureSize")) { let tw = crate::js::from(crate::js::gets(j.0, "width").0).num() as f32; if tw > 0.0 { k = tw / w } }
-    let mut c = sub(w, h, k); shown(i, &mut c, k); if c.items.is_empty() { return } let key = c.key(); let Some((im, key)) = (match ef { Some(f) => { let make = kept(key, || layout::with(|t| c.picture(t))); fx::apply(f, Some((make, key)), w, h, k) } None => Some((kept(key, || layout::with(|t| c.picture(t))), key)) }) else { return }; let (iw, ih) = (im.w as f32, im.h as f32); cv.img(&im, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], None, false)
+    let mut c = sub(w, h, k); shown(i, &mut c, k); if c.items.is_empty() { return } let p = made(i, 3, &c); let Some((im, key)) = (match ef { Some(f) => fx::apply(f, Some(p), w, h, k), None => Some(p) }) else { return }; let (iw, ih) = (im.w as f32, im.h as f32); cv.img(&im, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], None, false)
 }
 
 pub fn stops(g: Id) -> Stops { let a = A(); let mut v: Vec<(f32, C)> = ob(g).own.iter().filter(|s| alive(**s) && ob(**s).ty == T::GradientStop).map(|s| (num(*s, a.position) as f32, col(peek(*s, a.color)))).collect(); v.extend(eng::list(&peek(g, a.stops)).into_iter().filter(|s| alive(*s)).map(|s| (num(s, a.position) as f32, col(peek(s, a.color))))); v.sort_by(|a, b| a.0.total_cmp(&b.0)); Arc::new(v) }

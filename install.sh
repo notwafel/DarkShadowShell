@@ -1007,7 +1007,16 @@ copy_lua() {
         [ "$prior" = "$current" ] || rec_sum "$d" || return 1
         continue
       fi
-      [ "$current" = "$prior" ] || continue
+      if [ "$current" != "$prior" ]; then
+        # Older installs can have shipped Lua without a manifest entry for it.
+        local blob path="lua/${f##*/}"
+        blob="$(git -C "$ROOT" hash-object "$d" 2>/dev/null)" || continue
+        if ! git -C "$ROOT" rev-list --objects HEAD -- "$path" 2>/dev/null |
+          awk -v blob="$blob" -v path="$path" '$1 == blob && $2 == path { found=1 } END { exit !found }'; then
+          printf 'Kept locally changed ~/%s\n' "$rel"
+          continue
+        fi
+      fi
     fi
     put "$f" "$d" && rec_sum "$d" || return 1
   done
@@ -1163,7 +1172,7 @@ step_apps() {
   with_old_parts && task "Turning off what is gone" retire_first
   task "The accent color of your wallpaper" accent_home
   n="$(find "$ROOT/bin" -maxdepth 1 -type f | wc -l)"
-  task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins
+  task "Helper scripts ($n)  ->  ~/.local/bin" copy_bins || return 1
   [ -d "$ROOT/sounds" ] && task "Notification sounds  ->  ~/.local/share/rice/sounds" copy_tree "$ROOT/sounds" "$HOME/.local/share/rice/sounds"
   [ -f "$ROOT/assets/icon.png" ] && task "App icon  ->  ~/.local/share/rice/icon.png" put "$ROOT/assets/icon.png" "$HOME/.local/share/rice/icon.png"
   # the pinned hashes for downloads, for the scripts that fetch things after the install (rice-cursor)
@@ -1192,9 +1201,15 @@ step_apps() {
       [ -z "${RICE_GUI:-}" ] && [ -x "$BIN/rice-settings" ]; then
       task "Reloading Settings for the update" t "$BIN/rice-settings" park
     fi
-    task "$n  ->  ~/.config/quickshell/$d" copy_tree "$ROOT/quickshell/$d" "$HOME/.config/quickshell/$d"
+    if ! task "$n  ->  ~/.config/quickshell/$d" copy_tree "$ROOT/quickshell/$d" "$HOME/.config/quickshell/$d"; then
+      if [ "$d" = rice-desktop ] && [ "$SHELL_STOPPED" = 1 ]; then
+        T=10 t "$BIN/rice-desktop" restart
+        SHELL_STOPPED=0
+      fi
+      return 1
+    fi
     if [ "$d" = rice-desktop ] && [ "$SHELL_STOPPED" = 1 ]; then
-      T=10 t "$BIN/rice-desktop" restart
+      T=10 t "$BIN/rice-desktop" restart || return 1
       SHELL_STOPPED=0
     fi
   done
@@ -1482,7 +1497,6 @@ step_finish() {
   task "Remembering your backup folder" first_backup
   task "Removing old backups (keeps the first and the newest two)" prune_backups
   task "Remembering where this copy lives (for updates)" remember_repo
-  task "Version V$RICE_LABEL" remember_version
   task "Shell language" remember_lang
   task "Default settings (kept if you have yours)" default_settings
   case "$FAMILY" in arch|fedora|gentoo|debian|suse) true ;; *) false ;; esac && task "Power modes (power-profiles-daemon)" ensure_power_modes
@@ -1567,14 +1581,14 @@ step_finish() {
   fi
   offer_depth
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
-    task "Reloading Hyprland" t hyprctl reload
-    if with_old_parts && [ -x "$BIN/border-sync" ]; then
-      task "Restoring the saved border colors" t "$BIN/border-sync"
+    task "Reloading Hyprland" t hyprctl reload || return 1
+    if [ "$MODE" = update ] && [ -x "$BIN/border-sync" ]; then
+      task "Restoring the saved border colors" t "$BIN/border-sync" --after-update || return 1
     fi
-    task "Restarting the bar and the desktop widgets" restart_shell
+    task "Restarting the bar and the desktop widgets" restart_shell || return 1
   elif [ "$IN_NIRI$IN_MANGO" != 00 ] && [ "$DRY_RUN" != 1 ]; then
     # niri and mango load their new config by themselves
-    task "Restarting the bar and the desktop widgets" restart_shell
+    task "Restarting the bar and the desktop widgets" restart_shell || return 1
   else
     note "Nothing was reloaded: $(wm_name) starts on your next login, and everything with it."
   fi
@@ -1655,7 +1669,7 @@ fi
 if [ "$MODE" = update ]; then
   title "Update"
   if [ "$PULLED" = 1 ]; then ok "Got the newest version"
-  elif [ -d "$ROOT/.git" ] && command -v git >/dev/null 2>&1; then
+  elif [ -e "$ROOT/.git" ] && command -v git >/dev/null 2>&1; then
     old="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo ?)"
     export RICE_PREV_REV="${RICE_PREV_REV:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)}"
     if [ "$DRY_RUN" = 1 ]; then info "would run: git pull"
@@ -1707,8 +1721,12 @@ if [ "$MODE" = update ]; then
 fi
 
 # the version you have, as the repo had it (its tag, or the commit before the pull): your edits are told apart from it
-if [ "$MODE" = update ] && [ -d "$ROOT/.git" ] && command -v git >/dev/null 2>&1; then
-  PREV_REV="$(git -C "$ROOT" rev-parse -q --verify "v${HAVE_VERSION:-0}^{commit}" 2>/dev/null || git -C "$ROOT" rev-parse -q --verify "v${HAVE_LABEL:-0}^{commit}" 2>/dev/null || true)"
+if [ "$MODE" = update ] && [ -e "$ROOT/.git" ] && command -v git >/dev/null 2>&1; then
+  previous_build="$(cat "$HOME/.config/rice/installed-commit" 2>/dev/null || true)"
+  if [[ "$previous_build" =~ ^[0-9a-f]{40,64}$ ]]; then
+    PREV_REV="$(git -C "$ROOT" rev-parse -q --verify "$previous_build^{commit}" 2>/dev/null || true)"
+  fi
+  [ -n "$PREV_REV" ] || PREV_REV="$(git -C "$ROOT" rev-parse -q --verify "v${HAVE_VERSION:-0}^{commit}" 2>/dev/null || git -C "$ROOT" rev-parse -q --verify "v${HAVE_LABEL:-0}^{commit}" 2>/dev/null || true)"
   [ -n "$PREV_REV" ] || PREV_REV="${RICE_PREV_REV:-}"
 fi
 rm -f "$KEPTF" "$KEPTF.removed"
@@ -1827,10 +1845,16 @@ if [ "${WANT[3]}" = 1 ] && { [ -f "$HOME/.config/hypr/rice-canvas.lua" ] || [ -x
   task "Retiring the old Infinite Desktop input reader" retire_canvas || exit 1
 fi
 if [ "${WANT[2]}" = 1 ]; then n=$((n + 1)); step "$n" "Config files" "Your old files are backed up first"; step_configs; fi
-if [ "${WANT[3]}" = 1 ]; then n=$((n + 1)); step "$n" "Apps and scripts" "Settings app, desktop widgets and the commands behind them"; step_apps
-  [ "${WANT[2]}" = 1 ] || task "Hyprland add-ons (keybinds)" copy_lua
+if [ "${WANT[3]}" = 1 ]; then n=$((n + 1)); step "$n" "Apps and scripts" "Settings app, desktop widgets and the commands behind them"; step_apps || exit 1
+  [ "${WANT[2]}" = 1 ] || task "Hyprland add-ons (keybinds)" copy_lua || exit 1
 fi
-n=$((n + 1)); if [ "$MODE" = update ]; then step "$n" "Finishing" "Refreshing and cleaning up"; else step "$n" "Finishing" "Theme, lock screen and notifications"; fi; step_finish
+n=$((n + 1)); if [ "$MODE" = update ]; then step "$n" "Finishing" "Refreshing and cleaning up"; else step "$n" "Finishing" "Theme, lock screen and notifications"; fi; step_finish || exit 1
+task "Version V$RICE_LABEL" remember_version || exit 1
+if [ "$DRY_RUN" != 1 ]; then
+  commit="$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null)" || commit=""
+  printf '%s\n' "$commit" >"$HOME/.config/rice/installed-commit" || exit 1
+  [ -z "$commit" ] || info "Installed commit ${commit:0:12}"
+fi
 
 # ------------------------------------------------------------------ summary
 miss="$(missing_cmds)"

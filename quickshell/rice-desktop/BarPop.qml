@@ -204,7 +204,7 @@ Item {
         const joined = joinSpan > 0
         const w = joined ? cardW(kind) : width
         let l = (joined ? ax : gx) - w / 2
-        if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
+        if (!hug) return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
             const a = l - host.hx, b = l + w - host.hx - host.hw
             l = Math.abs(a) <= Math.abs(b) ? host.hx + snap(a) : host.hx + host.hw + snap(b) - w

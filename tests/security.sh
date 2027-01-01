@@ -145,7 +145,7 @@ cat >"$tmp/bs/bin/hyprctl" <<'EOF'
 printf '%s\n' "$*" >"$HYPR_MARK"
 EOF
 chmod +x "$tmp/bs/bin/hyprctl"
-run_border() { HOME="$tmp/bs/home" PATH="$tmp/bs/bin:$PATH" HYPR_MARK="$tmp/bs/ran" bash "$root/bin/border-sync"; }
+run_border() { HOME="$tmp/bs/home" PATH="$tmp/bs/bin:$PATH" HYPR_MARK="$tmp/bs/ran" bash "$root/bin/border-sync" "$@"; }
 printf '%s\n%s\n' '0)ff)") } }) os.execute("id") --' '#ffffff' >"$tmp/bs/home/.config/hypr/border-colors.txt"
 rm -f "$tmp/bs/ran"; run_border
 [ ! -e "$tmp/bs/ran" ] && ok "border-sync refuses a line that is not a hex color" || bad "border-sync passed Lua through"
@@ -162,6 +162,14 @@ rm -f "$rice/border-custom" "$tmp/bs/ran"
 printf '%s\n' '{"borders":{"mode":"custom"}}' >"$rice/hypr.json"
 run_border
 [ ! -e "$tmp/bs/ran" ] && ok "border-sync preserves custom colors without a flag" || bad "border-sync overwrote custom colors"
+
+printf '%s\n' '{"borders":{"mode":"custom","active":"#abcdef","inactive":"#123456"}}' >"$rice/hypr.json"
+run_border --after-update
+grep -q 'abcdefff.*123456ff' "$tmp/bs/ran" && ok "update restores both saved custom borders" || bad "update lost the saved border colors"
+rm -f "$tmp/bs/ran"
+echo 'hl.config({ general = { col = { active_border = "rgba(888888ff)" } } })' >"$tmp/bs/home/.config/hypr/user.lua"
+run_border --after-update
+[ ! -e "$tmp/bs/ran" ] && ok "update respects a border set in user.lua" || bad "update overwrote the user's Lua border"
 
 # ---- rice-apps-helper: opening an archive does not write outside the folder it is opened in
 python3 - "$root/bin/rice-apps-helper" "$tmp/evil.tar" "$tmp/good.tar" "$tmp/evil.zip" <<'PYA' && ok "an archive member with .. is refused" || bad "rice-apps-helper would unpack .."

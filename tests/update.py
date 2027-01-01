@@ -248,6 +248,23 @@ ok(read(hypr_dir + "/rice-current.lua") == "new shipped add-on\n"
    and read(hypr_dir + "/rice-unknown.lua") == "unknown local add-on\n",
    "the update copies known unmodified Lua add-ons and preserves local ones")
 
+# Old copies of a shipped Lua module can be recognized without replacing a user's edits.
+repo_env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+def fixture_git(*args):
+    subprocess.run(["git", "-C", T + "/src", "-c", "user.name=test", "-c", "user.email=test@example.com", *args],
+                   env=repo_env, check=True, stdout=subprocess.DEVNULL)
+fixture_git("init", "-q")
+put(lua + "/rice-canvas-existing.lua", "old shipped canvas\n")
+put(hypr_dir + "/rice-canvas-existing.lua", "old shipped canvas\n")
+fixture_git("add", "lua/rice-canvas-existing.lua")
+fixture_git("commit", "-qm", "old canvas")
+put(lua + "/rice-canvas-existing.lua", "new shipped canvas\n")
+fixture_git("add", "lua/rice-canvas-existing.lua")
+fixture_git("commit", "-qm", "new canvas")
+subprocess.run(["bash", p], check=True)
+ok(read(hypr_dir + "/rice-canvas-existing.lua") == "new shipped canvas\n",
+   "the updater replaces an older shipped Lua module even if its manifest entry is missing")
+
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"
 R = T + "/repo"
@@ -288,6 +305,24 @@ put(H + "/.config/rice/version-before", "9.18\n")
 def up(*a):
     return subprocess.run([sys.executable, ROOT + "/bin/rice-update"] + list(a), env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
+
+# Pulling a commit with the same VERSION leaves an install available until its build is copied.
+marker = H + "/.config/rice/installed-commit"
+def head():
+    return subprocess.check_output(["git", "-C", R, "rev-parse", "HEAD"], env=env, text=True)
+put(marker, head())
+commit("9.20", "bar 20 with fixes\n")
+checked = json.loads(up("check", "--offline", "--json").stdout)
+ok(checked["installed"] == checked["latest"] and checked["update"] and checked["changes"] == 1,
+   "an already pulled commit at the same version still needs to be installed")
+os.unlink(marker)
+checked = json.loads(up("check", "--offline", "--json").stdout)
+ok(checked["update"], "older installs without a build marker can detect a pulled bar change")
+subprocess.run(["./install.sh"], cwd=R, env=env, check=True)
+put(marker, head())
+checked = json.loads(up("check", "--offline", "--json").stdout)
+ok(not checked["update"], "once the checked-out build is installed the update disappears")
+os.unlink(marker)
 
 j = json.loads(up("back", "list", "--json").stdout)
 ok(j == {"now": "9.2.0", "before": "9.1.8", "all": ["9.2.0", "9.1.9", "9.1.8"]}, "the versions there are, and the one you had before", str(j))

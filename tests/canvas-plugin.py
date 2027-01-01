@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory() as temp:
     calls = []
     fail = False
     load_result = "ok"
+    original = None
 
     def command(*args):
         calls.append(args)
@@ -39,7 +40,7 @@ with tempfile.TemporaryDirectory() as temp:
                 raise subprocess.CalledProcessError(1, args)
             Path(args[-1]).write_text("library")
         if args[:3] == ("hyprctl", "plugin", "load"):
-            return load_result
+            return "ok" if original and Path(args[-1]) == original else load_result
         return "ok"
 
     with (patch.dict(os.environ, {"HYPRLAND_INSTANCE_SIGNATURE": "test"}),
@@ -61,11 +62,9 @@ with tempfile.TemporaryDirectory() as temp:
         wanted(1)
         sync()
         assert len(builds) == 1
-        wanted(0)
-        sync()
-
+        marker, = cache.glob("session-*")
         (src / "main.cpp").write_text("changed")
-        wanted(1)
+        calls.clear()
         fail = True
         try:
             sync()
@@ -74,6 +73,8 @@ with tempfile.TemporaryDirectory() as temp:
         else:
             raise AssertionError("failed compilation must propagate")
         assert list(cache.glob("canvas-*.so")) == [original]
+        assert marker.read_text().strip() == str(original)
+        assert ("hyprctl", "plugin", "unload", str(original)) not in calls
 
         fail = False
         load_result = "plugin could not be loaded"
@@ -83,7 +84,8 @@ with tempfile.TemporaryDirectory() as temp:
             pass
         else:
             raise AssertionError("Hyprland rejection must propagate")
-        assert original.exists() and not list(cache.glob("session-*"))
+        assert original.exists() and marker.read_text().strip() == str(original)
+        assert calls[-1] == ("hyprctl", "plugin", "load", str(original))
 
         load_result = "ok"
         sync()

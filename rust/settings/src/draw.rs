@@ -80,6 +80,11 @@ thread_local! { static GRAB: RefCell<(u32, Option<Arc<Img>>)> = const { RefCell:
 /// item.grabToImage: the last picture that was taken has an address
 pub fn grab(i: Id, sz: Option<(f64, f64)>) -> String { let (w, h) = (num(i, A().width) as f32, num(i, A().height) as f32); let (tw, th) = sz.map(|s| (s.0 as f32, s.1 as f32)).unwrap_or((w, h)); if !(w > 0.0 && h > 0.0 && tw >= 1.0 && th >= 1.0) { return String::new() } gfx::frame_begins(); let mut c = Canvas::default(); c.begin(tw as i32, th as i32, Transform::from_scale(tw / w, th / h)); shown(i, &mut c, tw / w); let p = Arc::new(layout::with(|t| c.picture(t))); GRAB.with(|g| { let mut g = g.borrow_mut(); g.0 += 1; g.1 = Some(p); format!("itemgrabber:#{}", g.0) }) }
 pub fn grabbed(u: &str) -> Option<Arc<Img>> { GRAB.with(|g| { let g = g.borrow(); if u == format!("itemgrabber:#{}", g.0) { g.1.clone() } else { None } }) }
+/// what grabToImage hands over: the picture's address, and saveToFile
+pub fn grab_says(u: &str) -> crate::js::JSValue {
+    use crate::js::{self, JSValue}; unsafe extern "C" fn save(_: *mut js::JSContext, t: JSValue, n: std::ffi::c_int, a: *mut JSValue) -> JSValue { let (u, p) = (js::from(js::gets(t, "url").0).s(), js::arg(js::args(n, a), 0).s()); js::to(&V::B(grabbed(&u).is_some_and(|m| crate::img::write(&m, &p)))) }
+    let o = js::obj(); js::set(o, "url", js::text(u)); js::def(o, "saveToFile", 1, save); o
+}
 /// the effect of a layer: made once for its item
 fn effect(i: Id) -> Option<Id> { let c = peek(i, A().effect).o(); if c == 0 { return None } if let Some(f) = KEPT.with(|k| k.borrow().fx.get(&i).copied()) { return Some(f) } let f = eng::spawn(c, 0, 0, |_| {})?; KEPT.with(|k| k.borrow_mut().fx.insert(i, f)); for (a, s) in [(A().width, A().width), (A().height, A().height)] { eng::follow(f, a, i, s) } Some(f) }
 fn layer(i: Id, cv: &mut Canvas, sc: f32) {

@@ -75,3 +75,11 @@ pub fn half(p: &Img) -> Img { let (w, h) = (((p.w + 1) / 2).max(1), ((p.h + 1) /
 #[cfg(test)] mod tests {
     #[test] fn sizes() { let (w, h) = (97usize, 61usize); let d: Vec<u8> = (0..w * h * 3).map(|i| (i * 7919 % 251) as u8).collect(); let b = image::RgbImage::from_raw(w as u32, h as u32, d.clone()).unwrap(); for (nw, nh) in [(31usize, 20usize), (96, 61), (200, 130)] { let t = if nw < w { image::imageops::FilterType::Triangle } else { image::imageops::FilterType::CatmullRom }; let a = image::imageops::resize(&b, nw as u32, nh as u32, t); let o = super::scaled::<3>(&d, w, h, nw, nh); assert_eq!(a.as_raw().len(), o.len()); for (x, y) in a.as_raw().iter().zip(&o) { assert!((*x as i32 - *y as i32).abs() <= 1, "{x} {y}") } } }
 }
+
+/// a picture into a PNG file (a screenshot, a sketch); light packing: a whole screen has to be quick
+pub fn write(m: &Img, path: &str) -> bool {
+    use image::{codecs::png::{CompressionType, FilterType, PngEncoder}, ImageEncoder}; let path = file_of(path); let path = path.split('?').next().unwrap_or(""); if m.w <= 0 || m.h <= 0 || path.is_empty() { return false }
+    let solid = m.d.iter().all(|c| c >> 24 == 255); let mut d = Vec::with_capacity(m.d.len() * if solid { 3 } else { 4 });
+    for c in &m.d { let (a, r, g, b) = (c >> 24, c >> 16 & 255, c >> 8 & 255, c & 255); if solid { d.extend([r as u8, g as u8, b as u8]) } else { let u = |v: u32| if a == 0 { 0 } else { ((v * 255 + a / 2) / a).min(255) as u8 }; d.extend([u(r), u(g), u(b), a as u8]) } }
+    let Ok(o) = std::fs::File::create(path) else { return false }; let mut o = std::io::BufWriter::with_capacity(1 << 18, o); let ok = PngEncoder::new_with_quality(&mut o, CompressionType::Fast, FilterType::Sub).write_image(&d, m.w as u32, m.h as u32, if solid { image::ExtendedColorType::Rgb8 } else { image::ExtendedColorType::Rgba8 }).is_ok(); std::io::Write::flush(&mut o).is_ok() && ok
+}

@@ -29,7 +29,7 @@ f!(url, a, _t, { js::text(&format!("file://{}", crate::view::path(&arg(a, 0).s()
 f!(families, _a, _t, { js::array(crate::text::families().iter().map(|s| js::text(s)).collect()) });
 f!(component, a, _t, { let p = crate::view::path(&arg(a, 0).s()); let bad = std::fs::read_to_string(&p).map(|t| t.contains("import QtMultimedia")).unwrap_or(true); if bad { let o = js::obj(); js::set(o, "status", js::to(&V::F(3.0))); return o } match eng::file_comp(&p, None) { Ok(i) => eng::wrap(i), Err(m) => { eng::say(&m); let o = js::obj(); js::set(o, "status", js::to(&V::F(3.0))); o } } });
 f!(make, a, _t, { let up = arg(a, 1).o(); if !alive(up) { return q::JS_NULL } let name = format!("{}/@{}", e().dir, e().files.len()); match crate::qml::parse(&name, &arg(a, 0).s()) { Ok(f) => { let s = Rc::new(eng::Src { f }); let cx = Rc::new(eng::Ctx { up: Some(ob(up).ctx.clone()), ids: Default::default(), root: Default::default(), file: s.clone(), data: Default::default() }); match eng::make(&s.f.root, &cx, up, |_| {}) { Ok(i) => eng::wrap(i), Err(_) => q::JS_NULL } } Err(m) => { eng::say(&m); q::JS_NULL } } });
-f!(quit, _a, _t, { e().quit = true; js::UNDEF });
+f!(quit, a, _t, { e().quit = true; if let Some(c) = a.first() { e().code = js::from(unsafe { q::JS_DupValue(js::cx(), *c) }).num() as i32 } js::UNDEF });
 f!(log, a, _t, { if e().complain { eprintln!("qml: {}", a.iter().map(|v| js::to_text(*v)).collect::<Vec<_>>().join(" ")) } js::UNDEF });
 f!(say, a, _t, { use std::io::Write; let mut o = std::io::stdout(); if writeln!(o, "{}", arg(a, 0).s()).and_then(|_| o.flush()).is_err() { e().quit = true } js::UNDEF });
 f!(gc, _a, _t, { io::soon(0.0, io::Do::Call(Jv(js::eval("(function(){})", "").map(|v| v.keep()).unwrap_or(js::UNDEF)))); e().clean = true; js::UNDEF });

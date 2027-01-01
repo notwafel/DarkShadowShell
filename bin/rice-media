@@ -9,7 +9,7 @@ osd() { command -v swayosd-client >/dev/null 2>&1 && pgrep -x swayosd-server >/d
 # every press. Each one was a new pop-up with its animation and a line in the list, and holding the key made dozens
 # of them: the whole desktop lagged. Without the shell running a notification is still sent
 # the shell shows the volume itself; rice-running also finds it after Quickshell restarted itself without its arguments
-shell_shows() { if [ -x "$HOME/.local/bin/rice-running" ]; then "$HOME/.local/bin/rice-running" rice-desktop; else pgrep -f "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/rice-desktop" >/dev/null 2>&1; fi; }
+shell_shows() { if [ -x "$HOME/.local/bin/rice-running" ]; then "$HOME/.local/bin/rice-running" rice-desktop; else pgrep -f "^[^ ]*((qs|quickshell)[^ /]*|rice-settings-rs) .*quickshell/rice-desktop" >/dev/null 2>&1; fi; }
 # a held key repeats faster than a step takes: a press that comes while the last one still runs is let go, so they
 # never pile up (the volume keeps moving as fast as it can, and stops when you let go)
 lockdir="${XDG_RUNTIME_DIR:-$HOME/.cache}"

@@ -64,7 +64,7 @@ fn body(i: Id, cv: &mut Canvas, sc: f32) {
 }
 fn turned_clip(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 0); paint(i, &mut c, k); kids(i, &mut c, k, 1); lay(cv, &c, w, h, r) }
 fn turned_kids(i: Id, cv: &mut Canvas, sc: f32, w: f32, h: f32, r: f32) { let k = strength(cv, sc); let mut c = sub(w, h, k); kids(i, &mut c, k, 2); lay(cv, &c, w, h, r) }
-fn lay(cv: &mut Canvas, c: &Canvas, w: f32, h: f32, r: f32) { if c.items.is_empty() { return } let key = c.key(); let i = kept(key, || layout::with(|t| c.picture(t))); let (iw, ih) = (i.w as f32, i.h as f32); cv.img(&i, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], Some(([0.0, 0.0, w, h], r)), false) }
+fn lay(cv: &mut Canvas, c: &Canvas, w: f32, h: f32, r: f32) { if c.items.is_empty() { return } let key = c.key(); let i = kept(key, || layout::with(|t| c.picture(t))); let (iw, ih) = (i.w as f32, i.h as f32); cv.img(&i, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], if r > 0.0 { Some(([0.0, 0.0, w, h], r)) } else { /* (a clip has hard edges in Qt: two halves that meet show no line between them) */ None }, false) }
 /// a picture of its own is drawn as large as it is shown
 fn strength(cv: &Canvas, sc: f32) -> f32 { let m = &cv.st.m; let k = (m.sx * m.sx + m.ky * m.ky).sqrt().max((m.sy * m.sy + m.kx * m.kx).sqrt()); if (k - sc).abs() < sc * 0.3 { sc } else { k.clamp(0.05, sc * 3.0) } }
 fn sub(w: f32, h: f32, k: f32) -> Canvas { let mut c = Canvas::default(); let (pw, ph) = (((w * k).round().max(1.0)).min(6000.0), ((h * k).round().max(1.0)).min(6000.0)); c.begin(pw as i32, ph as i32, Transform::from_scale(pw / w.max(0.01), ph / h.max(0.01))); c }
@@ -103,6 +103,7 @@ fn paint(i: Id, cv: &mut Canvas, sc: f32) {
         T::TextInput => field(i, cv, w, h),
         T::Image | T::IconImage => { num(i, a.img); let Nat::Image(s) = &ob(i).n else { return }; let s = s.clone(); picture_of(cv, &s, w, h, if ob(i).ty == T::IconImage { 1 } else { num(i, a.fillMode) as i32 }, num(i, a.halign) as i32, num(i, a.valign) as i32) }
         T::VideoOutput => { let Some((im, key)) = crate::media::picture(i) else { return }; let r = crate::media::place(i).map(|v| v as f32); let (iw, ih) = (im.w as f32, im.h as f32); let over = r[0] < -0.01 || r[1] < -0.01; cv.save(); if over { cv.clip(0.0, 0.0, w, h) } cv.img(&im, key, r[0], r[1], r[2], r[3], [0.0, 0.0, iw, ih], None, false); cv.restore() }
+        T::ScreencopyView => if let Nat::Image(s) = &ob(i).n { let s = s.clone(); let (im, _, key) = s.at(1.0); let (iw, ih) = (im.w as f32, im.h as f32); cv.img(&im, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], None, false) },
         T::Canvas => { let k = strength(cv, sc); if let Some((im, key)) = ink::paint(i, k) { let (iw, ih) = (w * k, h * k); cv.img(&im, key, 0.0, 0.0, w, h, [0.0, 0.0, iw, ih], None, false) } }
         T::Shape => shape(i, cv), T::MultiEffect | T::ShaderEffect | T::ShaderEffectSource => fx::item(i, cv, w, h, strength(cv, sc)), _ => {}
     }

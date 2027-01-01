@@ -50,7 +50,7 @@ fn hover(root: Id) {
     for (i, lx, ly) in &l { if stop != 0 && !inside(stop, *i) { continue } for h in handlers(*i) { if ob(h).ty == T::HoverHandler { now.push((h, *lx, *ly)); if cur < 0 { let c = num(h, A().cursor) as i32; if c >= 0 { cur = c } } } }
         if ob(*i).ty == T::MouseArea && stop == 0 { if cur < 0 { if let Some(c) = ob(*i).find(A().cursor) { cur = eng::quiet(|| eng::read(*i, c)).num() as i32 } } if yes(*i, A().hover) { now.push((*i, *lx, *ly)); if cur < 0 { cur = 0 } stop = *i } } }
     st(|s| s.cursor = cur.max(0)); let old = st(|s| std::mem::replace(&mut s.hov, now.iter().map(|n| n.0).collect())); for i in &old { if alive(*i) && !now.iter().any(|n| n.0 == *i) { out(*i) } }
-    for (i, lx, ly) in now { if !alive(i) { continue } let new = !old.contains(&i); if ob(i).ty == T::MouseArea { let ch = num(i, A().mouseX) != lx || num(i, A().mouseY) != ly; raw(i, A().mouseX, V::F(lx)); raw(i, A().mouseY, V::F(ly)); if new { raw(i, A().contains, V::B(true)); eng::flush_soon(); emit(i, at("entered"), &[]) } if ch && !new && alive(i) { eng::flush_soon(); let m = mouse(lx, ly, 0); emit(i, at("positionChanged"), &[m.0]) } }
+    for (i, lx, ly) in now { if !alive(i) { continue } let new = !old.contains(&i); if ob(i).ty == T::MouseArea { let ch = num(i, A().mouseX) != lx || num(i, A().mouseY) != ly; raw(i, A().mouseX, V::F(lx)); raw(i, A().mouseY, V::F(ly)); if new { raw(i, A().contains, V::B(true)); eng::flush_soon(); emit(i, at("entered"), &[]) } if (ch || new) && alive(i) { eng::flush_soon(); let m = mouse(lx, ly, 0); emit(i, at("positionChanged"), &[m.0]) } }
         else { let p = Jv(point(lx, ly)); raw(i, at("point.position"), V::J(p)); if new { raw(i, A().hovered, V::B(true)) } eng::flush_soon(); if alive(i) && heard(i, at("pointChanged")) { emit(i, at("pointChanged"), &[]) } } }
 }
 pub fn pressed(root: Id, b: i32, x: f64, y: f64, t: f64) {
@@ -123,11 +123,16 @@ pub fn tick(t: f64) { crate::view::tick(t); let v = st(|s| std::mem::take(&mut s
 // ---------- the keyboard ----------
 pub fn focus_set(i: Id) { if yes(i, A().focus) { let f = st(|s| s.foc.last().copied().unwrap_or(0)); if alive(f) && usable(f) && f != i && ob(f).ty == T::TextInput { return } focus(i) } else { st(|s| s.foc.retain(|x| *x != i)); active() } }
 fn usable(i: Id) -> bool { yes(i, A().visible) && yes(i, A().enabled) && { let w = crate::view::window_of(i); w == 0 || !alive(w) || yes(w, A().shown) } }
-fn active() { let now = holder(); let all = st(|s| s.foc.clone()); for i in all { if alive(i) { let on = i == now || is_up(i, now); if yes(i, A().activeFocus) != on { raw(i, A().activeFocus, V::B(on)) } } } eng::flush_soon() }
+thread_local! { /// the window that has the keyboard (0: another program); None until the first one gets it
+    static KB: std::cell::Cell<Option<Id>> = const { std::cell::Cell::new(None) }; }
+pub fn keys_in(w: Id) { if KB.replace(Some(w)) != Some(w) { let a = at("@active"); for x in eng::e().wins.clone() { if alive(x) && yes(x, a) != (x == w) { raw(x, a, V::B(x == w)) } } active() } }
+pub fn keys_out(w: Id) { if KB.get() == Some(w) { keys_in(0) } }
+fn lit(i: Id) -> bool { KB.get().is_none_or(|w| w != 0 && w == crate::view::window_of(i)) }
+fn active() { let now = holder(); let all = st(|s| s.foc.clone()); for i in all { if alive(i) { let on = (i == now || is_up(i, now)) && lit(i); if yes(i, A().activeFocus) != on { raw(i, A().activeFocus, V::B(on)) } } } eng::flush_soon() }
 fn is_up(p: Id, i: Id) -> bool { let mut x = i; while x != 0 && alive(x) { x = ob(x).up; if x == p { return scope(p) } } false }
-pub fn holder() -> Id { let v = st(|s| s.foc.clone()); v.iter().rev().copied().find(|i| alive(*i) && usable(*i)).unwrap_or(0) }
+pub fn holder() -> Id { let v = st(|s| s.foc.clone()); let w = KB.get().unwrap_or(0); v.iter().rev().copied().find(|i| alive(*i) && usable(*i) && (w == 0 || !alive(w) || crate::view::window_of(*i) == w)).unwrap_or(0) }
 fn scope(i: Id) -> bool { matches!(ob(i).ty, T::FocusScope | T::Loader) }
-pub fn focus(i: Id) { let i = if scope(i) { let v = st(|s| s.foc.clone()); v.iter().rev().copied().find(|x| alive(*x) && *x != i && usable(*x) && !scope(*x) && is_up(i, *x)).unwrap_or(i) } else { i }; let had = holder(); st(|s| { s.foc.retain(|x| *x != i); s.foc.push(i); if s.foc.len() > 40 { s.foc.remove(0); } s.blink = 0.0 }); if had != i { if alive(had) { raw(had, A().activeFocus, V::B(false)) } raw(i, A().focus, V::B(true)); raw(i, A().activeFocus, V::B(true)); let mut p = ob(i).up; while p != 0 && alive(p) { if scope(p) { raw(p, A().activeFocus, V::B(true)); st(|s| if !s.foc.contains(&p) { s.foc.insert(0, p) }) } p = ob(p).up } } eng::flush_soon() }
+pub fn focus(i: Id) { let i = if scope(i) { let v = st(|s| s.foc.clone()); v.iter().rev().copied().find(|x| alive(*x) && *x != i && usable(*x) && !scope(*x) && is_up(i, *x)).unwrap_or(i) } else { i }; st(|s| { s.foc.retain(|x| *x != i); s.foc.push(i); if s.foc.len() > 40 { s.foc.remove(0); } s.blink = 0.0 }); if !yes(i, A().focus) { raw(i, A().focus, V::B(true)) } let mut p = ob(i).up; while p != 0 && alive(p) { if scope(p) { st(|s| if !s.foc.contains(&p) { s.foc.insert(0, p) }) } p = ob(p).up } active() }
 pub fn gone(i: Id) { IN.with(|s| if let Ok(mut s) = s.try_borrow_mut() { s.foc.retain(|x| *x != i); if s.grab == i { s.grab = 0 } if s.pan == i { s.pan = 0 } if s.select == i { s.select = 0 } s.hov.retain(|x| *x != i) }) }
 /// a key goes to who has the focus, then to those around it
 pub fn key(code: i32, text: &str, down: bool, rep: bool) -> bool {
@@ -182,3 +187,4 @@ pub fn item_call(i: Id, n: &str, a: &[JSValue]) -> Option<JSValue> {
     })
 }
 #[allow(unused)] fn _p(i: Id, p: u16) { pr(i, p); }
+

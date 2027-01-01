@@ -26,7 +26,7 @@ pub fn parse(path: &str, text: &str) -> R<File> {
     Ok(File { path: file, dir, root: Rc::new(root), parts: p.parts, js })
 }
 /// the names a .js library gives out
-pub fn js_names(t: &str) -> Vec<String> { let mut v = vec![]; let mut depth = 0i32; for l in t.lines() { if depth == 0 { let l = l.trim_start(); for k in ["function ", "var ", "const ", "let "] { if let Some(r) = l.strip_prefix(k) { let n: String = r.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect(); if !n.is_empty() { v.push(n) } } } } let code = l.split("//").next().unwrap_or(""); depth += code.matches(['{', '(', '[']).count() as i32 - code.matches(['}', ')', ']']).count() as i32; } v }
+pub fn js_names(t: &str) -> Vec<String> { let mut v = vec![]; let mut depth = 0i32; for l in t.lines() { if depth == 0 || !l.starts_with([' ', '\t']) { let l = l.trim_start(); for k in ["function ", "var ", "const ", "let "] { if let Some(r) = l.strip_prefix(k) { let n: String = r.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect(); if !n.is_empty() && !v.contains(&n) { v.push(n) } } } } let code = l.split("//").next().unwrap_or(""); depth += code.matches(['{', '(', '[']).count() as i32 - code.matches(['}', ')', ']']).count() as i32; } v }
 
 impl P<'_> {
     fn peek(&self) -> u8 { *self.s.get(self.i).unwrap_or(&0) }

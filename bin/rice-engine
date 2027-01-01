@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# rice-engine: what draws Settings, the apps (Files, Photos, Music, Videos, Clips), the welcome and the front of the shell: the
-# bar, the island, the dock, the side panel, the launcher, the wallpaper picker and the notifications. Quickshell is the
-# default; Rust is a test (Settings > Home > Switch to Rust). The widgets, the lock screen and the rest are always Quickshell:
-# it sees the change by itself and hands the front over (quickshell/rice-desktop/RustSide.qml).
+# rice-engine: what draws the shell (the bar, the island, the dock, every panel, the widgets, Edit mode ...), Settings, the apps
+# (Files, Photos, Music, Videos, Clips) and the welcome. Quickshell is the default; Rust is a test (Settings > Home > Switch to
+# Rust). It is the same files either way; the shell starts again when you change it. The lock screen follows (rice-lock), and has
+# Quickshell's and hyprlock behind it.
 #   rice-engine state               rust or quickshell
 #   rice-engine have                yes when the Rust version runs on this computer
 #   rice-engine rust [PAGE]         they run in Rust from now on; with a page the window changes over at once
@@ -10,6 +10,8 @@
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 F="$HOME/.config/rice/engine"; R="$HOME/.local/bin/rice-settings-rs"; S="$HOME/.local/bin/rice-settings"
 say() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Settings" -i preferences-system "$1" "${2:-}"; echo "$1" >&2; }
+# the shell starts again in the other one (only when it runs)
+again() { "$HOME/.local/bin/rice-running" rice-desktop || return 0; setsid -f "$HOME/.local/bin/rice-desktop" restart >/dev/null 2>&1 </dev/null; }
 have() { [ -x "$R" ] && "$R" --version >/dev/null 2>&1; }
 page() { case "${1:-}" in '' | *[!0-9]*) return 1 ;; esac; }
 # the Quickshell window is closed for good, so it does not stay in memory beside the other one
@@ -26,10 +28,10 @@ case "${1:-state}" in
   have) have && echo yes || { echo no; exit 1; } ;;
   rust)
     have || { say "Settings in Rust do not run on this computer" "It stays with Quickshell"; exit 1; }
-    mkdir -p "${F%/*}"; echo rust >"$F"
+    was="$("$0" state)"; mkdir -p "${F%/*}"; echo rust >"$F"; [ "$was" = rust ] || again
     if page "${2:-}"; then close_qs; exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null; fi ;;
   quickshell)
-    rm -f "$F"
+    was="$("$0" state)"; rm -f "$F"; [ "$was" = quickshell ] || again
     if page "${2:-}"; then close_rs; exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null; fi ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

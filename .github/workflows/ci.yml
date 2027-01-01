@@ -45,6 +45,7 @@ jobs:
           python3 tests/eq.py
           python3 tests/usage.py
           python3 tests/lockwidgets.py
+          python3 tests/lock-ways.py
           python3 tests/looks.py
           python3 tests/luasums.py
           python3 tests/extras.py
@@ -110,6 +111,10 @@ jobs:
           ../bin/rice-settings-rs-x86_64 --check 0.4
           for a in files photos player clips; do RICE_APP=$a ../bin/rice-settings-rs-x86_64 --app ../../quickshell/rice-apps --check 2; done
           ../bin/rice-settings-rs-x86_64 --app ../../quickshell/rice-welcome --check 12
-          ../bin/rice-settings-rs-x86_64 --app ../../quickshell/rice-desktop/rust-panels.qml --check 3
+          ../bin/rice-settings-rs-x86_64 --app ../../quickshell/rice-desktop/shell.qml --check 3
+          # the lock screen (rice-lock puts the shared files beside it)
+          mkdir -p /tmp/lk/.config/quickshell && cp -a ../../quickshell/. /tmp/lk/.config/quickshell/
+          for f in ../../quickshell/rice-desktop/*.qml ../../quickshell/rice-desktop/*.js ../../quickshell/rice-desktop/*.qsb; do cp -n "$f" /tmp/lk/.config/quickshell/rice-lockscreen/; done
+          HOME=/tmp/lk RICE_LOCK_PREVIEW=1 ../bin/rice-settings-rs-x86_64 --app /tmp/lk/.config/quickshell/rice-lockscreen/shell.qml --check 3
           ../bin/rice-settings-rs-x86_64 --shot /tmp/home.png 0 1152 799 1 0.5
           test "$(stat -c %s /tmp/home.png)" -gt 50000

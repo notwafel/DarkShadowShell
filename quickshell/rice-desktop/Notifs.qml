@@ -67,8 +67,6 @@ Scope {
     }
     // the server starts a moment after the switch, so swaync has let go of the notification name
     property bool srvOn: false
-    property bool served: false                // it had the name once: Quickshell keeps it until it ends
-    onSrvOnChanged: if (srvOn) served = true
     onShellModeChanged: { if (!shellMode) srvOn = false; else srvT.restart() }
     Timer { id: srvT; interval: 1500; onTriggered: if (nfy.shellMode && !clearOthers.running) clearOthers.running = true }
     // Another notification daemon may own the name first: mako, dunst or swaync start by themselves when a program

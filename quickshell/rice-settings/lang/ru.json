@@ -2830,7 +2830,7 @@
  "One in each corner, the middle stays free": "По одному в каждом углу, середина свободна",
  "Corners grow and shrink with the slider.": "Углы растут и уменьшаются вместе с ползунком.",
  "Switch to Rust": "Переключить на Rust",
- "A test: Settings, the apps, the bar, the island, the dock, the side panel, the launcher, the wallpaper picker and notifications run in Rust instead of Quickshell. They look the same and need less memory. The shell may start again once": "Тест: настройки, приложения, панель, остров, док, боковая панель, лаунчер, выбор обоев и уведомления работают на Rust вместо Quickshell. Выглядят так же и занимают меньше памяти. Оболочка может один раз перезапуститься",
+ "A test: the whole shell runs in Rust instead of Quickshell, with its widgets, Edit mode, Settings, the apps and the lock screen. It looks the same and needs much less memory. The shell starts again once": "Тест: вся оболочка работает на Rust вместо Quickshell, вместе с виджетами, режимом правки, настройками, приложениями и экраном блокировки. Выглядит так же и занимает намного меньше памяти. Оболочка один раз перезапустится",
  "It opens in the Quickshell version, and this window stays your default.": "Она откроется в версии Quickshell, а это окно останется основным.",
  "Open it there": "Открыть там"
 }

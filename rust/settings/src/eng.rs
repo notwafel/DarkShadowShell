@@ -23,7 +23,7 @@ pub struct Obj {
     pub scopes: Vec<(Rc<Ctx>, Jv)>, pub js: Option<Jv>, pub dflt: Option<Atom>, pub done: bool, pub anch: bool, pub n: types::Nat, pub what: Rc<str>,
 }
 #[derive(Default)]
-pub struct Eng { pub objs: Vec<Option<Box<Obj>>>, pub queue: VecDeque<(Id, u16)>, pub fire: VecDeque<(Id, u16)>, track: Vec<Track>, evals: u32, depth: u32, pub redraw: bool, pub files: HashMap<String, Rc<Src>>, pub dir: String, pub root: Id, pub singles: HashMap<String, Id>, pub fresh: Vec<Vec<Id>>, last: (usize, Atom, Place), pub quit: bool, pub clean: bool, pub complain: bool, /// (tests: who changes something while a picture is made)
+pub struct Eng { pub objs: Vec<Option<Box<Obj>>>, pub over: Vec<Atom>, pub queue: VecDeque<(Id, u16)>, pub fire: VecDeque<(Id, u16)>, track: Vec<Track>, evals: u32, depth: u32, pub redraw: bool, pub files: HashMap<String, Rc<Src>>, pub dir: String, pub root: Id, pub singles: HashMap<String, Id>, pub fresh: Vec<Vec<Id>>, last: (usize, Atom, Place), pub quit: bool, pub code: i32, pub clean: bool, pub complain: bool, /// (tests: who changes something while a picture is made)
     pub spy: bool, pub count: (u64, u64, u64), pub names: HashMap<String, bool>, pub said: HashMap<String, u32>, /// every window there is
     pub wins: Vec<Id> }
 struct Track { who: (Id, u16), on: bool, deps: Vec<(Id, u16, u32)> }
@@ -103,7 +103,7 @@ fn eval(i: Id, p: u16) {
     if t.deps.len() > 6 { t.deps.sort_unstable_by_key(|d| (d.0, d.1)); t.deps.dedup_by_key(|d| (d.0, d.1)) } let serial = ext(i, p).serial;
     for d in &t.deps { if !alive(d.0) { continue } let x = ext(d.0, d.1); if x.subs.len() as u32 >= x.full.max(12) { let mut s = std::mem::take(&mut ext(d.0, d.1).subs); s.retain(|s| valid(s)); let x = ext(d.0, d.1); x.full = s.len() as u32 * 2; x.subs = s } ext(d.0, d.1).subs.push((i, p, serial)) }
     t.deps.shrink_to_fit(); ext(i, p).deps = t.deps; pr(i, p).fl &= !EVAL;
-    match r { Ok(v) => arrive(i, p, v, false), Err(m) => { pr(i, p).fl &= !NEW; if std::env::var_os("RICE_RS_STACK").is_some() { eprintln!("  in {}.{} under {}", ob(i).what, name(ob(i).names[p as usize]), e().track.iter().rev().filter(|t| t.who.0 != 0 && alive(t.who.0)).map(|t| format!("{}.{}", ob(t.who.0).what, name(ob(t.who.0).names[t.who.1 as usize]))).collect::<Vec<_>>().join(" < ")) } say(&m) } }
+    match r { /* (what comes from what is in it, not from the files, never goes through a Behavior) */ Ok(v) if nat.is_some() => { pr(i, p).fl &= !NEW; let ty = pr(i, p).ty; if let Some(v) = types::conv(ty, v) { set_raw(i, p, v) } } Ok(v) => arrive(i, p, v, false), Err(m) => { pr(i, p).fl &= !NEW; if std::env::var_os("RICE_RS_STACK").is_some() { eprintln!("  in {}.{} under {}", ob(i).what, name(ob(i).names[p as usize]), e().track.iter().rev().filter(|t| t.who.0 != 0 && alive(t.who.0)).map(|t| format!("{}.{}", ob(t.who.0).what, name(ob(t.who.0).names[t.who.1 as usize]))).collect::<Vec<_>>().join(" < ")) } say(&m) } }
 }
 fn valid(s: &(Id, u16, u32)) -> bool { alive(s.0) && pr(s.0, s.1).x.as_ref().is_some_and(|x| x.serial == s.2) }
 /// the explicit value of a property the engine works out itself (a width: what is written there, without anchors)
@@ -170,20 +170,24 @@ pub fn changed_name(a: Atom) -> Atom { CH.with(|c| *c.borrow_mut().entry(a).or_i
 
 // ---------- signals ----------
 pub fn emit(i: Id, s: Atom, args: &[JSValue]) { if !alive(i) { return } let hs: Vec<Hand> = ob(i).hands.iter().filter(|h| h.0 == s).map(|h| h.1.clone()).collect(); if hs.is_empty() { return } let names = ob(i).sigs.iter().find(|x| x.0 == s).map(|x| x.1.clone()).unwrap_or_else(|| types::args(s)); for h in hs { if alive(i) { hand(i, &h, &names, args) } } flush_soon() }
+/// what a file made is still there (a row of a list can outlive its list for a moment: its handlers say nothing any more, as in Qt)
+fn stands(c: &Rc<Ctx>) -> bool { let mut c = Some(c); while let Some(x) = c { if x.root.get() != 0 && !alive(x.root.get()) { return false } c = x.up.as_ref() } true }
 pub fn hand(i: Id, h: &Hand, names: &[String], args: &[JSValue]) {
     let ev = std::mem::take(&mut e().evals); 
     let r = quiet(|| match h {
         Hand::Via(c, k) => { if alive(*c) && get(*c, A().able).b() | (ob(*c).find(A().enabled).is_none()) | get(*c, A().enabled).b() { let h = ob(*c).hands[*k].1.clone(); hand(*c, &h, names, args) } Ok(()) }
         Hand::Fn(by, f) => { if *by != 0 && !alive(*by) { return Ok(()) } js::call(f.0, js::UNDEF, args).map(|_| ()) }
-        Hand::Js(j, c) => { let mk = compile_hand(j, names)?; let s = scope(i, c); let f = js::call(mk, s, &[])?; if js::is_fn(f.0) { let me = Jv(wrap(i)); js::call(f.0, me.0, args).map_err(|m| format!("{}:{}: {m}", short(&j.file), j.line)).map(|_| ()) } else { Ok(()) } }
+        Hand::Js(j, c) => { if !stands(c) { return Ok(()) } let mk = compile_hand(j, names)?; let s = scope(i, c); let f = js::call(mk, s, &[])?; if js::is_fn(f.0) { let me = Jv(wrap(i)); js::call(f.0, me.0, args).map_err(|m| format!("{}:{}: {m}", short(&j.file), j.line)).map(|_| ()) } else { Ok(()) } }
     });
-    e().evals = ev; if let Err(m) = r { say(&m) }
+    e().evals = ev; /* (one that took itself away in the middle of it: nothing to tell) */ if let Err(m) = r { if alive(i) { say(&m) } }
 }
 pub fn heard(i: Id, s: Atom) -> bool { ob(i).hands.iter().any(|h| h.0 == s) }
 
 // ---------- JavaScript of a file ----------
 fn made(j: &Js, src: String) -> Result<JSValue, String> { if let Some(f) = j.made.get() { return Ok(f) } e().count.1 += 1; let v = js::eval(&src, &format!("{}:{}", short(&j.file), j.line)).inspect_err(|m| say(&format!("{}:{}: {m}", short(&j.file), j.line)))?; let f = v.keep(); j.made.set(Some(f)); Ok(f) }
-pub fn compile(j: &Js) -> Result<JSValue, String> { made(j, if j.func { format!("(function(){{with(this){{return ({}\n)}}}})", j.src) } else if j.stmt { format!("(function(){{with(this){{return (function(){{{}\n}})()}}}})", j.src) } else { format!("(function(){{with(this){{return ({}\n)}}}})", j.src) }) }
+/// `font.features: { "tnum": 1 }`: an object, not a piece of script
+fn bare(s: &str) -> bool { s.strip_prefix('{').is_some_and(|r| { let r = r.trim_start(); let q = r.chars().next(); matches!(q, Some('"' | '\'')) && r[1..].split_once(q.unwrap()).is_some_and(|x| x.1.trim_start().starts_with(':')) }) }
+pub fn compile(j: &Js) -> Result<JSValue, String> { made(j, if j.func { format!("(function(){{with(this){{return ({}\n)}}}})", j.src) } else if j.stmt && bare(&j.src) { format!("(function(){{with(this){{return ({}\n)}}}})", j.src) } else if j.stmt { format!("(function(){{with(this){{return (function(){{{}\n}})()}}}})", j.src) } else { format!("(function(){{with(this){{return ({}\n)}}}})", j.src) }) }
 fn compile_hand(j: &Js, names: &[String]) -> Result<JSValue, String> { made(j, if j.func { format!("(function(){{with(this){{return ({}\n)}}}})", j.src) } else { format!("(function(){{with(this){{return function({}){{{}\n}}}}}})", names.join(","), j.src) }) }
 pub fn scope(i: Id, c: &Rc<Ctx>) -> JSValue { if let Some(s) = ob(i).scopes.iter().find(|s| Rc::ptr_eq(&s.0, c)) { return s.1 .0 } unsafe { let o = q::JS_NewObjectClass(js::cx(), js::SCOPE as _); q::JS_SetOpaque(o, Box::into_raw(Box::new((i, c.clone()))) as *mut c_void); ob(i).scopes.push((c.clone(), Jv(o))); o } }
 unsafe extern "C" fn free_scope(_: *mut q::JSRuntime, v: JSValue) { let p = q::JS_GetOpaque(v, js::SCOPE) as *mut (Id, Rc<Ctx>); if !p.is_null() { drop(Box::from_raw(p)) } }
@@ -196,6 +200,8 @@ fn group(i: Id, a: Atom) -> JSValue { unsafe { let o = q::JS_NewObjectClass(js::
 /// does this object know the name at all
 fn knows(i: Id, a: Atom) -> bool { let o = ob(i); o.find(a).is_some() || types::info(o.ty, a).is_some() || o.funcs.iter().any(|f| f.name == a) || o.sigs.iter().any(|s| s.0 == a) || types::method(o.ty, a) || types::is_group(o.ty, a) }
 fn member(i: Id, a: Atom, bound: bool) -> Option<JSValue> {
+    // (a function of a file with the name of something every item has, like smooth: the file's own counts)
+    if !e().over.is_empty() && e().over.contains(&a) { if let Some(k) = ob(i).funcs.iter().rposition(|f| f.name == a) { return Some(unsafe { q::JS_DupValue(js::cx(), func(i, k)) }) } }
     if let Some(p) = cell(i, a) { let v = read(i, p); if matches!(v, V::U) && types::is_group(ob(i).ty, a) { return Some(group(i, a)) } return Some(js::to(&v)) }
     let o = ob(i); if let Some(k) = o.funcs.iter().rposition(|f| f.name == a) { return Some(unsafe { q::JS_DupValue(js::cx(), func(i, k)) }) }
     if o.sigs.iter().any(|s| s.0 == a) || types::is_signal(o.ty, a) { return Some(method(i, a, 1)) } if types::method(o.ty, a) { let _ = bound; return Some(method(i, a, 0)) } if types::is_group(o.ty, a) { return Some(group(i, a)) } None
@@ -207,10 +213,12 @@ type Cx = *mut js::JSContext;
 unsafe extern "C" fn obj_own(_: Cx, _: *mut q::JSPropertyDescriptor, _: JSValue, _: Atom) -> c_int { 0 }
 unsafe extern "C" fn no_names(_: Cx, t: *mut *mut q::JSPropertyEnum, n: *mut u32, _: JSValue) -> c_int { *t = std::ptr::null_mut(); *n = 0; 0 }
 unsafe extern "C" fn obj_has(_: Cx, o: JSValue, a: Atom) -> c_int { let p = js::opaque(o, js::OBJ); if p.is_null() { return 1 } let i = p as usize as Id; (alive(i) && knows(i, a)) as c_int }
-unsafe extern "C" fn obj_get(_: Cx, o: JSValue, a: Atom, _: JSValue) -> JSValue { let i = js::opaque(o, js::OBJ) as usize as Id; if !alive(i) { return js::UNDEF } if let Some(v) = member(i, a, false) { return v } let n = name(a); if &*n == "toString" { return js::eval("(function(){return 'QObject'})", "").map(|v| v.keep()).unwrap_or(js::UNDEF) } crate::qt::odd(i, &n).unwrap_or(js::UNDEF) }
+unsafe extern "C" fn obj_get(_: Cx, o: JSValue, a: Atom, _: JSValue) -> JSValue { let i = js::opaque(o, js::OBJ) as usize as Id; if !alive(i) { return js::UNDEF } if let Some(v) = member(i, a, false) { return v } let n = name(a); if &*n == "toString" { return js::eval("(function(){return 'QObject'})", "").map(|v| v.keep()).unwrap_or(js::UNDEF) } crate::qt::odd(i, &n).unwrap_or_else(|| { miss(i, a); js::UNDEF }) }
+/// RICE_RS_MISS=1 (for who works on the engine): what the QML asks for and this engine does not have, each once
+fn miss(i: Id, a: Atom) { thread_local! { static ON: Option<RefCell<std::collections::HashSet<(types::T, Atom)>>> = std::env::var_os("RICE_RS_MISS").map(|_| Default::default()); } ON.with(|s| if let Some(s) = s { if s.borrow_mut().insert((ob(i).ty, a)) { eprintln!("miss: {:?}.{} {}", ob(i).ty, name(a), ob(i).what) } }) }
 unsafe extern "C" fn obj_set(_: Cx, o: JSValue, a: Atom, v: JSValue, _: JSValue, _: c_int) -> c_int { let i = js::opaque(o, js::OBJ) as usize as Id; if !alive(i) { return 1 } if put(i, a, js::from(v)) { 1 } else { js::throw(&format!("no property {} on {}", name(a), ob(i).what)); -1 } }
 fn joined(o: JSValue, a: Atom) -> (Id, Atom) { let p = unsafe { js::opaque(o, js::GROUP) } as usize; let (i, g) = ((p >> 32) as Id, p as u32); (i, types::join(g, a)) }
-unsafe extern "C" fn grp_get(_: Cx, o: JSValue, a: Atom, _: JSValue) -> JSValue { let (i, n) = joined(o, a); if !alive(i) { return js::UNDEF } js::to(&get(i, n)) }
+unsafe extern "C" fn grp_get(_: Cx, o: JSValue, a: Atom, _: JSValue) -> JSValue { let (i, n) = joined(o, a); if !alive(i) { return js::UNDEF } let v = get(i, n); if matches!(v, V::U) { miss(i, n) } js::to(&v) }
 unsafe extern "C" fn grp_set(_: Cx, o: JSValue, a: Atom, v: JSValue, _: JSValue, _: c_int) -> c_int { let (i, n) = joined(o, a); put(i, n, js::from(v)); 1 }
 
 /// a name in a piece of JavaScript: ids first, then the object itself, the root of its file, the model's data, and the same further out
@@ -267,13 +275,13 @@ fn apply(d: &Rc<Def>, i: Id, ctx: &Rc<Ctx>, pre: &str) -> Result<(), String> {
         if let Some(o) = ob(i).find(a) { ob(i).props[o as usize] = p } else { ob(i).push(a, p); }
         if let Some(v) = &x.init { bind(i, a, v, ctx)? } }
     for (n, p) in &d.sigs { ob(i).sigs.push((at(n), p.clone())) }
-    for (n, j) in &d.funcs { let a = at(n); if ob(i).ty == T::Connections { if let Some(s) = is_handler(n) { let c = scope_hand(j, i, ctx); let s = at(&s); ob(i).hands.push((s, c)); continue } } ob(i).funcs.push(Func { name: a, js: j.clone(), ctx: ctx.clone(), made: None }) }
+    for (n, j) in &d.funcs { let a = at(n); if ob(i).ty == T::Connections { if let Some(s) = is_handler(n) { let c = scope_hand(j, i, ctx); let s = at(&s); ob(i).hands.push((s, c)); continue } } if types::info(ob(i).ty, a).is_some() && !e().over.contains(&a) { e().over.push(a) } ob(i).funcs.push(Func { name: a, js: j.clone(), ctx: ctx.clone(), made: None }) }
     for (n, v) in &d.binds {
         if ob(i).ty == T::ScriptAction && n == "script" { if let Val::Js(j) = v { handler(i, "@script", Hand::Js(j.clone(), ctx.clone())); continue } }
         if let Some(s) = is_handler(n) { if let Val::Js(j) = v { if !(ob(i).find(at(n)).is_some()) { handler(i, &s, Hand::Js(j.clone(), ctx.clone())); continue } } }
         let full = if pre.is_empty() { n.clone() } else { format!("{pre}.{n}") }; bind(i, at(&full), v, ctx)?
     }
-    for (p, o) in &d.on { let b = build(o, ctx, i)?; ob(i).own.push(b); let a = at(p); let c = cell(i, a).ok_or_else(|| format!("{}:{}: no property {p}", ctx.file.f.path, d.line))?; match ob(b).ty { T::Behavior => { let (i, c) = real(i, c).and_then(|(i, c)| c.map(|c| (i, c))).unwrap_or((i, c)); ext(i, c).beh = b; pr(i, c).fl |= LIVE } _ => { let an = &mut ob(b).n; crate::anim::on(an, i, c) } } }
+    for (p, o) in &d.on { let b = build(o, ctx, i)?; ob(i).own.push(b); let a = at(p); let c = cell(i, a).ok_or_else(|| format!("{}:{}: no property {p}", ctx.file.f.path, d.line))?; match ob(b).ty { T::Behavior => { let (i, c) = real(i, c).and_then(|(i, c)| c.map(|c| (i, c))).unwrap_or((i, c)); ext(i, c).beh = b; pr(i, c).fl |= LIVE } _ => { let an = &mut ob(b).n; crate::anim::on(an, i, c); /* (it runs by itself, unless the file says when) */ if types::is(ob(b).ty, T::Animation) && ob(b).find(A().running).is_none() { put(b, A().running, V::B(true)); } } } }
     for k in &d.kids {
         if k.ty.chars().next().is_some_and(|c| c.is_ascii_lowercase()) && !k.ty.contains('.') { apply(k, i, ctx, &k.ty)?; continue }
         kid(i, dflt, k, ctx)?
@@ -296,7 +304,7 @@ pub fn component(d: &Rc<Def>, ctx: &Rc<Ctx>, up: Id) -> Id { if d.ty == "Compone
 fn bind(i: Id, a: Atom, v: &Val, ctx: &Rc<Ctx>) -> Result<(), String> {
     let a = own_name(i, a); let Some(p) = cell(i, a) else { let n = name(a);
         // easing.type, where easing is another name for the easing of something in there
-        if let Some((g, r)) = n.split_once('.') { if let Some(c) = ob(i).find(at(g)).filter(|c| pr(i, *c).fl & ALIAS != 0) { let (j, cx) = { let x = ext(i, c).alias.as_ref().unwrap(); (x.0.clone(), x.1.clone()) }; if let Some((o, q)) = j.src.split_once('.') { if let Some(o) = lookup_id(&cx, at(o)) { if let Val::Js(j) = v { if let Some(c) = cell(o, at(&format!("{q}.{r}"))) { if let Ok(f) = compile(j).and_then(|f| js::call(f, scope(i, ctx), &[])) { set_first(o, c, js::from(f.0)) } return Ok(()) } } else if let Some(c) = cell(o, at(&format!("{q}.{r}"))) { if let Val::Lit(l) = v { set_first(o, c, lit(l)) } return Ok(()) } } } } } if !types::ignored(&n) { say(&format!("{}: {} has no property {n}", short(&ctx.file.f.path), ob(i).what)) } return Ok(()) };
+        if let Some((g, r)) = n.split_once('.') { if let Some(c) = ob(i).find(at(g)).filter(|c| pr(i, *c).fl & ALIAS != 0) { let (j, cx) = { let x = ext(i, c).alias.as_ref().unwrap(); (x.0.clone(), x.1.clone()) }; if !j.src.contains('.') { if let Some(o) = lookup_id(&cx, at(j.src.trim())) { return bind(o, at(r), v, ctx) } } if let Some((o, q)) = j.src.split_once('.') { if let Some(o) = lookup_id(&cx, at(o)) { if let Val::Js(j) = v { if let Some(c) = cell(o, at(&format!("{q}.{r}"))) { if let Ok(f) = compile(j).and_then(|f| js::call(f, scope(i, ctx), &[])) { set_first(o, c, js::from(f.0)) } return Ok(()) } } else if let Some(c) = cell(o, at(&format!("{q}.{r}"))) { if let Val::Lit(l) = v { set_first(o, c, lit(l)) } return Ok(()) } } } } } if !types::ignored(&n) { say(&format!("{}: {} has no property {n}", short(&ctx.file.f.path), ob(i).what)) } return Ok(()) };
     let (i, p) = match real(i, p) { Some((o, Some(p))) => (o, p), _ => (i, p) }; let ty = pr(i, p).ty;
     match v {
         Val::Lit(l) => set_first(i, p, lit(l)),
@@ -344,5 +352,6 @@ pub fn kill(i: Id) {
     if let Some(h) = HOMES.with(|h| h.borrow_mut().remove(&i)) { if alive(h) { ob(h).own.retain(|k| *k != i) } }
     let up = ob(i).up; if alive(up) { let u = ob(up); let n = u.kids.len(); u.kids.retain(|k| *k != i); u.own.retain(|k| *k != i); if u.kids.len() != n { poke(up, A().kids) } }
     ob(i).up = 0; for k in std::mem::take(&mut ob(i).kids) { ob(k).up = 0; /* (one that only was drawn here) */ if HOMES.with(|h| h.borrow().get(&k).is_some_and(|h| *h != i && alive(*h))) { continue } kill(k) } if !alive(i) { return } for k in std::mem::take(&mut ob(i).own) { if alive(k) { ob(k).up = 0; kill(k) } } if !alive(i) { return } types::gone(i); if types::is(ob(i).ty, T::Window) { e().wins.retain(|w| *w != i) }
+    for f in &ob(i).funcs { if let Some(m) = &f.made { crate::io::forget(m) } }
     let o = e().objs[i as usize].take(); e().redraw = true; drop(o)
 }

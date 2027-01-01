@@ -84,7 +84,9 @@ impl Canvas {
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, rad: [f32; 4], mut fill: C, mut to: Option<(Stops, bool)>, bw: f32, mut bc: C) {
         let o = self.st.op; fill[3] *= o; bc[3] *= o; if w <= 0.0 || h <= 0.0 || o < 0.002 || (fill[3] < 0.002 && (bw <= 0.0 || bc[3] < 0.002) && to.is_none()) { return }
         if let Some(t) = &mut to { if o < 0.999 { t.0 = Arc::new(t.0.iter().map(|q| (q.0, [q.1[0], q.1[1], q.1[2], q.1[3] * o])).collect()) } }
-        if !self.upright() { return self.turned(x, y, w, h, rad, fill, to, bw, bc) }
+        // (pressed flat, its corners and its edge are not round and even any more)
+        let flat = { let (p, q) = (self.st.m.sx.abs(), self.st.m.sy.abs()); (p - q).abs() > 0.08 * p.max(q) && (bw > 0.0 || rad.iter().any(|r| *r > 0.5)) };
+        if flat || !self.upright() { return self.turned(x, y, w, h, rad, fill, to, bw, bc) }
         let c = corners(&self.st.m, x, y, w, h); let s = self.st.m.sx.min(self.st.m.sy); let m = ((c[2] - c[0]).min(c[3] - c[1])) / 2.0; let rad = rad.map(|v| (v * s).clamp(0.0, m)); let bw = (bw * s).min(m);
         let mut k = 1u64; for v in c { hf(&mut k, v) } for v in rad { hf(&mut k, v) } hc(&mut k, fill); hf(&mut k, bw); hc(&mut k, bc); if let Some(t) = &to { hs(&mut k, &t.0); hh(&mut k, t.1 as u64) }
         self.push(Cmd::Rect { r: c, rad, fill, to, bw, bc }, [c[0] - 1.0, c[1] - 1.0, c[2] + 1.0, c[3] + 1.0], k);

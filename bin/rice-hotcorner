@@ -830,7 +830,7 @@ def tell_shell(name, path):
 
 
 def shell_up():
-    return subprocess.run(["pgrep", "-f", "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/rice-desktop"], stdout=subprocess.DEVNULL).returncode == 0
+    return subprocess.run(["pgrep", "-f", "^[^ ]*((qs|quickshell)[^ /]*|rice-settings-rs) .*quickshell/rice-desktop"], stdout=subprocess.DEVNULL).returncode == 0
 
 
 PIN_DIR = CACHE + "/pins"

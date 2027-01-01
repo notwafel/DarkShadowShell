@@ -770,13 +770,9 @@ ShellRoot {
     readonly property var deskRoot: root
     LazyLoader { active: root.editing; EditorWindow { root: deskRoot } }
 
-    // the bar, the island, the dock, the control center, the notifications, the launcher and the wallpaper picker (Front.qml). When you
-    // switched to Rust (Settings > Home) a small program beside this one draws them, and this one only knows how they stand
-    LazyLoader { id: frontL; active: !rustSide.has
-        Front { cfg: root.cfg; editing: root.editing; windowRects: root.dockRects; windowGeometryReady: root.dockGeometryReady; onEdit: function(sec) { root.startEditing(sec) } } }
-    RustSide { id: rustSide; busy: frontL.item !== null && frontL.item.busy; served: frontL.item !== null && frontL.item.served; onEdit: function(sec) { root.startEditing(sec) }
-        desk: ({ rects: root.dockRects, ready: root.dockGeometryReady, editing: root.editing, eco: Look.eco, covered: root.covered, locked: root.locked }) }
-    readonly property var frontRef: frontL.item !== null ? frontL.item : rustSide.far
+    // the bar, the island, the dock, the control center, the notifications, the launcher and the wallpaper picker (Front.qml)
+    Front { id: frontObj; cfg: root.cfg; editing: root.editing; windowRects: root.dockRects; windowGeometryReady: root.dockGeometryReady; onEdit: function(sec) { root.startEditing(sec) } }
+    readonly property var frontRef: frontObj
     readonly property var barRef: frontRef.bar
     readonly property var dockRef: frontRef.dock
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)

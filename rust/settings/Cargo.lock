@@ -710,6 +710,7 @@ dependencies = [
 name = "rice-settings-rs"
 version = "0.2.0"
 dependencies = [
+ "bitflags 2.13.4",
  "chrono",
  "image",
  "kbvm",
@@ -719,8 +720,10 @@ dependencies = [
  "smithay-client-toolkit",
  "swash",
  "tiny-skia",
+ "wayland-backend",
  "wayland-client",
  "wayland-protocols",
+ "wayland-scanner",
 ]
 
 [[package]]

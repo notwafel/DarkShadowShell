@@ -1,5 +1,5 @@
 [
-[0, "Switch to Rust", "", "A test: Settings, the apps, the bar, the island, the dock, the side panel, the launcher, the wallpaper picker and notifications run in Rust instead of Quickshell. They look the same and need less memory. The shell may start again once", "row"],
+[0, "Switch to Rust", "", "A test: the whole shell runs in Rust instead of Quickshell, with its widgets, Edit mode, Settings, the apps and the lock screen. It looks the same and needs much less memory. The shell starts again once", "row"],
 [0, "This computer", "", "", "section"],
 [0, "Power mode", "This computer", "How fast this computer runs, and how much power it uses", "row"],
 [0, "Window blur", "This computer", "Blur behind the bar, notifications and see-through windows", "row"],

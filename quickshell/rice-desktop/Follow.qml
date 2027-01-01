@@ -3,8 +3,7 @@ import Quickshell.Io
 import QtQuick
 
 // V10: how the shell looks, read from your settings and given to Look, Tr and Ease: the colors, light or dark, the motion, the
-// glass, the shadows, Minimal mode and the language. Made once by every program that draws a part of the shell: shell.qml (the
-// desktop, and the bar) and rust-panels.qml (the front of the shell in Rust), so both always look the same.
+// glass, the shadows, Minimal mode and the language (shell.qml makes one).
 Scope {
     id: fw
     readonly property string home: Quickshell.env("HOME")

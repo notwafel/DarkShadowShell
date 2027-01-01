@@ -27,3 +27,4 @@ impl Dispatch2<ZwlrForeignToplevelHandleV1, App> for Own {
 }
 impl Dispatch2<ExtIdleNotifierV1, App> for Own { fn event(&self, _: &mut App, _: &ExtIdleNotifierV1, _: idm::Event, _: &Connection, _: &QueueHandle<App>) {} }
 impl Dispatch2<ExtIdleNotificationV1, App> for Own { fn event(&self, a: &mut App, n: &ExtIdleNotificationV1, e: idn::Event, _: &Connection, _: &QueueHandle<App>) { let Some(f) = a.tops.wait.iter().find(|w| w.1 == *n).map(|w| w.2.clone()) else { return }; crate::serv::idle_says(&f, matches!(e, idn::Event::Idled)) } }
+impl Tops { pub fn find(&self, id: u32) -> Option<ZwlrForeignToplevelHandleV1> { self.all.iter().find(|t| t.id == id).map(|t| t.h.clone()) } }

@@ -17,6 +17,8 @@ thread_local! { static ALL: RefCell<All> = RefCell::new(Default::default()); }
 fn all<R>(f: impl FnOnce(&mut All) -> R) -> R { ALL.with(|a| f(&mut a.borrow_mut())) }
 pub fn set_now(t: f64) { all(|a| a.now = t) }
 pub fn soon(ms: f64, d: Do) { all(|a| { a.n += 1; let (t, n) = (a.now + ms / 1000.0, a.n); a.soon.push((t, n, d)) }) }
+/// the object of this function is gone: what it still wanted to do later is too, as in Qt
+pub fn forget(f: &Jv) { all(|a| a.soon.retain(|s| !matches!(&s.2, Do::Js(g, _) if unsafe { g.0.u.ptr == f.0.u.ptr }))) }
 pub fn later_do(ms: f64, f: Box<dyn FnOnce()>) { soon(ms, Do::Run(f)) }
 /// Qt.callLater: the same function only once
 pub fn later(f: Jv, args: Vec<Jv>) { all(|a| { let same = |x: &Do| matches!(x, Do::Js(g, _) if unsafe { g.0.u.ptr == f.0.u.ptr }); a.soon.retain(|s| !same(&s.2)); a.n += 1; let (t, n) = (a.now, a.n); a.soon.push((t, n, Do::Js(f, args))) }) }

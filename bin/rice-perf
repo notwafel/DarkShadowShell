@@ -28,8 +28,6 @@ def name_of(pid):
     full = " ".join(cmd)
     if exe in ("python3", "python", "bash", "sh") and len(cmd) > 1:
         exe = os.path.basename(cmd[1])
-    if "quickshell/rice-desktop/rust-panels.qml" in full:
-        return "bar, dock, panels (Rust)", full
     if "quickshell/rice-desktop" in full:
         return "shell (desktop)", full
     if "quickshell/rice-settings" in full:

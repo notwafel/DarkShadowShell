@@ -9,6 +9,9 @@ description = "Runs the QML files of DarkShadowShell without Qt (a test: the Set
 rquickjs-sys = "0.15"
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop"] }
 wayland-client = "0.31"
+wayland-backend = "0.3"
+wayland-scanner = "0.31"
+bitflags = "2"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 swash = "0.2"

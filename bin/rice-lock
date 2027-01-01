@@ -14,7 +14,8 @@
 
 V3.45: the lock screen is the shell's own (Quickshell, ~/.config/quickshell/rice-lockscreen), in Material 3.
 It locks with the Wayland session-lock protocol and checks the password with PAM. If it does not lock within a
-few seconds or quits without unlocking, hyprlock takes over, so you are never locked out.
+few seconds or quits without unlocking, hyprlock takes over, so you are never locked out. V10: with the shell in Rust
+(rice-engine) the lock screen is too; if that one does not lock or ends, Quickshell takes over, and then hyprlock.
 """
 import fcntl
 import json
@@ -691,7 +692,8 @@ def lock_now(preview=False, test=False):
             return
         if running("hyprlock") or our_lock_running():
             return
-    if not qs or not os.path.exists(LOCKQS + "/shell.qml"):
+    ways = lock_ways(qs)
+    if not ways:
         if not preview:
             hyprlock()
         return
@@ -713,52 +715,69 @@ def lock_now(preview=False, test=False):
     if preview:
         env["RICE_LOCK_PREVIEW"] = "1"
         log = open(HOME + "/.cache/rice/lockscreen-preview.log", "w")
-        subprocess.Popen([qs, "-p", LOCKQS], env=env, stdout=log, stderr=log, start_new_session=True)
+        subprocess.Popen(ways[0], env=env, stdout=log, stderr=log, start_new_session=True)
         return
     if test:
         env["RICE_LOCK_TEST"] = "1"
     if (c["style"] == "depth" or c["style"] in SCENES) and os.path.exists(SHOT):
         env["RICE_LOCK_SHOT"] = SHOT
-    for f in (ACTIVE, FALLBACK):
+    try:
+        # the one you chose, then the other one (Rust: Quickshell), then hyprlock: whoever opens the session ends it
+        for n, cmd in enumerate(ways):
+            if lock_with(cmd, env, "w" if n == 0 else "a"):
+                return
+        hyprlock()
+    finally:
+        forget(ACTIVE, FALLBACK)
+        desktop_back()
+
+
+def lock_ways(qs):
+    """the commands that can show the lock screen: in Rust when you switched to it (Settings > Home), then Quickshell"""
+    if not os.path.exists(LOCKQS + "/shell.qml"):
+        return []
+    ways = []
+    try:
+        rust = open(DIR + "/engine").read().strip() == "rust"
+    except OSError:
+        rust = False
+    if rust and os.access(BIN + "/rice-settings-rs", os.X_OK) and os.access(BIN + "/rice-pam", os.X_OK):
+        ways.append([BIN + "/rice-settings-rs", "--app", LOCKQS + "/shell.qml"])
+    if qs:
+        ways.append([qs, "-p", LOCKQS])
+    return ways
+
+
+def forget(*files):
+    for f in files:
         try:
             os.remove(f)
         except OSError:
             pass
-    log = open(HOME + "/.cache/rice/lockscreen.log", "w")
-    p = subprocess.Popen([qs, "-p", LOCKQS], env=env, stdout=log, stderr=log)
+
+
+def lock_with(cmd, env, mode):
+    """lock the screen with this; True when it was opened the right way"""
+    forget(ACTIVE, FALLBACK)
+    with open(HOME + "/.cache/rice/lockscreen.log", mode) as log:
+        try:
+            p = subprocess.Popen(cmd, env=env, stdout=log, stderr=log)
+        except OSError:
+            return False
     # it must lock within 6 seconds (the compositor confirms it and the screen writes lock-active)
     t0 = time.time()
     while time.time() - t0 < 6 and p.poll() is None and not os.path.exists(ACTIVE):
         time.sleep(0.1)
     if not os.path.exists(ACTIVE):
         p.kill()
-        hyprlock()
-        return
+        p.wait()
+        return False
     rc = p.wait()
-    try:
-        after_lock(rc)
-    finally:
-        desktop_back()
-
-
-def after_lock(rc):
-    # "Keyboard not working?" on the lock screen: it quit without unlocking, hyprlock takes the lock over
+    # "Keyboard not working?" on the lock screen: it quit without unlocking, the next one takes the lock over
     if os.path.exists(FALLBACK):
-        for f in (ACTIVE, FALLBACK):
-            try:
-                os.remove(f)
-            except OSError:
-                pass
-        hyprlock()
-        return
-    # it quit, but not by unlocking (a crash): hyprlock takes the lock over (allow_session_lock_restore)
-    if os.path.exists(ACTIVE):
-        try:
-            os.remove(ACTIVE)
-        except OSError:
-            pass
-        if rc != 0:
-            hyprlock()
+        return False
+    # it quit, but not by unlocking (a crash): the next one takes the lock over (allow_session_lock_restore)
+    return not (os.path.exists(ACTIVE) and rc != 0)
 
 
 def away(what, only=""):
@@ -818,7 +837,7 @@ def main(argv):
                     w[n] = x
         out["wlook"] = {"alpha": dj.get("widgetOpacity", 1), "adapt": dj.get("widgetAdapt", True) is not False, "blur": dj.get("widgetBlur", True) is not False}
         out["pam"] = "hyprlock" if os.path.exists("/etc/pam.d/hyprlock") else "login"
-        out["shell_ok"] = bool(qs_bin()) and os.path.exists(LOCKQS + "/shell.qml")
+        out["shell_ok"] = bool(lock_ways(qs_bin()))
         out["has_hyprlock"] = bool(shutil.which("hyprlock"))
         if out.get("fingerprint"):
             fp = fingerprint()

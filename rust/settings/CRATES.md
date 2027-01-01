@@ -126,3 +126,5 @@
 | zune-jpeg | 0.5.19 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg |
 
 rquickjs-sys brings QuickJS-ng with it (MIT, https://github.com/quickjs-ng/quickjs): it runs the JavaScript in the QML files.
+
+protocols/ has two Wayland protocols of Hyprland (BSD-3-Clause, https://github.com/hyprwm/hyprland-protocols): the pictures of windows and the focus grab. Their licences are at the top of the files.

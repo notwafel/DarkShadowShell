@@ -211,13 +211,72 @@ hooks.NotificationServer = (srv, k) => {
     call(S, DBUS, "/org/freedesktop/DBus", DBUS, "RequestName", "su", [N, 2])
 }
 
+// ---------- the password window (polkit): what wants it comes over the bus, the password goes to polkit's own helper ----------
+hooks.PolkitAgent = (ag, k) => {
+    const A = "org.freedesktop.PolicyKit1.AuthenticationAgent", P = "org.freedesktop.PolicyKit1", AU = "/org/freedesktop/PolicyKit1/Authority", PA = P + ".Authority"; let st = ag.__st
+    if (k === "gone") { if (st && st.on) call(SYS, P, AU, PA, "UnregisterAuthenticationAgent", "(sa{sv})s", [st.who, st.path]); bus.serve(SYS, A, null); return } if (st) return; st = ag.__st = { on: false, all: [] }
+    st.path = ag.path || "/org/quickshell/PolkitAgent"
+    function join(id) { if (!id) return; st.who = ["unix-session", { "session-id": ["s", id] }]; call(SYS, P, AU, PA, "RegisterAuthenticationAgent", "(sa{sv})ss", [st.who, Quickshell.env("LANG") || "C", st.path], (a, e) => { st.on = !!a; ag.isRegistered = !!a; if (e) console.warn("polkit: " + e) }) }
+    const L = "org.freedesktop.login1", own = Quickshell.env("XDG_SESSION_ID")
+    if (own) join(own); else call(SYS, L, "/org/freedesktop/login1", L + ".Manager", "GetSessionByPID", "u", [0], a => { if (a) call(SYS, L, a[0], PROPS, "Get", "ss", [L + ".Session", "Id"], b => join(b ? b[0] : "")); else call(SYS, L, "/org/freedesktop/login1/user/self", PROPS, "Get", "ss", [L + ".User", "Display"], b => join(b && b[0] ? b[0][0] : "")) })
+    function next() {
+        const q = st.all[0]; if (!q) { ag.isActive = false; ag.flow = null; return } const m = q.args, ids = []
+        for (const i of m[5]) { if (i[0] === "unix-user") { const w = __qt.who(i[1].uid); ids.push({ id: i[1].uid, string: w[0], displayName: w[1] || w[0], isGroup: false }) } else if (i[0] === "unix-group") ids.push({ id: i[1].gid, string: String(i[1].gid), displayName: String(i[1].gid), isGroup: true }) }
+        const f = thing({ message: m[1], iconName: m[2], actionId: m[0], cookie: m[4], identities: ids, isResponseRequired: false, inputPrompt: "", responseVisible: false, supplementaryMessage: "", supplementaryIsError: false, isCompleted: false, isSuccessful: false, isCancelled: false, failed: false }), good = []
+        __qt.sigs(f, "authenticationFailed authenticationRequestCancelled"); f.authenticationSucceeded = { connect(g) { good.push(g) } }; q.flow = f; let run = 0, turn = 0
+        function begin() {
+            const me = ++turn, who = f.__who; if (run) __qt.authSay(run); f.isResponseRequired = false; if (!who) return; let ended = false
+            run = __qt.auth(who.string, f.cookie, l => {
+                if (me !== turn || f.isCompleted) return; if (l === null) { if (!ended) { ended = true; run = 0; bad() } return } const t = s => l.substring(s.length).replace(/\\n/g, "\n").replace(/\\(.)/g, "$1"), at = s => l.indexOf(s) === 0
+                if (at("PAM_PROMPT_ECHO_OFF ") || at("PAM_PROMPT_ECHO_ON ")) { const on = at("PAM_PROMPT_ECHO_ON "); f.inputPrompt = t(on ? "PAM_PROMPT_ECHO_ON " : "PAM_PROMPT_ECHO_OFF "); f.responseVisible = on; f.isResponseRequired = true }
+                else if (at("PAM_ERROR_MSG ")) { f.supplementaryIsError = true; f.supplementaryMessage = t("PAM_ERROR_MSG ") } else if (at("PAM_TEXT_INFO ")) { f.supplementaryIsError = false; f.supplementaryMessage = t("PAM_TEXT_INFO ") }
+                else if (at("SUCCESS")) { ended = true; f.isSuccessful = true; for (const g of good) g(); over(null) } else if (at("FAILURE")) { ended = true; run = 0; bad() }
+            })
+        }
+        // (a wrong password: the same question again)
+        let quick = 0, last = 0
+        function bad() { f.failed = true; f.isResponseRequired = false; f.authenticationFailed(); quick = Date.now() - last < 400 ? quick + 1 : 0; last = Date.now(); if (quick > 4) over("Failed"); else begin() }
+        function over(err) { if (f.isCompleted) return; f.isCompleted = true; turn++; if (run && err) __qt.authSay(run); run = 0; if (err) bus.answer(SYS, q.from, q.serial, "s", [err], P + ".Error." + err); else bus.answer(SYS, q.from, q.serial, "", []); st.all = st.all.filter(x => x !== q); if (err === "Cancelled") { f.isCancelled = true; f.authenticationRequestCancelled() } next(); soon(4000, () => __qt.drop(f)) }
+        q.stop = () => over("Cancelled"); f.submit = v => { if (!f.isResponseRequired) return; f.isResponseRequired = false; if (run) __qt.authSay(run, v) }; f.cancelAuthenticationRequest = () => over("Cancelled")
+        f.__who = null; f.selectedIdentity = ids.find(i => !i.isGroup) || null
+        f.__pick = () => { if (f.__who !== f.selectedIdentity) { f.__who = f.selectedIdentity; begin() } }; ag.flow = f; ag.isActive = true; ag.authenticationRequestStarted(); f.__pick()
+    }
+    bus.serve(SYS, A, m => {
+        if (m.member === "BeginAuthentication") { st.all.push(m); if (st.all.length === 1) next(); return "later" }
+        if (m.member === "CancelAuthentication") { const q = st.all.find(x => x.args[4] === m.args[0]); if (q) { if (q.stop) q.stop(); else { st.all = st.all.filter(x => x !== q); bus.answer(SYS, q.from, q.serial, "s", ["Cancelled"], P + ".Error.Cancelled") } } return ["", []] } return null
+    })
+}
+
+// ---------- PAM (the lock screen) ----------
+g.PamResult = { Success: 0, Failed: 1, Error: 2, MaxTries: 3, toString: r => ["Success", "Failed", "Error", "MaxTries"][r] }; g.PamError = { StartFailed: 1, TryAuthFailed: 2, InternalError: 3 }
+hooks.PamContext = (p, k) => {
+    if (k === "gone") { if (p.__do) p.__do("abort"); return } if (p.__do) return; let run = 0, turn = 0
+    function over(r, err) { turn++; run = 0; p.responseRequired = false; p.active = false; if (err) p.error(err); p.completed(r) }
+    p.__do = (m, v) => {
+        if (m === "abort") { turn++; if (run) __qt.authSay(run); run = 0; p.responseRequired = false; p.active = false; return }
+        if (m === "respond") { if (run && p.responseRequired) { p.responseRequired = false; __qt.authSay(run, String(v)) } return } if (m !== "start" || p.active) return false
+        const me = ++turn; run = __qt.pam(p.config || "login", p.configDirectory || "/etc/pam.d", p.user || "", l => {
+            if (me !== turn) return; if (l === null) { over(2, 3); return } const at = s => l.indexOf(s) === 0, t = s => l.substring(s.length).replace(/\\n/g, "\n").replace(/\\(.)/g, "$1")
+            if (at("END ")) { const r = Number(l.substring(4)); over(r, r === 2 ? 2 : 0); return } const ask = at("PAM_PROMPT_ECHO_OFF ") || at("PAM_PROMPT_ECHO_ON "), bad = at("PAM_ERROR_MSG "); if (!ask && !bad && !at("PAM_TEXT_INFO ")) return
+            p.message = t(l.split(" ", 1)[0] + " "); p.messageIsError = bad; p.responseVisible = at("PAM_PROMPT_ECHO_ON "); p.pamMessage(); if (ask && me === turn) p.responseRequired = true
+        }); if (!run) return false; p.active = true; return true
+    }
+}
+
+g.SystemClock = { Hours: 1, Minutes: 2, Seconds: 3 }
+hooks.SystemClock = (c, k) => {
+    if (k === "gone") { c.__n = -1; return } const me = c.__n = (c.__n || 0) + 1
+    function tick() { if (c.__n !== me) return; const d = new Date(), p = c.precision; if (p < 3) d.setSeconds(0, 0); if (p < 2) d.setMinutes(0); c.date = d; c.hours = d.getHours(); c.minutes = d.getMinutes(); c.seconds = d.getSeconds(); if (c.enabled) { const n = Date.now(), e = p === 3 ? 1000 : p === 2 ? 60000 : 3600000; soon(e - n % e + 5, tick) } }
+    tick()
+}
+
 // ---------- the windows ----------
 start("ToplevelManager", () => {
     const tm = thing({ activeToplevel: null, toplevels: list() }), by = {}
     __qt.tops((id, title, app, st) => {
         let t = by[id]; if (title === null) { if (!t) return; delete by[id]; if (tm.activeToplevel === t) tm.activeToplevel = null; tm.toplevels.values = tm.toplevels.values.filter(x => x !== t); soon(1000, () => __qt.drop(t)); return }
         const v = { title: title, appId: app, maximized: (st & 1) !== 0, minimized: (st & 2) !== 0, activated: (st & 4) !== 0, fullscreen: (st & 8) !== 0 }
-        if (!t) { t = by[id] = thing(v); const go = w => () => __qt.top(id, w); t.activate = go("activate"); t.close = go("close"); t.setRectangle = () => { }; tm.toplevels.values = tm.toplevels.values.concat([t]) } else set(t, v)
+        if (!t) { t = by[id] = thing(v); t.__id = id; const go = w => () => __qt.top(id, w); t.activate = go("activate"); t.close = go("close"); t.setRectangle = () => { }; tm.toplevels.values = tm.toplevels.values.concat([t]) } else set(t, v)
         if (v.activated) { if (tm.activeToplevel !== t) tm.activeToplevel = t } else if (tm.activeToplevel === t) tm.activeToplevel = null
     }); return tm
 })

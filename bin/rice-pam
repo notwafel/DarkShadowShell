@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""rice-pam SERVICE [FOLDER] [USER]: one check with PAM, for the lock screen in Rust (Quickshell does this itself).
+
+It says what PAM says, a line each (PAM_PROMPT_ECHO_OFF, PAM_PROMPT_ECHO_ON, PAM_ERROR_MSG, PAM_TEXT_INFO and the text), reads
+an answer for every question from its input, and ends with "END 0" (right), 1 (wrong), 2 (it did not work) or 3 (too many
+tries). What you type is kept nowhere and written nowhere; the program is gone after one check.
+"""
+import ctypes as C
+import os
+import pwd
+import resource
+import sys
+
+NAMES = {1: "PAM_PROMPT_ECHO_OFF", 2: "PAM_PROMPT_ECHO_ON", 3: "PAM_ERROR_MSG", 4: "PAM_TEXT_INFO"}
+
+
+class Message(C.Structure):
+    _fields_ = [("style", C.c_int), ("text", C.c_char_p)]
+
+
+class Response(C.Structure):
+    _fields_ = [("text", C.c_void_p), ("code", C.c_int)]
+
+
+TALK = C.CFUNCTYPE(C.c_int, C.c_int, C.POINTER(C.POINTER(Message)), C.POINTER(C.POINTER(Response)), C.c_void_p)
+
+
+class Conv(C.Structure):
+    _fields_ = [("talk", TALK), ("data", C.c_void_p)]
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1].startswith("-") or "/" in argv[1]:
+        sys.stderr.write(__doc__)
+        return 2
+    service, folder = argv[1], (argv[2] if len(argv) > 2 else "") or "/etc/pam.d"
+    user = (argv[3] if len(argv) > 3 else "") or pwd.getpwuid(os.getuid()).pw_name
+    # a module that prints something does not mix with what we say; no picture of this memory is ever written; and it ends
+    # with the lock screen
+    out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8", errors="replace")
+    os.dup2(2, 1)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    libc = C.CDLL(None, use_errno=True)
+    libc.prctl(1, 9, 0, 0, 0)
+    libc.calloc.restype = C.c_void_p
+    libc.calloc.argtypes = [C.c_size_t, C.c_size_t]
+    libc.strdup.restype = C.c_void_p
+    libc.strdup.argtypes = [C.c_char_p]
+    ears = os.fdopen(0, "rb", buffering=0, closefd=False)
+
+    def say(line):
+        try:
+            out.write(line + "\n")
+        except OSError:
+            os._exit(2)
+
+    def line():
+        b = bytearray()
+        while True:
+            c = ears.read(1)
+            if not c:
+                return None
+            if c == b"\n":
+                return bytes(b)
+            b += c
+
+    def talk(n, msgs, resp, _):
+        box = libc.calloc(n, C.sizeof(Response))
+        if not box:
+            return 5                                      # PAM_BUF_ERR
+        r = C.cast(box, C.POINTER(Response))
+        for i in range(n):
+            m = msgs[i].contents
+            text = (m.text or b"").decode("utf-8", "replace").replace("\\", "\\\\").replace("\n", "\\n")
+            say("%s %s" % (NAMES.get(m.style, "PAM_TEXT_INFO"), text))
+            if m.style in (1, 2):
+                a = line()
+                if a is None:
+                    return 19                             # PAM_CONV_ERR: the lock screen is gone or does not want to know
+                r[i].text = libc.strdup(a)
+        resp[0] = r
+        return 0
+
+    try:
+        pam = C.CDLL("libpam.so.0")
+    except OSError as e:
+        sys.stderr.write("[rice-pam] %s\n" % e)
+        say("END 2")
+        return 2
+    keep = TALK(talk)
+    conv, h = Conv(keep, None), C.c_void_p()
+    start = getattr(pam, "pam_start_confdir", None)
+    if start is not None:
+        start.argtypes = [C.c_char_p, C.c_char_p, C.POINTER(Conv), C.c_char_p, C.POINTER(C.c_void_p)]
+        rc = start(service.encode(), user.encode(), C.byref(conv), folder.encode(), C.byref(h))
+    elif folder == "/etc/pam.d":
+        pam.pam_start.argtypes = [C.c_char_p, C.c_char_p, C.POINTER(Conv), C.POINTER(C.c_void_p)]
+        rc = pam.pam_start(service.encode(), user.encode(), C.byref(conv), C.byref(h))
+    else:
+        rc = 4
+    if rc != 0:
+        sys.stderr.write("[rice-pam] PAM did not start: %d\n" % rc)
+        say("END 2")
+        return 2
+    pam.pam_authenticate.argtypes = [C.c_void_p, C.c_int]
+    pam.pam_end.argtypes = [C.c_void_p, C.c_int]
+    rc = pam.pam_authenticate(h, 0)
+    pam.pam_end(h, rc)
+    if rc not in (0, 7, 8):                               # PAM_SUCCESS, PAM_AUTH_ERR, PAM_MAXTRIES
+        sys.stderr.write("[rice-pam] PAM: %d\n" % rc)
+    say("END %d" % {0: 0, 7: 1, 8: 3}.get(rc, 2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -6,12 +6,13 @@
 # Quickshell's own list still knows the config.
 # V9.2.1: only Quickshell itself counts. An editor with one of the shell's files open looked like a running shell: after a
 # login there was no bar and no launcher, and a restart closed the editor
+# V10: the same files can run in Rust (rice-engine): rice-settings-rs --app .../NAME/shell.qml
 name="${1:?usage: rice-running NAME [kill]}"
 dir="$HOME/.config/quickshell/$name"
 pids() { qs list -p "$dir" 2>/dev/null | sed -n 's/.*Process ID: *\([0-9][0-9]*\).*/\1/p'; }
 case "${2:-}" in
   # a plain signal, not "qs kill": that ends with code 255, which looks like a crash to "rice-desktop keep"
-  kill) pkill -f "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/$name"; for p in $(pids); do kill "$p" 2>/dev/null; done; exit 0 ;;
-  "") pgrep -f "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/$name" >/dev/null 2>&1 || [ -n "$(pids)" ] ;;
+  kill) pkill -f "^[^ ]*((qs|quickshell)[^ /]*|rice-settings-rs) .*quickshell/$name"; for p in $(pids); do kill "$p" 2>/dev/null; done; exit 0 ;;
+  "") pgrep -f "^[^ ]*((qs|quickshell)[^ /]*|rice-settings-rs) .*quickshell/$name" >/dev/null 2>&1 || [ -n "$(pids)" ] ;;
   *) echo "usage: rice-running NAME [kill]" >&2; exit 2 ;;
 esac

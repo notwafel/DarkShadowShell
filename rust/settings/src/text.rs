@@ -10,19 +10,19 @@ impl Face { fn font(&self) -> FontRef<'_> { FontRef { data: &self.data, offset: 
     /// Qt takes the height of the whole line for the size of such a font, not the em
     fn size(&self, px: f32) -> f32 { self.pics.map(|(e, a, d)| px * e / (a + d)).unwrap_or(px) } }
 #[derive(Clone, PartialEq)]
-pub struct Font { pub fam: Rc<str>, pub px: f32, pub wt: u16, pub letter: f32, pub tnum: bool, pub rond: f32, pub caps: u8, pub italic: bool }
+pub struct Font { pub fam: Rc<str>, pub px: f32, pub wt: u16, pub letter: f32, pub tnum: bool, pub rond: f32, /** how wide the letters are, in %; 0: as the font has them */ pub wdth: f32, pub caps: u8, pub italic: bool }
 #[derive(Clone, Copy, PartialEq)]
 pub struct Want { pub wide: f32, pub wrap: u8, pub elide: u8, pub max: usize, pub format: u8, pub lh: f32, pub tall: f32 }
 #[derive(Clone, Copy)]
 pub struct G { face: u16, id: u16, x: f32, st: u8 }
 #[derive(Clone, Copy, PartialEq)]
-pub struct Sty { pub wt: u16, pub px: f32, pub rond: u8, pub slant: bool, pub col: Option<C>, pub under: bool }
+pub struct Sty { pub wt: u16, pub px: f32, pub rond: u8, pub wdth: u16, pub slant: bool, pub col: Option<C>, pub under: bool }
 pub struct Line { pub g: Vec<G>, pub w: f32, pub y: f32, pub ends: Vec<f32>, /// where it starts in the text
     pub from: usize }
 pub struct Laid { pub w: f32, pub nat: f32, pub h: f32, pub key: u64, pub empty: bool, pub cut: bool, pub asc: f32, pub lh: f32, pub lines: Vec<Line>, pub st: Vec<Sty> }
 pub struct Bits { l: i32, t: i32, w: i32, h: i32, d: Vec<u8>, /// an emoji: its own colors
     c: Vec<u32> }
-type Key = (u16, u16, u32, u16, u8, u8);
+type Key = (u16, u16, u32, u16, u8, u32);
 struct Seg { t: String, st: u8 }
 pub struct Text {
     faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<(char, u16, u16), u16>, order: HashMap<(Rc<str>, u16), Vec<(String, u32, String)>>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext,
@@ -38,8 +38,8 @@ pub fn families() -> Vec<String> { let mut v: Vec<String> = list().iter().filter
 fn fc(pattern: &str) -> Option<(String, u32)> { let o = Command::new("fc-match").args(["-f", "%{file}|%{index}", pattern]).output().ok()?; let s = String::from_utf8_lossy(&o.stdout).to_string(); let (f, i) = s.split_once('|')?; Some((f.to_string(), i.trim().parse::<u32>().unwrap_or(0) & 0xffff)) }
 fn mixh(h: &mut u64, v: u64) { *h = (h.rotate_left(5) ^ v).wrapping_mul(0x517cc1b727220a95) }
 fn hash(s: &str, f: &Font, w: &Want) -> u64 { let mut h = 0xcbf29ce484222325u64; for c in s.as_bytes().chunks(8) { let mut b = [0u8; 8]; b[..c.len()].copy_from_slice(c); mixh(&mut h, u64::from_le_bytes(b)) } mixh(&mut h, s.len() as u64); for c in f.fam.as_bytes().chunks(8) { let mut b = [0u8; 8]; b[..c.len()].copy_from_slice(c); mixh(&mut h, u64::from_le_bytes(b)) }
-    for v in [(f.px * 64.0) as u64, f.wt as u64, (f.letter * 64.0) as i64 as u64, f.tnum as u64 | (f.caps as u64) << 1 | (f.italic as u64) << 4, f.rond as u64, if w.wide > 1e6 { u64::MAX } else { (w.wide * 64.0) as i64 as u64 }, w.wrap as u64 | (w.elide as u64) << 4 | (w.format as u64) << 8, w.max as u64, (w.lh * 1000.0) as u64, if w.tall > 1e6 { u64::MAX } else { (w.tall * 8.0) as u64 }] { mixh(&mut h, v) } h }
-fn key(g: &G, s: &Sty, k: f32, x: f32, y: f32) -> Key { let (sx, sy) = ((x.rem_euclid(1.0) * 4.0) as u8 & 3, (y.rem_euclid(1.0) * 4.0) as u8 & 3); (g.face, g.id, (s.px * k * 64.0).round() as u32, s.wt, sx | sy << 2, s.rond | (s.slant as u8) << 7) }
+    for v in [(f.px * 64.0) as u64, f.wt as u64, (f.letter * 64.0) as i64 as u64, f.tnum as u64 | (f.caps as u64) << 1 | (f.italic as u64) << 4, f.rond as u64 | ((f.wdth * 32.0) as u64) << 16, if w.wide > 1e6 { u64::MAX } else { (w.wide * 64.0) as i64 as u64 }, w.wrap as u64 | (w.elide as u64) << 4 | (w.format as u64) << 8, w.max as u64, (w.lh * 1000.0) as u64, if w.tall > 1e6 { u64::MAX } else { (w.tall * 8.0) as u64 }] { mixh(&mut h, v) } h }
+fn key(g: &G, s: &Sty, k: f32, x: f32, y: f32) -> Key { let (sx, sy) = ((x.rem_euclid(1.0) * 4.0) as u8 & 3, (y.rem_euclid(1.0) * 4.0) as u8 & 3); (g.face, g.id, (s.px * k * 64.0).round() as u32, s.wt, sx | sy << 2, s.rond as u32 | (s.slant as u32) << 7 | (s.wdth as u32) << 8) }
 
 impl Line {
     /// where letter number k of the line begins
@@ -68,7 +68,7 @@ impl Text {
     pub fn lay(&mut self, s: &str, f: &Font, w: &Want) -> Rc<Laid> {
         let key = hash(s, f, w); if let Some(l) = self.laid.get(&key) { return l.clone() } if self.laid.len() > 4000 { self.laid.retain(|_, l| Rc::strong_count(l) > 1) }
         let first = self.family(&f.fam, f.wt); let (asc, _, lh0) = self.metrics(f); let sym = self.faces[first as usize].symbols; let rond = if sym { 0 } else { f.rond.min(100.0) as u8 };
-        let base = Sty { wt: f.wt, px: f.px, rond, slant: f.italic, col: None, under: false }; let mut st = vec![base];
+        let base = Sty { wt: f.wt, px: f.px, rond, wdth: if sym { 0 } else { (f.wdth * 32.0) as u16 }, slant: f.italic, col: None, under: false }; let mut st = vec![base];
         // names of Material Symbols are written as words: one letter for each
         let symbol = if sym { self.symbol(first, s) } else { None }; let s = symbol.as_deref().unwrap_or(s);
         let rich = w.format == 1 || w.format == 4 || (w.format == 2 && looks_rich(s)); let segs = if rich { styled(s, &mut st) } else { vec![Seg { t: s.to_string(), st: 0 }] };
@@ -102,19 +102,19 @@ impl Text {
     fn dots(&mut self, (mut g, mut w, _): (Vec<G>, f32, Vec<f32>), wide: f32, f: &Font, first: u16, st: &[Sty]) -> (Vec<G>, f32, Vec<f32>) {
         let k = g.last().map(|g| g.st).unwrap_or(0); let (d, dw, _, _) = self.run(&[Seg { t: "\u{2026}".into(), st: k }], f, first, st); if g.is_empty() || w + dw > wide { while let Some(l) = g.last() { w = l.x; g.pop(); if w + dw <= wide { break } } } for q in d { g.push(G { x: q.x + w, ..q }) } (g, w + dw, vec![]) }
     fn middle(&mut self, g: Vec<G>, total: f32, wide: f32, left: bool, f: &Font, first: u16, st: &[Sty]) -> (Vec<G>, f32, Vec<f32>) { let (d, dw, _, _) = self.run(&[Seg { t: "\u{2026}".into(), st: 0 }], f, first, st); let room = (wide - dw).max(0.0); let a = if left { 0.0 } else { room / 2.0 }; let mut o: Vec<G> = vec![]; let mut x = 0.0; for (i, q) in g.iter().enumerate() { let e = g.get(i + 1).map(|n| n.x).unwrap_or(total); if e <= a { o.push(*q); x = e } else { break } } let from = g.iter().position(|q| total - q.x <= room - x).unwrap_or(g.len()); for q in d { o.push(G { x: q.x + x, ..q }) } x += dw; if from < g.len() { let x0 = g[from].x; for q in &g[from..] { o.push(G { x: q.x - x0 + x, ..*q }) } x += total - x0 } (o, x, vec![]) }
-    fn axes(wt: u16, rond: u8) -> [(&'static str, f32); 2] { [("wght", wt as f32), ("ROND", rond as f32)] }
+    fn axes(s: &Sty) -> [(&'static str, f32); 3] { [("wght", s.wt as f32), ("ROND", s.rond as f32), ("wdth", if s.wdth == 0 { 100.0 } else { s.wdth as f32 / 32.0 })] }
     /// letters in a row: where each is, how long all are, what they were, and where each written letter ends
     fn run(&mut self, segs: &[Seg], f: &Font, first0: u16, st: &[Sty]) -> (Vec<G>, f32, Vec<char>, Vec<f32>) {
         let (mut out, mut chars, mut ends) = (vec![], vec![], vec![]); let mut x = 0.0f32;
         for q in segs { let sty = st[q.st as usize]; let s = &q.t; let first = if sty.wt == st[0].wt { first0 } else { self.family(&f.fam, sty.wt) }; let mut i = 0; let cs: Vec<(usize, char)> = s.char_indices().collect();
             while i < cs.len() {
                 let fc = self.face_of(cs[i].1, first, &f.fam, sty.wt); let mut j = i + 1; while j < cs.len() && (matches!(cs[j].1, '\u{200d}' | '\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}') || cs[j - 1].1 == '\u{200d}' && self.faces[fc as usize].font().charmap().map(cs[j].1) != 0 || self.face_of(cs[j].1, first, &f.fam, sty.wt) == fc) { j += 1 } let part = &s[cs[i].0..if j < cs.len() { cs[j].0 } else { s.len() }];
-                let font = self.faces[fc as usize].font(); let px = self.faces[fc as usize].size(sty.px); let up = font.metrics(&[]).units_per_em as f64; let fix = (px as f64 * 64.0 * 65536.0 / up).round(); let mut b = self.shape.builder(font).size(px).variations(&Self::axes(sty.wt, sty.rond)); if f.tnum { b = b.features(&[("tnum", 1)]) } let mut sh = b.build(); sh.add_str(part);
+                let font = self.faces[fc as usize].font(); let px = self.faces[fc as usize].size(sty.px); let up = font.metrics(&[]).units_per_em as f64; let fix = (px as f64 * 64.0 * 65536.0 / up).round(); let mut b = self.shape.builder(font).size(px).variations(&Self::axes(&sty)); if f.tnum { b = b.features(&[("tnum", 1)]) } let mut sh = b.build(); sh.add_str(part);
                 sh.shape_with(|c| { let ch = part[c.source.start as usize..].chars().next().unwrap_or(' '); let n = part[c.source.start as usize..c.source.end as usize].chars().count().max(1); let x0 = x; for g in c.glyphs { out.push(G { face: fc, id: g.id, x: x + g.x, st: q.st }); chars.push(ch); if ch == '\t' { out.last_mut().unwrap().id = 0xffff; x = ((x + 0.01) / 80.0).floor() * 80.0 + 80.0; continue } x += ((((g.advance as f64) * up / px as f64).round() * fix / 65536.0).floor() / 64.0) as f32 } if f.letter != 0.0 { x += f.letter } for k in 1..=n { ends.push(x0 + (x - x0) * k as f32 / n as f32) } }); i = j;
             } } (out, x, chars, ends)
     }
     /// Qt counts what the last letter reaches out over its own width, in whole pixels
-    fn over(&mut self, g: &[G], e: f32, st: &[Sty]) -> f32 { let Some(l) = g.last() else { return 0.0 }; let s = st[l.st as usize]; let font = self.faces[l.face as usize].font(); let mut sc = self.scale.builder(font).size(s.px).hint(false).variations(&Self::axes(s.wt, s.rond)).build(); let Some(o) = sc.scale_outline(l.id) else { return 0.0 }; if o.is_empty() { return 0.0 } /* (letters made bolder by hand: FreeType puts whole pixels to both the letter and its width) */ let b = self.bold(l.face, s.wt, s.px) * 2.0; (( o.bounds().max.x - 0.002).ceil() + b.ceil() - (e - l.x + 0.5).floor() - (b - 0.5).ceil()).max(0.0) }
+    fn over(&mut self, g: &[G], e: f32, st: &[Sty]) -> f32 { let Some(l) = g.last() else { return 0.0 }; let s = st[l.st as usize]; let font = self.faces[l.face as usize].font(); let mut sc = self.scale.builder(font).size(s.px).hint(false).variations(&Self::axes(&s)).build(); let Some(o) = sc.scale_outline(l.id) else { return 0.0 }; if o.is_empty() { return 0.0 } /* (letters made bolder by hand: FreeType puts whole pixels to both the letter and its width) */ let b = self.bold(l.face, s.wt, s.px, s.px) * 2.0; (( o.bounds().max.x - 0.002).ceil() + b.ceil() - (e - l.x + 0.5).floor() - (b - 0.5).ceil()).max(0.0) }
     /// where a line begins: align 1 left, 2 right, 4 middle
     #[inline] fn left(lw: f32, wide: f32, align: u8) -> f32 { match align { 2 => wide - lw, 4 => (wide - lw) / 2.0, _ => 0.0 } }
     #[allow(clippy::too_many_arguments)]
@@ -128,16 +128,17 @@ impl Text {
     #[allow(clippy::too_many_arguments)]
     pub fn ready(&mut self, l: &Laid, x: f32, y: f32, s: f32, wide: f32, align: u8) { for ln in &l.lines { let base = y + (l.asc + ln.y) * s; let x0 = x + Self::left(ln.w * s, wide, align); for g in &ln.g { let t = l.st[g.st as usize]; self.glyph(g, &t, s, x0 + g.x * s, base) } } }
     pub fn tidy(&mut self) { if self.held > 4_000_000 { self.bits.clear(); self.held = 0 } }
-    fn bold(&self, face: u16, wt: u16, px: f32) -> f32 { let f = &self.faces[face as usize]; if wt >= 700 && (f.var || f.wt < 600) && !f.symbols { px / 48.0 } else if !f.var && wt >= 600 && f.wt < 600 { px / 48.0 } else { 0.0 } }
+    /// (Qt draws letters of 64 pixels and more by their outline, and those it leaves as they are; `size` is what the file asks for, `px` what is drawn)
+    fn bold(&self, face: u16, wt: u16, size: f32, px: f32) -> f32 { let f = &self.faces[face as usize]; if size >= 64.0 { 0.0 } else if wt >= 700 && (f.var || f.wt < 600) && !f.symbols { px / 48.0 } else if !f.var && wt >= 600 && f.wt < 600 { px / 48.0 } else { 0.0 } }
     fn glyph(&mut self, g: &G, t: &Sty, k: f32, x: f32, y: f32) {
-        let key = key(g, t, k, x, y); let (sx, sy) = (key.4 & 3, key.4 >> 2); if self.bits.contains_key(&key) { return } let px = t.px * k; let em = self.bold(g.face, t.wt, px);
+        let key = key(g, t, k, x, y); let (sx, sy) = (key.4 & 3, key.4 >> 2); if self.bits.contains_key(&key) { return } let px = t.px * k; let em = self.bold(g.face, t.wt, t.px, px);
         // an emoji of a font with pictures: read as large as it is in the font and laid down to the quarter of a pixel
         { let font = self.faces[g.face as usize].font(); let has = font.table(swash::tag_from_bytes(b"CBDT")).is_some() || font.table(swash::tag_from_bytes(b"sbix")).is_some(); if let Some(pp) = if has { font.color_strikes().map(|s| s.ppem()).max() } else { None } { let mut sc = self.scale.builder(font).size(pp as f32).hint(false).build();
             if let Some(im) = Render::new(&[Source::ColorBitmap(swash::scale::StrikeWith::LargestSize)]).render(&mut sc, g.id).filter(|i| i.data.len() == (i.placement.width * i.placement.height * 4) as usize && !i.data.is_empty()) { let k = self.faces[g.face as usize].size(px) / pp as f32; let (w, h) = (im.placement.width as i32, im.placement.height as i32); let (l, t) = (im.placement.left as f32 * k + sx as f32 / 4.0 + 0.125, -im.placement.top as f32 * k + sy as f32 / 4.0 + 0.125); let (x0, y0) = (l.floor(), t.floor()); let (nw, nh) = ((l + w as f32 * k).ceil() as i32 - x0 as i32, (t + h as f32 * k).ceil() as i32 - y0 as i32); let mut c = Vec::with_capacity((nw * nh) as usize);
                 let side = |n: i32, o: f32, of: i32| (0..n).map(|q| { let a = ((o.floor() + q as f32 - o) / k).max(0.0); let b = ((o.floor() + q as f32 + 1.0 - o) / k).min(of as f32); (a, b.max(a)) }).collect::<Vec<_>>(); let (xs, ys) = (side(nw, l, w), side(nh, t, h)); let all = (1.0 / k) * (1.0 / k);
                 for &(ya, yb) in &ys { for &(xa, xb) in &xs { let mut s = [0.0f32; 4]; for y in ya as i32..(yb.ceil() as i32).min(h) { let fy = (yb.min(y as f32 + 1.0) - ya.max(y as f32)).max(0.0); for x in xa as i32..(xb.ceil() as i32).min(w) { let f = (xb.min(x as f32 + 1.0) - xa.max(x as f32)).max(0.0) * fy; let p = &im.data[((y * w + x) * 4) as usize..][..4]; let a = p[3] as f32 * f; for i in 0..3 { s[i] += p[i] as f32 * a / 255.0 } s[3] += a } } let q = |v: f32| (v / all + 0.5).min(255.0) as u32; let a = q(s[3]); c.push(a << 24 | q(s[0]).min(a) << 16 | q(s[1]).min(a) << 8 | q(s[2]).min(a)) } }
                 let b = Arc::new(Bits { l: x0 as i32, t: -(y0 as i32), w: nw, h: nh, d: vec![], c }); self.held += b.c.len() * 4 + 64; self.bits.insert(key, b); return } } }
-        let font = self.faces[g.face as usize].font(); let mut sc = self.scale.builder(font).size(px).hint(false).variations(&Self::axes(t.wt, t.rond)).build();
+        let font = self.faces[g.face as usize].font(); let mut sc = self.scale.builder(font).size(px).hint(false).variations(&Self::axes(&t)).build();
         let mut src = vec![Source::Outline]; if font.table(swash::tag_from_bytes(b"CBDT")).is_some() || font.table(swash::tag_from_bytes(b"COLR")).is_some() { src.push(Source::Bitmap(swash::scale::StrikeWith::BestFit)) }
         let slant = if t.slant { Some(swash::zeno::Transform::skew(swash::zeno::Angle::from_degrees(12.0), swash::zeno::Angle::from_degrees(0.0))) } else { None };
         let im = Render::new(&src).embolden(em).transform(slant).offset(Vector::new(sx as f32 / 4.0 + 0.125, -(sy as f32 / 4.0 + 0.125))).render(&mut sc, g.id);
@@ -145,7 +146,7 @@ impl Text {
     }
     /// the letters as outlines, for text that is turned or squeezed
     pub fn path(&mut self, l: &Laid, wide: f32, align: u8) -> Option<tiny_skia::Path> {
-        let mut pb = tiny_skia::PathBuilder::new(); for ln in &l.lines { let x0 = Self::left(ln.w, wide, align); for g in &ln.g { let t = l.st[g.st as usize]; let em = self.bold(g.face, t.wt, t.px); let font = self.faces[g.face as usize].font(); let mut sc = self.scale.builder(font).size(t.px).hint(false).variations(&Self::axes(t.wt, t.rond)).build(); let Some(mut o) = sc.scale_outline(g.id) else { continue }; if em > 0.0 { o.embolden(em, em) } let (dx, dy) = (x0 + g.x, l.asc + ln.y);
+        let mut pb = tiny_skia::PathBuilder::new(); for ln in &l.lines { let x0 = Self::left(ln.w, wide, align); for g in &ln.g { let t = l.st[g.st as usize]; let em = self.bold(g.face, t.wt, t.px, t.px); let font = self.faces[g.face as usize].font(); let mut sc = self.scale.builder(font).size(t.px).hint(false).variations(&Self::axes(&t)).build(); let Some(mut o) = sc.scale_outline(g.id) else { continue }; if em > 0.0 { o.embolden(em, em) } let (dx, dy) = (x0 + g.x, l.asc + ln.y);
             for c in o.path().commands() { match c { Cm::MoveTo(p) => pb.move_to(p.x + dx, dy - p.y), Cm::LineTo(p) => pb.line_to(p.x + dx, dy - p.y), Cm::QuadTo(a, p) => pb.quad_to(a.x + dx, dy - a.y, p.x + dx, dy - p.y), Cm::CurveTo(a, b, p) => pb.cubic_to(a.x + dx, dy - a.y, b.x + dx, dy - b.y, p.x + dx, dy - p.y), Cm::Close => pb.close() } } } } pb.finish()
     }
 }
@@ -176,6 +177,6 @@ mod tests {
     fn as_wide_as_qt() {
         let Ok(d) = std::env::var("RICE_FONTS") else { return }; let mut t = Text::new(); for (k, f) in [("a", "GoogleSansFlex-Variable.ttf"), ("b", "MaterialSymbolsRounded.ttf"), ("c", "JetBrainsMonoNerdFont-Regular.ttf")] { for w in [400, 500, 600, 700] { let i = t.load(&format!("{d}/{f}"), 0, k != "c", 400).unwrap(); t.fams.insert((k.into(), w), i); } }
         for (k, px, wt, s, w, h) in [("a", 11.0, 400, "Działa od 1m AVATAR Wy", 120.375, 14.0), ("a", 14.0, 400, "Działa od 1m AVATAR Wy", 154.281, 18.0), ("a", 38.0, 400, "Działa od 1m AVATAR Wy", 416.328, 48.0), ("a", 14.0, 500, "Blokada i logowanie", 128.156, 18.0), ("a", 14.0, 600, "Blokada i logowanie", 132.094, 18.0), ("a", 14.0, 700, "Blokada i logowanie", 136.078, 18.0), ("a", 29.0, 700, "Dynamiczna wyspa", 272.109, 37.0), ("a", 12.0, 400, "a\nb\nc", 7.219, 45.0), ("b", 16.0, 400, "home", 15.984, 20.0), ("b", 22.0, 400, "home", 21.984, 27.0), ("c", 13.0, 400, "\u{f31b}", 12.797, 18.0)] {
-            let l = t.lay(s, &Font { fam: k.into(), px, wt, letter: 0.0, tnum: false, rond: 0.0, caps: 0, italic: false }, &Want { wide: f32::MAX, wrap: 0, elide: 3, max: 99, format: 0, lh: 1.0, tall: f32::MAX }); println!("{px} {wt} {s:?} {} (Qt {w}) {} (Qt {h})", l.w, l.h); assert!((l.w - w).abs() < 0.26 && l.h == h, "{s} {px}"); }
+            let l = t.lay(s, &Font { fam: k.into(), px, wt, letter: 0.0, tnum: false, rond: 0.0, wdth: 0.0, caps: 0, italic: false }, &Want { wide: f32::MAX, wrap: 0, elide: 3, max: 99, format: 0, lh: 1.0, tall: f32::MAX }); println!("{px} {wt} {s:?} {} (Qt {w}) {} (Qt {h})", l.w, l.h); assert!((l.w - w).abs() < 0.26 && l.h == h, "{s} {px}"); }
     }
 }

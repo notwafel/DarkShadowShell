@@ -153,16 +153,27 @@ case "$1" in
     export MALLOC_CONF="${MALLOC_CONF:-dirty_decay_ms:1500,muzzy_decay_ms:0}"
     log="$HOME/.cache/rice/desktop.log"
     mkdir -p "$HOME/.cache/rice"
-    n=0; t0=$(date +%s)
+    n=0; t0=$(date +%s); rs_bad=0
     while :; do
       # the log keeps its last part only
       if [ -f "$log" ] && [ "$(stat -c %s "$log" 2>/dev/null || echo 0)" -gt 1000000 ]; then tail -n 2000 "$log" >"$log.old" && mv -f "$log.old" "$log"; fi
       echo "--- $(date '+%F %T') the shell starts" >>"$log"
-      qs -n -p "$dir" >>"$log" 2>&1
+      # V10: in Rust when you chose that (rice-engine): the same files, without Qt. When it stops by itself it starts again, and
+      # after three times in two minutes Quickshell runs the shell until the next start
+      rs=; [ "$rs_bad" -lt 3 ] && [ "$("$HOME/.local/bin/rice-engine" state 2>/dev/null)" = rust ] && rs=1
+      r0=$(date +%s)
+      if [ -n "$rs" ]; then "$HOME/.local/bin/rice-settings-rs" --app "$dir/shell.qml" >>"$log" 2>&1; else qs -n -p "$dir" >>"$log" 2>&1; fi
       c=$?
       # stopped on purpose (rice-desktop stop / restart, a logout) or ended normally
       case "$c" in 0|130|143) break ;; esac
       now=$(date +%s)
+      if [ -n "$rs" ]; then
+        echo "--- $(date '+%F %T') the shell in Rust stopped (code $c)" >>"$log"
+        running && break
+        [ $((now - r0)) -gt 120 ] && rs_bad=0
+        rs_bad=$((rs_bad + 1)); sleep 0.1; t0=$now; n=0
+        continue
+      fi
       [ $((now - t0)) -gt 120 ] && { n=0; t0=$now; }
       n=$((n + 1))
       echo "--- $(date '+%F %T') the shell stopped (code $c)" >>"$log"

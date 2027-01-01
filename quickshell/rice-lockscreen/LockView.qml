@@ -102,9 +102,9 @@ FocusScope {
     LockPlayer { id: pl; running: lv.v("media", true) !== false && lv.first }
 
     // V9.1.2: the way out: everything melts into the plain wallpaper, and the desktop opens out of that very picture (Arrive.qml)
-    Image { anchors.fill: parent; z: 100; visible: opacity > 0.01 && status === Image.Ready; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; sourceSize.width: Math.max(640, lv.width)
+    Image { id: plain; anchors.fill: parent; z: 100; visible: opacity > 0.01 && status === Image.Ready; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; sourceSize.width: Math.max(640, lv.width)
         property bool soon: false
-        Timer { running: true; interval: 1500; onTriggered: parent.soon = true }
+        Timer { running: true; interval: 1500; onTriggered: plain.soon = true }
         source: soon && lv.v("wall", "") !== "" ? "file://" + String(lv.v("wall", "")).split("/").map(encodeURIComponent).join("/") : ""
         opacity: Math.max(0, Math.min(1, (lv.gone - 0.15) / 0.75)) }
 

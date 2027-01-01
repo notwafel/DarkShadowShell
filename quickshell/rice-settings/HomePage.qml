@@ -407,7 +407,7 @@ Item {
         ToggleRow {
             visible: page.rust
             label: I18n.t("Switch to Rust")
-            desc: I18n.t("A test: Settings, the apps, the bar, the island, the dock, the side panel, the launcher, the wallpaper picker and notifications run in Rust instead of Quickshell. They look the same and need less memory. The shell may start again once")
+            desc: I18n.t("A test: the whole shell runs in Rust instead of Quickshell, with its widgets, Edit mode, Settings, the apps and the lock screen. It looks the same and needs much less memory. The shell starts again once")
             checked: Quickshell.env("RICE_IN_RUST") === "1"
             onToggled: function(v) { Quickshell.execDetached([page.home + "/.local/bin/rice-engine", v ? "rust" : "quickshell", "0"]) }
         }

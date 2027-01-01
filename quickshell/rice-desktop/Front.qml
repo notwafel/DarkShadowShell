@@ -3,10 +3,8 @@ import Quickshell.Hyprland
 import QtQuick
 
 // The front of the shell: the bar (on every screen), the bar on a side edge, the island, the dock, the control center, the cards of
-// the bar, the notifications, the volume, the launcher, the wallpaper picker and the game panel. They belong together (a card pours
-// out of the bar, a notification stands in the island), so they are made together, by one program: the shell itself (shell.qml) or,
-// when you switched to Rust (Settings > Home), the small one beside it (rust-panels.qml). The other one then only knows how they
-// stand (FrontFar.qml).
+// the bar, the notifications, the volume, the launcher, the wallpaper picker and the game panel. They belong together: a card pours
+// out of the bar, a notification stands in the island.
 Scope {
     id: fr
     // ---------- what it is given ----------
@@ -22,11 +20,6 @@ Scope {
     readonly property var dock: dockObj
     function hideAway() { mainBar.hideAway() }
     function comeBack() { mainBar.comeBack() }
-    // something of it is open right now: it is not taken away from under your hands
-    readonly property bool busy: panels.busy || mainBar.sticky || (!!ccP.item && ccP.item.pre === true) || (!!gameP.item && gameP.item.pre === true) || notifs.pops.length > 0
-
-    readonly property bool served: notifs.served                // (see Notifs.qml)
-
     Binding { target: Look; property: "pins"; value: fr.cfg.dock && Array.isArray(fr.cfg.dock.apps) ? fr.cfg.dock.apps : [] }
     Binding { target: Look; property: "iconLook"; value: dockObj ? dockObj.look : "original" }
     Binding { target: Look; property: "iconShape"; value: dockObj ? dockObj.shape : "" }

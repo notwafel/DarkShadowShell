@@ -184,7 +184,7 @@ ok("const sharedSwitch = tray || kind === \"tray\"" in bar_pop
    and "leaf.trayItem === item" in bar_pop and "next.trayItem = tray ? item : null" in bar_pop
    and "was.slide(-dir); next.slide(0)" in bar_pop
    and all("Behavior on " + prop in bar_pop for prop in ("x", "width", "height"))
-   and 'if (kind === "tray") l -= 6' in bar_pop,
+   and 'if (kind === "tray") l -= 6' not in bar_pop,
    "switching between Tray and modules slides the pages and animates the open card")
 ok(all(check in bar for check in (
        "popNext.target !== barPop && (barPop.open || barPop.t > 0)",
@@ -194,8 +194,8 @@ ok(all(check in bar for check in (
    )), "cards on separate surfaces wait for the outgoing surface to finish closing")
 ok("P.islandPart(width, host.hw, originW)" in bar_pop
    and "startsAtHost ? host.hx + host.hw / 2 - x" in bar_pop
-   and "(joinSpan === 0 && !rooted) || leaf.ready" in bar_pop
-   and "lf.open && (lf.clippedReveal || lf.pop.embeddedInto)" in read("CardLeaf.qml"),
+   and "(joinSpan === 0 && !rooted && kind !== \"traylist\") || leaf.ready" in bar_pop
+   and "lf.open && (lf.clippedReveal || lf.pop.embeddedInto || lf.kind === \"traylist\")" in read("CardLeaf.qml"),
    "bar panels start from the host and load their contents before the reveal")
 ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "isl.beatSettled(next, target)" in island
@@ -343,3 +343,10 @@ for f, need in [
     ("shell.qml", 'Binding { target: Look; property: "locked"; value: root.locked }'),
 ]:
     ok(need in read(f), f + " pauses at idle/behind windows/lock")
+
+tray_list = read("TrayList.qml")
+ok('NumberAnimation { duration: Look.ms(240)' in tray_list
+   and 'active: !!tray.selected' in tray_list
+   and 'panelShoulder: pop.leaf.wide || (pop.kind === "traylist"' in bar_pop
+   and 'model: trayRow.visible ? SystemTray.items : null' in bar,
+   "tray actions animate inside the rounded card and menu mode keeps bar icon delegates unloaded")

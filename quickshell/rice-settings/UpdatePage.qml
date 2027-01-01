@@ -168,7 +168,7 @@ Item {
     property string trayChoice: "keep"
     property string panelChoice: "keep"
     FileView {
-        path: Quickshell.env("HOME") + "/.cache/rice/update-bar-layout"
+        path: Quickshell.env("HOME") + "/.config/rice/update-bar-layout"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -178,7 +178,7 @@ Item {
     Process {
         id: layoutApply
         command: ["bash", "-c",
-            'set -e; bar="$HOME/.local/bin/rice-bar"; if [ "$1" != keep ]; then "$bar" set tray_layout "$1"; fi; if [ "$2" != keep ]; then "$bar" set island_panel "$2"; fi; rm -f "$HOME/.cache/rice/update-bar-layout"',
+            'set -e; bar="$HOME/.local/bin/rice-bar"; if [ "$1" != keep ]; then "$bar" set tray_layout "$1"; fi; if [ "$2" != keep ]; then "$bar" set island_panel "$2"; fi; printf "done\\n" >"$HOME/.config/rice/update-bar-layout"',
             "_", page.trayChoice, page.panelChoice]
         onExited: function(code) {
             if (code === 0) page.layoutOffered = false
@@ -307,7 +307,7 @@ Item {
                     leftPadding: 6; width: parent.width; wrapMode: Text.WordWrap }
 
                 Column {
-                    visible: page.layoutOffered && !page.running && !page.failed
+                    visible: page.layoutOffered && !page.running
                     width: parent.width
                     spacing: 6
                     SectionTitle { text: I18n.t("Choose your bar layouts") }

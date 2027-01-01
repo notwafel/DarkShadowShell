@@ -382,11 +382,14 @@ PanelWindow {
                 visible: parent.inMenu && SystemTray.items.values.some(item => vb.showTrayItem(item))
                 width: vb.barW - 10
                 height: 24
-                MIcon { anchors.centerIn: parent; size: 20; name: "apps"; glyph: ""; color: vb.fg }
+                MIcon { anchors.centerIn: parent; size: 19; name: "apps"; glyph: ""; color: vb.fg }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: vb.trayRequested(vb.menuX(), parent.mapToItem(null, 0, height / 2).y, null)
+                    onClicked: {
+                        Sfx.play("click")
+                        vb.trayRequested(vb.menuX(), parent.mapToItem(null, 0, height / 2).y, null)
+                    }
                 }
             }
             Repeater {
@@ -396,7 +399,7 @@ PanelWindow {
                     required property var modelData
                     visible: vb.showTrayItem(modelData)
                     width: vb.barW - 10; height: 24
-                    IconImage { anchors.centerIn: parent; implicitSize: Math.min(20, vb.bc.tray_size ? vb.bc.tray_size : 18); source: modelData ? Icons.src(modelData.icon) : ""
+                    IconImage { anchors.centerIn: parent; implicitSize: 19; source: modelData ? Icons.src(modelData.icon) : ""
                         scale: tm.containsMouse ? 1.15 : 1; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } } }
                     MouseArea {
                         id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

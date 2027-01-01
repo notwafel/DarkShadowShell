@@ -550,20 +550,20 @@ function RI.reveal(address)
     end
 end
 
--- a window that opened on the canvas: float it, give it its own room next to the last one, glide there
+-- Center newly opened windows without resizing them.
 function RI.opened(w)
     if not RI.on then return end
     local wsid = w and w.workspace and w.workspace.id
     local all = shared()
     if wsid == nil or not ((all and shown(w, wsid)) or (not all and wsid == RI.ws)) then return end
-    if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) then return end
+    if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) or not w.at or not w.size then return end
     if not w.floating then
         -- it would have been tiled: it tiles again when Infinite Desktop is turned off
         RI.tiled[w.address] = true
         run(hl.dsp.window.float({ action = "set", window = sel(w) }))
     end
     -- a bubble of its app keeps its own place and does not drag the canvas along
-    if w.at and w.size and popup(w) then
+    if popup(w) then
         RI.world[w.address] = { x = (w.at.x - RI.ox) / RI.z, y = (w.at.y - RI.oy) / RI.z,
                                 w = w.size.x / RI.z, h = w.size.y / RI.z }
         -- V7.31: a hover card keeps its place *and* does not take the focus: focusing it made Library's flyout
@@ -577,11 +577,10 @@ function RI.opened(w)
     for _, o in ipairs(wins()) do
         if o.address ~= w.address then canvas(o) end
     end
-    local mx, my, W, H = middle(w.monitor)
-    local nw, nh = (W * 0.6) / RI.z, (H * 0.7) / RI.z
-    local x, y = (mx - RI.ox) / RI.z - nw / 2, (my - RI.oy) / RI.z - nh / 2
-    RI.world[w.address] = { x = x, y = y, w = nw, h = nh }
-    place(w, RI.world[w.address], true)
+    local mx, my = middle(w.monitor)
+    local s = canvas(w)
+    s.x, s.y = (mx - RI.ox) / RI.z - s.w / 2, (my - RI.oy) / RI.z - s.h / 2
+    place(w, s, false)
     focus(w)
     if RI.last ~= w.address then RI.prev = RI.last end
     RI.last = w.address

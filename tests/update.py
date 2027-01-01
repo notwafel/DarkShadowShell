@@ -228,6 +228,27 @@ ok(all(read(rice_conf + "/" + name) == data for name, data in settings_before.it
    and "music" in bar_state["layout"]["available"],
    "the update refresh and shell startup preserve Shapes, bar, dock and existing password preferences")
 
+# A missed or unattended offer survives a refresh at the same release.
+offer = src[src.index("offer_bar_layout() {"):src.index("offer_depth() {")]
+choice = rice_conf + "/update-bar-layout"
+env = dict(os.environ, HOME=H, BIN=fake_bin, MODE="update", DRY_RUN="0", RICE_VERSION="9.91",
+           HAVE_VERSION="9.91", ASSUME_YES="1", IS_TTY="0", RICE_GUI="0")
+defs = 'note() { :; }; ver_newer() { [[ "$1" > "$2" ]]; };\n'
+def offer_layout(**changes):
+    subprocess.run(["bash", "-c", defs + offer + "\noffer_bar_layout"],
+                   env=dict(env, **changes), check=True)
+offer_layout()
+ok(read(choice) == "pending\n", "an unattended refresh at 9.9.1 queues the bar layout choice")
+put(choice, "done\n")
+offer_layout(RICE_GUI="1")
+ok(read(choice) == "done\n", "an answered bar layout offer stays dismissed")
+os.unlink(choice)
+asked = subprocess.check_output(
+    ["bash", "-c", defs + 'confirm_yes() { echo "$1"; return 1; };\n' + offer + "\noffer_bar_layout"],
+    env=dict(env, ASSUME_YES="0", IS_TTY="1"), text=True)
+ok("Show tray apps" in asked and "Use wide Dynamic Island panels" in asked and read(choice) == "done\n",
+   "an interactive refresh asks both questions and remembers the answers")
+
 # A normal update can update known shell modules while preserving locally modified or unknown Lua.
 a, b = src.index("copy_lua() {"), src.index("# ------------------------------------------------------------------ your saved settings")
 lua = T + "/src/lua"

@@ -637,7 +637,14 @@ def after_update(was):
     The Settings process can warm up hidden after the update."""
     time.sleep(4)
     rs = HOME + "/.local/bin/rice-settings"
-    if os.access(rs, os.X_OK) and not os.path.exists(CACHE + "/update-bar-layout"):
+    if os.access(rs, os.X_OK):
+        try:
+            offer = open(DIR + "/update-bar-layout").read().strip() == "pending"
+        except OSError:
+            offer = False
+        if offer:
+            subprocess.call([rs, "35"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
         subprocess.call([rs, "park"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.call([rs, "preload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not shutil.which("notify-send") or was == installed():

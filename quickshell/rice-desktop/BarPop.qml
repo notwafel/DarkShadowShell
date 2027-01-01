@@ -64,7 +64,7 @@ Item {
     })
     property var trayFilter: null
     function cardW(k, wide = false) {
-        if (k === "traylist") return Math.min(544, areaW - 16)
+        if (k === "traylist") return Math.min(660, areaW - 16)
         if (wide) return Math.min(660, areaW - 16)
         return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372))
     }
@@ -78,7 +78,7 @@ Item {
     function toggle(k, x, item, islandPanel = false) {
         const tray = k === "tray"
         if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item) && (later ? later[3] : leaf.islandPanel) === islandPanel) { close(); return }
-        const sharedSwitch = tray || kind === "tray" || k === "traylist" || kind === "traylist" || k === "control" || kind === "control"
+        const sharedSwitch = tray || kind === "tray" || k === "control" || kind === "control"
             || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
         const nextHost = hostOf ? hostOf(x) : null
         if (open && (t > 0.25 || sharedSwitch || (joinSpan > 0 && nextHost && nextHost === host))) {
@@ -162,7 +162,7 @@ Item {
         tAnim.start()
     }
     function revealWhenReady() {
-        if (!embeddedInto && open && t === 0 && !tAnim.running && ((joinSpan === 0 && !rooted) || leaf.ready))
+        if (!embeddedInto && open && t === 0 && !tAnim.running && ((joinSpan === 0 && !rooted && kind !== "traylist") || leaf.ready))
             animateReveal(true)
     }
     onOpenChanged: {
@@ -211,7 +211,6 @@ Item {
         const joined = joinSpan > 0
         const w = joined ? cardW(kind, leaf.wide) : width
         let l = (joined ? ax : gx) - w / 2
-        if (kind === "tray") l -= 6
         if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
             const a = l - host.hx, b = l + w - host.hx - host.hw
@@ -272,7 +271,7 @@ Item {
             neckH: pop.neckH; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
-            panelShoulder: pop.leaf.wide ? 30 : seamRise
+            panelShoulder: pop.leaf.wide || (pop.kind === "traylist" && pop.width >= 426) ? 30 : seamRise
             revealRounding: pop.joinSpan > 0 ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {

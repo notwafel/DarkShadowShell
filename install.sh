@@ -1566,18 +1566,6 @@ step_finish() {
     fi
   fi
   offer_depth
-  if [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ] && ver_newer 9.91 "${HAVE_VERSION:-0}" && [ -x "$BIN/rice-bar" ]; then
-    if [ "${RICE_GUI:-0}" = 1 ]; then
-      printf 'pending\n' >"$HOME/.cache/rice/update-bar-layout"
-    elif [ "$ASSUME_YES" != 1 ] && [ -t 0 ]; then
-      if confirm_yes "Show tray apps in a menu instead of on the bar?"; then
-        t "$BIN/rice-bar" set tray_layout menu
-      fi
-      if confirm_yes "Use wide Dynamic Island panels with a summary beside the tabs?"; then
-        t "$BIN/rice-bar" set island_panel wide
-      fi
-    fi
-  fi
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
     task "Reloading Hyprland" t hyprctl reload
     if with_old_parts && [ -x "$BIN/border-sync" ]; then
@@ -1593,6 +1581,25 @@ step_finish() {
   if [ "$INIT_SYS" != systemd ] && { [ "$FAMILY" = arch ] || [ "$FAMILY" = gentoo ]; }; then
     note "No systemd ($INIT_SYS): on the login screen pick \"Hyprland (DarkShadow)\" or \"niri (DarkShadow)\" (they bring D-Bus)."
     note "From a text console:  rice-session Hyprland   (or: rice-session niri --session)"
+  fi
+}
+offer_bar_layout() {
+  local choice="$HOME/.config/rice/update-bar-layout"
+  [ "$DRY_RUN" = 1 ] || [ ! -x "$BIN/rice-bar" ] || ver_newer 9.91 "$RICE_VERSION" && return 0
+  [ "$(cat "$choice" 2>/dev/null)" = done ] && return 0
+  if [ "$MODE" != update ]; then
+    printf 'done\n' >"$choice"
+  elif [ "${RICE_GUI:-0}" != 1 ] && [ "$ASSUME_YES" != 1 ] && [ "$IS_TTY" = 1 ]; then
+    if confirm_yes "Show tray apps in a menu instead of on the bar?"; then
+      t "$BIN/rice-bar" set tray_layout menu || return 1
+    fi
+    if confirm_yes "Use wide Dynamic Island panels with a summary beside the tabs?"; then
+      t "$BIN/rice-bar" set island_panel wide || return 1
+    fi
+    printf 'done\n' >"$choice"
+  else
+    printf 'pending\n' >"$choice"
+    note "Choose your tray and Dynamic Island layouts in Settings > Update Center."
   fi
 }
 # V8.10: the depth of the lock screen (rice-depth: two small models and onnxruntime, about 300 MB). Only when you say yes
@@ -1851,6 +1858,7 @@ if [ "$DRY_RUN" = 1 ]; then card "Dry run finished" "Nothing was changed."
 elif [ "$MODE" = update ] && ver_newer "$RICE_VERSION" "${HAVE_VERSION:-2.01}"; then card "Updated to V$RICE_LABEL" "was V${HAVE_LABEL:-2.01}  ·  $took_s"
 elif [ "$MODE" = update ]; then card "V$RICE_LABEL, refreshed" "this is the newest version  ·  $took_s"
 else card "V$RICE_LABEL is installed" "in $took_s"; fi
+offer_bar_layout || warn "Could not save your bar layout choice"
 if [ -n "$miss" ]; then warn "Still missing: $miss"; else ok "All needed programs are installed"; fi
 # packages older versions brought: never taken away by itself, you may use them
 old_there=()

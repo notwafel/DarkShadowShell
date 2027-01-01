@@ -161,7 +161,7 @@ ok("const sharedSwitch = tray || kind === \"tray\"" in bar_pop
    and "leaf.trayItem === item" in bar_pop and "next.trayItem = tray ? item : null" in bar_pop
    and "was.slide(-dir); next.slide(0)" in bar_pop
    and all("Behavior on " + prop in bar_pop for prop in ("x", "width", "height"))
-   and "P.trayLeft(l, w, areaW, host.hx, host.hw)" in bar_pop,
+   and 'if (kind === "tray") l -= 6' in bar_pop,
    "switching between Tray and modules slides the pages and animates the open card")
 ok(all(check in bar for check in (
        "popNext.target !== barPop && (barPop.open || barPop.t > 0)",
@@ -211,9 +211,10 @@ lights = bar[bar.index("                        FairyLights {"):bar.index("activ
 lights_art = read("FairyLights.qml")
 caps = bar[bar.index("active: Fest.caps && bar.on"):bar.index("id: barPop")]
 ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in joint
-   and "rect: Qt.rect(joint.at + left - 1, joint.down ? y - lightInset : y," in bar
-   and "right - left + 2, joint.height + lightInset" in bar
-   and "const left = joint.tl, right = joint.width - joint.tr" in bar and "path: path + lip" in bar
+   and "rect: Qt.rect(joint.at + left, y, right - left, joint.height)" in bar
+   and "rect: Qt.rect(joint.at + left, seam, joint.hl - left, lightInset)" in bar
+   and "rect: Qt.rect(joint.at + joint.hr, seam, right - joint.hr, lightInset)" in bar
+   and "path: path + lip" not in bar
    and 'ctx.globalCompositeOperation = "destination-out"' in lights_art and "ctx.path = cut.path" in lights_art
    and "active: tile.visible && tile.covers.length > 0" in lights_art
    and "up: bar.atBottom" in lights

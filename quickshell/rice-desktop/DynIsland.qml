@@ -660,10 +660,9 @@ Item {
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
             readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : rooted ? P.smooth(t) : P.high(t, out, give)
-            readonly property var motionHost: jt.fixedHost ? isl : jt.host
-            readonly property real startW: joinSpan > 0 && motionHost ? motionHost.hw
+            readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw
                 : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
-            readonly property real part: joinSpan > 0 && motionHost ? P.islandPart(cwA, motionHost.hw, startW)
+            readonly property real part: joinSpan > 0 && jt.host ? P.islandPart(cwA, jt.host.hw, startW)
                 : Math.min(0.97, startW / Math.max(1, cwA))
             readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : rooted ? 1 : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
@@ -672,8 +671,8 @@ Item {
             function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
             readonly property real center: isl.x + mid
             readonly property var islandBox: joinSpan <= 0 ? null
-                : P.islandBox(t, cwA, chA, isl.areaW, motionHost ? motionHost.hx + motionHost.hw / 2 : center,
-                              center, part, P.joinInset(motionHost, t, joinSpan), motionHost ? motionHost.hw : 0)
+                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
+                              center, part, P.joinInset(jt.host, t, joinSpan), jt.host ? jt.host.hw : 0)
             height: islandBox ? islandBox.height : Math.max(0, chA * kh)
             width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
             x: islandBox ? islandBox.x - isl.x : leftFor(width)

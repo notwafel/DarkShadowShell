@@ -103,7 +103,6 @@ ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
 notch = bar[bar.index("component Notch:"):bar.index("// ---------- the bar ----------")]
 ok('readonly property real joinSpan: notch || sty === "dynamic"' in bar
    and "if (it === isl && joinSpan > 0) switchCard(isl" in bar
-   and "motionHost: jt.fixedHost ? isl : jt.host" in island
    and "host: isl.bar ? isl.bar.pourHostFor(isl) : null" in island
    and all("kh: joinSpan > 0 ? P.islandHeight(t)" in read(f)
            and "kw: joinSpan > 0 ? P.islandWidth(t," in read(f)
@@ -114,7 +113,8 @@ ok("x: nt.hx; width: Math.max(0, nt.hw)" in notch and "height: parent.height" in
    and "readonly property real oR: side > 0 ? 0 : hr" in notch
    and "wideOf(" not in bar and "hostJoined(" not in notch
    and "merged: shapedJoin && !fixedHost" in read("Joint.qml")
-   and "[contact, 0]" in read("Joint.qml") and "[outer, radius]" in read("Joint.qml")
+   and "[[hostX, 0], [panelX, slopeDepth]" in read("Joint.qml")
+   and "P.joinInset(jt.host, t, joinSpan), jt.host ? jt.host.hw : 0" in island
    and "rounding: card.joinSpan > 0 && card.t < 0.999" in island,
    "the Notch geometry stays fixed and only the attached card paints its animated outline")
 music = read("MusicCardWidget.qml")

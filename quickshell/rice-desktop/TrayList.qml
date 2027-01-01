@@ -10,8 +10,9 @@ Item {
     property bool opened: false
     signal close()
     readonly property var apps: SystemTray.items.values
-    readonly property bool split: width >= 426
-    readonly property real appsWidth: Math.min(220, width * 0.44)
+    property bool split: false
+    property real listWidth: width
+    readonly property bool expanded: split && !!selected
     implicitHeight: Math.max(list.height, detail.height, 48)
     onAppsChanged: if (selected && !apps.includes(selected)) selected = null
 
@@ -19,11 +20,7 @@ Item {
         id: list
         visible: tray.split || !tray.selected
         anchors.right: parent.right
-        width: tray.split && tray.selected ? tray.appsWidth : parent.width
-        Behavior on width {
-            enabled: tray.opened && tray.split
-            NumberAnimation { duration: Look.ms(240); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
-        }
+        width: Math.min(tray.listWidth, parent.width)
         height: Math.min(contentHeight, 376)
         spacing: 4
         boundsBehavior: Flickable.StopAtBounds
@@ -73,12 +70,12 @@ Item {
     Rectangle {
         id: detail
         readonly property int inset: tray.split ? 12 : 0
-        width: tray.split ? Math.max(0, parent.width - list.width - 16) : parent.width
+        width: tray.expanded ? Math.max(0, parent.width - list.width - 16) : parent.width
         height: menu.item ? menu.item.implicitHeight + 2 * inset : 0
         radius: Look.sq ? 0 : 22
         color: tray.split ? tray.pal.card : "transparent"
         clip: true
-        visible: menu.active && width > 0
+        visible: menu.active && width > 0 && (!tray.split || tray.expanded)
         opacity: tray.selected ? 1 : 0
         Behavior on opacity {
             enabled: tray.opened
@@ -89,7 +86,7 @@ Item {
             id: menu
             active: !!tray.selected
             x: detail.inset; y: detail.inset
-            width: tray.split ? tray.width - tray.appsWidth - 16 - 2 * detail.inset : tray.width
+            width: Math.max(0, detail.width - 2 * detail.inset)
             sourceComponent: TrayMenu {
                 maxHeight: 400 - 2 * detail.inset
                 enabled: tray.opened

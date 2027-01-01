@@ -40,7 +40,12 @@ hl = {
         window = {
             move = function(t) return function() moves[#moves + 1] = t; at(t, function(w) w.at.x, w.at.y = t.x, t.y end) end end,
             resize = function(t) return function() at(t, function(w) w.size.x, w.size.y = t.x, t.y end) end end,
-            float = function(t) return function() floatarr[#floatarr + 1] = t.action end end,
+            float = function(t) return function()
+                floatarr[#floatarr + 1] = t.action
+                if t.action == "set" and t.window == "address:0xc" then
+                    at(t, function(w) w.size = { x = 440, y = 320 } end)
+                end
+            end end,
             close = function() return function() end end,
         },
         focus = function(t) return function() focuses[#focuses + 1] = t; if t.workspace then active_ws = t.workspace end end end,
@@ -141,6 +146,13 @@ check(math.abs((fresh.at.x + fresh.size.x / 2) - 2460) < 2
       and math.abs((fresh.at.y + fresh.size.y / 2) - 960) < 2,
     "a new window opens at the center of its portrait monitor even when the pointer is on the other screen")
 check(fresh.size.x == 700 and fresh.size.y == 500, "opening a window on the canvas preserves its size")
+local settings = win("0x190", 11, M2, 2000, 300, 1120, 800)
+settings.title = "Rice Settings"
+local previous_moves = #moves
+RiceInfinite.opened(settings)
+check(#moves == previous_moves and not RiceInfinite.world[settings.address],
+    "Settings retains its compositor-managed geometry on open")
+
 local background = win("0x1d", 12, M2, 2000, 300)
 local previous_focus = #focuses
 RiceInfinite.opened(background)

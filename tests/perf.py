@@ -345,8 +345,10 @@ for f, need in [
     ok(need in read(f), f + " pauses at idle/behind windows/lock")
 
 tray_list = read("TrayList.qml")
-ok('NumberAnimation { duration: Look.ms(240)' in tray_list
+ok('width: Math.min(tray.listWidth, parent.width)' in tray_list
    and 'active: !!tray.selected' in tray_list
-   and 'panelShoulder: pop.leaf.wide || (pop.kind === "traylist"' in bar_pop
+   and 'wide ? 660 : 400' in bar_pop
+   and 'leaf.wide || leaf.trayExpanded' in bar_pop
+   and 'panelShoulder: pop.kind === "traylist" ? seamRise' in bar_pop
    and 'model: trayRow.visible ? SystemTray.items : null' in bar,
    "tray actions animate inside the rounded card and menu mode keeps bar icon delegates unloaded")

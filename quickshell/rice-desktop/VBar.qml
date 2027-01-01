@@ -382,7 +382,7 @@ PanelWindow {
                 visible: parent.inMenu && SystemTray.items.values.some(item => vb.showTrayItem(item))
                 width: vb.barW - 10
                 height: 24
-                MIcon { anchors.centerIn: parent; size: 19; name: "apps"; glyph: ""; color: vb.fg }
+                MIcon { anchors.centerIn: parent; size: 19; name: "inbox"; glyph: String.fromCodePoint(0xF0687); color: vb.fg }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor

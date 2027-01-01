@@ -653,8 +653,8 @@ PanelWindow {
                 visible: parent.inMenu
                 anchors.centerIn: parent
                 size: bar.traySize
-                name: "apps"
-                glyph: ""
+                name: "inbox"
+                glyph: String.fromCodePoint(0xF0687)
                 color: bar.fg
             }
             MouseArea {

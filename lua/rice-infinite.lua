@@ -557,15 +557,16 @@ function RI.opened(w)
     local all = shared()
     if wsid == nil or not ((all and shown(w, wsid)) or (not all and wsid == RI.ws)) then return end
     if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) or not w.at or not w.size then return end
-    if not w.floating then
-        -- it would have been tiled: it tiles again when Infinite Desktop is turned off
+    -- Settings and installer prompts already have compositor rules for their initial geometry.
+    if w.title == "Rice Settings" or tostring(w.class):lower() == "zenity" then return end
+    local s = canvas(w)
+    local was_tiled = not w.floating
+    if was_tiled then
         RI.tiled[w.address] = true
         run(hl.dsp.window.float({ action = "set", window = sel(w) }))
     end
     -- a bubble of its app keeps its own place and does not drag the canvas along
     if popup(w) then
-        RI.world[w.address] = { x = (w.at.x - RI.ox) / RI.z, y = (w.at.y - RI.oy) / RI.z,
-                                w = w.size.x / RI.z, h = w.size.y / RI.z }
         -- V7.31: a hover card keeps its place *and* does not take the focus: focusing it made Library's flyout
         -- flicker and stole the click from the main window
         save()
@@ -578,9 +579,9 @@ function RI.opened(w)
         if o.address ~= w.address then canvas(o) end
     end
     local mx, my = middle(w.monitor)
-    local s = canvas(w)
     s.x, s.y = (mx - RI.ox) / RI.z - s.w / 2, (my - RI.oy) / RI.z - s.h / 2
-    place(w, s, false)
+    -- Hyprland can give a tiled window a new size when floating it.
+    place(w, s, was_tiled)
     focus(w)
     if RI.last ~= w.address then RI.prev = RI.last end
     RI.last = w.address

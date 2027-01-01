@@ -240,14 +240,23 @@ def offer_layout(**changes):
 offer_layout()
 ok(read(choice) == "pending\n", "an unattended refresh at 9.9.1 queues the bar layout choice")
 put(choice, "done\n")
-offer_layout(RICE_GUI="1")
-ok(read(choice) == "done\n", "an answered bar layout offer stays dismissed")
-os.unlink(choice)
+offer_layout(RICE_GUI="1", HAVE_VERSION="9.92")
+ok(read(choice) == "done\n", "a newer installed version does not get the 9.9.1 offer")
+put(choice, "pending\n")
+offer_layout(RICE_GUI="1", RICE_VERSION="9.92")
+ok(read(choice) is None, "a higher release clears the unanswered 9.9.1 offer")
 asked = subprocess.check_output(
     ["bash", "-c", defs + 'confirm_yes() { echo "$1"; return 1; };\n' + offer + "\noffer_bar_layout"],
     env=dict(env, ASSUME_YES="0", IS_TTY="1"), text=True)
 ok("Show tray apps" in asked and "Use wide Dynamic Island panels" in asked and read(choice) == "done\n",
    "an interactive refresh asks both questions and remembers the answers")
+
+put(T + "/bin/zenity", '#!/bin/sh\nprintf "%s\\n" "$*"\nexit 1\n', True)
+asked = subprocess.check_output(["bash", "-c", defs + offer + "\noffer_bar_layout"],
+                               env=dict(env, RICE_GUI="1", WAYLAND_DISPLAY="test",
+                                        PATH=T + "/bin:" + env["PATH"]), text=True)
+ok("Show tray apps" in asked and "Use wide Dynamic Island panels" in asked and read(choice) == "done\n",
+   "the graphical update asks both questions even after an earlier answer")
 
 # A normal update can update known shell modules while preserving locally modified or unknown Lua.
 a, b = src.index("copy_lua() {"), src.index("# ------------------------------------------------------------------ your saved settings")
@@ -268,6 +277,23 @@ ok(read(hypr_dir + "/rice-current.lua") == "new shipped add-on\n"
    and read(hypr_dir + "/rice-edited.lua") == "my keybinds\n"
    and read(hypr_dir + "/rice-unknown.lua") == "unknown local add-on\n",
    "the update copies known unmodified Lua add-ons and preserves local ones")
+
+# Old copies of a shipped Lua module can be recognized without replacing a user's edits.
+repo_env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+def fixture_git(*args):
+    subprocess.run(["git", "-C", T + "/src", "-c", "user.name=test", "-c", "user.email=test@example.com", *args],
+                   env=repo_env, check=True, stdout=subprocess.DEVNULL)
+fixture_git("init", "-q")
+put(lua + "/rice-canvas-existing.lua", "old shipped canvas\n")
+put(hypr_dir + "/rice-canvas-existing.lua", "old shipped canvas\n")
+fixture_git("add", "lua/rice-canvas-existing.lua")
+fixture_git("commit", "-qm", "old canvas")
+put(lua + "/rice-canvas-existing.lua", "new shipped canvas\n")
+fixture_git("add", "lua/rice-canvas-existing.lua")
+fixture_git("commit", "-qm", "new canvas")
+subprocess.run(["bash", p], check=True)
+ok(read(hypr_dir + "/rice-canvas-existing.lua") == "new shipped canvas\n",
+   "the updater replaces an older shipped Lua module even if its manifest entry is missing")
 
 # ---------- rice-update: back and repair, with a project of three versions ----------
 H = T + "/home2"
@@ -309,6 +335,24 @@ put(H + "/.config/rice/version-before", "9.18\n")
 def up(*a):
     return subprocess.run([sys.executable, ROOT + "/bin/rice-update"] + list(a), env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
+
+# Pulling a commit with the same VERSION leaves an install available until its build is copied.
+marker = H + "/.config/rice/installed-commit"
+def head():
+    return subprocess.check_output(["git", "-C", R, "rev-parse", "HEAD"], env=env, text=True)
+put(marker, head())
+commit("9.20", "bar 20 with fixes\n")
+checked = json.loads(up("check", "--offline", "--json").stdout)
+ok(checked["installed"] == checked["latest"] and checked["update"] and checked["changes"] == 1,
+   "an already pulled commit at the same version still needs to be installed")
+os.unlink(marker)
+checked = json.loads(up("check", "--offline", "--json").stdout)
+ok(checked["update"], "older installs without a build marker can detect a pulled bar change")
+subprocess.run(["./install.sh"], cwd=R, env=env, check=True)
+put(marker, head())
+checked = json.loads(up("check", "--offline", "--json").stdout)
+ok(not checked["update"], "once the checked-out build is installed the update disappears")
+os.unlink(marker)
 
 j = json.loads(up("back", "list", "--json").stdout)
 ok(j == {"now": "9.2.0", "before": "9.1.8", "all": ["9.2.0", "9.1.9", "9.1.8"]}, "the versions there are, and the one you had before", str(j))

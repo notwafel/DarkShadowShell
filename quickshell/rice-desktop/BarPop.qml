@@ -64,7 +64,7 @@ Item {
     })
     property var trayFilter: null
     function cardW(k, wide = false) {
-        if (k === "traylist") return Math.min(660, areaW - 16)
+        if (k === "traylist") return Math.min(wide ? 660 : 400, areaW - 16)
         if (wide) return Math.min(660, areaW - 16)
         return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372))
     }
@@ -195,7 +195,7 @@ Item {
 
     readonly property int pad: 16
     readonly property int tabH: leaf.tabH
-    width: cardW(kind, leaf.wide)
+    width: cardW(kind, leaf.wide || leaf.trayExpanded)
     Behavior on width { enabled: !pop.embeddedInto && pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     height: leaf.want
     Behavior on height { enabled: !pop.embeddedInto && pop.t > 0.5; NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
@@ -209,9 +209,9 @@ Item {
     function snap(d) { const a = Math.abs(d); return a < 26 ? 0 : (a < 52 ? (a - 26) * 2 * (d < 0 ? -1 : 1) : d) }
     readonly property real wantX: {
         const joined = joinSpan > 0
-        const w = joined ? cardW(kind, leaf.wide) : width
-        let l = (joined ? ax : gx) - w / 2
-        if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
+        const w = kind === "traylist" ? width : joined ? cardW(kind, leaf.wide) : width
+        let l = (joined && kind !== "traylist" ? ax : gx) - w / 2
+        if (!hug) return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
             const a = l - host.hx, b = l + w - host.hx - host.hw
             l = Math.abs(a) <= Math.abs(b) ? host.hx + snap(a) : host.hx + host.hw + snap(b) - w
@@ -221,7 +221,7 @@ Item {
     }
     x: wantX
     Behavior on x {
-        enabled: pop.joinSpan > 0 && pop.moving && pop.t > 0.25
+        enabled: pop.joinSpan > 0 && pop.kind !== "traylist" && pop.moving && pop.t > 0.25
         NumberAnimation { duration: pop.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
     }
     // how close the shape has come to that side while it pours out (0 .. 1)
@@ -271,7 +271,7 @@ Item {
             neckH: pop.neckH; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
-            panelShoulder: pop.leaf.wide || (pop.kind === "traylist" && pop.width >= 426) ? 30 : seamRise
+            panelShoulder: pop.kind === "traylist" ? seamRise + (30 - seamRise) * P.clamp((pop.width - 400) / 260) : (pop.leaf.wide ? 30 : seamRise)
             revealRounding: pop.joinSpan > 0 ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {

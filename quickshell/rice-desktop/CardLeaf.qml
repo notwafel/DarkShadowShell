@@ -11,6 +11,7 @@ Item {
     readonly property real narrowWidth: pop.cardW(kind)
     readonly property bool wide: islandPanel && pop.widePanels && pop.cardW(kind, true) - narrowWidth >= 196
         && ["calendar", "weather", "system", "music"].includes(kind)
+    readonly property bool trayExpanded: kind === "traylist" && !!ld.item && ld.item.expanded
     property var trayItem: null
     onKindChanged: if (kind !== "tray") trayItem = null
     property real off: 0                     // where it is: 0 in place, -1 and 1 beside the card
@@ -48,7 +49,7 @@ Item {
     }
     readonly property int tabH: mine.length > 1 ? 38 : 0
     readonly property int headH: tabH > 0 ? tabH + 14 : 0
-    width: pop.cardW(kind, wide)
+    width: kind === "traylist" && front ? pop.width : pop.cardW(kind, wide || trayExpanded)
     readonly property real pagePad: kind === "tray" ? 8 : pop.pad
     readonly property real want: kind === "tray" ? (ld.item ? ld.item.implicitHeight : 100) + 2 * pagePad
         : kind === "control" && pop.controlPage ? pop.controlPage.panelH : Math.min(436, Math.max(wide ? 198 : 0, ld.item ? ld.item.implicitHeight : 240) + pop.pad * 2 + headH)
@@ -99,7 +100,12 @@ Item {
     Component { id: cPower; CardPower { bp: lf } }
     Component {
         id: cTrayList
-        TrayList { pal: lf.pal; filter: lf.pop.trayFilter; opened: lf.open; onClose: lf.close() }
+        TrayList {
+            pal: lf.pal; filter: lf.pop.trayFilter; opened: lf.open
+            split: lf.pop.areaW >= 596
+            listWidth: lf.narrowWidth - 2 * lf.pagePad
+            onClose: lf.close()
+        }
     }
     Component {
         id: cTray

@@ -4,7 +4,7 @@ case "$("$HOME/.local/bin/rice-wm" 2>/dev/null)" in
   niri) exec "$HOME/.local/bin/rice-niri" apply ;;
   mango) exec "$HOME/.local/bin/rice-mango" apply ;;
 esac
-colors=$(python3 - "$HOME/.config/rice" <<'PY'
+colors=$(python3 - "$HOME/.config/rice" "${1:-}" <<'PY'
 import json
 import re
 import sys
@@ -19,7 +19,25 @@ def load(name):
 settings = load("hypr.json")
 borders = settings.get("borders") if isinstance(settings, dict) else None
 mode = borders.get("mode") if isinstance(borders, dict) else None
+if sys.argv[2] == "--after-update":
+    # The user's Hyprland override is applied by the reload itself.
+    try:
+        if re.search(r"\b(?:active_border|inactive_border)\b",
+                     (Path(sys.argv[1]).parent / "hypr/user.lua").read_text()):
+            print("custom")
+            sys.exit(0)
+    except OSError:
+        pass
 if mode == "custom" or (mode is None and (Path(sys.argv[1]) / "border-custom").is_file()):
+    if sys.argv[2] == "--after-update" and isinstance(borders, dict):
+        minimal = load("minimal.json")
+        if isinstance(minimal, dict) and minimal.get("on") is True:
+            print("custom")
+            sys.exit(0)
+        colors = [borders.get("active"), borders.get("inactive", "#444444")]
+        if all(isinstance(c, str) and re.fullmatch(r"#?[0-9a-fA-F]{6}", c) for c in colors):
+            print("restore", *(c.lstrip("#") for c in colors))
+            sys.exit(0)
     print("custom")
 else:
     palette = load("palette.json")
@@ -33,6 +51,11 @@ else:
 PY
 )
 [ "$colors" = custom ] && exit 0
+if [[ "$colors" == restore\ * ]]; then
+  read -r _ active inactive <<<"$colors"
+  hyprctl eval "hl.config({ general = { col = { active_border = \"rgba(${active}ff)\", inactive_border = \"rgba(${inactive}ff)\" } } })" >/dev/null
+  exit "$?"
+fi
 if [ -n "$colors" ]; then
   read -r c1 c2 outer <<<"$colors"
 else

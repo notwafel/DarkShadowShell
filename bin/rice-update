@@ -99,7 +99,7 @@ ZIP_MSG = ("This copy of the shell was downloaded as a package, not with git. Th
 
 def is_zip(r):
     """a copy without .git (the ZIP of a GitHub release): nothing to pull from, it reinstalled the same old version"""
-    return bool(r) and not os.path.isdir(r + "/.git")
+    return bool(r) and not os.path.exists(r + "/.git")
 
 
 def private_copy():
@@ -224,7 +224,7 @@ def latest(offline=False):
     r = repo()
     found, err = [], ""
     latest.ahead, latest.sha, latest.log = 0, "", ""
-    if r and os.path.isdir(r + "/.git") and shutil.which("git"):
+    if r and os.path.exists(r + "/.git") and shutil.which("git"):
         try:
             if not offline:
                 fix_remote(r)
@@ -274,6 +274,28 @@ def latest(offline=False):
                 latest.log = open(r + "/CHANGELOG.md").read()
             except OSError:
                 pass
+    if r and os.path.exists(r + "/.git") and shutil.which("git"):
+        try:
+            try:
+                build = open(DIR + "/installed-commit").read().strip()
+            except OSError:
+                build = ""
+            if re.fullmatch(r"[a-f0-9]{40,64}", build):
+                if git(r, "merge-base", "--is-ancestor", build, "HEAD", timeout=5).returncode == 0:
+                    pending = git(r, "rev-list", "--count", build + "..HEAD", timeout=5)
+                    if pending.returncode == 0:
+                        latest.ahead += int(pending.stdout.strip() or 0)
+            elif not latest.ahead:
+                # Older installers did not record their commit. Bar.qml has no install-time substitutions.
+                try:
+                    with open(r + "/quickshell/rice-desktop/Bar.qml", "rb") as src:
+                        with open(HOME + "/.config/quickshell/rice-desktop/Bar.qml", "rb") as dst:
+                            if src.read() != dst.read():
+                                latest.ahead = 1
+                except OSError:
+                    pass
+        except (ValueError, subprocess.SubprocessError):
+            pass
     found = [v for v in found if v]
     return (max(found, key=key) if found else ""), err
 
@@ -643,6 +665,7 @@ def after_update(was):
         except OSError:
             offer = False
         if offer:
+            subprocess.call([rs, "park"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.call([rs, "35"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
         subprocess.call([rs, "park"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

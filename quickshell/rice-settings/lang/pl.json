@@ -2973,6 +2973,6 @@
  "Clear terminal scrollback": "Czyść bufor przewijania terminala",
  "In Kitty with Fish, clear also removes the lines you can scroll back to": "W Kitty z powłoką Fish polecenie clear usuwa też wcześniejsze wiersze z bufora przewijania",
  "They grow out of the island. Urgent notifications still pop up.": "Wysuwają się z wyspy. Pilne powiadomienia nadal pojawiają się w osobnym oknie.",
- "Preview the canvas without resizing windows": "Podgląd pulpitu bez zmiany rozmiaru okien",
- "Pan your desktop and zoom out to a live preview of your windows.": "Przesuwaj pulpit i oddalaj widok, aby zobaczyć podgląd okien na żywo."
+ "Pan your desktop and switch between windows.": "Przesuwaj pulpit i przełączaj się między oknami.",
+ "Zoom the canvas (requires the Hyprland plugin)": "Przybliżaj i oddalaj widok (wymaga wtyczki Hyprlanda)"
 }

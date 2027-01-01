@@ -217,9 +217,14 @@ ok("lightsPath: merged ? joinedPath(false, true) : paintPath" in joint
    and "cuts: bar.lightCovers" in lights and "cutOrigin: Qt.point(strip.x, strip.y)" in lights
    and "ctx.path = cut.path" in lights_art and '"destination-out"' in lights_art
    and "ctx.stroke()" not in lights_art and "up: bar.atBottom" in lights
-   and "stayWithCards" not in lights and "parent: strip.paintItem" in lights
+   and "stayWithCards: true" in lights and "parent: strip.paintItem" in lights
+   and "maskInverted: true" in lights_art and "maskSource: shapeMask.item" in lights_art
+   and "x: index * ga.step" in lights_art and "width: ga.step" in lights_art
    and "opacity: modelData.visible ? 1 : 0" in caps,
    "lamps mask the panel contour without clipping the host or adding padding")
+ok('frameInterval: pop.kind === "tray" ? 0' in bar_pop
+   and 'if (frameInterval <= 0) {\n            target[property] = sample' in read("SampledMotion.qml"),
+   "tray reveal follows every Qt animation tick")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
 ok('Player.playing\n        && on("island_hover")' in island and "hoverOpen && Player.playing" in island,

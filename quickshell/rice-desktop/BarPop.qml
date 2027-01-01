@@ -168,6 +168,7 @@ Item {
     }
     SampledMotion {
         id: tAnim; target: pop; property: "t"; easing.type: Easing.Linear
+        frameInterval: pop.kind === "tray" ? 0 : 1000 / 90
         onFinished: if (!pop.open && pop.kind === "tray") pop.leaf.trayItem = null
     }
     visible: embeddedInto !== null || t > 0.01

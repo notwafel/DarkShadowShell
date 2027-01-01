@@ -141,13 +141,16 @@ Item {
     function panelCorner(d) { return d > 0 ? Math.min(bend, d - sweep(d)) : 0 }
 
     readonly property real seamRise: 16
+    property real panelShoulder: seamRise
 
     function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
         const rise = Math.min(seamRise * hostBlend, Math.abs(d) / 2, hostHeight - base)
-        const panelRise = Math.min(d < 0 ? Math.min(seamRise, -d / 2) : rise, height - farRadius)
+        const shoulder = panelShoulder > seamRise ? Math.min(Math.abs(d) / 2, panelShoulder)
+            : d < 0 ? Math.min(seamRise, -d / 2) : rise
+        const panelRise = Math.min(shoulder, height - farRadius)
         const restCorner = base * (1 - hostBlend)
         const mid = d < 0 ? hostX - out * Math.min(base, -d / 2) : (hostX + panelX) / 2
         let points

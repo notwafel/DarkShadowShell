@@ -101,58 +101,87 @@ Item {
             progress: Player.length > 0 ? Player.frac : undefined }
     }
 
-    onTabChanged: fade.restart()
-    NumberAnimation { id: fade; target: summary; property: "opacity"; from: 0.6; to: 1; duration: Look.ms(200) }
+    property int previousTab: -1
+    property int direction: 1
+    property real arrival: 1
+    onTabChanged: {
+        if (previousTab >= 0) {
+            direction = tab > previousTab ? 1 : -1
+            enter.restart()
+        }
+        previousTab = tab
+    }
+    Component.onCompleted: previousTab = tab
+    NumberAnimation {
+        id: enter
+        target: summary; property: "arrival"; from: 0; to: 1
+        duration: Look.ms(360); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph
+    }
 
-    Column {
+    Rectangle {
         anchors.fill: parent
-        anchors.margins: 6
-        spacing: 5
-        Text {
-            width: parent.width; elide: Text.ElideRight
-            text: summary.facts.label || ""; color: summary.bp.acc; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold
-        }
-        Text {
-            width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-            text: summary.facts.title || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 21; font.weight: Font.Bold
-        }
-        Item { width: 1; height: 4 }
-        Row {
-            width: parent.width; spacing: 10
-            Item {
-                id: badge
-                width: 40; height: 40
-                Blob { anchors.fill: parent; kind: Look.shape; color: summary.bp.cont }
-                WxIcon { anchors.centerIn: parent; size: 23; visible: !!summary.facts.condition
-                    cond: summary.facts.condition || ""; color: summary.bp.inkCont }
-                MIcon { anchors.centerIn: parent; size: 21; visible: !summary.facts.condition
-                    name: summary.facts.icon || "partly_cloudy_day"; glyph: ""; color: summary.bp.inkCont }
+        color: summary.bp.chip
+        radius: Look.sq ? 0 : 20
+    }
+    Item {
+        anchors.fill: parent
+        anchors.margins: 12
+        clip: true
+        Item {
+            anchors.fill: parent
+            opacity: summary.arrival
+            transform: Translate { x: 18 * summary.direction * (1 - summary.arrival) }
+            Column {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                spacing: 5
+                Text {
+                    width: parent.width; elide: Text.ElideRight
+                    text: summary.facts.label || ""; color: summary.bp.acc; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold
+                }
+                Text {
+                    width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                    text: summary.facts.title || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 21; font.weight: Font.Bold
+                }
+            }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: summary.progress >= 0 ? 6 : 20
+                width: parent.width; spacing: 10
+                Item {
+                    id: badge
+                    width: 40; height: 40
+                    Blob { anchors.fill: parent; kind: Look.shape; color: summary.bp.cont }
+                    WxIcon { anchors.centerIn: parent; size: 23; visible: !!summary.facts.condition
+                        cond: summary.facts.condition || ""; color: summary.bp.inkCont }
+                    MIcon { anchors.centerIn: parent; size: 21; visible: !summary.facts.condition
+                        name: summary.facts.icon || "partly_cloudy_day"; glyph: ""; color: summary.bp.inkCont }
+                }
+                Column {
+                    anchors.verticalCenter: badge.verticalCenter
+                    width: parent.width - badge.width - parent.spacing
+                    Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
+                        text: summary.facts.metric || ""; color: summary.bp.fg; font.family: Fonts.numbers; font.pixelSize: 20; font.weight: Font.Bold }
+                    Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
+                        text: summary.facts.info || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 12 }
+                    Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
+                        text: summary.facts.note || ""; color: summary.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
+                }
             }
             Column {
-                anchors.verticalCenter: badge.verticalCenter
-                width: parent.width - badge.width - parent.spacing
-                Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
-                    text: summary.facts.metric || ""; color: summary.bp.fg; font.family: Fonts.numbers; font.pixelSize: 20; font.weight: Font.Bold }
-                Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
-                    text: summary.facts.info || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 12 }
-                Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
-                    text: summary.facts.note || ""; color: summary.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
-            }
-        }
-        Item { visible: summary.progress >= 0; width: 1; height: 10 }
-        Column {
-            visible: summary.progress >= 0
-            width: parent.width
-            Row {
-                width: parent.width; spacing: 6
-                Text { width: parent.width - percentage.width - parent.spacing; elide: Text.ElideRight
-                    text: summary.facts.caption || ""; color: summary.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
-                Text { id: percentage; text: Math.round(summary.progress * 100) + "%"
-                    color: summary.bp.fg; font.family: Fonts.numbers; font.pixelSize: 11 }
-            }
-            WavyLine {
-                width: parent.width; height: 19; value: Math.max(0, summary.progress); moving: false
-                color: summary.bp.acc; track: summary.bp.pal ? summary.bp.pal.track : Look.veil(0.14)
+                visible: summary.progress >= 0
+                anchors.bottom: parent.bottom
+                width: parent.width
+                Row {
+                    width: parent.width; spacing: 6
+                    Text { width: parent.width - percentage.width - parent.spacing; elide: Text.ElideRight
+                        text: summary.facts.caption || ""; color: summary.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
+                    Text { id: percentage; text: Math.round(summary.progress * 100) + "%"
+                        color: summary.bp.fg; font.family: Fonts.numbers; font.pixelSize: 11 }
+                }
+                WavyLine {
+                    width: parent.width; height: 19; value: Math.max(0, summary.progress); moving: false
+                    color: summary.bp.acc; track: summary.bp.pal ? summary.bp.pal.track : Look.veil(0.14)
+                }
             }
         }
     }

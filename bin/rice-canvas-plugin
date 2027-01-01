@@ -17,11 +17,22 @@ def command(*args):
     return subprocess.check_output(args, text=True, timeout=120).strip()
 
 
-def notify(title, body):
+def notify(title, body, replace=None):
+    args = ["notify-send", "--print-id", "--app-name=Infinite Desktop", "--icon=system-run"]
+    if title == "Building canvas zoom":
+        args.extend(("--expire-time", "130000"))
+    if replace and replace.isdecimal():
+        args.extend(("--replace-id", replace))
     try:
-        command("notify-send", "--app-name=Infinite Desktop", title, body)
+        return command(*args, title, body)
     except (OSError, subprocess.SubprocessError):
-        pass
+        return None
+
+
+def canvas_eval(code):
+    result = command("hyprctl", "eval", code)
+    if result != "ok":
+        raise ValueError(result)
 
 
 def build_path(src, cache, version):
@@ -48,7 +59,9 @@ def load(library):
         raise ValueError(result)
 
 
-def sync():
+def sync(status=None):
+    if status is None:
+        status = {}
     signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
     if not signature:
         return
@@ -87,37 +100,55 @@ def sync():
             if not (0, 56, 2) <= release <= (0, 57, 2):
                 raise ValueError(f"canvas zoom supports Hyprland 0.56.2 through 0.57.2; running {running}")
             library = build_path(src, cache, version)
-            if not library.is_file():
-                headers = command("pkg-config", "--modversion", "hyprland")
-                if headers != running:
-                    raise ValueError(f"Hyprland headers are {headers}, but the session is {running}. Restart Hyprland after a system update.")
-                notify("Building canvas zoom", "The first build can take a minute. You can keep using Infinite Desktop.")
-                print(f"Building {library.name}", flush=True)
-                build(src, library, release)
-            elif library == previous:
+            if library.is_file() and library == previous:
                 return
+
+        needs_build = library is not None and not library.is_file()
+        if needs_build:
+            headers = command("pkg-config", "--modversion", "hyprland")
+            if headers != running:
+                raise ValueError(f"Hyprland headers are {headers}, but the session is {running}. Restart Hyprland after a system update.")
             if not wanted():
                 return
 
-        if previous:
-            result = command("hyprctl", "plugin", "unload", str(previous))
-            if result not in ("ok", "plugin not loaded"):
-                raise ValueError(result)
-            marker.unlink()
-            if result == "plugin not loaded":
-                previous = None
-        if not library:
-            return
-
+        paused = False
+        ready = False
         try:
-            load(library)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            if previous and previous != library and previous.is_file():
-                load(previous)
-                marker.write_text(str(previous) + "\n")
-            raise
-        marker.write_text(str(library) + "\n")
-        notify("Canvas zoom is ready", "Use Super + Ctrl + scroll to zoom in or out.")
+            if needs_build:
+                canvas_eval("RiceInfinite.pause_build()")
+                paused = True
+
+            if previous:
+                result = command("hyprctl", "plugin", "unload", str(previous))
+                if result not in ("ok", "plugin not loaded"):
+                    raise ValueError(result)
+                marker.unlink()
+                if result == "plugin not loaded":
+                    previous = None
+            if not library:
+                return
+
+            if needs_build:
+                status["notice"] = notify("Building canvas zoom", "Infinite Desktop is paused while the plugin compiles.")
+                print(f"Building {library.name}", flush=True)
+                build(src, library, release)
+            try:
+                load(library)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                if not paused and previous and previous != library and previous.is_file():
+                    load(previous)
+                    marker.write_text(str(previous) + "\n")
+                raise
+            marker.write_text(str(library) + "\n")
+            ready = True
+        finally:
+            if paused:
+                canvas_eval("RiceInfinite.finish_build(" + ("true" if ready else "false") + ")")
+                if ready and not wanted():
+                    if command("hyprctl", "plugin", "unload", str(library)) in ("ok", "plugin not loaded"):
+                        marker.unlink()
+                    return
+        notify("Canvas zoom is ready", "Use Super + Ctrl + scroll to zoom in or out.", status.get("notice"))
 
         # Keep builds still loaded by another running Hyprland session.
         sessions = json.loads(command("hyprctl", "-j", "instances"))
@@ -133,9 +164,10 @@ def sync():
 
 
 if __name__ == "__main__":
+    status = {}
     try:
-        sync()
+        sync(status)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) else "Check for compiler and Hyprland development headers."
-        notify("Canvas zoom unavailable", f"{reason}\nLog: ~/.cache/rice/canvas-plugin.log")
+        notify("Canvas zoom unavailable", f"{reason}\nLog: ~/.cache/rice/canvas-plugin.log", status.get("notice"))
         sys.exit(f"rice-canvas-plugin: {exc}")

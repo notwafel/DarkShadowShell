@@ -108,5 +108,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y fontconfig fonts-noto-core
           # every page once: does it understand everything in the files of Settings
           ../bin/rice-settings-rs-x86_64 --check 0.4
+          for a in files photos player clips; do RICE_APP=$a ../bin/rice-settings-rs-x86_64 --app ../../quickshell/rice-apps --check 2; done
+          ../bin/rice-settings-rs-x86_64 --app ../../quickshell/rice-welcome --check 12
           ../bin/rice-settings-rs-x86_64 --shot /tmp/home.png 0 1152 799 1 0.5
           test "$(stat -c %s /tmp/home.png)" -gt 50000

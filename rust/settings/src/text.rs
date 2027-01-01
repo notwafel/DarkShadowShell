@@ -14,13 +14,14 @@ pub struct Want { pub wide: f32, pub wrap: u8, pub elide: u8, pub max: usize, pu
 pub struct G { face: u16, id: u16, x: f32, st: u8 }
 #[derive(Clone, Copy, PartialEq)]
 pub struct Sty { pub wt: u16, pub px: f32, pub rond: u8, pub slant: bool, pub col: Option<C>, pub under: bool }
-pub struct Line { pub g: Vec<G>, pub w: f32, pub y: f32, pub ends: Vec<f32> }
+pub struct Line { pub g: Vec<G>, pub w: f32, pub y: f32, pub ends: Vec<f32>, /// where it starts in the text
+    pub from: usize }
 pub struct Laid { pub w: f32, pub nat: f32, pub h: f32, pub key: u64, pub empty: bool, pub cut: bool, pub asc: f32, pub lh: f32, pub lines: Vec<Line>, pub st: Vec<Sty> }
 pub struct Bits { l: i32, t: i32, w: i32, h: i32, d: Vec<u8> }
 type Key = (u16, u16, u32, u16, u8, u8);
 struct Seg { t: String, st: u8 }
 pub struct Text {
-    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<char, u16>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext,
+    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<char, u16>, helper: Vec<u16>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext,
 }
 struct Known { fam: String, file: String, index: u32, wt: u16, var: bool, slant: bool, base: String }
 static LIST: OnceLock<Vec<Known>> = OnceLock::new();
@@ -36,8 +37,13 @@ fn hash(s: &str, f: &Font, w: &Want) -> u64 { let mut h = 0xcbf29ce484222325u64;
     for v in [(f.px * 64.0) as u64, f.wt as u64, (f.letter * 64.0) as i64 as u64, f.tnum as u64 | (f.caps as u64) << 1 | (f.italic as u64) << 4, f.rond as u64, if w.wide > 1e6 { u64::MAX } else { (w.wide * 64.0) as i64 as u64 }, w.wrap as u64 | (w.elide as u64) << 4 | (w.format as u64) << 8, w.max as u64, (w.lh * 1000.0) as u64, if w.tall > 1e6 { u64::MAX } else { (w.tall * 8.0) as u64 }] { mixh(&mut h, v) } h }
 fn key(g: &G, s: &Sty, k: f32, x: f32, y: f32) -> Key { let (sx, sy) = ((x.rem_euclid(1.0) * 4.0) as u8 & 3, (y.rem_euclid(1.0) * 4.0) as u8 & 3); (g.face, g.id, (s.px * k * 64.0).round() as u32, s.wt, sx | sy << 2, s.rond | (s.slant as u8) << 7) }
 
+impl Line {
+    /// where letter number k of the line begins
+    pub fn x(&self, k: usize) -> f32 { self.g.get(k).map(|g| g.x).unwrap_or(self.w) }
+    pub fn len(&self) -> usize { self.g.len() }
+}
 impl Text {
-    pub fn new() -> Self { Text { faces: vec![], names: None, open: HashMap::new(), fams: HashMap::new(), extra: HashMap::new(), laid: HashMap::new(), bits: HashMap::new(), held: 0, shape: ShapeContext::new(), scale: ScaleContext::new() } }
+    pub fn new() -> Self { Text { faces: vec![], names: None, open: HashMap::new(), fams: HashMap::new(), extra: HashMap::new(), helper: vec![], laid: HashMap::new(), bits: HashMap::new(), held: 0, shape: ShapeContext::new(), scale: ScaleContext::new() } }
     pub fn load(&mut self, path: &str, index: u32, var: bool, wt: u16) -> Option<u16> { let k = (path.to_string(), index); if let Some(i) = self.open.get(&k) { return Some(*i) } let f = File::open(path).ok()?; let data = unsafe { Mmap::map(&f).ok()? }; let r = FontRef::from_index(&data, index as usize)?; let (off, key) = (r.offset, r.key); let symbols = path.contains("MaterialSymbols"); let var = var || r.variations().len() > 0;
         self.faces.push(Face { data, off, key, symbols, var, wt }); let i = self.faces.len() as u16 - 1; self.open.insert(k, i); Some(i) }
     fn family(&mut self, n: &Rc<str>, wt: u16) -> u16 {
@@ -47,8 +53,10 @@ impl Text {
     }
     fn face_of(&mut self, c: char, first: u16) -> u16 {
         if c.is_control() || c == ' ' || c == '\u{a0}' || self.faces[first as usize].font().charmap().map(c) != 0 { return first } if let Some(f) = self.extra.get(&c) { return *f }
-        for i in 0..self.faces.len() { if !self.faces[i].symbols && self.faces[i].font().charmap().map(c) != 0 { self.extra.insert(c, i as u16); return i as u16 } }
-        let id = fc(&format!("sans-serif:charset={:x}", c as u32)).and_then(|(p, i)| self.load(&p, i, false, 400)).filter(|i| self.faces[*i as usize].font().charmap().map(c) != 0).unwrap_or(first); self.extra.insert(c, id); id
+        // one that helped out before, then what fontconfig says, then any that is open
+        let mut used: Vec<u16> = self.extra.values().copied().filter(|i| *i != first).collect(); used.sort(); used.dedup(); if let Some(i) = used.into_iter().find(|i| self.helper.contains(i) && self.faces[*i as usize].font().charmap().map(c) != 0) { self.extra.insert(c, i); return i }
+        if let Some(i) = fc(&format!("sans-serif:charset={:x}", c as u32)).and_then(|(p, i)| self.load(&p, i, false, 400)).filter(|i| self.faces[*i as usize].font().charmap().map(c) != 0) { self.helper.push(i); self.extra.insert(c, i); return i }
+        let id = (0..self.faces.len()).find(|i| !self.faces[*i].symbols && self.faces[*i].font().charmap().map(c) != 0).map(|i| i as u16).unwrap_or(first); self.extra.insert(c, id); id
     }
     pub fn metrics(&mut self, f: &Font) -> (f32, f32, f32) { let i = self.family(&f.fam, f.wt); let m = self.faces[i as usize].font().metrics(&[]).scale(f.px); let q = |v: f32| (v * 64.0 + 0.001).floor() / 64.0; (q(m.ascent), q(m.descent), (q(m.ascent) + q(m.descent)).ceil()) }
     pub fn lay(&mut self, s: &str, f: &Font, w: &Want) -> Rc<Laid> {
@@ -59,11 +67,12 @@ impl Text {
         let symbol = if sym { self.symbol(first, s) } else { None }; let s = symbol.as_deref().unwrap_or(s);
         let rich = w.format == 1 || w.format == 4 || (w.format == 2 && looks_rich(s)); let segs = if rich { styled(s, &mut st) } else { vec![Seg { t: s.to_string(), st: 0 }] };
         let mut paras: Vec<Vec<Seg>> = vec![vec![]]; for q in segs { for (k, p) in q.t.split(['\n', '\u{2028}']).enumerate() { if k > 0 { paras.push(vec![]) } if !p.is_empty() { paras.last_mut().unwrap().push(Seg { t: match f.caps { 1 => p.to_uppercase(), 2 => p.to_lowercase(), 4 => { let mut up = true; p.chars().flat_map(|c| { let r: Vec<char> = if up { c.to_uppercase().collect() } else { vec![c] }; up = c.is_whitespace(); r }).collect() } _ => p.to_string() }, st: q.st }) } } }
-        let lh = lh0 * w.lh; let max = w.max.max(1).min(if w.elide != 3 && w.tall < 1e6 && w.wrap != 0 { ((w.tall + 0.01) / lh).floor().max(1.0) as usize } else { usize::MAX }); let mut lines: Vec<(Vec<G>, f32, Vec<f32>)> = vec![]; let (mut nat, mut cut) = (0.0f32, false); let np = paras.len();
+        let lh = lh0 * w.lh; let max = w.max.max(1).min(if w.elide != 3 && w.tall < 1e6 && w.wrap != 0 { ((w.tall + 0.01) / lh).floor().max(1.0) as usize } else { usize::MAX }); let mut lines: Vec<(Vec<G>, f32, Vec<f32>)> = vec![]; let (mut froms, mut base_): (Vec<usize>, usize) = (vec![], 0); let (mut nat, mut cut) = (0.0f32, false); let np = paras.len();
         for (pi, part) in paras.iter().enumerate() {
+            let start = base_; base_ += part.iter().map(|q| q.t.chars().count()).sum::<usize>() + 1; froms.resize(lines.len(), start);
             if lines.len() >= max { cut = true; if w.elide == 1 { let l = lines.pop().unwrap(); lines.push(self.dots(l, w.wide, f, first, &st)) } break }
             let (gl, total, cs, ends) = self.run(part, f, first, &st); let o = self.over(&gl, total, &st); nat = nat.max(total + o);
-            if total <= w.wide || (w.wrap == 0 && (w.elide == 3 || w.wide > 1e6)) { lines.push((gl, total, ends)); continue }
+            if total <= w.wide || (w.wrap == 0 && (w.elide == 3 || w.wide > 1e6)) { froms.resize(lines.len(), start); froms.push(start); lines.push((gl, total, ends)); continue }
             if w.wrap == 0 { cut = true; lines.push(if w.elide == 1 { self.dots((gl, total, vec![]), w.wide, f, first, &st) } else { self.middle(gl, total, w.wide, w.elide == 0, f, first, &st) }); continue }
             let mut from = 0usize; let n = gl.len();
             while from < n {
@@ -73,11 +82,11 @@ impl Text {
                 let last = lines.len() + 1 >= max && (to < n || pi + 1 < np); let stop = if last && w.elide == 1 && to < n { n } else { to };
                 let mut v: Vec<G> = gl[from..stop].iter().map(|q| G { x: q.x - x0, ..*q }).collect(); let mut e = if stop < n && cs[stop - 1] == ' ' { gl[stop - 1].x } else { end(stop) } - x0;
                 if last && to < n { cut = true; if w.elide == 1 { let r = self.dots((v, e, vec![]), w.wide, f, first, &st); v = r.0; e = r.1 } }
-                lines.push((v, e, vec![])); from = to; if last { cut = true; break }
+                froms.resize(lines.len(), start); froms.push(start + from); lines.push((v, e, vec![])); from = to; if last { cut = true; break }
             }
         }
         let mut wide = 0.0f32; for l in &lines { let o = self.over(&l.0, l.1, &st); wide = wide.max(l.1 + o) } if w.wide < 1e6 && w.wide > 0.0 { wide = wide.min(w.wide.max(lines.iter().fold(0.0, |a, l| a.max(l.1)))) }
-        let empty = lines.iter().all(|l| l.0.is_empty()); let n = lines.len().max(1); let lines = lines.into_iter().enumerate().map(|(i, (g, w, ends))| Line { g, w, y: i as f32 * lh, ends }).collect();
+        let empty = lines.iter().all(|l| l.0.is_empty()); let n = lines.len().max(1); let lines = lines.into_iter().enumerate().map(|(i, (g, w, ends))| Line { g, w, y: i as f32 * lh, ends, from: froms.get(i).copied().unwrap_or(0) }).collect();
         let l = Rc::new(Laid { w: wide, nat, h: if empty && n == 1 { lh0 } else { lh * n as f32 }, key, empty, cut, asc, lh: lh0, lines, st }); self.laid.insert(key, l.clone()); l
     }
     /// the letter behind a name of Material Symbols, read from the font's own list of ligatures
@@ -95,7 +104,7 @@ impl Text {
             while i < cs.len() {
                 let fc = self.face_of(cs[i].1, first); let mut j = i + 1; while j < cs.len() && self.face_of(cs[j].1, first) == fc { j += 1 } let part = &s[cs[i].0..if j < cs.len() { cs[j].0 } else { s.len() }];
                 let font = self.faces[fc as usize].font(); let up = font.metrics(&[]).units_per_em as f64; let fix = (sty.px as f64 * 64.0 * 65536.0 / up).round(); let mut b = self.shape.builder(font).size(sty.px).variations(&Self::axes(sty.wt, sty.rond)); if f.tnum { b = b.features(&[("tnum", 1)]) } let mut sh = b.build(); sh.add_str(part);
-                sh.shape_with(|c| { let ch = part[c.source.start as usize..].chars().next().unwrap_or(' '); let n = part[c.source.start as usize..c.source.end as usize].chars().count().max(1); let x0 = x; for g in c.glyphs { out.push(G { face: fc, id: g.id, x: x + g.x, st: q.st }); chars.push(ch); x += ((((g.advance as f64) * up / sty.px as f64).round() * fix / 65536.0).floor() / 64.0) as f32 } if f.letter != 0.0 { x += f.letter } for k in 1..=n { ends.push(x0 + (x - x0) * k as f32 / n as f32) } }); i = j;
+                sh.shape_with(|c| { let ch = part[c.source.start as usize..].chars().next().unwrap_or(' '); let n = part[c.source.start as usize..c.source.end as usize].chars().count().max(1); let x0 = x; for g in c.glyphs { out.push(G { face: fc, id: g.id, x: x + g.x, st: q.st }); chars.push(ch); if ch == '\t' { out.last_mut().unwrap().id = 0xffff; x = ((x + 0.01) / 80.0).floor() * 80.0 + 80.0; continue } x += ((((g.advance as f64) * up / sty.px as f64).round() * fix / 65536.0).floor() / 64.0) as f32 } if f.letter != 0.0 { x += f.letter } for k in 1..=n { ends.push(x0 + (x - x0) * k as f32 / n as f32) } }); i = j;
             } } (out, x, chars, ends)
     }
     /// Qt counts what the last letter reaches out over its own width, in whole pixels

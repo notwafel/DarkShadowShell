@@ -9,10 +9,19 @@
 dir="$HOME/.config/quickshell/rice-welcome"
 off="$HOME/.config/rice/welcome-off"
 seen="$HOME/.config/rice/welcome-seen"
-running() { pgrep -f "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/rice-welcome" >/dev/null; }
+rs="$HOME/.local/bin/rice-settings-rs"
+running() { pgrep -f "^[^ ]*((qs|quickshell)[^ /]*|rice-settings-rs) .*quickshell/rice-welcome" >/dev/null; }
+# V10: in Rust, as a test (rice-engine)
+rust() { [ "$("$HOME/.local/bin/rice-engine" state 2>/dev/null)" = rust ]; }
 launch() {
   [ -f "$dir/shell.qml" ] || { echo "missing $dir/shell.qml" >&2; exit 1; }
   running && exit 0
+  # (when Rust does not start, Quickshell does)
+  if rust; then
+    # shellcheck disable=SC2016  # the inner shell reads them
+    setsid -f bash -c 't="$(date +%s)"; "$0" --app "$1" || { [ $(($(date +%s) - t)) -ge 5 ] || exec qs -n -p "$1"; }' "$rs" "$dir" >/dev/null 2>&1
+    return
+  fi
   command -v qs >/dev/null 2>&1 || { echo "qs not found" >&2; exit 1; }
   setsid -f qs -n -p "$dir" >/dev/null 2>&1
 }
@@ -28,6 +37,7 @@ case "$1" in
   tour)
     mkdir -p "$HOME/.cache/rice"; : >"$HOME/.cache/rice/settings-tour"
     pkill -f "^[^ ]*(qs|quickshell)[^ /]* .*quickshell/rice-settings" 2>/dev/null && sleep 0.4
+    if rust; then "$rs" --close 2>/dev/null; sleep 0.3; "$rs" 0 2>/dev/null && exit 0; fi
     exec qs -n -p "$HOME/.config/quickshell/rice-settings"
     ;;
   on)  rm -f "$off"; echo "welcome: on" ;;

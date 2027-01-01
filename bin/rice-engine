@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# rice-engine: what draws the Settings window. Quickshell is the default; Rust is a test (Settings > Home > Switch to Rust).
+# rice-engine: what draws Settings, the apps (Files, Photos, Music, Videos, Clips) and the welcome. Quickshell is the default;
+# Rust is a test (Settings > Home > Switch to Rust). The bar and the desktop are always Quickshell.
 #   rice-engine state               rust or quickshell
 #   rice-engine have                yes when the Rust version runs on this computer
-#   rice-engine rust [PAGE]         Settings run in Rust from now on; with a page the window changes over at once
+#   rice-engine rust [PAGE]         they run in Rust from now on; with a page the window changes over at once
 #   rice-engine quickshell [PAGE]   back to Quickshell
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 F="$HOME/.config/rice/engine"; R="$HOME/.local/bin/rice-settings-rs"; S="$HOME/.local/bin/rice-settings"
@@ -28,5 +29,5 @@ case "${1:-state}" in
   quickshell)
     rm -f "$F"
     if page "${2:-}"; then close_rs; exec setsid -f "$S" "$2" >/dev/null 2>&1 </dev/null; fi ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

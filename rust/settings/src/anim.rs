@@ -41,7 +41,7 @@ fn mid(a: &V, b: &V, k: f64, col: bool) -> V { if k >= 1.0 && k <= 1.0 { return 
 
 /// what an animation does, with its values as they are now
 fn build(i: Id, dflt: Option<Cl>, to: Option<&V>, item: Id, tos: &[(Atom, V)]) -> Node {
-    let a = A(); let t = ob(i).ty; let loops = num(i, a.loops) as i64;
+    let a = A(); let t = ob(i).ty; let loops = num(i, a.loops) as i64; let dflt = ob_an(i).or(dflt); // SequentialAnimation on x: those in it move x
     let cells = |i: Id| -> Vec<Cl> { let mut props: Vec<String> = vec![]; let p = peek(i, a.property).s(); if !p.is_empty() { props.push(p.to_string()) } let p = peek(i, a.properties).s(); for q in p.split(',') { if !q.trim().is_empty() { props.push(q.trim().to_string()) } } let mut ts = vec![]; let o = peek(i, a.target).o(); if o != 0 { ts.push(o) } ts.extend(eng::list(&peek(i, a.targets)));
         if ts.is_empty() { if item != 0 { ts.push(item) } else if let Some(c) = ob_an(i) { return vec![c] } else if let Some(c) = dflt { if props.is_empty() { return vec![c] } ts.push(c.0) } } if props.is_empty() { if let Some(c) = dflt { props.push(name(ob(c.0).names[c.1 as usize]).to_string()) } }
         ts.iter().filter(|t| alive(**t)).flat_map(|t| props.iter().filter_map(|p| cell(*t, at(p)).and_then(|c| eng::real(*t, c)).and_then(|(o, c)| c.map(|c| (o, c))))).collect() };

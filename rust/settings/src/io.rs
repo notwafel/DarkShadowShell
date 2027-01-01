@@ -2,7 +2,7 @@
 use crate::{eng::{self, alive, cell, e, emit, get, num, ob, peek, pr, put, set_raw, yes, Hand}, js::{self, at, name, Atom, Id, Jv, JSValue, V}, types::{Nat, A, T}};
 use std::{cell::RefCell, collections::HashMap, ffi::CString, io::{Read, Write}, os::{fd::{FromRawFd, OwnedFd}, unix::{ffi::OsStrExt, process::CommandExt}}, process::{Child, ChildStdin, Command, Stdio}, sync::{mpsc, Arc, Mutex, OnceLock}, thread};
 
-pub enum Ev { Piece(Id, u32, u8, String), End(Id, u32, i32, String, String), File(String), Image(String), Show(String), Players(String), Call(Box<dyn FnOnce() + Send>) }
+pub enum Ev { Piece(Id, u32, u8, String), End(Id, u32, i32, String, String), File(String), Folder(String), Image(String), Show(String), Dropped(u32, String), Players(String), Call(Box<dyn FnOnce() + Send>) }
 type Tell = Box<dyn Fn(Ev) + Send>;
 static TX: OnceLock<Mutex<Tell>> = OnceLock::new();
 pub fn listen(f: Tell) { let _ = TX.set(Mutex::new(f)); }
@@ -10,20 +10,21 @@ pub fn tell(e: Ev) { if let Some(t) = TX.get() { t.lock().unwrap()(e) } }
 extern "C" { fn mallopt(p: i32, v: i32) -> i32; fn malloc_trim(n: usize) -> i32; fn kill(pid: i32, sig: i32) -> i32; fn setsid() -> i32; fn inotify_init1(f: i32) -> i32; fn inotify_add_watch(fd: i32, p: *const std::ffi::c_char, m: u32) -> i32; }
 pub fn small() -> thread::Builder { thread::Builder::new().stack_size(96 << 10) }
 
-pub enum Do { Kill(Id), Call(Jv), Loaded(Id, u32), Js(Jv, Vec<Jv>) }
+pub enum Do { Run(Box<dyn FnOnce()>), Kill(Id), Call(Jv), Loaded(Id, u32), Js(Jv, Vec<Jv>) }
 #[derive(Default)]
-struct All { timers: Vec<(Id, f64)>, soon: Vec<(f64, u64, Do)>, n: u64, now: f64, files: HashMap<String, Vec<Id>>, dirs: HashMap<String, i32>, fd: i32, wd: Arc<Mutex<HashMap<i32, String>>> }
+struct All { timers: Vec<(Id, f64)>, soon: Vec<(f64, u64, Do)>, n: u64, now: f64, files: HashMap<String, Vec<Id>>, folders: HashMap<Id, String>, dirs: HashMap<String, i32>, fd: i32, wd: Arc<Mutex<HashMap<i32, String>>> }
 thread_local! { static ALL: RefCell<All> = RefCell::new(Default::default()); }
 fn all<R>(f: impl FnOnce(&mut All) -> R) -> R { ALL.with(|a| f(&mut a.borrow_mut())) }
 pub fn set_now(t: f64) { all(|a| a.now = t) }
 pub fn soon(ms: f64, d: Do) { all(|a| { a.n += 1; let (t, n) = (a.now + ms / 1000.0, a.n); a.soon.push((t, n, d)) }) }
+pub fn later_do(ms: f64, f: Box<dyn FnOnce()>) { soon(ms, Do::Run(f)) }
 /// Qt.callLater: the same function only once
 pub fn later(f: Jv, args: Vec<Jv>) { all(|a| { let same = |x: &Do| matches!(x, Do::Js(g, _) if unsafe { g.0.u.ptr == f.0.u.ptr }); a.soon.retain(|s| !same(&s.2)); a.n += 1; let (t, n) = (a.now, a.n); a.soon.push((t, n, Do::Js(f, args))) }) }
 /// when something wants to happen next
 pub fn next() -> f64 { all(|a| a.timers.iter().map(|t| t.1).chain(a.soon.iter().map(|t| t.0)).fold(f64::MAX, f64::min)) }
 pub fn due(now: f64) {
     set_now(now); for _ in 0..200 { let Some(d) = all(|a| { let k = a.soon.iter().enumerate().filter(|(_, s)| s.0 <= now).min_by(|(_, x), (_, y)| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1))).map(|(k, _)| k)?; Some(a.soon.remove(k).2) }) else { break };
-        match d { Do::Kill(i) => eng::kill(i), Do::Call(f) => { if let Err(m) = eng::quiet(|| js::call(f.0, js::UNDEF, &[])) { eng::say(&m) } } Do::Js(f, a) => { let v: Vec<JSValue> = a.iter().map(|x| x.0).collect(); if let Err(m) = eng::quiet(|| js::call(f.0, js::UNDEF, &v)) { eng::say(&m) } } Do::Loaded(i, n) => if alive(i) { let ok = match &ob(i).n { Nat::File(f) if f.serial == n => f.ok, _ => continue }; if let Some(c) = cell(i, A().loadedp) { set_raw(i, c, V::B(ok)) } if ok { emit(i, at("loaded"), &[]) } else { emit(i, at("loadFailed"), &[js::to(&V::F(1.0))]) } } } eng::flush_soon() }
+        match d { Do::Run(f) => eng::quiet(f), Do::Kill(i) => eng::kill(i), Do::Call(f) => { if let Err(m) = eng::quiet(|| js::call(f.0, js::UNDEF, &[])) { eng::say(&m) } } Do::Js(f, a) => { let v: Vec<JSValue> = a.iter().map(|x| x.0).collect(); if let Err(m) = eng::quiet(|| js::call(f.0, js::UNDEF, &v)) { eng::say(&m) } } Do::Loaded(i, n) => if alive(i) { let ok = match &ob(i).n { Nat::File(f) if f.serial == n => f.ok, _ => continue }; if let Some(c) = cell(i, A().loadedp) { set_raw(i, c, V::B(ok)) } if ok { emit(i, at("loaded"), &[]) } else { emit(i, at("loadFailed"), &[js::to(&V::F(1.0))]) } } } eng::flush_soon() }
     let ready: Vec<Id> = all(|a| a.timers.iter().filter(|t| t.1 <= now).map(|t| t.0).collect());
     for i in ready { if !alive(i) { all(|a| a.timers.retain(|t| t.0 != i)); continue } if !all(|a| a.timers.iter().any(|t| t.0 == i)) { continue } if yes(i, A().repeat) { let ms = num(i, A().interval).max(1.0) / 1000.0; all(|a| for t in &mut a.timers { if t.0 == i { t.1 = if now - t.1 > ms { now + ms } else { t.1 + ms } } }) } else { all(|a| a.timers.retain(|t| t.0 != i)); set_raw(i, cell(i, A().running).unwrap(), V::B(false)) } emit(i, at("triggered"), &[]); eng::flush_soon() }
 }
@@ -36,12 +37,14 @@ pub fn changed(i: Id, a: Atom) {
         _ => {}
     }
 }
-pub fn gone(i: Id) { all(|a| { a.timers.retain(|t| t.0 != i); for v in a.files.values_mut() { v.retain(|x| *x != i) } }); if ob(i).ty == T::Process { end(i) } if ob(i).ty == T::Connections { let t = if let Nat::Conn(t) = ob(i).n { t } else { 0 }; if alive(t) { ob(t).hands.retain(|h| !matches!(h.1, Hand::Via(c, _) if c == i)) } } if ob(i).ty == T::Binding { unbind(i) } }
+/// a whole folder is watched ("": not any more)
+pub fn watch_dir(i: Id, d: &str) { if all(|a| a.folders.remove(&i)).is_some() {} if d.is_empty() { return } let d = if d == "/" { d } else { d.trim_end_matches('/') }.to_string(); all(|a| { a.folders.insert(i, d.clone()); look_at(a, d) }) }
+pub fn gone(i: Id) { all(|a| { a.folders.remove(&i); a.timers.retain(|t| t.0 != i); for v in a.files.values_mut() { v.retain(|x| *x != i) } }); if ob(i).ty == T::Process { end(i) } if ob(i).ty == T::Connections { let t = if let Nat::Conn(t) = ob(i).n { t } else { 0 }; if alive(t) { ob(t).hands.retain(|h| !matches!(h.1, Hand::Via(c, _) if c == i)) } } if ob(i).ty == T::Binding { unbind(i) } }
 
 // ---------- programs ----------
 #[derive(Default)]
 pub struct Proc { serial: u32, pid: i32, stdin: Option<ChildStdin> }
-fn parts(v: &V) -> Vec<String> { match v { V::J(j) if js::is_array(j.0) => (0..js::len(j.0)).map(|k| js::from(js::idx(j.0, k as u32).0).s().to_string()).collect(), V::S(s) => vec![s.to_string()], _ => vec![] } }
+pub fn parts(v: &V) -> Vec<String> { match v { V::J(j) if js::is_array(j.0) => (0..js::len(j.0)).map(|k| js::from(js::idx(j.0, k as u32).0).s().to_string()).collect(), V::S(s) => vec![s.to_string()], _ => vec![] } }
 fn command(v: &[String]) -> Command { let mut c = Command::new(&v[0]); c.args(&v[1..]); c }
 pub fn detached(v: &V) { let (a, env, cwd) = match v { V::J(j) if !js::is_array(j.0) => (parts(&js::from(js::gets(j.0, "command").0)), Some(js::gets(j.0, "environment")), js::from(js::gets(j.0, "workingDirectory").0).s().to_string()), v => (parts(v), None, String::new()) }; if a.is_empty() { return } let mut c = command(&a); if let Some(e) = env { envs(&mut c, e.0) } if !cwd.is_empty() { c.current_dir(cwd); } c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()); unsafe { c.pre_exec(|| { setsid(); Ok(()) }); } if std::env::var_os("RICE_RS_DRY").is_some() { eprintln!("would run {:?}", a); return } if let Ok(mut k) = c.spawn() { let _ = small().spawn(move || { let _ = k.wait(); }); } }
 fn envs(c: &mut Command, o: JSValue) { if unsafe { !rquickjs_sys::JS_IsObject(o) } { return } if let Ok(k) = js::eval("(function(o){return Object.keys(o)})", "").and_then(|f| js::call(f.0, js::UNDEF, &[o])) { for n in parts(&V::J(k)) { match js::from(js::gets(o, &n).0) { V::N => { c.env_remove(&n); } v => { c.env(&n, &*v.s()); } } } } }
@@ -68,7 +71,8 @@ pub fn got(ev: Ev) {
             set_raw(i, cell(i, A().running).unwrap(), V::B(false)); let v = V::F(code as f64); emit(i, at("exited"), &[js::to(&v), js::to(&V::F(if code < 0 { 1.0 } else { 0.0 }))]); eng::flush_soon()
         }
         Ev::File(p) => { let l = all(|a| a.files.get(&p).cloned().unwrap_or_default()); for i in l { if alive(i) { emit(i, at("fileChanged"), &[]) } } }
-        Ev::Image(k) => crate::img::arrived(&k), Ev::Players(t) => crate::qt::players(&t), Ev::Call(f) => f(), Ev::Show(_) => {}
+        Ev::Folder(d) => for i in all(|a| a.folders.iter().filter(|f| *f.1 == d).map(|f| *f.0).collect::<Vec<_>>()) { crate::dir::touched(i) },
+        Ev::Image(k) => crate::img::arrived(&k), Ev::Players(t) => crate::qt::players(&t), Ev::Call(f) => f(), Ev::Show(_) | Ev::Dropped(..) => {}
     } eng::flush_soon()
 }
 
@@ -80,8 +84,12 @@ fn load(i: Id, tell_: bool) { let p = peek(i, A().path).s(); let r = if p.is_emp
 fn watch(i: Id) {
     let p = plain(&peek(i, A().path).s()).to_string(); all(|a| for v in a.files.values_mut() { v.retain(|x| *x != i) }); if !yes(i, A().watchf) || p.is_empty() { return }
     all(|a| { a.files.entry(p.clone()).or_default().push(i); let Some((d, _)) = p.rsplit_once('/') else { return }; let d = if d.is_empty() { "/" } else { d }.to_string();
-        if a.fd == 0 { a.fd = unsafe { inotify_init1(0o2000000) }; let (fd, wd) = (a.fd, a.wd.clone()); if fd > 0 { let _ = small().spawn(move || { let mut f = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(fd) }); let mut b = [0u8; 8192]; while let Ok(n) = f.read(&mut b) { let mut o = 0; let mut seen: Vec<String> = vec![]; while o + 16 <= n { let w = i32::from_ne_bytes(b[o..o + 4].try_into().unwrap()); let l = u32::from_ne_bytes(b[o + 12..o + 16].try_into().unwrap()) as usize; let nm = b[o + 16..o + 16 + l].split(|c| *c == 0).next().unwrap_or(&[]); if let Some(d) = wd.lock().unwrap().get(&w) { let s = format!("{}/{}", d.trim_end_matches('/'), String::from_utf8_lossy(nm)); if !seen.contains(&s) { seen.push(s) } } o += 16 + l } for s in seen { tell(Ev::File(s)) } } }); } }
-        if a.fd > 0 && !a.dirs.contains_key(&d) { if let Ok(c) = CString::new(std::ffi::OsStr::new(&d).as_bytes()) { let w = unsafe { inotify_add_watch(a.fd, c.as_ptr(), 0x8 | 0x80 | 0x40 | 0x200) }; if w > 0 { a.wd.lock().unwrap().insert(w, d.clone()); a.dirs.insert(d, w); } } } })
+        look_at(a, d) })
+}
+/// the kernel says what happens in a folder
+fn look_at(a: &mut All, d: String) {
+        if a.fd == 0 { a.fd = unsafe { inotify_init1(0o2000000) }; let (fd, wd) = (a.fd, a.wd.clone()); if fd > 0 { let _ = small().spawn(move || { let mut f = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(fd) }); let mut b = [0u8; 8192]; while let Ok(n) = f.read(&mut b) { let mut o = 0; let mut seen: Vec<String> = vec![]; let mut dirs: Vec<String> = vec![]; while o + 16 <= n { let w = i32::from_ne_bytes(b[o..o + 4].try_into().unwrap()); let l = u32::from_ne_bytes(b[o + 12..o + 16].try_into().unwrap()) as usize; let nm = b[o + 16..o + 16 + l].split(|c| *c == 0).next().unwrap_or(&[]); if let Some(d) = wd.lock().unwrap().get(&w) { let s = format!("{}/{}", d.trim_end_matches('/'), String::from_utf8_lossy(nm)); let m = u32::from_ne_bytes(b[o + 4..o + 8].try_into().unwrap()); if m & 0x2c8 != 0 && !seen.contains(&s) { seen.push(s) } if !dirs.contains(d) { dirs.push(d.clone()) } } o += 16 + l } for s in seen { tell(Ev::File(s)) } for d in dirs { tell(Ev::Folder(d)) } } }); } }
+        if a.fd > 0 && !a.dirs.contains_key(&d) { if let Ok(c) = CString::new(std::ffi::OsStr::new(&d).as_bytes()) { let w = unsafe { inotify_add_watch(a.fd, c.as_ptr(), 0x8 | 0x80 | 0x40 | 0x200 | 0x100 | 0x4) }; if w > 0 { a.wd.lock().unwrap().insert(w, d.clone()); a.dirs.insert(d, w); } } }
 }
 pub fn call(i: Id, n: &str, a: &[JSValue]) -> JSValue {
     match (ob(i).ty, n) {

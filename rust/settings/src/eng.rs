@@ -27,7 +27,8 @@ pub struct Eng { pub objs: Vec<Option<Box<Obj>>>, pub queue: VecDeque<(Id, u16)>
     pub spy: bool, pub count: (u64, u64, u64), pub names: HashMap<String, bool>, pub said: HashMap<String, u32> }
 struct Track { who: (Id, u16), on: bool, deps: Vec<(Id, u16, u32)> }
 #[derive(Clone, Copy, Default, PartialEq)]
-enum Place { #[default] No, Is(Id), At(Id) }
+enum Place { #[default] No, Is(Id), At(Id), /// ListView.view, Window.window
+    Att(Id) }
 static mut ENG: *mut Eng = std::ptr::null_mut();
 #[inline] pub fn e() -> &'static mut Eng { unsafe { &mut *ENG } }
 #[inline] pub fn ob(i: Id) -> &'static mut Obj { e().objs[i as usize].as_mut().unwrap() }
@@ -210,7 +211,7 @@ unsafe extern "C" fn grp_set(_: Cx, o: JSValue, a: Atom, v: JSValue, _: JSValue,
 
 /// a name in a piece of JavaScript: ids first, then the object itself, the root of its file, the model's data, and the same further out
 fn place(i: Id, c: &Rc<Ctx>, a: Atom) -> Place {
-    if types::is_global(a) { return Place::No } if !alive(i) { return Place::Is(0) } let mut first = true; let mut c = Some(c);
+    if types::is_attached(a) && alive(i) && types::visual(ob(i).ty) { return Place::Att(i) } if types::is_global(a) { return Place::No } if !alive(i) { return Place::Is(0) } let mut first = true; let mut c = Some(c);
     while let Some(x) = c {
         if let Some((_, o)) = x.ids.borrow().iter().find(|(n, _)| *n == a) { return Place::Is(*o) }
         if first && alive(i) && knows(i, a) { return Place::At(i) } first = false;
@@ -222,7 +223,7 @@ unsafe fn sc(o: JSValue) -> &'static (Id, Rc<Ctx>) { &*(js::opaque(o, js::SCOPE)
 unsafe extern "C" fn scope_own(_: Cx, _: *mut q::JSPropertyDescriptor, _: JSValue, _: Atom) -> c_int { 0 }
 unsafe extern "C" fn scope_has(_: Cx, o: JSValue, a: Atom) -> c_int { let s = sc(o); let p = place(s.0, &s.1, a); e().last = (s as *const _ as usize, a, p); (p != Place::No) as c_int }
 unsafe fn found(o: JSValue, a: Atom) -> Place { let s = sc(o); let l = e().last; if l.0 == s as *const _ as usize && l.1 == a { l.2 } else { place(s.0, &s.1, a) } }
-unsafe extern "C" fn scope_get(_: Cx, o: JSValue, a: Atom, _: JSValue) -> JSValue { match found(o, a) { Place::Is(i) => wrap(i), Place::At(i) => member(i, a, true).unwrap_or(js::UNDEF), Place::No => js::UNDEF } }
+unsafe extern "C" fn scope_get(_: Cx, o: JSValue, a: Atom, _: JSValue) -> JSValue { match found(o, a) { Place::Is(i) => wrap(i), Place::At(i) => member(i, a, true).unwrap_or(js::UNDEF), Place::Att(i) => crate::view::attached(i, &name(a)), Place::No => js::UNDEF } }
 unsafe extern "C" fn scope_set(_: Cx, o: JSValue, a: Atom, v: JSValue, _: JSValue, _: c_int) -> c_int { match found(o, a) { Place::At(i) => { put(i, a, js::from(v)); 1 } Place::Is(0) => 1, _ => { js::throw(&format!("{} is not here", name(a))); -1 } } }
 
 // ---------- making objects ----------
@@ -295,9 +296,11 @@ fn bind(i: Id, a: Atom, v: &Val, ctx: &Rc<Ctx>) -> Result<(), String> {
         Val::Lit(l) => set_first(i, p, lit(l)),
         Val::Js(j) => { let x = ext(i, p); x.bind = Some(Bind::Js(j.clone(), ctx.clone())); x.serial += 1; let pp = pr(i, p); pp.fl |= DIRTY | EXPL | NEW; if j.stmt || pp.fl & (WATCH | HAND) != 0 { pp.fl |= LIVE } }
         Val::Obj(o) => { let id = if ty == Ty::Comp { component(o, ctx, i) } else { build(o, ctx, i)? }; if types::visual(ob(id).ty) && !types::visual(ob(i).ty) { ob(id).up = 0 } ob(i).own.push(id); set_first(i, p, V::O(id)) }
+        Val::List(l) if types::visual(ob(i).ty) && pr(i, p).x.as_ref().is_some_and(|x| x.nat.is_some()) && matches!(&*name(a_of(i, p)), "data" | "children" | "resources") => { let into = types::content(i); for o in l { let id = build(o, ctx, into)?; adopt(into, id) } }
         Val::List(l) => { let mut v = vec![]; for o in l { let id = build(o, ctx, i)?; ob(i).own.push(id); v.push(wrap(id)) } set_first(i, p, V::J(Jv(js::array(v)))) }
     } Ok(())
 }
+fn a_of(i: Id, p: u16) -> Atom { ob(i).names[p as usize] }
 /// what to do on a signal, or when a property changes
 pub fn handler(i: Id, s: &str, h: Hand) { let a = at(s); let mut i = i; if let Some(p) = s.strip_suffix("Changed") { if let Some(c) = cell(i, at(p)) { let (o, c) = real(i, c).and_then(|(o, c)| c.map(|c| (o, c))).unwrap_or((i, c)); if o != i { if let Hand::Js(j, cx) = &h { let mk = compile_hand(j, &[]).ok().and_then(|m| js::call(m, scope(i, cx), &[]).ok()); if let Some(f) = mk { let real = ob(o).names[c as usize]; listen(o, c); ob(o).hands.push((changed_name(real), Hand::Fn(i, f))); } return } } listen(i, c); i = o } } ob(i).hands.push((a, h)) }
 pub fn listen(i: Id, p: u16) { if ob(i).done && pr(i, p).fl & (DIRTY | MAYBE) != 0 { read_untracked(i, p); } let pp = pr(i, p); pp.fl |= HAND | LIVE; if pp.fl & (DIRTY | MAYBE) != 0 { e().queue.push_back((i, p)) } }

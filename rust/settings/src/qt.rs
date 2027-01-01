@@ -66,7 +66,7 @@ pub fn start() { unsafe {
 } }
 /// what an object is asked for that is no property of its type
 pub fn odd(i: Id, n: &str) -> Option<JSValue> {
-    match (ob(i).ty, n) { (T::Transition, "ViewTransition") => { let o = js::obj(); js::set(o, "index", js::to(&V::F(crate::view::NTH.with(|c| c.get()) as f64))); return Some(o) } (T::Item, "anchors") => return None, _ => {} }
+    match (ob(i).ty, n) { (T::Transition, "ViewTransition") => { let o = js::obj(); js::set(o, "index", js::to(&V::F(crate::view::NTH.with(|c| c.get()) as f64))); return Some(o) } (T::Item, "anchors") => return None, (_, "ListView" | "GridView" | "Window") => return Some(crate::view::attached(i, n)), _ => {} }
     let edge = match n { "left" => 1, "horizontalCenter" => 2, "right" => 3, "top" => 4, "verticalCenter" => 5, "bottom" => 6, "baseline" => 7, _ => 0 }; if edge > 0 && crate::types::visual(ob(i).ty) { return Some(js::to(&V::A(i, edge))) }
     if let Some(p) = n.strip_suffix("Changed") { let a = at(p); if cell(i, a).is_some() { unsafe extern "C" fn f(_: *mut js::JSContext, _: JSValue, _: c_int, _: *mut JSValue, _: c_int, d: *mut JSValue) -> JSValue { eng::shout(q::JS_VALUE_GET_INT(*d) as Id, q::JS_VALUE_GET_INT(*d.add(1)) as u32); js::UNDEF } unsafe { let mut d = [js::int(i as i32), js::int(a as i32)]; return Some(q::JS_NewCFunctionData(js::cx(), Some(f), 0, 0, 2, d.as_mut_ptr())) } } } None
 }

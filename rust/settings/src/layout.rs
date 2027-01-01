@@ -18,8 +18,8 @@ pub fn native(n: &str) -> fn(Id) -> V {
         "laid" => |i| { let l = work_out(i); let old = if let Nat::Laid(o) = &ob(i).n { o.key } else { 0 }; let k = l.key; if old != k { ob(i).n = Nat::Laid(l) } V::F(k as f64) },
         "cw" => |i| V::F(laid(i).w as f64), "ch" => |i| V::F(laid(i).h as f64), "lines" => |i| V::F(laid(i).lines.len() as f64), "cut" => |i| V::B(laid(i).cut), "icw" => |i| V::F(crate::input::edit_size(i).0), "ich" => |i| V::F(crate::input::edit_size(i).1),
         "layout" => arrange, "view" => crate::view::see, "img" => crate::img::state, "istat" => |i| { num(i, A().img); V::F(crate::img::status(i)) }, "pw" => |i| V::F(crate::img::painted(i).0), "ph" => |i| V::F(crate::img::painted(i).1),
-        "axb" => |i| V::B(num(i, A().cx) <= 0.0), "ayb" => |i| V::B(num(i, A().cy) <= 0.0), "axe" => |i| V::B(num(i, A().cx) >= num(i, A().cw) - num(i, A().width)), "aye" => |i| V::B(num(i, A().cy) >= num(i, A().ch) - num(i, A().height)),
-        "tmw" => |i| V::F(metric(i, &peek(i, A().text).s())), "tmh" => |i| V::F(with(|t| t.metrics(&font(i))).2 as f64), "fma" => |i| V::F(with(|t| t.metrics(&font(i))).0 as f64), "fmd" => |i| V::F(with(|t| t.metrics(&font(i))).1 as f64),
+        "axb" => |i| V::B(num(i, A().cx) <= crate::view::lim(i, false).0), "ayb" => |i| V::B(num(i, A().cy) <= crate::view::lim(i, true).0), "axe" => |i| V::B(num(i, A().cx) >= crate::view::lim(i, false).1), "aye" => |i| V::B(num(i, A().cy) >= crate::view::lim(i, true).1),
+        "vrect" => |i| crate::media::rect(i), "tmw" => |i| V::F(metric(i, &peek(i, A().text).s())), "tmh" => |i| V::F(with(|t| t.metrics(&font(i))).2 as f64), "fma" => |i| V::F(with(|t| t.metrics(&font(i))).0 as f64), "fmd" => |i| V::F(with(|t| t.metrics(&font(i))).1 as f64),
         _ => panic!("native {n}"),
     }
 }
@@ -70,7 +70,7 @@ fn implicit(i: Id, w: bool) -> f64 {
     if is(t, T::Row) { num(i, a.layout); if let Nat::Pos(p) = &ob(i).n { return if w { p.w } else { p.h } } return 0.0 }
     if t == T::Loader { let o = peek(i, a.item).o(); return if eng::alive(o) { if sized(i, w) { num(o, if w { a.implicitWidth } else { a.implicitHeight }) } else { num(o, if w { a.width } else { a.height }) } } else { 0.0 } }
     if is(t, T::Image) { num(i, a.img); let s = crate::img::size(i); return if w { s.0 } else { s.1 } }
-    if t == T::TextInput { let s = crate::input::edit_size(i); return if w { s.0 + num(i, a.pl) + num(i, a.pr) } else { s.1 + num(i, a.pt) + num(i, a.pb) } } 0.0
+    if t == T::VideoOutput { let s = crate::media::natural(i); return if w { s.0 } else { s.1 } } if t == T::TextInput { let s = crate::input::edit_size(i); return if w { s.0 + num(i, a.pl) + num(i, a.pr) } else { s.1 + num(i, a.pt) + num(i, a.pb) } } 0.0
 }
 fn arrange(i: Id) -> V {
     let a = A(); num(i, a.kids); let t = ob(i).ty; let pad = |x| match peek(i, x) { V::U => num(i, a.padding), v => v.num() }; let (l, r, tp, b) = (pad(a.pl), pad(a.pr), pad(a.pt), pad(a.pb)); let sp = num(i, a.spacing); let mut at: Vec<(Id, f64, f64)> = vec![]; let (mut w, mut h) = (0.0f64, 0.0f64);

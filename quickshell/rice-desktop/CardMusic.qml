@@ -8,6 +8,7 @@ import QtQuick
 Item {
     id: mp
     property var bp: null
+    readonly property var playingApps: mix.apps
     readonly property var ph: [player.implicitHeight, lyr.implicitHeight, mix.implicitHeight, eqp.implicitHeight, snd.implicitHeight]
     implicitHeight: ph[bp ? bp.tab : 0] || 260
     readonly property bool on: !!bp && bp.open

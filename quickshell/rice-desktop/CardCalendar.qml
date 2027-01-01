@@ -13,7 +13,8 @@ Item {
     property int yoff: 0
     readonly property var ph: [month.implicitHeight, hol.implicitHeight, year.implicitHeight, usg.implicitHeight]
     implicitHeight: ph[bp ? bp.tab : 0] || 260
-    readonly property var mostUsedApp: usg.best[0] || null
+    readonly property var usageRanking: usg.best
+    readonly property var mostUsedApp: usageRanking[0] || null
     Timer { interval: 30000; running: true; repeat: true; onTriggered: ca.now = new Date() }
     function same(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate() }
     function weekNo(d) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()); t.setDate(t.getDate() + 3 - (t.getDay() + 6) % 7); const w = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - w) / 86400000 - 3 + (w.getDay() + 6) % 7) / 7) }

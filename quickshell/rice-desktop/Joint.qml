@@ -152,7 +152,10 @@ Item {
             : d < 0 ? Math.min(seamRise, -d / 2) : rise
         const panelRise = Math.min(shoulder, height - farRadius)
         const restCorner = base * (1 - hostBlend)
-        const mid = d < 0 ? hostX - out * Math.min(base, -d / 2) : (hostX + panelX) / 2
+        const hostRise = panelShoulder > seamRise && d > 0 ? Math.min(9, rise) : rise
+        // The large cards turn into a rounded corner close to the panel edge.
+        const mid = d < 0 ? hostX - out * Math.min(base, -d / 2)
+            : panelShoulder > seamRise ? panelX - out * Math.min(d / 2, panelShoulder) : (hostX + panelX) / 2
         let points
         // Both half-curves have the same tangent across the join. The panel clip
         // uses the exact lower half when the glass extends in from the host.
@@ -162,7 +165,7 @@ Item {
             points = [
                 [hostX - out * base, -hostHeight],
                 [hostX, -hostHeight, hostX, -hostHeight + base],
-                [hostX, -Math.max(rise, restCorner)],
+                [hostX, -Math.max(hostRise, restCorner)],
                 [hostX, 0, mid, 0]
             ]
             if (d < 0 && out * (mid - panelX) > panelRise)

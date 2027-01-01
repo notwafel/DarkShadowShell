@@ -271,7 +271,7 @@ Item {
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
-            panelShoulder: pop.leaf.wide ? 28 : seamRise
+            panelShoulder: pop.leaf.wide ? 30 : seamRise
             revealRounding: pop.joinSpan > 0 || grows ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {

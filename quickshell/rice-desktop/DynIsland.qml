@@ -683,7 +683,7 @@ Item {
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
                 roundedJoin: card.joinSpan > 0
-                panelShoulder: isl.cardMode === "media" || (islandPage.item && islandPage.item.leaf.wide) ? 28 : seamRise
+                panelShoulder: isl.cardMode === "media" || (islandPage.item && islandPage.item.leaf.wide) ? 30 : seamRise
                 stitchShoulders: true
                 revealRounding: card.joinSpan > 0 || grows ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))

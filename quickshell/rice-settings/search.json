@@ -43,7 +43,6 @@
 [2, "App icon by the title", "Size and behavior", "The icon of the window's app, next to its title (the Window title module)", "row"],
 [2, "Position", "Size and behavior", "Which edge of the screen. Left and right: a standing bar (it has no window title)", "row"],
 [2, "Size", "Size and behavior", "How tall the bar is", "row"],
-[2, "Tray icon size", "Size and behavior", "How big the app icons in the tray are", "row"],
 [2, "Transparency", "Size and behavior", "Lower is more see-through. Blur sits behind it when blur is on", "row"],
 [2, "Seconds", "Size and behavior", "Show seconds in the clock", "row"],
 [2, "Launcher icon", "", "", "section"],

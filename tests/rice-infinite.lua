@@ -140,6 +140,7 @@ RiceInfinite.opened(fresh)
 check(math.abs((fresh.at.x + fresh.size.x / 2) - 2460) < 2
       and math.abs((fresh.at.y + fresh.size.y / 2) - 960) < 2,
     "a new window opens at the center of its portrait monitor even when the pointer is on the other screen")
+check(fresh.size.x == 700 and fresh.size.y == 500, "opening a window on the canvas preserves its size")
 local background = win("0x1d", 12, M2, 2000, 300)
 local previous_focus = #focuses
 RiceInfinite.opened(background)

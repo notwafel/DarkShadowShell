@@ -4,7 +4,7 @@
 - **Battery** follows charger events. Widgets keep their last values when the next sample is identical.
 - **Settings** opens at its saved size and stays in place when reopened. Bright flares fade when the background comes to rest.
 - **Tray and dock** release their menus when closing an app. On Hyprland the dock gives an unresponsive app five seconds to close before force quitting it.
-- **Music** animates the bar's playback bars when the player is audible. Panel reveals follow the display's animation clock.
+- **Panels** follow the display's animation clock during their reveal.
 - **Window borders** on upgrades from older releases follow the saved colors. In Minimal mode the Double frame has a separate outer line width and uses the desktop colors.
 - **Terminal** can clear Kitty's scrollback when you run `clear` in Fish. Find the switch in Settings > Terminal.
 - **Notifications** use the shell's notification center and island. Urgent pop-ups are still available.

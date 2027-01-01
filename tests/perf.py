@@ -161,7 +161,7 @@ ok("const sharedSwitch = tray || kind === \"tray\"" in bar_pop
    and "leaf.trayItem === item" in bar_pop and "next.trayItem = tray ? item : null" in bar_pop
    and "was.slide(-dir); next.slide(0)" in bar_pop
    and all("Behavior on " + prop in bar_pop for prop in ("x", "width", "height"))
-   and 'if (kind === "tray") l -= 6' in bar_pop,
+   and 'if (kind === "tray") l -= 6' not in bar_pop,
    "switching between Tray and modules slides the pages and animates the open card")
 ok(all(check in bar for check in (
        "popNext.target !== barPop && (barPop.open || barPop.t > 0)",

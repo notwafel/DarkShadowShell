@@ -134,8 +134,7 @@ PanelWindow {
     readonly property bool islAlone: ["left", "center", "right"].some(function(z) { const m = lay[z] || []; return m.length === 1 && m[0] === "island" })
     property bool atBottom: false
     readonly property int barH: bc.height ? bc.height : 38
-    // tray icons: Settings > Bar > Tray icon size (never taller than the bar)
-    readonly property int traySize: Math.min(barH - 8, bc.tray_size ? bc.tray_size : 18)
+    readonly property int traySize: 18
     readonly property int nws: bc.workspaces ? bc.workspaces : 5
     readonly property string wsStyle: ["pacman", "letters", "numbers", "lines", "squares", "rings", "bubbles", "numpills"].indexOf(bc.ws_style) >= 0 ? bc.ws_style : "dots"
     // V6.60: how the workspaces move when you switch (Settings > Bar > Animation): bouncy (as before), smooth,
@@ -1091,39 +1090,10 @@ PanelWindow {
                 }
                 Row { anchors.verticalCenter: parent.verticalCenter; x: mu.wide ? 10 : (parent.width - width) / 2; spacing: 3
                     MIcon { visible: !mu.wide; anchors.verticalCenter: parent.verticalCenter; size: 16; name: "music_note"; glyph: String.fromCodePoint(0xF075A); color: mu.ic }
-                    Item {
-                        id: musicMeter
-                        visible: mu.playing
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 13; height: 12
-                        readonly property bool listening: visible && bar.shownBar && !Look.calm && !Look.locked && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
-                        Instantiator {
-                            model: musicMeter.listening ? 1 : 0
-                            delegate: QtObject {
-                                Component.onCompleted: IslandBeat.users++
-                                Component.onDestruction: IslandBeat.users = Math.max(0, IslandBeat.users - 1)
-                            }
-                        }
-                        BarForeground {
-                            id: musicInk
-                            anchors.fill: parent
-                            Row {
-                                parent: musicInk.paintItem
-                                spacing: 2
-                                height: 12
-                                Repeater {
-                                    model: 3
-                                    Rectangle {
-                                        required property int index
-                                        width: 3; radius: Look.sq ? 0 : 1.5
-                                        y: 12 - height
-                                        color: mu.ic
-                                        height: 2 + 2 * Math.round((musicMeter.listening ? IslandBeat.levels[index] || 0 : 0) / 2)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Row { visible: mu.playing; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 12
+                        Repeater { model: [7, 12, 9]
+                            Rectangle { required property int modelData; width: 3; radius: Look.sq ? 0 : 1.5; anchors.bottom: parent.bottom; color: mu.ic
+                                height: modelData } } }
                 }
             }
             MouseArea { id: mum; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); bar.popAt(parent, "music") } }

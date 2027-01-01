@@ -100,6 +100,13 @@ ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
    and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; openT.stop()' in island
    and 'hovering && !hoverBlocked && Player.playing' in island,
    "an island click cancels the longer hover dwell until the pointer leaves")
+ok('readonly property real joinSpan: notch || sty === "dynamic"' in bar
+   and "if (it === isl && joinSpan > 0 && !notch)" in bar
+   and all("kh: joinSpan > 0 ? P.islandHeight(t)" in read(f)
+           and "kw: joinSpan > 0 ? P.islandWidth(t," in read(f)
+           and " > 0 && !grows" in read(f).split("roundedJoin:", 1)[1].splitlines()[0]
+           for f in ("BarPop.qml", "DynIsland.qml", "Pour.qml")),
+   "Notch uses the island reveal curves while keeping its own host and click behavior")
 ok("rounding: card.joinSpan > 0 && !jt.grows" in island and "opacity: jt.grows ? P.smooth(" in island
    and "rounding: pop.hug && pop.joinSpan > 0 && !pop.rooted" in read("BarPop.qml")
    and "opacity: pop.grows ? P.smooth(" in read("BarPop.qml")

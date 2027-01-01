@@ -184,12 +184,11 @@ Item {
     property bool folding: false
     readonly property bool pours: open && !folding
     readonly property bool startsAtHost: joinSpan > 0 && !!host && host.hw < width
-    readonly property real originW: host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
+    readonly property real originW: !grows && host && (startsAtHost || !host.mods || host.mods.length <= 1) ? host.hw : fromW
     readonly property real part: joinSpan > 0 && host ? P.islandPart(width, host.hw, originW)
         : Math.min(0.97, Math.max(fromW / width, 0.38 + 0.62 * Look.broad))
-    readonly property real kh: rooted ? P.smooth(t) : joinSpan > 0 ? P.islandHeight(t) : P.high(t, pours, give)
-    readonly property real kw: rooted ? (grows ? part + (1 - part) * kh : 1)
-        : joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, pours, give, part)          // of its full width
+    readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : rooted ? P.smooth(t) : P.high(t, pours, give)
+    readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : rooted ? 1 : P.wide(t, pours, give, part)
     readonly property real fit: P.fit(kw, kh, Look.broad)
     readonly property real k1: Math.max(0, Math.min(1, t))
 
@@ -238,7 +237,7 @@ Item {
     function gb(v) { return v === undefined ? "?" : (v >= 100 ? Math.round(v) : Number(v).toFixed(1)) }
 
     property real edgeAt: NaN                   // beside a side bar: it grows out of here (within the card)
-    readonly property real cx: startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
+    readonly property real cx: grows ? gx - x : startsAtHost ? host.hx + host.hw / 2 - x : isNaN(edgeAt) ? gx - x : edgeAt
     readonly property real w: Math.max(20, width * kw)
     readonly property real h: Math.max(0, height * kh)
     readonly property var islandBox: joinSpan <= 0 ? null
@@ -270,7 +269,7 @@ Item {
             paintRoot: pop.ownerBar ? pop.ownerBar.islandGlass : null; hostHeight: pop.barH
             visible: pop.hug; fill: pop.hugFill; down: pop.down; at: pop.x + shape.x
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
-            host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
+            host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0 && !grows
             stitchShoulders: true
             panelShoulder: pop.leaf.wide ? 30 : seamRise
             revealRounding: pop.joinSpan > 0 || grows ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }

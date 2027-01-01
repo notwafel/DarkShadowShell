@@ -863,13 +863,13 @@ PanelWindow {
     }
     function popAt(it, k) {
         const x = it.mapToItem(body, it.width / 2, 0).x, w = it === isl ? it.width : it.width + 16
-        if (it === isl && joinSpan > 0) switchCard(isl, k, function() { isl.togglePanel(k) })
+        if (it === isl && joinSpan > 0 && !notch) switchCard(isl, k, function() { isl.togglePanel(k) })
         else toggleBarPop(k, x, w, it === isl)
     }
     // ---------- V9.1.7: the part of the bar a card comes out of ----------
     readonly property color skin: flow || card || notch ? flowFill : bg
     readonly property bool cardGrows: notch
-    readonly property real joinSpan: sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
+    readonly property real joinSpan: notch || sty === "dynamic" || sty === "islands" || sty === "pills" ? 0.22 : 0
     // Use the surface that actually draws behind the island: a notch, a shared zone, or the island's own pill.
     readonly property var islHost: notch ? (hostAt(isl.cx) || whole)
         : (roots || isl.ghost ? whole : (isl.flatRest && isl.zone && isl.zone.any ? isl.zone : isl))

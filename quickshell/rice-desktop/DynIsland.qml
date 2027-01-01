@@ -659,19 +659,19 @@ Item {
             Behavior on cwA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             Behavior on chA { enabled: card.t > 0.5; NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             // The card grows from the island's edge with the same motion as the other bar cards.
-            readonly property real kh: rooted ? P.smooth(t) : joinSpan > 0 ? P.islandHeight(t) : P.high(t, out, give)
-            readonly property real startW: joinSpan > 0 && jt.host ? jt.host.hw : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
+            readonly property real kh: joinSpan > 0 ? P.islandHeight(t) : rooted ? P.smooth(t) : P.high(t, out, give)
+            readonly property real startW: jt.grows ? isl.width : joinSpan > 0 && jt.host ? jt.host.hw
+                : Math.max(isl.width, cwA * (0.38 + 0.62 * Look.broad))
             readonly property real part: joinSpan > 0 && jt.host ? P.islandPart(cwA, jt.host.hw, startW)
                 : Math.min(0.97, startW / Math.max(1, cwA))
-            readonly property real kw: rooted ? (jt.grows ? part + (1 - part) * kh : 1)
-                : joinSpan > 0 ? P.islandWidth(t, part) : P.wide(t, out, give, part)
+            readonly property real kw: joinSpan > 0 ? P.islandWidth(t, part) : rooted ? 1 : P.wide(t, out, give, part)
             readonly property real fit: P.fit(kw, kh, Look.broad)
             // The chosen island slot sets the final center. Start from the host that actually paints the glass.
             readonly property real mid: isl.partMid < 0 ? isl.width / 2 : isl.partMid - isl.x
             function leftFor(w) { return Math.max(-isl.x, Math.min(isl.areaW - isl.x - w, mid - w / 2)) }
             readonly property real center: isl.x + mid
             readonly property var islandBox: joinSpan <= 0 ? null
-                : P.islandBox(t, cwA, chA, isl.areaW, jt.host ? jt.host.hx + jt.host.hw / 2 : center,
+                : P.islandBox(t, cwA, chA, isl.areaW, jt.host && !jt.grows ? jt.host.hx + jt.host.hw / 2 : center,
                               center, part, P.joinInset(jt.host, t, joinSpan), jt.host ? jt.host.hw : 0)
             height: islandBox ? islandBox.height : Math.max(0, chA * kh)
             width: islandBox ? islandBox.width : Math.min(isl.areaW, Math.max(20, cwA * kw))
@@ -682,7 +682,7 @@ Item {
                 grows: isl.bar ? isl.bar.cardGrows : false
                 host: isl.bar ? isl.bar.pourHostFor(isl) : null
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
-                roundedJoin: card.joinSpan > 0
+                roundedJoin: card.joinSpan > 0 && !grows
                 panelShoulder: isl.cardMode === "media" || (islandPage.item && islandPage.item.leaf.wide) ? 30 : seamRise
                 stitchShoulders: true
                 revealRounding: card.joinSpan > 0 || grows ? 1 - P.smooth(card.t) : 0

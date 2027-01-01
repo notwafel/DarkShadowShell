@@ -143,6 +143,25 @@ Item {
     function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
         const base = Math.min(hround, hostHeight / 2, (hr - hl) / 2)
+        // A wide card must turn below the corners of a stationary notch.
+        const kappa = 4 * (Math.sqrt(2) - 1) / 3
+        if (fixedHost && cardOnly) {
+            const hostRadius = (out < 0 ? host.oL : host.oR) ?? base
+            const contact = hostX - out * Math.min(base, hostRadius)
+            const radius = Math.min(12, (panelX - contact) * out / 2, (height - farRadius) / 2)
+            if (radius > 0) {
+                const inner = contact + out * radius
+                const outer = panelX - out * radius
+                return [
+                    [contact, 0],
+                    [contact + out * radius * kappa, 0, inner - out * radius * kappa, radius, inner, radius],
+                    [outer, radius],
+                    [outer + out * radius * kappa, radius, panelX, radius * (2 - kappa), panelX, 2 * radius],
+                    [panelX, height - farRadius],
+                    [panelX, height, panelX - out * farRadius, height]
+                ]
+            }
+        }
         const hostBlend = base > 0 ? Math.max(0, Math.min(1, 1 + d / base)) : 1
         const rise = Math.min(seamRise * hostBlend, Math.abs(d) / 2, hostHeight - base)
         const smoothShoulder = panelShoulder > seamRise && d > 0
@@ -156,8 +175,6 @@ Item {
         const mid = d < 0 ? hostX - out * Math.min(base, -d / 2)
             : smoothShoulder ? hostX + out * hostRun : (hostX + panelX) / 2
         const cornerStart = panelX - out * panelRun
-        // Quarter-ellipse handles keep both ends tangent to the straight edges.
-        const kappa = 4 * (Math.sqrt(2) - 1) / 3
         const upper = smoothShoulder
             ? [hostX, -hostRise * (1 - kappa), mid - out * hostRun * kappa, 0, mid, 0]
             : [hostX, 0, mid, 0]

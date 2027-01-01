@@ -371,6 +371,22 @@ def region():
     return out.strip() if code == 0 and out.strip() else None
 
 
+def one_screen(geo):
+    """this part of the desktop, cut to the screen that has most of it: wf-recorder takes no part of two screens"""
+    try:
+        x, y, w, h = [int(v) for v in re.match(r"^(-?\d+),(-?\d+) (\d+)x(\d+)$", geo.strip()).groups()]
+        code, out = q([os.path.expanduser("~/.local/bin/rice-wm"), "monitors"], timeout=5)
+        best = None
+        for m in json.loads(out):
+            a, b = max(x, int(m["x"])), max(y, int(m["y"]))
+            c, d = min(x + w, int(m["x"]) + int(m["width"])), min(y + h, int(m["y"]) + int(m["height"]))
+            if c - a >= 2 and d - b >= 2 and (best is None or (c - a) * (d - b) > best[2] * best[3]):
+                best = (a, b, c - a, d - b)
+        return "%d,%d %dx%d" % best if best else geo
+    except Exception:
+        return geo
+
+
 def sound_source(mic=False):
     """what wf-recorder should listen to: the sound of the computer (the default output's monitor),
     or the microphone. wf-recorder's plain -a takes the default INPUT, which is the microphone,
@@ -560,6 +576,7 @@ def record(mode, geo=None):
             geo = geo or region()
             if not geo:
                 return
+            geo = one_screen(geo)
             base += ["-g", geo]
         else:
             # with two screens wf-recorder asks which one, and nobody is there to answer

@@ -51,3 +51,13 @@ for said, want in (("$ wf-recorder -f x\nwf-recorder: error while loading shared
     hc.rec_failed()
     assert want in told[-1][1], (want, told[-1])
 print("ok 3 - a recorder that does not start says why")
+
+# a part of the desktop that reaches over two screens is cut to the one with most of it (wf-recorder takes no other)
+two = '[{"x": 0, "y": 0, "width": 1920, "height": 1080}, {"x": 1920, "y": 0, "width": 1920, "height": 1080}]'
+hc.q = lambda *a, **k: (0, two)
+assert hc.one_screen("1076,0 2764x1080") == "1920,0 1920x1080"
+assert hc.one_screen("100,50 1900x400") == "100,50 1820x400"
+assert hc.one_screen("2000,10 300x200") == "2000,10 300x200"
+hc.q = lambda *a, **k: (1, "")
+assert hc.one_screen("1,2 3x4") == "1,2 3x4"
+print("ok 3 - a recording stays on one screen")

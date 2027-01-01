@@ -279,10 +279,11 @@ PanelWindow {
             sn.mx = m.x; sn.my = m.y
             if (sn.mode === "window" && !pressed) { sn.hoverAt(m.x, m.y); return }
             if (sn.mode !== "region" || !pressed) return
-            const dx = m.x - px, dy = m.y - py
+            // (with two screens the mouse goes on past the edge: the box stays on this one, a recorder takes no part of two)
+            const X = Math.max(0, Math.min(sn.width, m.x)), Y = Math.max(0, Math.min(sn.height, m.y)), dx = X - px, dy = Y - py
             const s = start
             if (op === "new") {
-                sn.setSel(Math.min(px, m.x), Math.min(py, m.y), Math.abs(dx), Math.abs(dy))
+                sn.setSel(Math.min(px, X), Math.min(py, Y), Math.abs(dx), Math.abs(dy))
             } else if (op === "move") {
                 sn.setSel(Math.max(0, Math.min(sn.width - s.w, s.x + dx)), Math.max(0, Math.min(sn.height - s.h, s.y + dy)), s.w, s.h)
             } else {

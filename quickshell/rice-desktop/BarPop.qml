@@ -203,7 +203,7 @@ Item {
         const joined = joinSpan > 0
         const w = joined ? cardW(kind) : width
         let l = (joined ? ax : gx) - w / 2
-        if (kind === "tray" && joined && host) l = P.trayLeft(l, w, areaW, host.hx, host.hw)
+        if (kind === "tray") l -= 6
         if (!hug || kind === "tray") return Math.max(8, Math.min(areaW - w - 8, l))
         if (host && host.hw < areaW - 1) {
             const a = l - host.hx, b = l + w - host.hx - host.hw

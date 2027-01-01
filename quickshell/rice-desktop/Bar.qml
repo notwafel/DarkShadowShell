@@ -918,16 +918,15 @@ PanelWindow {
             const y = joint.down ? barH : -joint.height
             const path = joint.paintPath
             if (joint.merged) {
-                const left = Math.min(0, joint.hl), right = Math.max(joint.width, joint.hr)
-                covers.push({ x: joint.at, y, path,
-                    rect: Qt.rect(joint.at + left - 1, joint.down ? y - lightInset : y,
-                        right - left + 2, joint.height + lightInset) })
+                const left = Math.min(0, joint.hl) - 1, right = Math.max(joint.width, joint.hr) + 1
+                covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + left, y, right - left, joint.height) })
+                // The merged contour includes the host. On the bar side, cut only glass that extends past it.
+                const seam = joint.down ? y - lightInset : 0
+                if (joint.hl > 0) covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + left, seam, joint.hl - left, lightInset) })
+                if (joint.hr < joint.width) covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + joint.hr, seam, right - joint.hr, lightInset) })
             } else {
                 const margin = Math.max(20, joint.el, joint.er, joint.neck)
-                const seam = joint.down ? -lightInset : joint.height
-                const left = joint.tl, right = joint.width - joint.tr
-                const lip = right > left ? `M${left},${seam} H${right} v${lightInset} H${left} Z` : ""
-                covers.push({ x: joint.at, y, path: path + lip,
+                covers.push({ x: joint.at, y, path,
                     rect: Qt.rect(joint.at - margin, y - margin, joint.width + 2 * margin, joint.height + 2 * margin) })
             }
         }

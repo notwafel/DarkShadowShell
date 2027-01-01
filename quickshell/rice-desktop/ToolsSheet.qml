@@ -77,6 +77,7 @@ PanelWindow {
             readonly property real rr: Look.sq ? 0 : 30
             topLeftRadius: tp.left ? 0 : rr; bottomLeftRadius: tp.left ? 0 : rr; topRightRadius: tp.left ? rr : 0; bottomRightRadius: tp.left ? rr : 0
             color: pal.surface
+            Skin { r: parent.radius; edge: false; live: true }
             visible: seen > 0.5
             clip: true
             Frame { }

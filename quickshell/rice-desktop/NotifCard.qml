@@ -61,6 +61,7 @@ Item {
         border.width: nc.urgent ? 1.5 : (nc.popup ? 1 : 0)
         border.color: nc.urgent ? Look.bad : nc.pal.line
         clip: true
+        Skin { r: bg.radius; k: nc.popup ? 1 : 0 }
         // the time it has left, as a thin line along the bottom
         Rectangle {
             visible: nc.popup && !(nc.urgent && (!nc.nf || nc.nf.sticky))

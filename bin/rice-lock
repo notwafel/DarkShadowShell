@@ -694,10 +694,10 @@ FALLBACK = HOME + "/.cache/rice/lock-fallback"
 # the parts it shares with the desktop shell (copied from rice-desktop when they are newer)
 SHARED = ["Look", "Ease", "Fonts", "DashFont", "MIcon", "T", "Blob", "ShapeImage", "WavyLine", "WavyArc",
           "RoundImage", "NPal", "Trigger", "Shadow", "Ear", "Tr", "Digits", "Depth", "LockFace", "Frost", "Glyphs",
-          "Fest", "Snowfall", "SnowCap",
+          "Fest", "Snowfall", "SnowCap", "Skin",
           # V9.8.0: the scenes
           "Scene", "SceneBack", "SceneAtom", "SceneOrbit", "SceneHorizon", "ScenePoster", "SceneStage", "SceneRecap", "SRoll", "SPic", "SGlyph"]
-SHARED_FILES = ["horizon.frag.qsb"]
+SHARED_FILES = ["horizon.frag.qsb", "Skins.js", "glass.frag.qsb"]
 # ... and, when there are widgets on it, everything they are made of
 SHARED_WIDGETS = ["LockWidgets", "LockWidget", "WidgetBody", "WPal", "LumGrid", "Card", "CavaFeed", "CavaUser", "Frame", "Holi", 
                   "LyricLine", "Lyrics", "LyricsUser", "Player", "Sfx", "SfxBank", "SlowSpin", "SampledMotion", "SmoothWheel", "Sparkline", "Stats", "StatsHold",
@@ -710,6 +710,17 @@ SHARED_JS = ["solar.js", "Looks.js"]                 # what those import
 
 
 def sync_shared(widgets=False):
+    # V10: the pictures the styles draw with (Skin.qml)
+    try:
+        sk = QS + "/rice-desktop/skins"
+        os.makedirs(LOCKQS + "/skins", exist_ok=True)
+        for n in os.listdir(sk):
+            d = LOCKQS + "/skins/" + n
+            if not os.path.exists(d) or open(d, "rb").read() != open(sk + "/" + n, "rb").read():
+                shutil.copyfile(sk + "/" + n, d + ".rice-new")
+                os.replace(d + ".rice-new", d)
+    except OSError:
+        pass
     # V4.51 made the desktop's Player a singleton; an old copy of it here would stop the lock screen from loading. Without
     # widgets nothing they are made of stays here
     if not widgets:

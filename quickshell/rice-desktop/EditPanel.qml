@@ -38,7 +38,7 @@ Item {
     opacity: Math.min(1, et * 1.5)
     transform: Translate { x: (1 - ep.et) * 60 }
 
-    NPal { id: pal; theme: "shell"; alpha: 0.93 }
+    NPal { id: pal; theme: "shell"; alpha: 0.93; noGlass: true }
 
     // ---------- open one tab (the dock's menu: Edit dock, Add apps, Icons) ----------
     function openSec(k) {
@@ -384,6 +384,7 @@ Item {
         radius: Look.sq ? 0 : (28)
         color: pal.surface
         border.width: 1; border.color: pal.line
+        Skin { r: bgr.radius; live: true }
         MouseArea { anchors.fill: parent }     // clicks here do not deselect the widget
     }
     Flickable {

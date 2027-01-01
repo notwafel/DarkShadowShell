@@ -221,6 +221,7 @@ PanelWindow {
     Item {
         id: holder
         readonly property bool widgetHolder: true
+        readonly property var win: w
         property var cards: []                    // the Card items inside (they add themselves)
         parent: w.full ? Look.editHost : aperture
         z: w.dragging ? 1 : 0                     // the one you hold is on top of the others

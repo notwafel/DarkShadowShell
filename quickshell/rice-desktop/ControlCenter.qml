@@ -291,6 +291,7 @@ PanelWindow {
             radius: Look.sq ? 0 : 32
             color: cc.surface
             border.width: 1; border.color: pal.line
+            Skin { r: parent.radius; live: true }
             Frame { }
         }
         MouseArea { anchors.fill: parent }

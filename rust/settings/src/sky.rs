@@ -149,6 +149,7 @@ pub fn stage(i: Id, cv: &mut Canvas, w: f32, h: f32, k: f32) {
 fn io3(x: f32) -> f32 { let x = x.clamp(0.0, 1.0); if x < 0.5 { 4.0 * x * x * x } else { 1.0 - (-2.0 * x + 2.0).powi(3) * 0.5 } } fn outq(x: f32) -> f32 { 1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3) }
 struct Fx { t: f32, s: i32, asp: f32, seed: f32, at: V2, sc: V2, glow: V3, rnd: f32 }
 pub fn shader(i: Id, name: &str, cv: &mut Canvas, w: f32, h: f32, k: f32) {
+    if name.contains("glass.frag") { return pane(i, cv, w, h, k) }
     let src = peek(i, at("source")).o(); if !alive(src) { return } let Some((im, sk)) = draw::picture(src, k).or_else(|| { let s = peek(src, crate::types::A().sitem).o(); draw::picture(s, k) }) else { return }; let (pw, ph) = ((w * k).round().max(1.0) as i32, (h * k).round().max(1.0) as i32); let f = ((pw * ph) as f32 / if name.contains("hole") { 400_000.0 } else { 500_000.0 }).sqrt().max(1.0); let (pw, ph) = ((pw as f32 / f) as i32, (ph as f32 / f) as i32); let mut key = sk ^ 0xf0f0;
     if name.contains("wallfx") { let u = Fx { t: n(i, "t"), s: (n(i, "style") + 0.5) as i32, asp: n(i, "asp"), seed: n(i, "seed"), at: pt(i, "at", 0.5), sc: pt(i, "sc", 1.0), glow: col(i, "glow"), rnd: n(i, "rnd") }; for v in [u.t, u.s as f32, u.asp, u.seed, u.at.0, u.at.1, u.glow.0, u.glow.1, u.glow.2, u.rnd, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || shade(pw, ph, |uv, _| u.at_(&im, uv))); lit(cv, &o, key, w, h) }
     else if name.contains("hole") { let u = Bye { t: n(i, "t"), asp: n(i, "asp"), pic: n(i, "pic"), glow: col(i, "glow") }; for v in [u.t, u.asp, u.pic, u.glow.0, u.glow.1, u.glow.2, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || shade(pw, ph, |uv, _| u.at_(&im, uv))); lit(cv, &o, key, w, h) }
@@ -202,6 +203,28 @@ impl Bye {
             if band > 0.001 { let look = band * Self::fire(f, spin) * (1.0 + 0.75 * (-p.0 / fd.max(0.01))) * mx(smooth(0.088, 0.096, len(p)), 1.0, smooth(-0.004, 0.004, p.1)); c = c + mx3(warm * 1.15, hot, (band * band * 0.8).clamp(0.0, 1.0)) * (look * 1.6 * on) } }
         let sp = smooth(0.85, 0.925, t) * (1.0 - smooth(0.925, 1.0, t)); if sp > 0.0 { c = c + hot * (sp * ((-r * 44.0).exp() * 1.7 + (-d.1.abs() * 330.0).exp() * (-d.0.abs() * 5.0).exp() * 0.8 + (-r * 8.0).exp() * 0.12)) }
         al = al.max(smooth(0.3, 0.7, t)).max(c.0.max(c.1).max(c.2).clamp(0.0, 1.0)); al = mx(al, 1.0, self.pic); c = c * (1.0 - smooth(0.985, 1.0, t)); [c.0.clamp(0.0, 1.0), c.1.clamp(0.0, 1.0), c.2.clamp(0.0, 1.0), al]
+    }
+}
+/// glass.frag: the clear pane of Liquid Glass. It is worked out once and kept until it moves or the wallpaper changes
+fn pane(i: Id, cv: &mut Canvas, w: f32, h: f32, k: f32) {
+    let (pw, ph) = (((w * k).round().max(1.0)) as i32, ((h * k).round().max(1.0)) as i32); if pw * ph > 9_000_000 { return } let tint = if let V::C(c) = peek(i, at("tint")) { c } else { [0.0; 4] };
+    let g = Pane { w, h, r: n(i, "r").min(w.min(h) * 0.5), s: [n(i, "sx"), n(i, "sy"), n(i, "sw"), n(i, "sh")], lit: n(i, "lit"), tint, px: 1.0 / k }; let src = if n(i, "pic") > 0.5 { let s = peek(i, at("source")).o(); if alive(s) { draw::picture(s, 1.0) } else { None } } else { None };
+    let mut key = src.as_ref().map(|s| s.1).unwrap_or(7) ^ 0x61a55; for v in [g.w, g.h, g.r, g.s[0], g.s[1], g.s[2], g.s[3], g.lit, tint[0], tint[1], tint[2], tint[3], pw as f32, ph as f32] { hh(&mut key, (v * 16384.0) as i64 as u64) }
+    let im = src.as_ref().map(|s| &*s.0); // one picture for every pane, as long as it is there: other windows drawing a lot do not push it out
+    let had = PANES.with(|p| p.borrow().get(&i).filter(|v| v.0 == key).map(|v| v.1.clone())); let o = had.unwrap_or_else(|| { let o = std::sync::Arc::new(shade(pw, ph, |uv, _| g.at_(im, uv))); PANES.with(|p| { let mut p = p.borrow_mut(); p.retain(|k, _| alive(*k)); p.insert(i, (key, o.clone())); }); o }); lit(cv, &o, key, w, h)
+}
+thread_local! { static PANES: std::cell::RefCell<std::collections::HashMap<Id, (u64, std::sync::Arc<Img>)>> = std::cell::RefCell::new(Default::default()); }
+struct Pane { w: f32, h: f32, r: f32, s: [f32; 4], lit: f32, tint: [f32; 4], px: f32 }
+impl Pane {
+    fn look(&self, im: &Img, p: V2) -> V3 { sample(im, V2((self.s[0] + p.0 / self.w * self.s[2]).clamp(0.0, 1.0), (self.s[1] + p.1 / self.h * self.s[3]).clamp(0.0, 1.0))) }
+    fn at_(&self, im: Option<&Img>, uv: V2) -> [f32; 4] {
+        let (w, h) = (self.w, self.h); let a = V2(uv.0 * w, uv.1 * h); let p = V2(a.0 - w * 0.5, a.1 - h * 0.5); let q = V2(p.0.abs() - (w * 0.5 - self.r), p.1.abs() - (h * 0.5 - self.r)); let out = V2(q.0.max(0.0), q.1.max(0.0)); let d = -(len(out) + q.0.max(q.1).min(0.0) - self.r); let m = (d / self.px + 0.5).clamp(0.0, 1.0); if m <= 0.0 { return [0.0; 4] }
+        let s = V2(if p.0 < 0.0 { -1.0 } else { 1.0 }, if p.1 < 0.0 { -1.0 } else { 1.0 }); let nn = if q.0 > 0.0 && q.1 > 0.0 { let l = len(q).max(1e-4); V2(s.0 * q.0 / l, s.1 * q.1 / l) } else if q.0 > q.1 { V2(s.0, 0.0) } else { V2(0.0, s.1) };
+        let b = (w.min(h) * 0.24).clamp(6.0, 30.0); let t = (1.0 - d / b).clamp(0.0, 1.0); let bend = t * t * t * b * 1.25; let tc = V3(self.tint[0], self.tint[1], self.tint[2]); let ta = self.tint[3]; let (mut c, mut al) = (tc * ta, ta);
+        if let Some(im) = im { let o = V2(a.0 - nn.0 * bend, a.1 - nn.1 * bend); let sp = 1.6 + 2.2 * t; let f = |x: f32, y: f32| self.look(im, V2(o.0 + x, o.1 + y)); c = f(0.0, 0.0) * 0.36 + (f(sp, sp * 0.4) + f(-sp * 0.4, sp) + f(-sp, -sp * 0.4) + f(sp * 0.4, -sp)) * 0.16;
+            if t > 0.02 { let e = bend * 0.16; c.0 = mx(c.0, f(-nn.0 * e, -nn.1 * e).0, 0.6); c.2 = mx(c.2, f(nn.0 * e, nn.1 * e).2, 0.6) } let g = c.0 * 0.3 + c.1 * 0.59 + c.2 * 0.11; c = mx3(V3(g, g, g), c, 1.14); c = mx3(c, tc, ta); al = 1.0 }
+        let l = dot(nn, V2(-0.6, -0.8)); let line = smooth(1.9, 0.4, d) * (0.20 + 0.72 * l.max(0.0) + 0.42 * (-l).max(0.0)); let glow = if d > 42.0 { 0.0 } else { (-d.max(0.0) / 7.0).exp() } * (0.05 + 0.13 * l.max(0.0) + 0.06 * (-l).max(0.0)) + (1.0 - uv.1).powi(3) * 0.045; let add = ((line + glow) * self.lit).clamp(0.0, 1.0);
+        c = mx3(c, ONE, add); al += (1.0 - al) * add; [c.0.clamp(0.0, al) * m, c.1.clamp(0.0, al) * m, c.2.clamp(0.0, al) * m, al * m]
     }
 }
 /// arrive.frag: the wallpaper opens like a flower when you are back from the lock screen

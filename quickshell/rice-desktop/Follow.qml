@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import "Skins.js" as Skins
 import QtQuick
 
 // V10: how the shell looks, read from your settings and given to Look, Tr and Ease: the colors, light or dark, the motion, the
@@ -16,9 +17,13 @@ Scope {
     Binding { target: Look; property: "flat"; value: fw.flatFile || fw.minSolid }
     // V4.92: the theme color is taken the moment the new wallpaper's colors are written (it was read every 10 s with
     // the rest, so the colors came long after the wallpaper); it flows in (Look.qml)
+    property string given: ""                  // the color of the wallpaper
+    Connections { target: Look; function onSkChanged() { if (fw.given !== "") fw.setAccent(fw.given) } }
     function setAccent(ac) {
         if (!/^#[0-9a-fA-F]{6}$/.test(ac)) return
-        const want = ac.toLowerCase()
+        given = ac.toLowerCase()
+        // (a style with colors of its own: its key color, for everything that asks for the accent)
+        const want = (Look.sk ? Look.sk.key : "") || given
         if (Look.accent.toString() !== want) Look.accent = want
         Look.accentReady = true
     }
@@ -34,7 +39,7 @@ Scope {
         onContent: function(t) {
             let j = {}
             try { j = JSON.parse(t) } catch (e) { j = {} }
-            Look.sq = j.on === true
+            Look.sqOn = j.on === true
             Look.frame = j.frame === "single" || j.frame === "thin" ? j.frame : "double"
             fw.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2
         } }
@@ -53,6 +58,8 @@ Scope {
             let j = {}
             try { j = t.trim() !== "" ? JSON.parse(t) : {} } catch (e) { j = {} }
             Look.wavy = j.wavy !== false
+            Look.skinWall = j.skinWall === true
+            Look.skin = Skins.known(j.skin)
             // the language from Settings > System > Languages
             Tr.lang = (typeof j.lang === "string" && /^[a-zA-Z-]{2,6}$/.test(j.lang)) ? j.lang : "en"
             if (typeof j.accentShape === "string" && j.accentShape !== "") Look.shape = j.accentShape

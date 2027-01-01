@@ -194,7 +194,7 @@ PanelWindow {
     // the dock on the right edge stays in sight next to the panel
     readonly property real topRoom: mode === "dock" && barRef && !barRef.atBottom ? barPart : 0
     readonly property real rightRoom: mode === "dock" && root && root.dockRef && root.dockRef.on && root.dockRef.edge === "right" ? root.dockRef.thick + 24 : 0
-    NPal { id: pal; theme: "shell"; alpha: 1 }
+    NPal { id: pal; theme: "shell"; alpha: 1; noGlass: true }
     readonly property var epal: pal
 
     visible: root ? root.editing : false
@@ -903,7 +903,7 @@ PanelWindow {
         color: pal.surface
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.08)
-        T { id: ct; anchors.centerIn: parent; text: parent.text; font.pixelSize: 11; color: "#e8e8ec" }
+        T { id: ct; anchors.centerIn: parent; text: parent.text; font.pixelSize: 11; color: pal.fg }
     }
     component EdIcon: Rectangle {
         id: ei
@@ -951,8 +951,8 @@ PanelWindow {
         color: pal.surface
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.08)
-        T { id: si; kind: "icon"; x: 10; anchors.verticalCenter: parent.verticalCenter; text: es.icon; font.pixelSize: 12; color: "#b0b0b6" }
-        T { id: sv; x: 28; anchors.verticalCenter: parent.verticalCenter; text: Math.round(es.shown * 100) + "%"; font.pixelSize: 11; color: "#e8e8ec"; width: 38 }
+        T { id: si; kind: "icon"; x: 10; anchors.verticalCenter: parent.verticalCenter; text: es.icon; font.pixelSize: 12; color: pal.dim }
+        T { id: sv; x: 28; anchors.verticalCenter: parent.verticalCenter; text: Math.round(es.shown * 100) + "%"; font.pixelSize: 11; color: pal.fg; width: 38 }
         Rectangle {
             id: track
             x: 70; anchors.verticalCenter: parent.verticalCenter

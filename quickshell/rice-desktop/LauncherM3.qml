@@ -85,6 +85,7 @@ Item {
             bottomLeftRadius: m3.hug && m3.up ? 0 : r; bottomRightRadius: bottomLeftRadius
             color: m3.hug ? ln.hugFill : m3.pal.surface
             border.width: m3.hug ? 0 : 1; border.color: m3.pal.line
+            Skin { r: bg.r; edge: !m3.hug; live: true }
             Frame { }
         }
         readonly property real er: m3.hug && !(ln.bar && ln.bar.notch) ? Math.min(22, height * 0.5) : 0

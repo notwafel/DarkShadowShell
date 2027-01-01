@@ -57,6 +57,8 @@ SCHEMES = [
     ("blush",    "Blush",    "color", "scheme-tonal-spot", "#f2b8c6", A, ["#1a1215", "#ffc1d0", "#fff0f3"]),
     ("coral",    "Coral",    "color", "scheme-fidelity",   "#ff6f61", A, ["#1a0d0b", "#ff9a8f", "#ffe7e4"]),
     ("peach",    "Peach",    "color", "scheme-tonal-spot", "#fab387", A, ["#1a130e", "#ffbf96", "#fff0e6"]),
+    ("phosphor", "Phosphor", "color", "scheme-fidelity",   "#22d45f", A, ["#040a06", "#3dff7c", "#a5ffc0"]),
+    ("sienna",   "Sienna",   "color", "scheme-fidelity",   "#9a3b20", A, ["#2a241c", "#e0a06a", "#f1e7d3"]),
     ("amber",    "Amber",    "color", "scheme-fidelity",   "#ffa000", A, ["#181005", "#ffc25a", "#fff1d6"]),
     ("sand",     "Sand",     "color", "scheme-neutral",    "#c2a878", A, ["#17140e", "#d9c398", "#f6efe2"]),
     ("mocha",    "Mocha",    "color", "scheme-tonal-spot", "#8d6e63", A, ["#161110", "#cfa99a", "#f5e9e4"]),

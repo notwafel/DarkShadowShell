@@ -235,6 +235,7 @@ Scope {
             color: pal.surface
             border.width: 1
             border.color: pal.line
+            Skin { r: parent.radius }
             opacity: dm.fade
             transform: Scale {
                 origin.x: Math.max(0, Math.min(card.width, dm.px - win.atX)); origin.y: card.up ? card.height : 0

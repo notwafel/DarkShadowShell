@@ -54,6 +54,7 @@ Item {
         Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         color: hov.hovered ? M3.cardHi : M3.card
+        border.width: M3.edge; border.color: M3.edgeLine
         Behavior on color { ColorAnimation { duration: 160 } }
         HoverHandler { id: hov }
 

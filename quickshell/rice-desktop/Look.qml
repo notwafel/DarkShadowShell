@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import "Skins.js" as Skins
 import QtQuick
 
 // How see-through the desktop widgets are, and what colors they take. shell.qml fills this in from desktop.json and rice-effects.
@@ -64,7 +65,8 @@ Singleton {
     }
     // V4.98 Minimal mode (Settings > Look & Feel; rice-minimal): square corners everywhere and plain frames.
     // sq: every corner square. frame: "double" (a color frame with a dark line outside), "single", "thin" (one quiet line)
-    property bool sq: false
+    property bool sqOn: false
+    readonly property bool sq: sqOn || Skins.square(skin)
     property string frame: "double"
     // the frames of panels, menus, the bar, the dock and widgets (Frame.qml): the dark outer line and the color one
     readonly property real frameOut: sq && frame === "double" ? 1 : 0
@@ -82,9 +84,16 @@ Singleton {
     property bool shadowNotif: true
     property real shadowSize: 18
     property real shadowStrength: 0.45
-    readonly property bool shadows: shadowsAll && !flat && !sq      // V4.98: none in Minimal mode
+    readonly property bool shadows: shadowsAll && !flat && !sq && skin !== "manga" && skin !== "terminal"      // V4.98: none in Minimal mode
     // your shape (the theme; settings-app.json): icons, loaders and highlights take it
     property string shape: "verysunny"
+    // V10: the style of everything (Skins.js, Skin.qml), its colors (null: from the wallpaper), and the wallpaper itself when it is a
+    // picture (the glass of Liquid Glass bends it)
+    property string skin: "material"
+    property bool skinWall: false       // the style in the colors of the wallpaper
+    readonly property var sk: skinWall ? null : Skins.of(skin, light)
+    readonly property bool clear: skin === "liquid" && !flat && !Ease.contrast
+    property string wall: ""
     // progress lines and rings: wavy or flat, and how thick (the theme; settings-app.json)
     property bool wavy: true
     property real waveThick: 4

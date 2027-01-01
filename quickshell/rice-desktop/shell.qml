@@ -347,6 +347,7 @@ ShellRoot {
     Binding { target: Desk; property: "shown"; value: root.asked && (!root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
     Binding { target: Desk; property: "edge"; value: root.barRef.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
+    Binding { target: Look; property: "wall"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return /\.(png|jpe?g|webp|bmp)$/i.test(p) ? p : "" } }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
     readonly property bool covered: (!Desk.awake || root.editing || (Wm.hypr && root.busy)) && !root.locked
     Binding { target: Look; property: "covered"; value: root.covered }

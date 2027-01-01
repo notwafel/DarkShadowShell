@@ -429,6 +429,7 @@ Scope {
             color: bare ? "transparent" : pal.surface
             border.width: bare || full || dock.grown ? 0 : 1
             border.color: pal.line
+            Skin { r: parent.rr; k: parent.bare ? 0 : 1; edge: !parent.full && !dock.grown }
             Behavior on radius { NumberAnimation { duration: 240 } }
             // a right click on the dock: its menu (Edit dock, Add apps)
             MouseArea {

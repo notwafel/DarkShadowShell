@@ -106,7 +106,7 @@ run("set", "wall", "../../etc/passwd", ok=False)
 put(R + "/season.json", "{ broken")
 assert st()["on"] is False
 
-# another theme while it is on: going off gives back that theme's look (rice-theme), and a theme brings its own picture when you want it
+# another theme while it is on: going off gives back that theme's look (rice-theme)
 import importlib.machinery
 import importlib.util
 os.environ["HOME"] = tmp
@@ -116,17 +116,14 @@ rt = importlib.util.module_from_spec(importlib.util.spec_from_loader("rt", ld))
 ld.exec_module(rt)
 fresh()
 run("on")
-rt.season_note(rt.THEMES["luxe"])
+rt.season_note({"colors": "gold", "shape": "gem"})
 put(R + "/color-mode", "gold\n")
 run("off")
 assert now() == ("gold", "mine.jpg", "gem"), now()
-rt.season_note(rt.THEMES["nord"])                      # (off: nothing to note)
+rt.season_note({"colors": "nord", "shape": "circle"})                      # (off: nothing to note)
 assert st()["was"] == {}
-os.makedirs(tmp + "/.config/quickshell/rice-settings/themes")
-put(tmp + "/.config/quickshell/rice-settings/themes/nord.jpg", "x")
-assert open(rt.theme_picture("nord")).read() == "x" and rt.theme_picture("nope") == ""
 
-# every picture it may ask for is there: the wallpapers, the lights, the snow, and one for every theme
+# every picture it may ask for is there: the wallpapers, the lights, the snow, and its own
 src = open(root + "/bin/rice-season").read()
 for w in re.search(r"WALLS = \((.*?)\)", src).group(1).replace('"', "").split(", "):
     assert os.path.getsize("%s/wallpapers/%s.jpg" % (root, w)) > 50000, w
@@ -139,8 +136,7 @@ for d in ("rice-desktop", "rice-settings"):
         if f.endswith(".qml"):
             for n in re.findall(r'Fest\.art\("([\w-]+\.(?:svg|png))"\)', open(root + "/quickshell/" + d + "/" + f).read()):
                 assert os.path.isfile(art + n), n
-order = re.search(r"ORDER = \[(.*?)\]", open(root + "/bin/rice-theme").read(), re.S).group(1)
-for k in re.findall(r'"(\w+)"', order) + ["christmas"]:
+for k in ["christmas"]:
     p = "%s/quickshell/rice-settings/themes/%s.jpg" % (root, k)
     assert os.path.getsize(p) > 15000 and stat.S_ISREG(os.stat(p).st_mode), k
 subprocess.run(["rm", "-rf", tmp])

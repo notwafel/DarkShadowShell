@@ -357,6 +357,7 @@ Item {
         readonly property bool blurThrough: !isl.flatRest && isl.bar && isl.bar.hostPainted(isl)
         color: isl.flatRest || blurThrough ? "transparent" : isl.fill
         clip: true
+        Skin { r: bg.radius; k: isl.flatRest || bg.blurThrough ? 0 : 1; edge: bg.oL === bg.radius && bg.oR === bg.radius }
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
         MouseArea {

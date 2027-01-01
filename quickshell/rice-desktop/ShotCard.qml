@@ -66,6 +66,7 @@ PanelWindow {
         radius: Look.sq ? 0 : (28)
         color: pal.surface
         border.width: 1; border.color: pal.line
+        Skin { r: parent.radius }
         opacity: Math.min(1, sc.t * 1.4)
         scale: 0.92 + 0.08 * sc.t
         HoverHandler { id: hov }

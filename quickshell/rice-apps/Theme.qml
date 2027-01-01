@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Skins.js" as Skins
 
 // The colors, fonts, shapes and motion of the DarkShadow apps (Files, Photos, Player).
 // The colors are the Material 3 roles matugen makes from your wallpaper (~/.config/rice/palette.json), read again when
@@ -11,15 +12,37 @@ Singleton {
     property var p: ({})
     property string dyn: ""
     // V4.98 Minimal mode (Settings > Look & Feel; rice-minimal): every corner square
-    property bool sq: false
+    property bool sqOn: false
+    readonly property bool sq: sqOn || Skins.square(skin)
+    // V10: the style of the shell (Settings > Appearance > Styles): its colors, or null: then from the wallpaper
+    property string skin: "material"
+    property bool skinWall: false
+    property bool light: false
+    readonly property var sk: skinWall ? null : Skins.of(skin, light)
+    readonly property var skRoles: !sk ? null : ({ primary: sk.key, on_primary: sk.ink, primary_container: sk.soft, on_primary_container: sk.inkSoft, secondary: hex(mix(sk.key, sk.dim, 0.4)), secondary_container: sk.cardHi, tertiary: sk.warm,
+        surface: sk.surface, surface_low: hex(mix(sk.surface, sk.card, 0.5)), surface_container: sk.card, surface_high: hex(mix(sk.card, sk.cardHi, 0.5)), surface_highest: sk.cardHi, on_surface: sk.fg, on_surface_variant: sk.dim,
+        outline: hex(mix(sk.dim, sk.surface, 0.25)), outline_variant: sk.line })
+    function hex(c) { return Qt.color(c).toString().slice(-6).padStart(7, "#") }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/settings-app.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { const j = JSON.parse(text()); t.skinWall = j.skinWall === true; t.skin = Skins.known(j.skin) } catch (e) { } }
+    }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/rice/tone.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { t.light = JSON.parse(text()).light === true } catch (e) { } }
+    }
     property string frame: "double"
     FileView {
         path: Quickshell.env("HOME") + "/.config/rice/minimal.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); t.sq = j.on === true; t.frame = j.frame || "double" } catch (e) { t.sq = false } }
-        onLoadFailed: t.sq = false
+        onLoaded: { try { const j = JSON.parse(text()); t.sqOn = j.on === true; t.frame = j.frame || "double" } catch (e) { t.sqOn = false } }
+        onLoadFailed: t.sqOn = false
     }
     readonly property string home: Quickshell.env("HOME")
 
@@ -45,7 +68,7 @@ Singleton {
     function lum(c) { const x = rgb(c); return 0.299 * x[0] + 0.587 * x[1] + 0.114 * x[2] }
     function alpha(c, a) { const x = rgb(c); return Qt.rgba(x[0], x[1], x[2], a) }
     function lift(c, target) { let k = 0; while (k < 0.9 && lum(mix(c, "#ffffff", k)) < target) k += 0.05; return mix(c, "#ffffff", k) }
-    function role(k, d) { const v = p[k]; return (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : d }
+    function role(k, d) { const v = (skRoles || p)[k]; return (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : d }
 
     readonly property bool hasPal: role("primary", "") !== ""
     readonly property color key: hasPal ? role("primary", seed) : lift(seed, 0.62)

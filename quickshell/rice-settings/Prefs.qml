@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Skins.js" as Skins
 
 // Settings window preferences kept in ~/.config/rice/settings-app.json (Home > Settings).
 // Prefs.scroll: how fast the pages scroll with the wheel or the touchpad (1 = 120 px a notch; the default is 1.8,
@@ -44,6 +45,9 @@ Singleton {
     property int progressThick: 4         // 2 .. 8 px
     property string shape: "round"        // (older setting, kept for reading old files)
     property real cornerScale: 1.0        // 0.3 .. 1.5 times the normal corners
+    property string skin: "material"            // V10: the style of everything (Appearance > Styles; rice-theme; Skins.js)
+    property bool skinWall: false               // ... in the colors of the wallpaper
+    property string wall: ""
     property string accentShape: "verysunny"   // the shape of the avatar, the hero and highlights
     property real bounce: 1.0             // Motion > Bounce: 0 = no overshoot, 2 = twice as bouncy
     function setCornerScale(v) { cornerScale = Math.max(0.3, Math.min(1.5, Math.round(v * 20) / 20)); save("cornerScale", cornerScale) }
@@ -134,6 +138,7 @@ Singleton {
                     if (j.progressThick !== undefined) prefs.progressThick = Math.max(2, Math.min(8, Number(j.progressThick)))
                     if (["round", "soft", "square"].indexOf(j.shape) >= 0) { prefs.shape = j.shape; if (j.cornerScale === undefined) prefs.cornerScale = j.shape === "square" ? 0.4 : (j.shape === "soft" ? 0.7 : 1) }
                     if (j.cornerScale !== undefined) prefs.cornerScale = Math.max(0.3, Math.min(1.5, Number(j.cornerScale)))
+                    prefs.skinWall = j.skinWall === true; prefs.skin = Skins.known(j.skin)
                     if (typeof j.accentShape === "string" && j.accentShape !== "") prefs.accentShape = j.accentShape
                     if (j.bounce !== undefined) prefs.bounce = Math.max(0, Math.min(2, Number(j.bounce)))
                     if (j.size !== undefined) prefs.size = Math.max(0.75, Math.min(1.5, Number(j.size)))

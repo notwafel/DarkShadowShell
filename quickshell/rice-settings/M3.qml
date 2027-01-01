@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Skins.js" as Skins
 
 // The colors of Settings, in the spirit of Material 3: tonal surfaces and one key color taken from your theme
 // (the accent of Theme / your wallpaper). Every part of Settings reads them from here.
@@ -9,7 +10,8 @@ Singleton {
     id: m
     property string seed: "#9ec9bd"
     // V4.98 Minimal mode (Settings > Look & Feel; rice-minimal): every corner square
-    property bool sq: false
+    property bool sqOn: false
+    readonly property bool sq: sqOn || Skins.square(Prefs.skin)
     property string frame: "double"
     property bool minSolid: false      // Minimal mode with Solid windows: no blur, no transparency
     FileView {
@@ -17,8 +19,8 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); m.sq = j.on === true; m.frame = j.frame || "double"; m.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2 } catch (e) { m.sq = false } }
-        onLoadFailed: m.sq = false
+        onLoaded: { try { const j = JSON.parse(text()); m.sqOn = j.on === true; m.frame = j.frame || "double"; m.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2 } catch (e) { m.sqOn = false } }
+        onLoadFailed: m.sqOn = false
     }
     // the accent of your theme (matugen writes it with every new wallpaper): read again whenever it changes, so
     // Settings takes the new colors while it is open (it kept the old ones, e.g. green on a black wallpaper)
@@ -58,6 +60,12 @@ Singleton {
         onFileChanged: reload()
         onLoaded: { try { m.light = JSON.parse(text()).light === true } catch (e) { } }
     }
+    // V10: a style with colors of its own (Skins.js). Liquid Glass and Material take the wallpaper's
+    readonly property var sk: Prefs.skinWall ? null : Skins.of(Prefs.skin, light)
+    readonly property bool clear: Prefs.skin === "liquid"
+    readonly property color line: sk ? sk.line : outlineVariant
+    readonly property int edge: ["terminal", "manga", "luxe", "paper", "aero"].indexOf(Prefs.skin) >= 0 || clear ? 1 : 0      // rows and cards with an outline
+    readonly property color edgeLine: clear ? veil(0.16) : Prefs.skin === "luxe" ? alpha(primary, 0.34) : Prefs.skin === "aero" ? Qt.rgba(1, 1, 1, light ? 0.9 : 0.3) : line
     function dl(d, l) { return d + (l - d) * day }
     function role(h, sd, ld, sl, ll) { return hsl(h, dl(sd, sl), dl(ld, ll)) }
     // a thin layer over a surface (a hover, a line)
@@ -70,40 +78,40 @@ Singleton {
     }
     readonly property real pSat: mono ? 0.22 : Math.max(0.38, Math.min(0.85, sc.hslSaturation))
     readonly property real dSat: mono ? 0.14 : Math.max(0.42, pSat * 0.8)
-    readonly property color primary: role(hue, pSat, 0.78, dSat, deepL(hue, dSat))
-    readonly property color inkPrimary: role(hue, sat * 0.8, 0.12, sat, 0.985)
+    readonly property color primary: sk ? sk.key : role(hue, pSat, 0.78, dSat, deepL(hue, dSat))
+    readonly property color inkPrimary: sk ? sk.ink : role(hue, sat * 0.8, 0.12, sat, 0.985)
     // V9.2.7: how much of the color goes into the surfaces (Appearance > Look of Settings). 9.1.2 to 9.2.6 it was all of it, which on
     // a blue wallpaper made everything dark blue; a hint is enough, and the containers keep some more
     property real tint: Prefs.tint / 100
     Behavior on tint { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     readonly property real tintS: tint
     readonly property real tintC: 0.3 + 0.7 * tint
-    readonly property color primaryContainer: role(hue, (sat * 0.8) * tintC, 0.27, (sat * 1.1) * tintC, 0.85)
-    readonly property color inkPrimaryC: role(hue, sat, 0.9, sat, 0.17)
-    readonly property color secondaryContainer: role(hue, (sat * 0.62) * tintC, 0.235, (sat * 0.75) * tintC, 0.86)
-    readonly property color inkSecondaryC: role(hue, sat * 0.9, 0.91, sat * 0.8, 0.17)
-    readonly property color tertiary: role(hue + 0.15, mono ? 0.3 : 0.58, 0.77, mono ? 0.2 : 0.45, 0.38)
+    readonly property color primaryContainer: sk ? sk.soft : role(hue, (sat * 0.8) * tintC, 0.27, (sat * 1.1) * tintC, 0.85)
+    readonly property color inkPrimaryC: sk ? sk.inkSoft : role(hue, sat, 0.9, sat, 0.17)
+    readonly property color secondaryContainer: sk ? sk.cardHi : role(hue, (sat * 0.62) * tintC, 0.235, (sat * 0.75) * tintC, 0.86)
+    readonly property color inkSecondaryC: sk ? sk.fg : role(hue, sat * 0.9, 0.91, sat * 0.8, 0.17)
+    readonly property color tertiary: sk ? sk.warm : role(hue + 0.15, mono ? 0.3 : 0.58, 0.77, mono ? 0.2 : 0.45, 0.38)
 
-    readonly property color surface: role(hue, sat * tintS * 0.5, 0.062, sat * tintS * 0.75, 0.94)
-    readonly property color surfaceLow: role(hue, sat * tintS * 0.44, 0.092, sat * tintS * 0.8, 0.972)
-    readonly property color surfaceC: role(hue, sat * tintS * 0.44, 0.132, sat * tintS * 0.6, 0.925)
-    readonly property color surfaceHigh: role(hue, sat * tintS * 0.42, 0.172, sat * tintS * 0.55, 0.895)
-    readonly property color surfaceHighest: role(hue, sat * tintS * 0.4, 0.22, sat * tintS * 0.5, 0.855)
-    readonly property color ink: role(hue, sat * tintS * 0.4, 0.93, sat * tintS * 0.4, 0.11)
-    readonly property color inkDim: role(hue, sat * tintS * 0.24, 0.74, sat * tintS * 0.24, 0.34)
-    readonly property color outline: role(hue, sat * tintS * 0.18, 0.57, sat * tintS * 0.18, 0.47)
-    readonly property color outlineVariant: role(hue, sat * tintS * 0.34, 0.27, sat * tintS * 0.34, 0.79)
+    readonly property color surface: sk ? sk.surface : role(hue, sat * tintS * 0.5, 0.062, sat * tintS * 0.75, 0.94)
+    readonly property color surfaceLow: sk ? mix(sk.surface, sk.card, 0.5) : role(hue, sat * tintS * 0.44, 0.092, sat * tintS * 0.8, 0.972)
+    readonly property color surfaceC: sk ? sk.card : role(hue, sat * tintS * 0.44, 0.132, sat * tintS * 0.6, 0.925)
+    readonly property color surfaceHigh: sk ? mix(sk.card, sk.cardHi, 0.5) : role(hue, sat * tintS * 0.42, 0.172, sat * tintS * 0.55, 0.895)
+    readonly property color surfaceHighest: sk ? sk.cardHi : role(hue, sat * tintS * 0.4, 0.22, sat * tintS * 0.5, 0.855)
+    readonly property color ink: sk ? sk.fg : role(hue, sat * tintS * 0.4, 0.93, sat * tintS * 0.4, 0.11)
+    readonly property color inkDim: sk ? sk.dim : role(hue, sat * tintS * 0.24, 0.74, sat * tintS * 0.24, 0.34)
+    readonly property color outline: sk ? mix(sk.dim, sk.surface, 0.25) : role(hue, sat * tintS * 0.18, 0.57, sat * tintS * 0.18, 0.47)
+    readonly property color outlineVariant: sk ? sk.line : role(hue, sat * tintS * 0.34, 0.27, sat * tintS * 0.34, 0.79)
     readonly property color error: light ? "#BA1A1A" : "#FFB4AB"
     // more roles for tonal surfaces
-    readonly property color secondary: role(hue, sat * 0.45, 0.76, sat * 0.45, 0.4)
-    readonly property color tertiaryContainer: role(hue + 0.15, (mono ? 0.14 : 0.4) * tintC, 0.26, (mono ? 0.2 : 0.6) * tintC, 0.86)
-    readonly property color inkTertiaryC: role(hue + 0.15, mono ? 0.3 : 0.6, 0.9, mono ? 0.3 : 0.6, 0.17)
+    readonly property color secondary: sk ? mix(sk.key, sk.dim, 0.4) : role(hue, sat * 0.45, 0.76, sat * 0.45, 0.4)
+    readonly property color tertiaryContainer: sk ? mix(sk.card, sk.warm, 0.3) : role(hue + 0.15, (mono ? 0.14 : 0.4) * tintC, 0.26, (mono ? 0.2 : 0.6) * tintC, 0.86)
+    readonly property color inkTertiaryC: sk ? sk.fg : role(hue + 0.15, mono ? 0.3 : 0.6, 0.9, mono ? 0.3 : 0.6, 0.17)
     readonly property color errorContainer: light ? "#FFDAD6" : "#93000A"
     readonly property color inkErrorC: light ? "#410002" : "#FFDAD6"
-    readonly property color surfaceLowest: role(hue, sat * tintS * 0.5, 0.045, sat * tintS * 0.5, 0.995)
-    readonly property color surfaceBright: role(hue, sat * tintS * 0.38, 0.265, sat * tintS * 0.6, 0.985)
-    readonly property color inverseSurface: role(hue, sat * tintS * 0.3, 0.9, sat * tintS * 0.3, 0.2)
-    readonly property color inversePrimary: role(hue, sat, 0.36, sat, 0.8)
+    readonly property color surfaceLowest: sk ? mix(sk.surface, light ? "#ffffff" : "#000000", 0.35) : role(hue, sat * tintS * 0.5, 0.045, sat * tintS * 0.5, 0.995)
+    readonly property color surfaceBright: sk ? mix(sk.cardHi, sk.fg, 0.08) : role(hue, sat * tintS * 0.38, 0.265, sat * tintS * 0.6, 0.985)
+    readonly property color inverseSurface: sk ? sk.fg : role(hue, sat * tintS * 0.3, 0.9, sat * tintS * 0.3, 0.2)
+    readonly property color inversePrimary: sk ? mix(sk.key, sk.surface, 0.4) : role(hue, sat, 0.36, sat, 0.8)
     // the cards of a page: as see-through as the window lets them be (shell.qml says so), so the blur is seen through them too
     property real cardA: 1
     readonly property color card: Qt.rgba(surfaceC.r, surfaceC.g, surfaceC.b, cardA)

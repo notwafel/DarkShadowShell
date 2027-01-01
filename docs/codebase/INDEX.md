@@ -22,7 +22,7 @@ QML paths below are relative to [quickshell/](../../quickshell/). Helper paths a
 
 - [Runtime and data](RUNTIME.md) traces startup, widget persistence, panel IPC, updates, and OS service boundaries.
 - [Architecture](../ARCHITECTURE.md) maps install paths, setting owners, compositor overrides, and QML lifecycle constraints.
-- [Install](../INSTALL.md), [manual install](../MANUAL.md), [customize](../CUSTOMIZE.md), and [community themes](../../community/README.md) cover user-facing behavior.
+- [Install](../INSTALL.md), [manual install](../MANUAL.md), [customize](../CUSTOMIZE.md) cover user-facing behavior.
 
 ## Develop and verify
 

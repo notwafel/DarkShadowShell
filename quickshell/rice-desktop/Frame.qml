@@ -5,7 +5,7 @@ import QtQuick
 // color only, "thin" one quiet line. Put it inside the card: Frame { }
 Item {
     anchors.fill: parent
-    visible: Look.sq && Look.frameIn > 0
+    visible: Look.sq && Look.frameIn > 0 && Look.skin === "material"
     z: 1000
     Rectangle {
         anchors.fill: parent

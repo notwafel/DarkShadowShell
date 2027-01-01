@@ -371,7 +371,7 @@ def apply(key):
     lk_file = open(DIR + "/.theme.lock", "w")
     fcntl.flock(lk_file, fcntl.LOCK_EX)
     rt = rice_theme()
-    th = dict(rt.THEMES["darkshadow"])
+    th = dict(rt.BASE)
     th.update(p.get("theme") or {})
     th["name"] = p.get("name", key)
     th["desc"] = p.get("desc", "")

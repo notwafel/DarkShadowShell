@@ -65,6 +65,7 @@ jobs:
           python3 tests/niri.py
           python3 tests/mango.py
           python3 tests/season.py
+          python3 tests/styles.py
           python3 tests/scenes.py
           python3 tests/hud.py
           python3 tests/termw.py

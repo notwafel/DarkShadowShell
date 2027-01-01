@@ -85,6 +85,7 @@ PanelWindow {
         radius: Look.sq ? 0 : (32)
         color: pal.surface
         border.width: 1; border.color: pal.line
+        Skin { r: parent.radius }
         opacity: Math.min(1, am.et * 1.5)
         scale: 0.9 + 0.1 * am.et
         transformOrigin: am.edge === "left" ? Item.Left : (am.edge === "right" ? Item.Right : Item.Bottom)

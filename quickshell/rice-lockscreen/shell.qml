@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pam
 import QtQuick
+import "Skins.js" as Skins
 
 // The lock screen of DarkShadow's Shell (Settings > Lock & login), started by `rice-lock now`.
 // It locks the session with the Wayland session-lock protocol (so nothing can be seen or clicked behind it) and
@@ -41,6 +42,7 @@ ShellRoot {
             let j = {}
             try { j = text.trim() !== "" ? JSON.parse(text) : {} } catch (e) { j = {} }
             Look.wavy = j.wavy !== false
+            Look.skinWall = j.skinWall === true; Look.skin = Skins.known(j.skin)
             if (typeof j.accentShape === "string" && j.accentShape !== "") Look.shape = j.accentShape
             Look.waveThick = j.progressThick !== undefined ? Math.max(2, Math.min(8, Number(j.progressThick))) : 4
         } }

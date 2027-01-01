@@ -345,7 +345,7 @@ FloatingWindow {
     property real glass: 0.8
     // V9.2.7: how solid this window is (Appearance > Look of Settings). The window, the pane and the cards lie on each other: each one
     // lets the blur through a little, together they stay readable
-    readonly property real solid: flat ? 1 : noBlur ? 0.97 : Prefs.withGlass ? glass : 1 - Prefs.clear / 100 * (M3.light ? 0.7 : 1)
+    readonly property real solid: flat || ["paper", "manga"].indexOf(Prefs.skin) >= 0 ? 1 : ["terminal", "luxe"].indexOf(Prefs.skin) >= 0 ? 0.94 : noBlur ? 0.97 : Prefs.withGlass ? glass : 1 - Math.max(Prefs.clear, M3.clear ? 55 : 0) / 100 * (M3.light ? 0.7 : 1)
     Binding { target: M3; property: "cardA"; value: win.solid >= 0.96 ? 1 : Math.max(0.42, win.solid * 0.94) }
     // ---------- the card on top of the page scrolls away with it ----------
     property var scroller: null                   // what scrolls on the page you see
@@ -482,7 +482,7 @@ FloatingWindow {
         { name: "Languages", icon: "\uf1ab" },
         { name: "", icon: "" },
         { name: "", icon: "" },
-        { name: "Themes", icon: "\uf53f" },
+        { name: "Styles", icon: "\uf53f" },
         { name: "Update Center", icon: "\uf021" },
         { name: "Window rules", icon: "\uf2d2" },
         { name: "", icon: "" },          // 37: the toolbox, gone in V4.92 (the number stays: the pages after it keep theirs)
@@ -555,7 +555,7 @@ FloatingWindow {
         { page: 0 },
         { sep: true },
         { group: "wall", name: "Wallpaper", icon: "\uf03e", sym: "wallpaper", pages: [18, 51, 52, 53, 54], caption: I18n.t("Wallpaper and the colors it gives") },
-        { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [34, 63, 8, 13, 60, 67, 19, 47, 9, 14], caption: I18n.t("Themes, colors, glass and blur, fonts, cursors and the dock") },
+        { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [34, 63, 8, 13, 60, 67, 19, 47, 9, 14], caption: I18n.t("Styles, colors, glass and blur, fonts, cursors and the dock") },
         { group: "motion", name: "Motion", icon: "\uf1e6", sym: "animation", pages: [20, 55, 56, 57, 58, 59], caption: I18n.t("How windows and Settings move") },
         { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: [29, 12, 25, 36, 4, 42], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
         { group: "lock", name: "Lock & login", icon: "\uf023", sym: "lock", pages: [11, 64, 65, 66], caption: I18n.t("The lock screen, the picture while you're away, the login screen and the boot animation") },
@@ -791,6 +791,7 @@ FloatingWindow {
         // see-through enough that the blur behind it shows (Hyprland: its window blur; niri: a window rule)
         color: M3.alpha(M3.surface, win.solid)
         Behavior on color { ColorAnimation { duration: 300 } }
+        Skin { r: 0; edge: false; live: true }
         focus: true
         Keys.onEscapePressed: win.closeNow()
         // somebody is here: the decorations move (Prefs.moves)
@@ -823,9 +824,10 @@ FloatingWindow {
             height: parent.height - 28
             radius: M3.sq ? 0 : (Math.round(32 * M3.shapeK))
             color: M3.alpha(M3.surfaceLow, win.solid >= 0.96 ? 1 : win.solid * 0.45)
-            border.width: M3.sq ? 1 : 0
-            border.color: M3.outlineVariant
+            border.width: M3.sq || M3.edge ? 1 : 0
+            border.color: M3.sq ? M3.outlineVariant : M3.edgeLine
             Behavior on color { ColorAnimation { duration: 300 } }
+            Skin { r: pane.radius; edge: false; visible: Prefs.skin === "manga" || Prefs.skin === "aero" || Prefs.skin === "paper" }
         }
 
         // V9.5.0: a sky behind the pages, with shooting stars in your color (Appearance > Look of Settings). It stands still when
@@ -1056,7 +1058,7 @@ FloatingWindow {
             PageSlot { nav: win; idx: 29; cur: win.page; file: "LookFeelPage.qml" }
             PageSlot { nav: win; idx: 30; cur: win.page; file: "KeybindsPage.qml" }
             PageSlot { nav: win; idx: 31; cur: win.page; file: "LanguagesPage.qml" }
-            PageSlot { nav: win; idx: 34; cur: win.page; file: "ThemesPage.qml" }
+            PageSlot { nav: win; idx: 34; cur: win.page; file: "StylesPage.qml" }
             PageSlot { nav: win; idx: 63; cur: win.page; file: "ChristmasPage.qml" }
             PageSlot { nav: win; idx: 41; cur: win.page; file: "CarePage.qml" }
             PageSlot { nav: win; idx: 35; cur: win.page; file: "UpdatePage.qml"; part: "update" }
@@ -1391,7 +1393,7 @@ FloatingWindow {
                   body: I18n.t("The bar's look and place, its modules, the Dynamic island's own settings (what it shows, what a click opens) and the app launcher (%1).", win.niri ? "Super + D" : "Super + R"),
                   rect: function() { return win.railRect(2) } },
                 { title: I18n.t("Wallpaper and colors"), page: 18, r: 14, icon: "wallpaper",
-                  body: I18n.t("Super + W picks a wallpaper, and the colors of everything follow it. Appearance has the themes, colors, fonts and cursors."),
+                  body: I18n.t("Super + W picks a wallpaper, and the colors of everything follow it. Appearance has the styles, colors, fonts and cursors."),
                   rect: function() { return win.railRect(18) } },
                 { title: I18n.t("Desktop: Look & Feel and widgets"), page: 29, r: 14, icon: "desktop_windows",
                   body: I18n.t("Look & Feel: your terminal, shell and fastfetch. Widgets: a clock, weather, music and more on the desktop (Super + Alt + W moves them). Windows: gaps, borders, corners."),

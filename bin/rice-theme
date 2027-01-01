@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""rice-theme: whole-desktop themes, and your colors in your apps (Settings > Appearance > Themes).
+"""rice-theme: the styles of the whole desktop, and your colors in your apps (Settings > Appearance > Styles).
 
-A theme is a color scheme and a design: corners, shapes, the bar, the widgets, notifications, window corners and
-gaps, motion and the font. Your apps take the colors too: VSCodium / VS Code and Discord (Vesktop, Vencord,
-Equicord, BetterDiscord), every time the colors change (a new wallpaper, another scheme).
+V10: a style is what everything is made of: material, fluid, paper, terminal, liquid, aero, luxe, manga (Skins.js and Skin.qml
+draw it). Material is your own look: the first other style remembers it, Material gives it back. Your apps take the colors
+too: VSCodium / VS Code and Discord (Vesktop, Vencord, Equicord, BetterDiscord), every time the colors change.
 
-  rice-theme list              the themes (JSON)
-  rice-theme state             the theme you have and the apps it colors (JSON)
-  rice-theme apply KEY         use a theme
-  rice-theme save NAME         your own theme: how the desktop looks right now, kept under a name (presets.json)
-  rice-theme delete KEY        take one of your own themes away again
+  rice-theme list              the styles and your own looks (JSON)
+  rice-theme state             the style you have and the apps it colors (JSON)
+  rice-theme apply KEY         use a style
+  rice-theme colors own|wall   the style in its own colors, or in the colors of your wallpaper
+  rice-theme save NAME         your own look: how the desktop looks right now, kept under a name (presets.json)
+  rice-theme delete KEY        take one of your own looks away again
   rice-theme app vscode|discord on|off
-  rice-theme pics on|off       V9.3.0: a theme brings its picture as the wallpaper too (off: only its colors and design)
   rice-theme sync              color the apps again from your colors now (matugen calls it)
 
 V5.03, sharing:
@@ -42,117 +42,35 @@ FLAT = HOME + "/.var/app"
 UI_FONT = "Google Sans Flex"
 MONO_FONT = "JetBrainsMono Nerd Font"
 
-# key: name, what it is like, colors (rice-colors), and the design
-THEMES = {
-    "darkshadow": {
-        "name": "DarkShadow", "desc": "The shell as it comes: your wallpaper's colors, soft shapes, a living island",
-        "colors": "auto", "corners": 1.0, "shape": "verysunny", "wavy": True, "motion": "expressive", "bounce": 1.0,
-        "bar": "dynamic", "bar_opacity": 0.72, "widgets": "shadow", "notify": "glass", "notify_radius": 18,
-        "rounding": 9, "gaps_in": 4, "gaps_out": 6, "border": 2, "font": UI_FONT,
-        "preview": ["#101014", "#c9b68a", "#e8e4dc"]},
-    "terminal": {
-        "name": "Terminal", "desc": "Sharp corners, one monospace font, no bounce: calm and dense",
-        "colors": "ink", "corners": 0.3, "shape": "square", "wavy": False, "motion": "standard", "bounce": 0.0,
-        "bar": "flow", "bar_opacity": 0.95, "widgets": "outline", "notify": "outline", "notify_radius": 4,
-        "rounding": 0, "gaps_in": 2, "gaps_out": 4, "border": 1, "font": MONO_FONT,
-        "preview": ["#050505", "#9a9a9a", "#d0d0d0"]},
-    "glass": {
-        "name": "Glass", "desc": "See-through floating islands, big round corners, wide gaps",
-        "colors": "auto", "corners": 1.35, "shape": "cookie12", "wavy": True, "motion": "expressive", "bounce": 1.2,
-        "bar": "islands", "bar_opacity": 0.45, "widgets": "shadow", "notify": "glass", "notify_radius": 24,
-        "rounding": 16, "gaps_in": 6, "gaps_out": 14, "border": 1, "font": UI_FONT,
-        "preview": ["#1b2230", "#9fc4ff", "#eef3ff"]},
-    "neon": {
-        "name": "Neon", "desc": "Outlines that glow in violet, angled shapes, pills on the bar",
-        "colors": "orchid", "corners": 0.6, "shape": "diamond", "wavy": False, "motion": "expressive", "bounce": 0.6,
-        "bar": "islands", "bar_opacity": 0.8, "widgets": "outline", "notify": "outline", "notify_radius": 10,
-        "rounding": 6, "gaps_in": 5, "gaps_out": 10, "border": 2, "font": UI_FONT,
-        "preview": ["#100e1c", "#b5a9ff", "#ece9ff"]},
-    "ember": {
-        "name": "Ember", "desc": "Warm reds on near black, solid cards, a bold island",
-        "colors": "ember", "corners": 0.8, "shape": "burst", "wavy": True, "motion": "expressive", "bounce": 0.8,
-        "bar": "floating", "bar_opacity": 0.85, "widgets": "shadow", "notify": "solid", "notify_radius": 14,
-        "rounding": 8, "gaps_in": 4, "gaps_out": 8, "border": 2, "font": UI_FONT,
-        "preview": ["#1a0a0a", "#ff6a63", "#ffe3e1"]},
-    "frost": {
-        "name": "Frost", "desc": "Cool steel blues, frosted panels, gentle motion",
-        "colors": "steel", "corners": 1.1, "shape": "flower", "wavy": True, "motion": "standard", "bounce": 0.5,
-        "bar": "dynamic", "bar_opacity": 0.6, "widgets": "shadow", "notify": "glass", "notify_radius": 20,
-        "rounding": 12, "gaps_in": 5, "gaps_out": 10, "border": 1, "font": UI_FONT,
-        "preview": ["#101518", "#8fa8b8", "#e2eaf0"]},
-    # ---------- V6.55: more complete styles ----------
-    "luxe": {
-        "name": "Luxe", "desc": "Gold on black, thin lines, slow and calm: a watch, not a toy",
-        "colors": "gold", "corners": 0.7, "shape": "gem", "wavy": False, "motion": "standard", "bounce": 0.2,
-        "bar": "floating", "bar_opacity": 0.92, "widgets": "outline", "notify": "outline", "notify_radius": 12,
-        "rounding": 8, "gaps_in": 5, "gaps_out": 12, "border": 1, "font": UI_FONT,
-        "extra": {"notify_colors": "black", "lock_style": "glance"},
-        "preview": ["#0d0b07", "#e6b84a", "#f8efd8"]},
-    "oled": {
-        "name": "OLED", "desc": "Pure black, nothing see-through, thin outlines: dark rooms and OLED screens",
-        "colors": "ink", "corners": 0.9, "shape": "circle", "wavy": False, "motion": "standard", "bounce": 0.3,
-        "bar": "flow", "bar_opacity": 1.0, "widgets": "outline", "notify": "solid", "notify_radius": 16,
-        "rounding": 10, "gaps_in": 3, "gaps_out": 6, "border": 1, "font": UI_FONT,
-        "extra": {"notify_colors": "black"},
-        "preview": ["#000000", "#8a8a8a", "#f2f2f2"]},
-    "brutal": {
-        "name": "Brutal", "desc": "Square everything, thick borders, loud lime: no curves, no excuses",
-        "colors": "lime", "corners": 0.0, "shape": "square", "wavy": False, "motion": "standard", "bounce": 0.0,
-        "bar": "flow", "bar_opacity": 1.0, "widgets": "outline", "notify": "outline", "notify_radius": 0,
-        "rounding": 0, "gaps_in": 6, "gaps_out": 12, "border": 3, "font": UI_FONT,
-        "extra": {"minimal": {"on": True, "frame": "double"}},
-        "preview": ["#12150a", "#b5d85a", "#eef5d8"]},
-    "sakura": {
-        "name": "Sakura", "desc": "Soft pinks, flower shapes, floating islands and a lively bounce",
-        "colors": "blush", "corners": 1.25, "shape": "flower", "wavy": True, "motion": "expressive", "bounce": 1.2,
-        "bar": "islands", "bar_opacity": 0.6, "widgets": "shadow", "notify": "glass", "notify_radius": 22,
-        "rounding": 14, "gaps_in": 6, "gaps_out": 12, "border": 2, "font": UI_FONT,
-        "preview": ["#1a1215", "#ffc1d0", "#fff0f3"]},
-    "catppuccin": {
-        "name": "Catppuccin", "desc": "The pastel favourite: Mocha's mauve, soft round cookies, a dynamic island",
-        "colors": "catppuccin", "corners": 1.15, "shape": "cookie12", "wavy": True, "motion": "expressive", "bounce": 0.9,
-        "bar": "dynamic", "bar_opacity": 0.8, "widgets": "shadow", "notify": "glass", "notify_radius": 18,
-        "rounding": 12, "gaps_in": 5, "gaps_out": 10, "border": 2, "font": UI_FONT,
-        "preview": ["#1e1e2e", "#cba6f7", "#cdd6f4"]},
-    "rosepine": {
-        "name": "Rosé Pine", "desc": "Muted rose and iris on deep night: soho vibes, quiet pills",
-        "colors": "rosepine", "corners": 1.0, "shape": "clover", "wavy": True, "motion": "standard", "bounce": 0.5,
-        "bar": "islands", "bar_opacity": 0.75, "widgets": "shadow", "notify": "glass", "notify_radius": 16,
-        "rounding": 10, "gaps_in": 5, "gaps_out": 10, "border": 2, "font": UI_FONT,
-        "preview": ["#191724", "#ebbcba", "#e0def4"]},
-    "tokyonight": {
-        "name": "Tokyo Night", "desc": "Neon blue city lights on navy, a monospace font, a sharp edge bar",
-        "colors": "tokyonight", "corners": 0.6, "shape": "hexagon", "wavy": False, "motion": "standard", "bounce": 0.3,
-        "bar": "dynamic", "bar_opacity": 0.9, "widgets": "outline", "notify": "outline", "notify_radius": 8,
-        "rounding": 6, "gaps_in": 4, "gaps_out": 8, "border": 2, "font": MONO_FONT,
-        "preview": ["#1a1b26", "#7aa2f7", "#c0caf5"]},
-    "gruvbox": {
-        "name": "Gruvbox", "desc": "Retro groove: warm yellows and browns, solid cards, a little grit",
-        "colors": "gruvbox", "corners": 0.5, "shape": "pentagon", "wavy": False, "motion": "standard", "bounce": 0.2,
-        "bar": "floating", "bar_opacity": 0.95, "widgets": "shadow", "notify": "solid", "notify_radius": 8,
-        "rounding": 4, "gaps_in": 4, "gaps_out": 8, "border": 2, "font": MONO_FONT,
-        "preview": ["#282828", "#fabd2f", "#ebdbb2"]},
-    "nord": {
-        "name": "Nord", "desc": "Arctic, north-bluish calm: frosted panels and gentle motion",
-        "colors": "nord", "corners": 1.0, "shape": "softburst", "wavy": True, "motion": "standard", "bounce": 0.4,
-        "bar": "dynamic", "bar_opacity": 0.7, "widgets": "shadow", "notify": "glass", "notify_radius": 18,
-        "rounding": 10, "gaps_in": 5, "gaps_out": 10, "border": 1, "font": UI_FONT,
-        "preview": ["#2e3440", "#88c0d0", "#eceff4"]},
-    "everforest": {
-        "name": "Everforest", "desc": "Green and easy on the eyes, like a forest at dusk: soft and round",
-        "colors": "everforest", "corners": 1.1, "shape": "flower", "wavy": True, "motion": "expressive", "bounce": 0.7,
-        "bar": "islands", "bar_opacity": 0.75, "widgets": "shadow", "notify": "glass", "notify_radius": 20,
-        "rounding": 12, "gaps_in": 5, "gaps_out": 10, "border": 2, "font": UI_FONT,
-        "preview": ["#2d353b", "#a7c080", "#d3c6aa"]},
-    "kanagawa": {
-        "name": "Kanagawa", "desc": "Ink and wave blues from Hokusai's print: quiet, deep, a notch in the bar",
-        "colors": "kanagawa", "corners": 0.85, "shape": "puffy", "wavy": True, "motion": "standard", "bounce": 0.5,
-        "bar": "notch", "bar_opacity": 0.85, "widgets": "shadow", "notify": "solid", "notify_radius": 14,
-        "rounding": 8, "gaps_in": 4, "gaps_out": 9, "border": 2, "font": UI_FONT,
-        "preview": ["#1f1f28", "#7e9cd8", "#dcd7ba"]},
+# what a look is made of, with the values the shell comes with (a saved look is checked against it)
+BASE = {
+    "name": "DarkShadow", "desc": "", "colors": "auto", "corners": 1.0, "shape": "verysunny", "wavy": True, "motion": "expressive",
+    "bounce": 1.0, "bar": "dynamic", "bar_opacity": 0.72, "widgets": "shadow", "notify": "glass", "notify_radius": 18,
+    "rounding": 9, "gaps_in": 4, "gaps_out": 6, "border": 2, "font": UI_FONT, "skin": "material",
+    "preview": ["#101014", "#c9b68a", "#e8e4dc"]}
+THEMES = {}               # (rice-preset puts its own one in here)
+SERIF = ("Source Serif 4", "Source Serif Pro", "Noto Serif", "Libertinus Serif", "Gelasio", "Liberation Serif", "DejaVu Serif")
+# V10, the styles. "look": what they change of your look (the keys of BASE; the bar, the gaps and what stands where stay yours).
+# tone: the side they start on ("" : the one you have; both sides work)
+STYLES = {
+    "material": {"name": "Material", "desc": "Your own look, in the colors of your wallpaper", "tone": "", "look": {}},
+    "fluid": {"name": "Fluid", "desc": "Soft light that drifts behind everything, big round corners", "tone": "",
+              "look": {"colors": "orchid", "corners": 1.35, "shape": "puffy", "wavy": True, "bounce": 1.2, "rounding": 18}},
+    "paper": {"name": "Paper", "desc": "A printed page: warm paper, thin rules and a book font", "tone": "light",
+              "look": {"colors": "sienna", "corners": 0.4, "shape": "circle", "wavy": False, "bounce": 0.3, "rounding": 2, "border": 1, "font": "serif"}},
+    "terminal": {"name": "Terminal", "desc": "Green phosphor, scan lines and one monospace font", "tone": "dark",
+                 "look": {"colors": "phosphor", "corners": 0.3, "shape": "square", "wavy": False, "bounce": 0.0, "rounding": 0, "border": 1, "font": MONO_FONT}},
+    "liquid": {"name": "Liquid Glass", "desc": "Clear panes that bend what lies behind them", "tone": "",
+               "look": {"corners": 1.3, "shape": "circle", "wavy": True, "bounce": 1.1, "rounding": 20, "border": 1}},
+    "aero": {"name": "Frutiger Aero", "desc": "Gloss, water and sky, the way 2007 dreamt of the future", "tone": "light",
+             "look": {"colors": "ocean", "corners": 1.0, "shape": "circle", "wavy": True, "bounce": 0.8, "rounding": 10, "border": 2}},
+    "luxe": {"name": "Luxe", "desc": "Black lacquer and thin gold lines", "tone": "dark",
+             "look": {"colors": "gold", "corners": 0.7, "shape": "gem", "wavy": False, "bounce": 0.2, "rounding": 8, "border": 1}},
+    "manga": {"name": "Manga", "desc": "Ink, screentone and hard black shadows", "tone": "light",
+              "look": {"colors": "ink", "corners": 0.3, "shape": "burst", "wavy": False, "bounce": 1.3, "rounding": 0, "border": 4}},
 }
-ORDER = ["darkshadow", "terminal", "glass", "neon", "ember", "frost", "luxe", "oled", "brutal", "sakura",
-         "catppuccin", "rosepine", "tokyonight", "gruvbox", "nord", "everforest", "kanagawa"]
+ORDER = list(STYLES)
+SKIN_KEYS = ("corners", "shape", "wavy", "motion", "bounce", "colors", "rounding", "border", "font")   # what Material gives back
 # V6.55: what a style changes beyond its own keys (Minimal mode, the notification colors, the lock screen style) goes
 # back to how you had it when the next style does not set it, so leaving Brutal gives your round corners back
 EXTRA_KEYS = ("minimal", "notify_colors", "lock_style")
@@ -173,7 +91,7 @@ def user_themes():
     for k, t in (jread(PRESETS).get("themes") or {}).items():
         if not (isinstance(k, str) and k.startswith("user-") and isinstance(t, dict)):
             continue
-        base = dict(THEMES["darkshadow"])
+        base = dict(BASE)
         base.update({x: t[x] for x in base if x in t and type(t[x]) in (type(base[x]), int, float)})
         base["name"] = str(t.get("name", k[5:]))[:40]
         base["desc"] = str(t.get("desc", ""))[:120]
@@ -317,7 +235,7 @@ def capture(name):
         wall = open(HOME + "/.cache/hyprquickpaper-current").read().strip()
     except OSError:
         wall = ""
-    d = THEMES["darkshadow"]
+    d = BASE
     pal = palette()
 
     def num(v, dflt):
@@ -335,7 +253,7 @@ def capture(name):
         "notify_radius": int(num(nt.get("radius"), d["notify_radius"])),
         "rounding": int(num(hy.get("decoration.rounding"), d["rounding"])), "gaps_in": int(num(hy.get("general.gaps_in"), d["gaps_in"])),
         "gaps_out": int(num(hy.get("general.gaps_out"), d["gaps_out"])), "border": int(num(hy.get("general.border_size"), d["border"])),
-        "font": font,
+        "font": font, "skin": p.get("skin") or "material",
         "preview": [pal.get("surface", "#101014"), pal.get("primary", "#c9b68a"), pal.get("on_surface", "#e8e4dc")],
     }
     if wall and os.path.isfile(wall):
@@ -374,17 +292,20 @@ def delete_user(key):
         os.replace(tmp, PRESETS)
         c = load()
         if c["theme"] == key:
-            c["theme"] = "darkshadow"
+            c["theme"] = "material"
             save(c)
 
 
 def load():
-    c = {"theme": "darkshadow", "apps": {"vscode": True, "discord": True}}
+    c = {"theme": "material", "apps": {"vscode": True, "discord": True}}
     try:
         j = json.load(open(CONF))
         c["theme"] = j.get("theme", c["theme"])
+        if c["theme"] not in STYLES and not str(c["theme"]).startswith(("user-", "preset-")):
+            c["theme"] = "material"                # a theme from before V10: how it left the desktop is your look now
         c["apps"].update(j.get("apps") or {})
-        c["pics"] = j.get("pics") is True
+        if isinstance(j.get("look_was"), dict):
+            c["look_was"] = j["look_was"]
         if j.get("font_was"):
             c["font_was"] = j["font_was"]
         if isinstance(j.get("extra_was"), dict):
@@ -695,10 +616,12 @@ def apply(key, t=None):
     t = t or all_themes()[key]
     c = load()
     c["theme"] = key
+    if t.get("skin", "material") == "material":
+        c.pop("look_was", None)               # your own look is on now
     save(c)
     # Settings and the desktop shell (they read settings-app.json)
     set_prefs({"cornerScale": t["corners"], "accentShape": t["shape"], "wavy": t["wavy"], "motion": t["motion"],
-               "bounce": t["bounce"]})
+               "bounce": t["bounce"], "skin": t.get("skin") if t.get("skin") in STYLES else "material"})
     tool("desktop-set", "widgets-theme", t["widgets"])
     tool("rice-bar", "set", "style", t["bar"])
     tool("rice-bar", "set", "opacity", t["bar_opacity"])
@@ -748,10 +671,8 @@ def apply(key, t=None):
     w = t.get("wallpaper", "")
     if t.get("wallpaper_name"):
         w = repo_wallpaper(t["wallpaper_name"]) or ""
-    if c.get("pics") and not t.get("user"):
-        w = theme_picture(key) or w
     season_note(t)
-    if (t.get("user") or t.get("wallpaper_name") or c.get("pics")) and w and os.path.isfile(w):
+    if (t.get("user") or t.get("wallpaper_name")) and w and os.path.isfile(w):
         hp = HOME + "/.config/quickshell/hyprquickpaper/commands.sh"
         # the color mode first without making colors (the wallpaper below makes them, once)
         try:
@@ -770,18 +691,85 @@ def apply(key, t=None):
     wave(key)
 
 
-def theme_picture(key):
-    """the picture of one of our themes (Settings shows it on the theme's card), copied to a place that updates do not touch"""
-    src = HOME + "/.config/quickshell/rice-settings/themes/" + key + ".jpg"
-    dst = os.path.join(WALLS, key + ".jpg")
+def serif():
+    """a book font this computer has"""
     try:
-        if os.path.isfile(src):
-            os.makedirs(WALLS, exist_ok=True)
-            shutil.copyfile(src, dst + ".tmp")
-            os.replace(dst + ".tmp", dst)
-    except OSError:
-        pass
-    return dst if os.path.isfile(dst) else ""
+        have = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=15).stdout
+    except Exception:
+        have = ""
+    names = {n.strip() for line in have.splitlines() for n in line.split(",")}
+    return next((n for n in SERIF if n in names), "")
+
+
+def look_now():
+    """the part of your look a style changes"""
+    t = capture("now")
+    fonts = jread(DIR + "/fonts.json")
+    w = {k: t[k] for k in SKIN_KEYS}
+    w["font"] = fonts.get("main") or UI_FONT
+    w["title"] = fonts.get("title") or w["font"]
+    tn = jread(DIR + "/tone.json")
+    w["tone"] = tn["mode"] if tn.get("mode") in ("dark", "light", "auto") else "light" if tn.get("light") is True else "dark"
+    return w
+
+
+def style(key, colors=None):
+    """V10: a style on top of your look. Material: your look comes back"""
+    c = load()
+    st = STYLES[key]
+    now = look_now()
+    p = jread(APPPREFS)
+    if p.get("skin", "material") == "material" or not c.get("look_was"):
+        was = now
+    else:
+        was = dict(now, **{k: v for k, v in c["look_was"].items() if k in now})
+    want = dict(was, **{k: v for k, v in st["look"].items() if k != "font"})
+    f = st["look"].get("font")
+    if f == "serif":
+        f = serif()
+    if f:
+        want["font"] = want["title"] = f
+    if st["tone"]:
+        want["tone"] = st["tone"]
+    wall = p.get("skinWall") is True if colors is None else colors == "wall"
+    if wall:
+        want["colors"] = was["colors"]
+    if key == "material":
+        c.pop("look_was", None)
+    else:
+        c["look_was"] = was
+    c["theme"] = key
+    save(c)
+    set_prefs({"skin": key, "skinWall": wall, "cornerScale": want["corners"], "accentShape": want["shape"], "wavy": want["wavy"],
+               "motion": want["motion"], "bounce": want["bounce"]})
+    wave(key)
+    tone = jread(DIR + "/tone.json")
+    remade = False                        # rice-tone makes the colors again by itself
+    if want["tone"] != now["tone"]:
+        season_note({"colors": want["colors"], "shape": want["shape"]})
+        try:
+            with open(DIR + "/color-mode", "w") as h:
+                h.write(want["colors"] + "\n")
+        except OSError:
+            pass
+        light = tone.get("light") is True
+        tool("rice-tone", want["tone"], t=180)
+        remade = (jread(DIR + "/tone.json").get("light") is True) != light
+    for k, o in (("rounding", "decoration.rounding"), ("border", "general.border_size")):
+        if want[k] != now[k]:
+            tool("hypr-set", "set", o, want[k])
+    if (want["rounding"], want["border"]) != (now["rounding"], now["border"]):
+        if os.environ.get("NIRI_SOCKET"):
+            tool("rice-niri", "apply")
+        elif os.environ.get("MANGO_INSTANCE_SIGNATURE"):
+            tool("rice-mango", "apply")
+    for k, n in (("main", "font"), ("title", "title")):
+        if want[n] != now[n]:
+            tool("font-set", "set", k, want[n])
+    season_note({"colors": want["colors"], "shape": want["shape"]})
+    if want["colors"] != now["colors"] and not remade:
+        tool("rice-colors", "mode", want["colors"], t=180)
+    sync()
 
 
 def season_note(t):
@@ -875,7 +863,7 @@ def store(t, wall_bytes=None, wall_ext=".jpg", wall_path=""):
     while key in th:
         key = "user-%s-%d" % (slug(name), n)
         n += 1
-    base = THEMES["darkshadow"]
+    base = BASE
     keep = {x: t[x] for x in base if x in t and type(t[x]) in (type(base[x]), int, float)}
     if not (isinstance(keep.get("preview"), list) and len(keep["preview"]) == 3 and all(hexok(c) for c in keep["preview"])):
         keep["preview"] = list(base["preview"])
@@ -1013,11 +1001,18 @@ def main(a):
     cmd = a[1] if len(a) > 1 else ""
     arg = a[2] if len(a) > 2 else ""
     if cmd == "list":
-        u = user_themes()
-        print(json.dumps({"current": load()["theme"],
-                          "pics": load().get("pics", False), "themes": [dict(THEMES[k], key=k) for k in ORDER] + [dict(u[k], key=k) for k in sorted(u)]}))
+        u, bf = user_themes(), serif()
+        print(json.dumps({"current": load()["theme"], "wall": jread(APPPREFS).get("skinWall") is True,
+                          "styles": [{"key": k, "name": STYLES[k]["name"], "desc": STYLES[k]["desc"], "tone": STYLES[k]["tone"], "shape": STYLES[k]["look"].get("shape", ""),
+                                      "font": {"serif": bf}.get(STYLES[k]["look"].get("font"), STYLES[k]["look"].get("font", ""))} for k in ORDER],
+                          "themes": [dict(u[k], key=k) for k in sorted(u)]}))
     elif cmd == "state":
         state()
+    elif cmd == "apply" and arg in STYLES:
+        style(arg)
+    elif cmd == "colors" and arg in ("own", "wall"):
+        s = jread(APPPREFS).get("skin", "material")
+        style(s if s in STYLES else "material", arg)
     elif cmd == "apply" and arg in all_themes():
         apply(arg)
     elif cmd == "save" and arg:
@@ -1039,10 +1034,6 @@ def main(a):
         export(arg, a[3] if len(a) > 3 else SHARE_DIR)
     elif cmd == "import" and arg:
         import_file(" ".join(a[2:]))
-    elif cmd == "pics" and arg in ("on", "off"):
-        c = load()
-        c["pics"] = arg == "on"
-        save(c)
     elif cmd == "files":
         theme_files()
     elif cmd == "picture" and arg:

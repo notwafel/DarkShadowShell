@@ -1151,6 +1151,7 @@ PanelWindow {
         radius: Look.sq ? 0 : (height / 2)
         readonly property bool blurThrough: bar.hostPainted(zone)
         color: soft && !onlyIsland && !blurThrough ? pillFill : "transparent"
+        Skin { r: zone.radius; k: zone.soft && !zone.onlyIsland ? 1 : 0; edge: !bar.hostJoined(zone) }
         Frame { visible: Look.sq && Look.frameIn > 0 && zone.soft && !zone.onlyIsland && !bar.hostJoined(zone) }      // V4.98 Minimal mode
         Row {
             id: row
@@ -1229,6 +1230,7 @@ PanelWindow {
             x: nt.lx; width: Math.max(0, nt.rx - nt.lx); height: parent.height; color: bar.flowFill
             topLeftRadius: bar.atBottom ? nt.oL : bar.lifted ? nt.hr : 0; topRightRadius: bar.atBottom ? nt.oR : bar.lifted ? nt.hr : 0
             bottomLeftRadius: bar.atBottom ? (bar.lifted ? nt.hr : 0) : nt.oL; bottomRightRadius: bar.atBottom ? (bar.lifted ? nt.hr : 0) : nt.oR
+            Skin { r: bar.lifted ? nt.hr : 0; edge: bar.lifted && !bar.hostJoined(nt) }
             Frame { visible: Look.sq && Look.frameIn > 0 && !bar.hostJoined(nt) }
         }
         Ear { id: ne1; visible: nt.side >= 0 && !bar.lifted && !Look.sq && nb.width > 0; r: nt.er; rx: nt.ex; fill: bar.flowFill; turn: bar.atBottom ? 2 : 1; x: nb.x - rx; y: bar.atBottom ? nt.height - r : 0 }
@@ -1282,6 +1284,7 @@ PanelWindow {
             topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
             bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
             color: bar.flowFill
+            Skin { r: bodyBg.radius; edge: bar.card && !bar.hostJoined(whole) }
         }
 
         // flow: the screen looks rounded under the bar

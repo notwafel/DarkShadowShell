@@ -61,7 +61,7 @@ while todo:
     seen.add(f)
     todo += [w for w in set(re.findall(r"\b([A-Z]\w+)\b", re.sub(r"//[^\n]*", "", files[f]))) if w in files]
 js = {j for f in seen for j in re.findall(r'import "(\w+\.js)"', files[f])}
-ok("... and what they import: " + " ".join(sorted(js)), js <= set(re.findall(r'"(\w+\.js)"', re.search(r"SHARED_JS = \[(.*?)\]", src).group(1))))
+ok("... and what they import: " + " ".join(sorted(js)), js <= set(re.findall(r'"(\w+\.js)"', re.search(r"SHARED_JS = \[(.*?)\]", src).group(1))) | {"Skins.js"})
 ok("the lock screen gets every file: " + " ".join(sorted(seen - names[0] - names[1])), seen <= names[0] | names[1])
 ok("and none that is not there: " + " ".join(sorted((names[0] | names[1]) - set(files))), names[0] | names[1] <= set(files))
 own = {f[:-4] for f in os.listdir(ROOT + "/quickshell/rice-lockscreen")}

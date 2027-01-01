@@ -116,20 +116,24 @@ for i = before + 1, #moves do if moves[i].window == "address:0xd" then d = d + 1
 check(d == 0, "screens = 0: a window on a workspace no screen shows stays")
 table.remove(W, 3)
 
--- V7.29: a fullscreen window hides its monitor's real workspace (Hyprland reports the fullscreen one), so the other
--- windows of that screen were dropped and the screen was left out of the canvas. They join it now.
-RiceInfinite.cfg.screens = 0
-M1.active_workspace = { id = 1 }
-M2.active_workspace = { id = 99 }
-local fs = win("0x1f", 11, M2, 0, 0, 1920, 1080)
+-- A fullscreen window on a background workspace must not replace the output's active workspace.
+-- A panned window can also report a different monitor from the one that owns its workspace.
+M2.active_workspace = { id = 11 }
+local fs = win("0x1f", 99, M2, 1920, 0, 1920, 1080)
 fs.fullscreen = 2
-W = { win("0xa", 1, M1, 100, 100), win("0xb", 11, M2, 1970, 100), fs }
+local second = win("0xb", 11, M1, 1800, 100)
+second.workspace.monitor = M2
+local hidden = win("0x2f", 99, M2, 1970, 100)
+hidden.floating = false
+W = { win("0xa", 1, M1, 100, 100), second, fs, hidden }
+local floats = #floatarr
+handlers["workspace.active"]()
+check(#floatarr == floats, "fullscreen on a background workspace does not pull its windows onto the canvas")
 before = #moves
-RiceInfinite.set(true)
 RiceInfinite.pan(100, 0)
 b = 0
 for i = before + 1, #moves do if moves[i].window == "address:0xb" then b = b + 1 end end
-check(b > 0, "a fullscreen window no longer leaves its screen out of the canvas")
+check(b > 0, "the second monitor keeps its own visible workspace during fullscreen")
 RiceInfinite.set(false)
 M2.active_workspace = nil
 RiceInfinite.set(true)

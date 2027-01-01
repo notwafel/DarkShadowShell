@@ -110,30 +110,10 @@ local function each_window(fn)
     if ok and type(list) == "table" then for _, w in ipairs(list) do fn(w) end end
 end
 
--- every screen: only the workspace each screen shows (V5.02: the windows of every other workspace were taken too).
--- Hyprland 0.56+ hands a monitor as an object (userdata), not a Lua table, so read it only through its fields: a
--- `type(m) == "table"` test is false for a real monitor and made this take every workspace (only the tests, whose
--- monitors are tables, saw it filter).
--- V7.29: a fullscreen window hides its monitor's real workspace from Hyprland (`active_workspace` reports the
--- fullscreen one), so every other window of that monitor was dropped from the canvas: turning Infinite Desktop on
--- with a stream fullscreen left that screen out. A fullscreen window's own workspace is the monitor's real
--- workspace, so it is used for that monitor.
-local function fullscreen_ws(list)
-    local out = {}
-    for _, w in pairs(list) do
-        local m = w.monitor
-        if m and m.name and w.workspace and (tonumber(w.fullscreen) or 0) ~= 0 then
-            out[m.name] = w.workspace.id
-        end
-    end
-    return out
-end
-
-local function shown(w, wsid, fs)
-    local m = w.monitor
+-- A panned window can cross an output edge; visibility belongs to its workspace's monitor.
+local function shown(w, wsid)
+    local m = w.workspace.monitor or w.monitor
     if not m then return true end
-    local f = fs and fs[m.name]
-    if f ~= nil then return tonumber(f) == tonumber(wsid) end
     local aw = m.active_workspace or m.activeWorkspace
     if not aw then return true end
     local id = aw.id
@@ -146,10 +126,9 @@ local function wins()
     local ok, list = pcall(hl.get_windows)
     if not ok or type(list) ~= "table" then return out end
     local all = shared()
-    local fs = all and fullscreen_ws(list) or nil
     for _, w in pairs(list) do
         local wsid = w.workspace and w.workspace.id
-        if wsid ~= nil and ((all and shown(w, wsid, fs)) or (not all and wsid == RI.ws)) and w.mapped ~= false and not w.hidden and (tonumber(w.fullscreen) or 0) == 0
+        if wsid ~= nil and ((all and shown(w, wsid)) or (not all and wsid == RI.ws)) and w.mapped ~= false and not w.hidden and (tonumber(w.fullscreen) or 0) == 0
             and not w.pinned and not overlay(w) and w.at and w.size then
             out[#out + 1] = w
         end

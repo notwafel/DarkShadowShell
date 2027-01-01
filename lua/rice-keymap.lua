@@ -118,3 +118,7 @@ pcall(RK.mouse)
 
 -- Infinite Desktop uses its own bindings after the shell keymap.
 pcall(require, "rice-infinite")
+
+-- the frames of the windows in the colors of the wallpaper; Firefox Picture-in-Picture
+pcall(require, "rice-borders")
+pcall(require, "rice-pip")

@@ -30,6 +30,7 @@
 - **The island shows the way to the other workspace:** the marker had already arrived before the time made room for it.
 - **Firefox Picture-in-Picture** floats in the top right corner and stays on every workspace (@atcs183). It was tiled like a window (Hyprland).
 - **Rust is much faster:** in a picture that changes only the changed squares are painted, what grows or turns is not cut out anew for every frame, and it follows the refresh rate of your screen (144 Hz and more).
+- **Fixed: after an update the frames of the windows had the wrong colors** (Hyprland): every time the config was read again they went back to blue and green until a program put yours back. They are read with the config now.
 - **Fixed: recording or a screenshot with two screens.** A box drawn past the edge reached onto the other screen, and the recorder did not start at all. It stays on the screen you draw it on now.
 - **Fixed: the screen recorder.** When the first try did not start, the ones after it stopped at the file it had left behind. It keeps your quality when only the sound is the problem, tries gpu-screen-recorder last, and when nothing starts it says why. "Record the screen" works without selecting anything first.
 - **Fixed: the battery card while charging:** the wave stuck out in sharp tips at the round corner of a nearly full battery.

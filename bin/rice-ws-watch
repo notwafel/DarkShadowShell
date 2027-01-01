@@ -114,7 +114,7 @@ def other_loop(which):
     import json
     last = None
     bin_ = os.path.expanduser("~/.local/bin/rice-" + which)
-    side = None
+    side = p = None
     while True:
         try:
             if which == "sway" and (side is None or side.poll() is not None):
@@ -137,6 +137,8 @@ def other_loop(which):
         except OSError:
             pass
         time.sleep(1)
+        if p and p.returncode == 0:            # (the session is over)
+            return
 
 
 def main():

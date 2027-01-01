@@ -268,6 +268,15 @@ def snapshot(mon=False, where=False):
     return s
 
 
+def with_parent():
+    """what only listens ends with the program that started it, and when the session is over"""
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(1, 15, 0, 0, 0)
+    except (OSError, AttributeError):
+        pass
+
+
 def watch(say, where=False):
     while True:
         try:
@@ -289,6 +298,8 @@ def watch(say, where=False):
         except (OSError, ValueError, KeyError, TypeError):
             pass
         time.sleep(1)
+        if not sock():
+            sys.exit(0)
 
 
 def watch_out(where=False):
@@ -304,6 +315,7 @@ def watch_out(where=False):
             last[0] = j
             sys.stdout.write(j + "\n")
             sys.stdout.flush()
+    with_parent()
     watch(say, where)
 
 

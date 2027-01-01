@@ -117,7 +117,7 @@ Item {
     readonly property string clickKind: ({ system: "system", weather: "weather", music: "music" })[cfg.island_tab] || "calendar"
 
     property bool ready: false
-    Timer { running: true; interval: 2500; onTriggered: isl.ready = true }
+    Timer { running: true; interval: 2500; onTriggered: { isl.wsSeen = isl.wsId; isl.ready = true } }
     readonly property real vol: bar ? bar.vol : 0
     readonly property bool muted: bar ? bar.muted : false
     onVolChanged: if (ready && !ghost && bar && bar.notificationTarget && Vol.look === "pill" && on("island_volume")) show("volume", 1600)
@@ -131,7 +131,13 @@ Item {
     readonly property bool plugged: bar ? bar.plugged : false
     onPluggedChanged: if (ready && !ghost && bar && bar.hasBatt && on("island_charge")) show("charge", 3200)
     readonly property int wsId: bar ? bar.focusedId : 1
-    onWsIdChanged: if (ready && !ghost && on("island_ws") && flash !== "volume" && flash !== "bright") show("ws", 1100)
+    onWsIdChanged: {
+        if (ready && !ghost && on("island_ws") && flash !== "volume" && flash !== "bright") show("ws", 1350)
+        if (faceNow === "ws") wsSeen = wsId; else wsSeenT.restart()
+    }
+    // V10: the marker moves once the workspaces can be seen: it had arrived before the time made room for them
+    property int wsSeen: 1
+    Timer { id: wsSeenT; interval: 250; onTriggered: isl.wsSeen = isl.wsId }
     Connections {
         target: isl.nf
         ignoreUnknownSignals: true
@@ -648,7 +654,7 @@ Item {
                     id: wsStrip
                     anchors.verticalCenter: parent.verticalCenter
                     active: isl.bar !== null && isl.bar !== undefined
-                    sourceComponent: WsStrip { host: isl.bar; h: isl.bh; interactive: false }
+                    sourceComponent: WsStrip { host: isl.bar; h: isl.bh; interactive: false; on: isl.wsSeen }
                 }
             }
         }

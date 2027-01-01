@@ -13,6 +13,8 @@ Item {
     property real h: host ? host.barH : 38
     // the island shows it without the wheel and clicks
     property bool interactive: true
+    // the open one
+    property int on: host ? host.focusedId : 1
     property bool shown: true
     readonly property string st: host.wsStyle
     readonly property bool special: st === "numbers" || st === "letters" || st === "pacman"
@@ -29,7 +31,7 @@ Item {
     // every workspace has the same width, so nothing in the row moves; what moves is one marker that slides
     readonly property real cw: dots ? 16 : ((st === "lines" ? 12 : (st === "bubbles" ? 27 : (st === "numpills" ? 26 : (st === "rings" || st === "squares" ? 20 : 22)))))
     readonly property int count: host.maxWs()
-    readonly property int fi: host.focusedId - 1
+    readonly property int fi: wsm.on - 1
     readonly property bool fiOk: fi >= 0 && fi < count
     width: special ? (own.item ? own.item.width : 0) : wsRow.width; height: wsm.h
 
@@ -70,7 +72,7 @@ Item {
         height: wsm.mh * (1 - 0.22 * stretch)
         anchors.verticalCenter: parent.verticalCenter
         radius: Look.sq ? 0 : (wsm.st === "squares" ? 4 : Math.min(width, height) / 2)
-        color: host.goo || wsm.gen ? host.wsTint(host.focusedId) : Look.veil(0.16)
+        color: host.goo || wsm.gen ? host.wsTint(wsm.on) : Look.veil(0.16)
         Behavior on color { ColorAnimation { duration: 220 } }
     }
 
@@ -85,7 +87,7 @@ Item {
             delegate: Item {
                 id: cell
                 readonly property int wid: index + 1
-                readonly property bool act: host.focusedId === wid
+                readonly property bool act: wsm.on === wid
                 readonly property bool occ: host.occupied(wid)
                 width: (wsm.dots || wsm.st === "numpills") && act ? 40 : wsm.cw; height: wsm.h
                 Behavior on width { enabled: wsm.dots || wsm.st === "numpills"; NumberAnimation { duration: host.wsDur; easing.type: host.wsEase; easing.overshoot: 1.4 } }
@@ -160,7 +162,7 @@ Item {
         onLoaded: {
             bind("n", function() { return wsm.count }); bind("act", function() { return wsm.fi }); bind("occ", function() { return wsm.occs }); bind("hover", function() { return wsm.over })
             bind("u", function() { return Math.max(16, Math.min(32, Math.round(wsm.h * 0.74))) })
-            bind("acc", function() { return host.wsTint(host.focusedId) }); bind("ink", function() { return wsm.gp ? wsm.gp.inkPrimary : "black" })
+            bind("acc", function() { return host.wsTint(wsm.on) }); bind("ink", function() { return wsm.gp ? wsm.gp.inkPrimary : "black" })
             bind("fg", function() { return host.goo ? wsm.gp.fg : host.fg }); bind("dim", function() { return host.goo ? wsm.gp.dim : host.dim })
             bind("cont", function() { return host.goo ? wsm.gp.container : Qt.rgba(0.27, 0.27, 0.28, 1) })
             bind("sq", function() { return Look.sq }); bind("family", function() { return Fonts.numbers })

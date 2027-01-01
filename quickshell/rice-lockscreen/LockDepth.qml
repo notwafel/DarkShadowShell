@@ -124,7 +124,7 @@ Item {
         pal: d.pal
         cfg: d.lv ? d.lv.cfg : ({})
         wall: d.lv ? d.lv.v("wall", "") : ""
-        shot: d.lv ? d.lv.v("shot", "") : ""
+        shot: d.lv ? d.lv.shot : ""
         cut: d.lv && d.lv.v("depth", true) !== false ? d.lv.v("cut", "") : ""
         hh: d.lv ? d.lv.hh : "10"; mm: d.lv ? d.lv.mm : "22"
         dateText: d.lv ? d.lv.dateText : ""

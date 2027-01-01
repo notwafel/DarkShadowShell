@@ -18,6 +18,7 @@ few seconds or quits without unlocking, hyprlock takes over, so you are never lo
 (rice-engine) the lock screen is too; if that one does not lock or ends, Quickshell takes over, and then hyprlock.
 """
 import fcntl
+import glob
 import json
 import math
 import os
@@ -613,6 +614,82 @@ def desktop_back():
         pass
 
 SHOT = HOME + "/.cache/rice/lock-shot.png"
+
+
+def outputs():
+    """the names of the screens that are on"""
+    for cmd in (["hyprctl", "-j", "monitors"], ["niri", "msg", "-j", "outputs"]):
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE" if cmd[0] == "hyprctl" else "NIRI_SOCKET"):
+            continue
+        try:
+            j = json.loads(subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout)
+            if isinstance(j, dict):         # niri: {name: {..., "logical": null when it is off}}
+                return [n for n, o in j.items() if o.get("logical")]
+            return [m["name"] for m in j if not m.get("disabled")]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+            break
+    names = []
+    for d in sorted(glob.glob("/sys/class/drm/card*-*")):
+        try:
+            if open(d + "/status").read().strip() == "connected" and open(d + "/enabled").read().strip() == "enabled":
+                names.append(os.path.basename(d).split("-", 1)[1])
+        except OSError:
+            pass
+    return names
+
+
+def shot_of(name):
+    return "%s-%s.png" % (SHOT[:-4], re.sub(r"[^\w.-]", "_", name))
+
+
+def shots():
+    """the screens there is a picture of"""
+    try:
+        return [n for n in json.load(open(SHOT[:-4] + ".json")) if os.path.exists(shot_of(n))]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def take_shots():
+    """what is on every screen now: a picture for each (one of everything lay stretched over both screens for a moment)"""
+    forget_shots()
+    names = outputs()
+    run = []
+    for n in names:
+        try:
+            run.append(subprocess.Popen(["grim", "-l", "1", "-o", n, shot_of(n)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        except OSError:
+            pass
+    end = time.time() + 4
+    for p in run:
+        try:
+            p.wait(max(0.1, end - time.time()))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+    good = [n for n in names if os.path.exists(shot_of(n)) and os.path.getsize(shot_of(n)) > 0]
+    if good:
+        with open(SHOT[:-4] + ".json", "w") as f:
+            json.dump(good, f)
+    elif len(names) < 2:
+        try:
+            subprocess.run(["grim", "-l", "1", SHOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def forget_shots():
+    for f in glob.glob(SHOT[:-4] + "*"):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
+
+def have_shot():
+    return os.path.exists(SHOT) or bool(shots())
+
+
 FALLBACK = HOME + "/.cache/rice/lock-fallback"
 # the parts it shares with the desktop shell (copied from rice-desktop when they are newer)
 SHARED = ["Look", "Ease", "Fonts", "DashFont", "MIcon", "T", "Blob", "ShapeImage", "WavyLine", "WavyArc",
@@ -702,15 +779,9 @@ def lock_now(preview=False, test=False):
     # Background: Screenshot: what is on the screen now (taken before the lock covers it)
     # (the Depth style lets it fade into the wallpaper)
     if (c["background"] == "screenshot" or c["style"] == "depth" or c["style"] in SCENES) and shutil.which("grim"):
-        try:
-            subprocess.run(["grim", "-l", "1", SHOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
-        except Exception:
-            pass
+        take_shots()
     else:
-        try:
-            os.remove(SHOT)
-        except OSError:
-            pass
+        forget_shots()
     env = dict(os.environ)
     if preview:
         env["RICE_LOCK_PREVIEW"] = "1"
@@ -719,8 +790,9 @@ def lock_now(preview=False, test=False):
         return
     if test:
         env["RICE_LOCK_TEST"] = "1"
-    if (c["style"] == "depth" or c["style"] in SCENES) and os.path.exists(SHOT):
+    if (c["style"] == "depth" or c["style"] in SCENES) and have_shot():
         env["RICE_LOCK_SHOT"] = SHOT
+        env["RICE_LOCK_SHOTS"] = json.dumps(shots())
     try:
         # the one you chose, then the other one (Rust: Quickshell), then hyprlock: whoever opens the session ends it
         for n, cmd in enumerate(ways):
@@ -816,7 +888,8 @@ def main(argv):
         out["has_face"] = os.path.exists(HOME + "/.face")
         out["accent"] = "#%02x%02x%02x" % accent()
         out["wall"] = wall_path()
-        out["shot"] = SHOT if (out.get("background") == "screenshot" or out["style"] == "depth" or out["style"] in SCENES) and os.path.exists(SHOT) else ""
+        out["shot"] = SHOT if (out.get("background") == "screenshot" or out["style"] == "depth" or out["style"] in SCENES) and have_shot() else ""
+        out["shots"] = shots() if out["shot"] else []
         # the person cut out of this wallpaper (rice-depth), when there is one
         out["cut"] = ""
         try:

@@ -16,7 +16,7 @@ enum Node {
 pub enum Then { No, Kill(Id) }
 struct Run { id: Id, beh: Option<Cl>, n: Node, last: f64, paused: bool, last_loop: bool, then: Then }
 #[derive(Default)]
-struct All { runs: Vec<Run>, frames: Vec<(Id, f64, f64)>, slides: HashMap<Id, (f64, f64, f64, f64, Ease)>, now: f64, still: bool, held: bool }
+struct All { runs: Vec<Run>, frames: Vec<(Id, f64, f64)>, slides: HashMap<Id, (f64, f64, f64, f64, Ease)>, now: f64, still: bool, held: bool, was: bool }
 thread_local! { static ALL: RefCell<All> = RefCell::new(Default::default()); }
 fn all<R>(f: impl FnOnce(&mut All) -> R) -> R { ALL.with(|a| f(&mut a.borrow_mut())) }
 pub fn set_now(t: f64) { all(|a| a.now = t) }
@@ -97,7 +97,7 @@ pub fn frames(i: Id) { let on = yes(i, A().running) && !yes(i, A().paused); all(
 
 /// one picture further
 pub fn tick(t: f64) {
-    all(|a| a.now = t); let mut runs = all(|a| std::mem::take(&mut a.runs)); let mut ended = vec![]; let most = if all(|a| a.held) { 0.0 } else { 50.0 };
+    all(|a| a.now = t); let mut runs = all(|a| std::mem::take(&mut a.runs)); let mut ended = vec![]; /* (and its first step is a small one) */ let most = all(|a| { let m = if a.held { 0.0 } else if a.was { 17.0 } else { 50.0 }; a.was = a.held; m });
     for r in &mut runs { if r.paused { r.last = t; continue } if !alive(r.id) || r.beh.is_some_and(|b| !alive(b.0)) { r.id = 0; continue } /* (a window that is made for the first time takes a moment: what moves in it starts when it can be seen, as in Qt) */ let dt = ((t - r.last) * 1000.0).clamp(0.0, most); r.last = t; if step(&mut r.n, dt, r.last_loop).is_some() { ended.push((r.id, r.beh, std::mem::replace(&mut r.then, Then::No))); r.id = 0 } }
     runs.retain(|r| r.id != 0); all(|a| { let new = std::mem::take(&mut a.runs); runs.retain(|r| !new.iter().any(|n| n.beh.is_some() && n.beh == r.beh || n.beh.is_none() && r.beh.is_none() && n.id == r.id && matches!(r.then, Then::No))); runs.extend(new); a.runs = runs });
     eng::flush(); for (i, b, then) in ended { if let Then::Kill(k) = then { eng::kill(k); continue } if b.is_none() { finish(i) } }

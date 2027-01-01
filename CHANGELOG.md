@@ -25,6 +25,8 @@
 - **The card after a recording does everything itself:** the video plays in it, it shows while a GIF is made or a part is cut, the finished GIF comes up in it, and it says when something did not work. The button in its corner opens the video big in the player.
 - **Show in folder opens your file manager.** Downloads in Firefox and other programs always came up in Nautilus, whatever you had chosen, and an update put Nautilus back as the default for folders.
 - **Unlocking:** the desktop opens sharp in the middle of a soft, blurred picture.
+- **Fixed: locking with two screens.** For a moment each of them showed a piece of both desktops, far too large. Each one fades from its own desktop now.
+- **The island shows the way to the other workspace:** the marker had already arrived before the time made room for it.
 - **Fixed: recording or a screenshot with two screens.** A box drawn past the edge reached onto the other screen, and the recorder did not start at all. It stays on the screen you draw it on now.
 - **Fixed: the screen recorder.** When the first try did not start, the ones after it stopped at the file it had left behind. It keeps your quality when only the sound is the problem, tries gpu-screen-recorder last, and when nothing starts it says why. "Record the screen" works without selecting anything first.
 - **Fixed: the battery card while charging:** the wave stuck out in sharp tips at the round corner of a nearly full battery.

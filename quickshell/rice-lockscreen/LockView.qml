@@ -115,11 +115,23 @@ FocusScope {
 
     // ---------- the background ----------
     readonly property string bgKind: v("background", "screenshot")
-    readonly property string bgPath: bgKind === "screenshot" && v("shot", "") !== "" ? v("shot", "") : v("wall", "")
+    // (what was on this screen: with two of them each has a picture of its own, rice-lock: take_shots)
+    function shotOf(base, names) {
+        if (!base || !names || names.length === 0) return base || ""
+        const n = lv.scr ? String(lv.scr.name) : names[0]
+        return names.indexOf(n) >= 0 ? String(base).replace(/\.png$/, "-" + n.replace(/[^\w.-]/g, "_") + ".png") : ""
+    }
+    readonly property string shot: shotOf(v("shot", ""), v("shots", []))
+    readonly property string firstShot: {
+        let l = []
+        try { l = JSON.parse(Quickshell.env("RICE_LOCK_SHOTS") || "[]") } catch (e) { }
+        return isPreview ? "" : shotOf(Quickshell.env("RICE_LOCK_SHOT") || "", l)
+    }
+    readonly property string bgPath: bgKind === "screenshot" && shot !== "" ? shot : v("wall", "")
     Rectangle { anchors.fill: parent; color: "#0b0c0e" }
     // Depth: the screen as it was, from the very first frame (else the lock blinked black until its settings were read)
     Image { anchors.fill: parent; cache: false; fillMode: Image.PreserveAspectCrop; visible: !dl.item || !dl.item.started
-        source: lv.isPreview || !Quickshell.env("RICE_LOCK_SHOT") ? "" : "file://" + Quickshell.env("RICE_LOCK_SHOT") }
+        source: lv.firstShot === "" ? "" : "file://" + lv.firstShot }
     Image {
         id: bgImg
         anchors.fill: parent

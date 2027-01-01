@@ -55,6 +55,8 @@ with tempfile.TemporaryDirectory() as temp:
         original, = cache.glob("canvas-*.so")
         sync()
         assert len(builds) == 1
+        notices = [args[2] for args in calls if args[0] == "notify-send"]
+        assert notices == ["Building canvas zoom", "Canvas zoom is ready"]
         wanted(0)
         sync()
         assert ("hyprctl", "plugin", "unload", str(original)) in calls

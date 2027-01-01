@@ -7,6 +7,7 @@ Item {
     property real cornerRadius: width / 2
     property color fallbackBackground: "#202022"
     readonly property alias emptyTile: placeholder
+    readonly property bool ready: img.status === Image.Ready
     property string fallback: ""
 
     Image {

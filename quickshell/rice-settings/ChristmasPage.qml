@@ -35,8 +35,16 @@ Item {
         parent: page.Window.window ? page.Window.window.contentItem : page
         anchors.fill: parent
         z: 110
-        visible: opened
+        visible: opened || reveal > 0.001
         property bool opened: false
+        property real reveal: opened ? 1 : 0
+        Behavior on reveal {
+            NumberAnimation {
+                duration: M3.d(seasonChoice.opened ? 320 : 180)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: seasonChoice.opened ? M3.emph : [0.3, 0, 0.8, 0.15, 1, 1]
+            }
+        }
         property Item previousFocus: null
         function open() {
             previousFocus = Window.window ? Window.window.activeFocusItem : null
@@ -57,6 +65,7 @@ Item {
         component ChoiceButton: Btn {
             id: button
             border.width: activeFocus ? 2 : 0
+            border.color: primary ? M3.inkPrimary : M3.primary
             Accessible.role: Accessible.Button
             Accessible.name: text
             Accessible.onPressAction: clicked()
@@ -64,28 +73,50 @@ Item {
             Keys.onEnterPressed: clicked()
             Keys.onSpacePressed: clicked()
         }
-        Rectangle { anchors.fill: parent; color: "#66000000" }
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: 0.42 * seasonChoice.reveal
+        }
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(440, parent.width - 40)
-            height: choices.implicitHeight + 44
-            radius: M3.sq ? 0 : 24
-            color: M3.surfaceC
+            height: choices.implicitHeight + 48
+            radius: M3.sq ? 0 : 28 * M3.shapeK
+            color: M3.surfaceHigh
+            border.width: M3.sq ? 1 : 0
+            border.color: M3.outlineVariant
+            opacity: seasonChoice.reveal
+            scale: 0.96 + 0.04 * seasonChoice.reveal
+            transform: Translate { y: 18 * (1 - seasonChoice.reveal) }
             Column {
                 id: choices
-                x: 22; y: 22; width: parent.width - 44
+                x: 24; y: 24; width: parent.width - 48
+                enabled: seasonChoice.opened
                 spacing: 12
-                T { width: parent.width; kind: "title"; wrapMode: Text.WordWrap; text: I18n.t("Christmas on your desktop") }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 48; height: 48
+                    radius: M3.sq ? 0 : 18 * M3.shapeK
+                    color: M3.primaryContainer
+                    Icon { anchors.centerIn: parent; name: "celebration"; glyph: ""; size: 24; color: M3.inkPrimaryC }
+                }
                 T {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
+                    width: parent.width; kind: "title"; font.pixelSize: 24
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                    text: I18n.t("Christmas on your desktop")
+                }
+                T {
+                    width: parent.width; wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter; color: M3.inkDim
                     text: I18n.t("Choose whether to change your wallpaper, colors and shape as well.")
                 }
-                Flow {
-                    width: parent.width; spacing: 8
-                    ChoiceButton { id: cancel; text: I18n.t("Cancel"); variant: "text"; KeyNavigation.tab: effectsOnly; onClicked: seasonChoice.close() }
+                Column {
+                    width: parent.width; spacing: 6
                     ChoiceButton {
                         id: effectsOnly
+                        width: parent.width
+                        sym: "ac_unit"
                         text: I18n.t("Christmas effects only")
                         variant: "tonal"
                         KeyNavigation.tab: fullTheme
@@ -93,11 +124,21 @@ Item {
                     }
                     ChoiceButton {
                         id: fullTheme
+                        width: parent.width
+                        sym: "wallpaper"
                         text: I18n.t("Effects and Christmas theme")
                         primary: true
                         KeyNavigation.tab: cancel
                         onClicked: { seasonChoice.close(); page.turn(true, true) }
                     }
+                }
+                ChoiceButton {
+                    id: cancel
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: I18n.t("Cancel")
+                    variant: "text"
+                    KeyNavigation.tab: effectsOnly
+                    onClicked: seasonChoice.close()
                 }
             }
         }

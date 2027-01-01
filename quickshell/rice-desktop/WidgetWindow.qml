@@ -44,7 +44,8 @@ PanelWindow {
     // digits come up in it
     property bool fixed: depthVisible
     property bool wallDepth: wc.wallDepth === true
-    readonly property bool depthVisible: depthMask.item !== null && depthMask.item.ready
+    readonly property bool depthVisible: depthMask.layer.enabled && holder.Window.window !== null
+        && depthMask.Window.window === holder.Window.window
     readonly property real tx: fixed ? 0 : gone * (free ? 0 : (Desk.edge === "left" ? -44 : (Desk.edge === "right" ? 44 : 0)))
     readonly property real ty: fixed ? 0 : gone * (free ? (py > bh / 2 ? 60 : -60) : (Desk.edge === "top" ? -44 : (Desk.edge === "bottom" ? 44 : 0)))
     readonly property real ts: fixed || free ? 1 : 1 - 0.1 * gone
@@ -172,6 +173,30 @@ PanelWindow {
     NiriBlur { win: w; items: w.blurCards; radius: w.pal.radius
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing && !w.depthVisible }
     Item { id: nothing; width: 0; height: 0 }
+    // Keep the mask outside the widget texture during editor reparenting.
+    Loader {
+        id: depthMask
+        parent: holder.parent
+        width: holder.width; height: holder.height
+        visible: false
+        clip: true
+        layer.enabled: active && item !== null && item.ready
+        layer.smooth: true
+        active: w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
+            && (!w.screen || !Walls.of(w.screen.name) || Walls.of(w.screen.name) === Depth.current)
+        sourceComponent: Item {
+            readonly property bool ready: cutout.status === Image.Ready
+            Image {
+                id: cutout
+                x: -w.px; y: -w.py
+                width: w.bw; height: w.bh
+                source: "file://" + Depth.cut
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
+        }
+    }
+
     Item {
         id: holder
         readonly property bool widgetHolder: true
@@ -195,30 +220,10 @@ PanelWindow {
             autoPaddingEnabled: false
             maskEnabled: true
             maskInverted: true
+            maskThresholdMin: 0.18
+            maskThresholdMax: 0.82
             maskSource: depthMask
         }
-        Loader {
-            id: depthMask
-            anchors.fill: parent
-            visible: false
-            clip: true
-            layer.enabled: w.depthVisible
-            active: w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
-                && (!w.screen || !Walls.of(w.screen.name) || Walls.of(w.screen.name) === Depth.current)
-            sourceComponent: Item {
-                readonly property bool ready: cutout.status === Image.Ready
-                Image {
-                    id: cutout
-                    x: -w.px; y: -w.py
-                    width: w.bw; height: w.bh
-                    source: "file://" + Depth.cut
-                    sourceSize.width: w.bw
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                }
-            }
-        }
-
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as
         // Hyprland does it for the layer: where it is more than a hint)
         // V9.7.1: MangoWM blurs behind the bar and the menus, but nothing that lies on the wallpaper: its widgets take the same

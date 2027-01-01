@@ -95,9 +95,8 @@ Item {
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
     readonly property bool sticky: panelKind !== "" || (cardWant === "media" && pinned)
     function stopHoverOpen() {
-        openT.stop()
-        hoverOpen = false
         hoverBlocked = hovering
+        hoverOpen = false
     }
     function closeCards() { pinned = false; stopHoverOpen(); panelKind = "" }
     function togglePanel(kind) {
@@ -277,26 +276,29 @@ Item {
     // pointing at it: opens the player; cards close a moment after the pointer leaves (opened ones wait longer)
     property bool hoverBlocked: false
     readonly property bool hovering: hov.hovered || hovC.hovered
-    readonly property bool canHoverOpen: hovering && !hoverBlocked && Player.playing
-        && on("island_hover") && !big && !ghost && !bar.cardOpen
+    readonly property bool canHoverOpen: hov.hovered && !hoverBlocked && Player.playing
+        && on("island_hover") && !hoverOpen && !big && !ghost && !!bar && bar.shownBar && !bar.cardOpen && !Look.locked
     HoverHandler { id: hov }
     onHoveringChanged: {
-        if (hovering) { closeT.stop(); pinT.stop(); if (canHoverOpen) openT.restart() }
-        else { hoverBlocked = false; openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
+        if (hovering) { closeT.stop(); pinT.stop() }
+        else { hoverBlocked = false; closeT.restart(); if (pinned) pinT.restart() }
     }
-    Timer { id: openT; interval: 550; onTriggered: if (isl.canHoverOpen) isl.hoverOpen = true }
+    Timer { interval: 550; running: isl.canHoverOpen; onTriggered: isl.hoverOpen = true }
     Timer { id: closeT; interval: 450; onTriggered: isl.hoverOpen = false }
     // a card of the bar comes out while the pointer still rests on the island: the player goes in first, or it would
     // show again under the card (issue #101)
     Connections {
         target: isl.bar
         function onCardOpenChanged() {
-            if (isl.bar.cardOpen) isl.stopHoverOpen()
+            if (isl.bar.cardOpen) isl.hoverOpen = false
         }
     }
     Timer { id: pinT; interval: Math.max(2, isl.cfg.island_close || 4) * 1000; onTriggered: isl.pinned = false }
     // the player closes by itself when nothing plays any more
-    onPlayingChanged: if (!playing && !hovering) { pinT.restart(); closeT.restart() }
+    onPlayingChanged: if (!playing) {
+        hoverOpen = false
+        if (!hovering && pinned) pinT.restart()
+    }
     readonly property bool playing: Player.playing
 
     // ---------- the shape ----------

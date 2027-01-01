@@ -794,6 +794,7 @@ FloatingWindow {
         Behavior on color { ColorAnimation { duration: 300 } }
         focus: true
         Keys.onEscapePressed: win.closeNow()
+        HoverHandler { onHoveredChanged: if (hovered) Prefs.poke() }
         Connections { target: win; function onPageChanged() { Prefs.poke() } }
         Connections { target: win.scroller; ignoreUnknownSignals: true; function onContentYChanged() { Prefs.poke() } }
         // ================= the side: you, the search, the groups =================

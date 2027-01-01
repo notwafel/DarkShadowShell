@@ -96,10 +96,10 @@ ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.
    and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "both playback meters share sampled levels and draw on their own small surfaces")
-ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
-   and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; openT.stop()' in island
-   and 'hovering && !hoverBlocked && Player.playing' in island,
-   "an island click cancels the longer hover dwell until the pointer leaves")
+ok('interval: 550; running: isl.canHoverOpen; onTriggered: isl.hoverOpen = true' in island
+   and 'hov.hovered && !hoverBlocked && Player.playing' in island
+   and 'onPressed: isl.stopHoverOpen()' in island and 'else { hoverBlocked = false; closeT.restart()' in island,
+   "the hover dwell reacts to playback and card availability, and a click blocks it until the pointer leaves")
 notch = bar[bar.index("component Notch:"):bar.index("// ---------- the bar ----------")]
 ok('readonly property real joinSpan: notch || sty === "dynamic"' in bar
    and "if (it === isl && joinSpan > 0) switchCard(isl" in bar
@@ -125,6 +125,10 @@ ok("running: mc.running && mc.open && mc.wordsState.loading" in music
    and 'onLiveSongChanged: if (liveSong !== null) song = liveSong' in music,
    "a covered music widget keeps the last frame and pauses its now-playing and lyric bindings")
 widget = read("WidgetWindow.qml")
+ok(widget.index("id: depthMask") < widget.index("id: holder")
+   and "parent: holder.parent" in widget
+   and "depthMask.Window.window === holder.Window.window" in widget,
+   "the wallpaper mask lives outside the widget texture and only binds within the same window")
 ok("WlrLayershell.layer: WlrLayer.Bottom" in widget and "visible: w.fk > 0" in widget
    and "interval: 350; onTriggered: w.occluded = w.coveredByWindows" in widget
    and "exposureMask" not in widget,

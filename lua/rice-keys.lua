@@ -17,8 +17,8 @@ hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(bin .. "rice-media bright-up"),
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(bin .. "rice-media bright-down"), { locked = true })
 
 -- screenshots and screen recording
-hl.bind("Print",               hl.dsp.exec_cmd(bin .. "rice-hotcorner shot region"))
-hl.bind("SHIFT + Print",       hl.dsp.exec_cmd(bin .. "rice-hotcorner shot full"))
+hl.bind("Print",               hl.dsp.exec_cmd(bin .. "rice-hotcorner shot region"), { dont_inhibit = true })
+hl.bind("SHIFT + Print",       hl.dsp.exec_cmd(bin .. "rice-hotcorner shot full"), { dont_inhibit = true })
 hl.bind("SUPER + SHIFT + R",   hl.dsp.exec_cmd(bin .. "rice-hotcorner record region"))   -- press again to stop
 hl.bind("SUPER + A",           hl.dsp.exec_cmd(bin .. "rice-dashboard open control"))   -- quick switches
 -- widget editor on the desktop (Esc or Done to finish)

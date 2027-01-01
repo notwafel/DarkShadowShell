@@ -485,7 +485,7 @@
 [63, "Snow on your windows", "Snow", "It gathers on their top edge. Sweep it off with the mouse, or drag the window away and it falls down", "row"],
 [63, "Snow on your widgets", "Snow", "The same on the music player, the calendar and the other cards, not on the clock", "row"],
 [63, "Rest on battery", "Snow", "No falling snow and no twinkling until the charger is in. Off: it goes on, a little lighter", "row"],
-[63, "Fresh snow on the cards", "Snow", "On the bar, the dock, widgets, notifications and the control center", "row"],
+[63, "Fresh snow on the cards", "Snow", "On the bar, the dock, notifications and the control center", "row"],
 [63, "Where", "", "", "section"],
 [63, "In the launcher", "Where", "", "row"],
 [63, "In Settings", "Where", "", "row"],

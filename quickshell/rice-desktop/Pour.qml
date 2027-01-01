@@ -160,7 +160,7 @@ PanelWindow {
         CardReveal {
             glass: joint
             settledSize: Qt.size(pw.cardW, pw.cardH)
-            rounding: pw.joinSpan > 0 && pw.t < 0.999 && !Look.sq
+            rounding: (pw.joinSpan > 0 || joint.grows) && pw.t < 0.999 && !Look.sq
             Item {
                 id: hold
                 x: pw.joined ? shape.leftOf(width) - shape.x : (shape.width - width) / 2; y: pw.up ? shape.height - height : 0

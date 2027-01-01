@@ -15,6 +15,7 @@ Item {
     // the card on top scrolls away with the page: how much room it needs, and what scrolls (PageScroll.qml)
     readonly property real head: nav ? nav.headOf(idx) : 0
     readonly property alias pageItem: ld.item
+    readonly property bool loading: ld.status === Loader.Loading
     property var scroller: null
     onScrollerChanged: if (on && nav) nav.scroller = scroller
     default property alias content: inner.data
@@ -69,7 +70,7 @@ Item {
             if (nav) nav.scroller = scroller
             goT.stop(); seen = true
             inner.x = slot.dx; inner.y = slot.dy; inner.opacity = 0; inner.scale = 0.985
-            inAnim.start()
+            if (!loading) inAnim.start()
         } else {
             outX.to = -slot.dx * 0.5; outY.to = -slot.dy * 0.5
             outAnim.start()
@@ -103,14 +104,14 @@ Item {
         Loader {
             id: ld
             anchors.fill: parent
-            // V9.8.0: whether it waits for the page is said together with the file, never while it loads: Qt then starts over and
-            // forgets which part of the file it is ("rice-settings 52" showed the first part)
+            asynchronous: true
+            onLoaded: if (slot.on && inner.opacity === 0) inAnim.start()
+            onStatusChanged: if (status === Loader.Error && slot.on && inner.opacity === 0) inAnim.start()
             readonly property bool want: slot.made && slot.file !== "" && ((slot.on && slot.nav.visible) || slot.seen)
             property bool asked: false
             function get() {
                 if (want === asked) return
                 asked = want
-                asynchronous = slot.home || !slot.on
                 if (want) setSource(slot.file, slot.part !== "" ? { ctl: slot.nav, part: slot.part } : { ctl: slot.nav })
                 else source = ""
             }

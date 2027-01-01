@@ -265,13 +265,13 @@ Item {
             neckH: pop.neckH; grows: pop.grows; wallL: pop.nearL; wallR: pop.nearR
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
-            revealRounding: pop.joinSpan > 0 ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
+            revealRounding: pop.joinSpan > 0 || grows ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {
             id: reveal
             glass: jt
             settledSize: Qt.size(Math.min(pop.width, pop.areaW), pop.height)
-            rounding: pop.hug && pop.joinSpan > 0 && pop.t < 0.999 && !Look.sq
+            rounding: pop.hug && (pop.joinSpan > 0 || pop.grows) && pop.t < 0.999 && !Look.sq
             // For an island, reveal the page in its final position at natural size.
             // Only the growing viewport changes. Other bar styles keep their existing motion.
             Item {

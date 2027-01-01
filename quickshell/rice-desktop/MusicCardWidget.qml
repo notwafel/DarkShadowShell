@@ -24,10 +24,14 @@ Item {
     // ---- the lyrics (only while open)
     // V8.61: from Lyrics, as everywhere else (this one asked by itself, and did not hear that lyrics were turned on)
     LyricsUser { active: mc.open && mc.running }
-    readonly property var lines: Lyrics.lines
-    readonly property string plain: Lyrics.plain
-    readonly property bool loading: Lyrics.loading
-    readonly property int cur: Lyrics.cur
+    property var song: ({ art: "", title: "", artist: "", playing: false, frac: 0 })
+    property var wordsState: ({ lines: [], plain: "", loading: false, cur: -1, note: "", off: false })
+    readonly property var liveSong: running
+        ? ({ art: Player.art, title: Player.title, artist: Player.artist, playing: Player.playing, frac: Player.frac }) : null
+    readonly property var liveWords: running && open
+        ? ({ lines: Lyrics.lines, plain: Lyrics.plain, loading: Lyrics.loading, cur: Lyrics.cur, note: Lyrics.note, off: Lyrics.lyOff }) : null
+    onLiveSongChanged: if (liveSong !== null) song = liveSong
+    onLiveWordsChanged: if (liveWords !== null) wordsState = liveWords
 
     Card { id: card; anchors.fill: parent; k: mc.bg; pal: mc.pal }
 
@@ -35,7 +39,7 @@ Item {
     Item {
         id: cov
         x: 14; y: 14; width: mc.topH - 28; height: width
-        ShapeImage { anchors.fill: parent; kind: "square"; source: Player.art; empty: mc.pal ? Qt.alpha(mc.pal.chip, Look.blur && !Look.flat ? 0.28 : 0.5) : "#402a2c30"; fallbackColor: mc.fg3 }
+        ShapeImage { anchors.fill: parent; kind: "square"; source: mc.song.art; empty: mc.pal ? Qt.alpha(mc.pal.chip, Look.blur && !Look.flat ? 0.28 : 0.5) : "#402a2c30"; fallbackColor: mc.fg3 }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: mc.open = !mc.open }
     }
     // ---- the song
@@ -43,13 +47,13 @@ Item {
         x: cov.x + cov.width + 16; y: 18
         width: mc.width - x - 18
         spacing: 2
-        T { width: parent.width; elide: Text.ElideRight; text: Player.title; font.pixelSize: 16; font.weight: Font.DemiBold; color: mc.fg }
-        T { width: parent.width; elide: Text.ElideRight; text: Player.artist; font.pixelSize: 12; color: mc.fg3 }
+        T { width: parent.width; elide: Text.ElideRight; text: mc.song.title; font.pixelSize: 16; font.weight: Font.DemiBold; color: mc.fg }
+        T { width: parent.width; elide: Text.ElideRight; text: mc.song.artist; font.pixelSize: 12; color: mc.fg3 }
     }
     WavyLine {
         x: cov.x + cov.width + 14; y: 62
         width: mc.width - x - 18; height: 16
-        value: Player.frac
+        value: mc.song.frac
         moving: false
         seekable: true
         color: mc.acc
@@ -86,7 +90,7 @@ Item {
                 Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
 
             }
-            MIcon { anchors.centerIn: parent; size: 22; name: Player.playing ? "pause" : "play_arrow"; glyph: String.fromCodePoint(Player.playing ? 0xF03E4 : 0xF040A); color: mc.pal ? mc.pal.inkOn : "#10201c" }
+            MIcon { anchors.centerIn: parent; size: 22; name: mc.song.playing ? "pause" : "play_arrow"; glyph: String.fromCodePoint(mc.song.playing ? 0xF03E4 : 0xF040A); color: mc.pal ? mc.pal.inkOn : "#10201c" }
             MouseArea { id: pm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() }
         }
         Round { icon: "skip_next"; g: 0xF04AD; onHit: Player.next() }
@@ -104,11 +108,11 @@ Item {
         ListView {
             id: lv
             y: 8; width: parent.width; height: mc.wordsH - 30
-            visible: mc.lines.length > 0
-            model: mc.lines
+            visible: mc.wordsState.lines.length > 0
+            model: mc.wordsState.lines
             interactive: false
             spacing: 8
-            currentIndex: Math.max(0, mc.cur)
+            currentIndex: Math.max(0, mc.wordsState.cur)
             highlightRangeMode: ListView.StrictlyEnforceRange
             preferredHighlightBegin: height / 2 - 14
             preferredHighlightEnd: height / 2 + 14
@@ -118,32 +122,32 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: modelData[1] === "" ? "♪" : modelData[1]
-                readonly property bool now: index === mc.cur
+                readonly property bool now: index === mc.wordsState.cur
                 font.pixelSize: now ? 16 : 13
                 font.weight: now ? Font.DemiBold : Font.Normal
                 color: now ? mc.fg : mc.fg3
-                opacity: now ? 1 : Math.max(0.2, 0.75 - Math.abs(index - mc.cur) * 0.18)
+                opacity: now ? 1 : Math.max(0.2, 0.75 - Math.abs(index - mc.wordsState.cur) * 0.18)
                 Behavior on opacity { NumberAnimation { duration: 300 } }
                 Behavior on font.pixelSize { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             }
         }
         Flickable {
             y: 8; width: parent.width; height: mc.wordsH - 30
-            visible: mc.lines.length === 0 && mc.plain !== ""
+            visible: mc.wordsState.lines.length === 0 && mc.wordsState.plain !== ""
             contentHeight: ptx.implicitHeight
-            contentY: Math.max(0, (ptx.implicitHeight - height) * Player.frac)
+            contentY: Math.max(0, (ptx.implicitHeight - height) * mc.song.frac)
             interactive: false
-            T { id: ptx; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: mc.plain; font.pixelSize: 13; lineHeight: 1.3; color: mc.fg3 }
+            T { id: ptx; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: mc.wordsState.plain; font.pixelSize: 13; lineHeight: 1.3; color: mc.fg3 }
         }
         Row {
             y: (mc.wordsH - 30) / 2; anchors.horizontalCenter: parent.horizontalCenter
-            visible: mc.lines.length === 0 && mc.plain === ""
+            visible: mc.wordsState.lines.length === 0 && mc.wordsState.plain === ""
             spacing: 8
             Blob { width: 16; height: 16; kind: "cookie"; color: mc.fg3; anchors.verticalCenter: parent.verticalCenter
-                RotationAnimator on rotation { from: 0; to: 360; duration: 1600; loops: Animation.Infinite; running: mc.running && mc.open && mc.loading && parent.visible } }
+                RotationAnimator on rotation { from: 0; to: 360; duration: 1600; loops: Animation.Infinite; running: mc.running && mc.open && mc.wordsState.loading && parent.visible } }
             T { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: mc.fg3
-                text: Lyrics.note
-                MouseArea { anchors.fill: parent; enabled: Lyrics.lyOff && !Look.locked; cursorShape: Qt.PointingHandCursor; onClicked: Lyrics.turnOn() } }
+                text: mc.wordsState.note
+                MouseArea { anchors.fill: parent; enabled: mc.wordsState.off && !Look.locked; cursorShape: Qt.PointingHandCursor; onClicked: Lyrics.turnOn() } }
         }
     }
 }

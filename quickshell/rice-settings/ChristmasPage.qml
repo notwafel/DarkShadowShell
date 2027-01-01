@@ -155,7 +155,7 @@ Item {
         ToggleRow { sym: "web_asset"; label: I18n.t("Snow on your windows"); desc: I18n.t("It gathers on their top edge. Sweep it off with the mouse, or drag the window away and it falls down"); checked: page.c.pile_win === true; dflt: false; onToggled: function(v) { page.put("pile_win", v) } }
         ToggleRow { sym: "widgets"; label: I18n.t("Snow on your widgets"); desc: I18n.t("The same on the music player, the calendar and the other cards, not on the clock"); checked: page.c.pile_wid === true; dflt: false; onToggled: function(v) { page.put("pile_wid", v) } }
         ToggleRow { sym: "battery_saver"; label: I18n.t("Rest on battery"); desc: I18n.t("No falling snow and no twinkling until the charger is in. Off: it goes on, a little lighter"); checked: page.c.rest_batt === true; dflt: false; onToggled: function(v) { page.put("rest_batt", v) } }
-        ToggleRow { sym: "landscape"; label: I18n.t("Fresh snow on the cards"); desc: I18n.t("On the bar, the dock, widgets, notifications and the control center"); checked: page.c.caps; dflt: true; onToggled: function(v) { page.put("caps", v) } }
+        ToggleRow { sym: "landscape"; label: I18n.t("Fresh snow on the cards"); desc: I18n.t("On the bar, the dock, notifications and the control center"); checked: page.c.caps; dflt: true; onToggled: function(v) { page.put("caps", v) } }
 
         // ---------- where ----------
         SectionTitle { text: I18n.t("Where"); sym: "select_all" }

@@ -45,7 +45,7 @@ Singleton {
         [/calculator|qalculate|kcalc/, 0xF00EC],
         [/loupe|eog|gthumb|gwenview|^imv|shotwell|darkshadow-photos|^photos$|image-viewer/, 0xF02E9],
         [/rhythmbox|elisa|amberol|lollypop|darkshadow-music|^music$|audio-player/, 0xF075A],
-        [/nvim|neovim/, 0xF36F], [/godot/, 0xE7EE], [/minecraft|prismlauncher/, 0xF0373], [/github/, 0xF02A4], [/slack/, 0xF04B1],
+        [/nvim|neovim/, 0xF36F], [/godot/, 0xE7EE], [/minecraft|prismlauncher/, 0xF0373], [/^(github|github desktop|github-desktop)$/, 0xF02A4], [/slack/, 0xF04B1],
         [/heroic|lutris|bottles|retroarch|gamepad|games/, 0xF0297],
         [/btop|htop|system-?monitor|missioncenter|resources/, 0xF0A07], [/pavucontrol|pwvucontrol|volume/, 0xF057E],
         [/text-?editor|gedit|^kate|kwrite|mousepad|notepad|zed/, 0xF021A], [/docker/, 0xF0868], [/android-studio/, 0xF0034],

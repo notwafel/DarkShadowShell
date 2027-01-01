@@ -36,6 +36,13 @@ PanelWindow {
     Connections {
         target: Fest
         function onOnWinsChanged() { sp.take({ ws: sp.ws, full: sp.full, blind: sp.blind, wins: sp.geo }) }
+        function onOnWidsChanged() {
+            if (Fest.onWids) return
+            for (const k in sp.piles) if (sp.piles[k].wid) delete sp.piles[k]
+            for (let i = 0; i < sp.count; i++) if (sp.aim[i] && sp.aim[i].wid) sp.rest(i)
+            sp.list()
+            reach.look()
+        }
     }
     onBlindChanged: { cards(); list() }
     onFullChanged: if (full) reach.set([])

@@ -97,15 +97,28 @@ ok("playerBeat: waveVisible" in island and 'big && cardMode === "media" && card.
    and "opacity: expandedBeatWindow.visible ? 0 : 1" in island
    and 'idleBeat: waveVisible && !bar.extra && faceNow === "idle"\n' in island,
    "both playback meters share sampled levels and draw on their own small surfaces")
-ok('(pinned || (hoverOpen && Player.playing)) && !(bar && bar.cardOpen)' in island and 'isl.hovering && !isl.bar.cardOpen' in island
-   and '1 - P.smooth(card.t)' in island and 'rounding: card.joinSpan > 0 && card.t < 0.999' in island,
-   "the player preserves rounded corners on reveal and only opens on hover during playback")
-ok("running: mc.running && mc.open && mc.loading" in read("MusicCardWidget.qml"),
-   "the desktop lyric spinner only runs while the lyrics are open")
+ok('interval: 550; onTriggered: if (isl.canHoverOpen)' in island
+   and 'onPressed: isl.stopHoverOpen()' in island and 'hoverBlocked = false; openT.stop()' in island
+   and 'hovering && !hoverBlocked && Player.playing' in island,
+   "an island click cancels the longer hover dwell until the pointer leaves")
+ok('rounding: (card.joinSpan > 0 || jt.grows) && card.t < 0.999' in island
+   and 'rounding: pop.hug && (pop.joinSpan > 0 || pop.grows)' in read("BarPop.qml")
+   and 'rounding: (pw.joinSpan > 0 || joint.grows)' in read("Pour.qml"),
+   "Notch reveals round the island, tray and attached cards")
+music = read("MusicCardWidget.qml")
+ok("running: mc.running && mc.open && mc.wordsState.loading" in music
+   and 'readonly property var liveSong: running' in music
+   and 'readonly property var liveWords: running && open' in music
+   and 'onLiveSongChanged: if (liveSong !== null) song = liveSong' in music,
+   "a covered music widget keeps the last frame and pauses its now-playing and lyric bindings")
 widget = read("WidgetWindow.qml")
-ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
-   and "layer.enabled: w.contentActive && !w.rectClip" in widget,
-   "a widget's first exposed strip draws with a rectangular clip")
+ok("WlrLayershell.layer: WlrLayer.Bottom" in widget and "visible: w.fk > 0" in widget
+   and "interval: 350; onTriggered: w.occluded = w.coveredByWindows" in widget
+   and "exposureMask" not in widget,
+   "the compositor covers widgets while coverage samples only pause updates after full occlusion")
+ok('model: launchP.item && launchP.item.pre ? Quickshell.screens : []' in read("shell.qml")
+   and 'else launchP.item.hide()' in read("shell.qml"),
+   "a click on another output dismisses the launcher")
 ok("indexedApps: apps.map" in launcher and "score(e.name, q, e.terms, e.comment)" in launcher
    and "list.sort((a, b) => b.s - a.s)" in launcher,
    "launcher ranks normalized app data without rereading desktop entries on each keystroke")
@@ -200,13 +213,15 @@ ok("const path = joint.paintPath" in bar and "PathSvg { path: j.paintPath }" in 
    "lamps mask the panel's painted outline while the exposed bulbs and snow stay visible")
 ok("visible && !islandTakes ? level : 0" in read("VolumeOsd.qml") and "mt1.go" not in bar,
    "a hidden volume OSD and the music title do not animate in the background")
-ok("Player.playing && isl.on" in island and "hoverOpen && Player.playing" in island,
+ok('Player.playing\n        && on("island_hover")' in island and "hoverOpen && Player.playing" in island,
    "hover only opens the island player during playback")
 snow = read("SnowPile.qml")
 ok("running: sp.visible" in snow and "if (desk && !blind)" in snow
    and "it.visible = !(to && to.wid)" in snow
    and "sp.go && !Look.calm" not in snow and "running: !Look.calm" not in read("DeskMenu.qml"),
    "widget accumulation tracks window occlusion and uses the desktop snowfall")
+ok("delete sp.piles[k]" in snow and "SnowCap" not in read("Card.qml"),
+   "disabling widget snowfall clears its piles without adding decorative caps")
 ok('active: Fest.launcher && Fest.snow !== ""\n' in m3 and 'speed: 0.8; running: ln.visible' in m3
    and 'busy = alive' in snow and 'if (Look.calm) return' in snow.split("busy = alive", 1)[1],
    "launcher snow moves throughout the visible transition and desktop flakes keep moving while pile redraws wait")

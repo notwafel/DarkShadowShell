@@ -9,6 +9,8 @@ local HOME = os.getenv("HOME") or ""
 local BIN = HOME .. "/.local/bin/"
 local CONF = HOME .. "/.config/rice/keys.conf"
 
+local screenshot_flags = { dont_inhibit = true }
+
 local function exec(cmd) return function() return hl.dsp.exec_cmd(cmd) end end
 
 -- id -> default keys, what it does (a function that gives the dispatcher, so nothing is made before it is needed)
@@ -29,8 +31,8 @@ RK.actions = {
     close     = { "SUPER + Q",         function() return hl.dsp.window.close() end },
     float     = { "SUPER + SHIFT + V", function() return hl.dsp.window.float({ action = "toggle" }) end },
     clipboard = { "SUPER + V",         exec(BIN .. "rice-clip toggle") },
-    shot      = { "Print",             exec(BIN .. "rice-hotcorner shot region") },
-    shotfull  = { "SHIFT + Print",     exec(BIN .. "rice-hotcorner shot full") },
+    shot      = { "Print",             exec(BIN .. "rice-hotcorner shot region"), false, screenshot_flags },
+    shotfull  = { "SHIFT + Print",     exec(BIN .. "rice-hotcorner shot full"), false, screenshot_flags },
     record    = { "SUPER + SHIFT + R", exec(BIN .. "rice-hotcorner record region") },
     replay    = { "SUPER + SHIFT + X", exec(BIN .. "rice-clips replay save"), true },
     widgets   = { "SUPER + ALT + W",   exec(BIN .. "desktop-set edit toggle") },
@@ -82,7 +84,7 @@ function RK.apply()
         if now ~= new then
             if now ~= "OFF" then pcall(hl.unbind, now) end
             local ok, d = pcall(a[2])
-            if ok and d and new ~= "OFF" then pcall(hl.bind, new, d) end
+            if ok and d and new ~= "OFF" then pcall(hl.bind, new, d, a[4] or {}) end
             -- back to the default: the default key was taken away above when it was changed, give it back
             RK.cur[id] = (new ~= a[1]) and new or nil
         end

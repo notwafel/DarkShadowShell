@@ -817,7 +817,20 @@ ShellRoot {
 
     // The launcher builds its index on demand and releases it after a short idle period.
     LazyPanel { id: launchP; name: "launcher-open"; keep: 30000; Launcher { bar: root.barRef } }
-    Catch { output: launchP.item && launchP.item.screen ? launchP.item.screen : Mon.screen; on: launchP.item !== null && launchP.item.pre; hole: launchP.item ? launchP.item.spot : Qt.rect(0, 0, 0, 0); onHit: launchP.item.away() }
+    Variants {
+        model: launchP.item && launchP.item.pre ? Quickshell.screens : []
+        Catch {
+            required property var modelData
+            output: modelData
+            on: true
+            hole: launchP.item && launchP.item.screen === output ? launchP.item.spot : Qt.rect(0, 0, 0, 0)
+            onHit: {
+                if (!launchP.item) return
+                if (launchP.item.screen === output) launchP.item.away()
+                else launchP.item.hide()
+            }
+        }
+    }
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // the clipboard history (SUPER + V)

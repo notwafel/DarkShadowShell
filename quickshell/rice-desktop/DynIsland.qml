@@ -94,7 +94,12 @@ Item {
     property bool ghost: false
     // the cards you opened (not the ones that come and go by themselves): Esc, the desktop or another window close them
     readonly property bool sticky: panelKind !== "" || (cardWant === "media" && pinned)
-    function closeCards() { pinned = false; hoverOpen = false; panelKind = "" }
+    function stopHoverOpen() {
+        openT.stop()
+        hoverOpen = false
+        hoverBlocked = hovering
+    }
+    function closeCards() { pinned = false; stopHoverOpen(); panelKind = "" }
     function togglePanel(kind) {
         if (panelKind === kind) { closeCards(); return }
         note = null
@@ -270,24 +275,23 @@ Item {
     }
 
     // pointing at it: opens the player; cards close a moment after the pointer leaves (opened ones wait longer)
+    property bool hoverBlocked: false
     readonly property bool hovering: hov.hovered || hovC.hovered
+    readonly property bool canHoverOpen: hovering && !hoverBlocked && Player.playing
+        && on("island_hover") && !big && !ghost && !bar.cardOpen
     HoverHandler { id: hov }
     onHoveringChanged: {
-        if (hovering) { closeT.stop(); pinT.stop(); if (Player.playing && on("island_hover") && !big && !ghost && !bar.cardOpen) openT.restart() }
-        else { openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
+        if (hovering) { closeT.stop(); pinT.stop(); if (canHoverOpen) openT.restart() }
+        else { hoverBlocked = false; openT.stop(); closeT.restart(); if (pinned) pinT.restart() }
     }
-    Timer { id: openT; interval: 280; onTriggered: isl.hoverOpen = Player.playing && isl.on("island_hover") && isl.hovering && !isl.bar.cardOpen }     // (V9.4.0: a click while it waited opened both, one over the other)
+    Timer { id: openT; interval: 550; onTriggered: if (isl.canHoverOpen) isl.hoverOpen = true }
     Timer { id: closeT; interval: 450; onTriggered: isl.hoverOpen = false }
     // a card of the bar comes out while the pointer still rests on the island: the player goes in first, or it would
     // show again under the card (issue #101)
     Connections {
         target: isl.bar
         function onCardOpenChanged() {
-            if (isl.bar.cardOpen) {
-                isl.hoverOpen = false; openT.stop()
-            } else if (isl.on("island_hover") && !isl.pinned && isl.hovering) {
-                openT.restart()
-            }
+            if (isl.bar.cardOpen) isl.stopHoverOpen()
         }
     }
     Timer { id: pinT; interval: Math.max(2, isl.cfg.island_close || 4) * 1000; onTriggered: isl.pinned = false }
@@ -327,6 +331,7 @@ Item {
         MouseArea {
             anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
             // (V9.1.7: the cards that pour out of the bar in every style; before, the Flow bar alone had them)
+            onPressed: isl.stopHoverOpen()
             onClicked: function(m) { Sfx.play("click"); isl.bar.popAt(isl, m.button === Qt.RightButton ? "system" : isl.clickKind) }
             onWheel: function(e) { Vol.nudge(isl.bar.sink, Look.notches(e) * 0.04) }
         }
@@ -679,14 +684,14 @@ Item {
                 paintRoot: isl.bar ? isl.bar.islandGlass : null; hostHeight: isl.bh
                 roundedJoin: card.joinSpan > 0
                 stitchShoulders: true
-                revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
+                revealRounding: card.joinSpan > 0 || grows ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
             HoverHandler { id: hovC }
             CardReveal {
               glass: jt
               settledSize: Qt.size(Math.min(isl.cw, isl.areaW), isl.ch)
-              rounding: card.joinSpan > 0 && card.t < 0.999 && !Look.sq
+              rounding: (card.joinSpan > 0 || jt.grows) && card.t < 0.999 && !Look.sq
               Item {
                 id: hold
                 x: card.joinSpan > 0 ? card.leftFor(width) - card.x : (card.width - width) / 2

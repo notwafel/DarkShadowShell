@@ -34,6 +34,4 @@ Rectangle {
             GradientStop { position: 0.45; color: Look.veil(0.0) }
         }
     }
-    // Christmas: fresh snow on it (Fest.qml)
-    Loader { active: Fest.caps && !(Fest.onWids && !Fest.calm && !Look.locked) && !Look.sq && parent.k > 0.02 && parent.color.a > 0.05 && parent.width > 110; width: parent.width; sourceComponent: SnowCap { r: cd.radius; size: 0.86 } }
 }

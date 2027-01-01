@@ -653,30 +653,33 @@ def snip(mode, purpose="shot"):
                 os.remove(old)
         except OSError:
             pass
-    pic = "%s/rice-snip-%d.png" % (run, int(time.time() * 1000))
+    pic = "%s/rice-snip-%d-%d.png" % (run, os.getpid(), time.time_ns())
     if purpose == "rec":
         pic = "-"
     else:
-        code, _ = q(["grim", "-l", "0", "-o", name, pic], timeout=10)
-        if code != 0 or not os.path.exists(pic):
+        if not capture_shot(["grim", "-l", "0", "-o", name], pic, timeout=10):
             return False
     ack = CACHE + "/snip-ack"
-    try:
-        os.remove(ack)
-    except OSError:
-        pass
-    t0 = time.time()
+    stamp = "%.9f" % time.time()
     with open(CACHE + "/snip-open", "w") as f:
-        f.write("%.3f %s %s %s %s %s %d %d\n" % (t0, pic, name, scale, mode, purpose, ox, oy))
-    while time.time() - t0 < 2.5:
-        if os.path.exists(ack):
-            return True
+        f.write("%s %s %s %s %s %s %d %d\n" % (stamp, pic, name, scale, mode, purpose, ox, oy))
+    deadline = time.monotonic() + 2.5
+    while time.monotonic() < deadline:
+        try:
+            with open(ack) as f:
+                reply = f.read().strip()
+            if reply == stamp + " ready":
+                return True
+            if reply == stamp + " error":
+                break
+        except OSError:
+            pass
         time.sleep(0.05)
-    try:
-        if pic != "-":
+    if pic != "-":
+        try:
             os.remove(pic)
-    except OSError:
-        pass
+        except OSError:
+            pass
     return False
 
 
@@ -898,6 +901,22 @@ def shot_done(src, what):
     tell_shell("shot-card", f)
 
 
+def capture_shot(cmd, path, timeout):
+    try:
+        result = subprocess.run(cmd + [path], capture_output=True, text=True, timeout=timeout)
+        if result.returncode == 0 and os.path.getsize(path) > 0:
+            return True
+        if result.stderr.strip():
+            print(result.stderr.strip(), file=sys.stderr)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(e, file=sys.stderr)
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    return False
+
+
 def shot_take(mode):
     if mode in ("region", "window") and not os.environ.get("RICE_SNIP_OFF") and snip(mode):
         return
@@ -913,8 +932,7 @@ def shot_take(mode):
         if not g:
             return
         cmd += ["-g", g]
-    code, _ = q(cmd + [f], timeout=20)
-    if code != 0:
+    if not capture_shot(cmd, f, timeout=20):
         notify("Screenshot failed", "grim could not capture the screen", "dialog-warning")
         return
     if c["clipboard"] and shutil.which("wl-copy"):

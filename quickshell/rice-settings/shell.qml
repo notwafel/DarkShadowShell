@@ -145,8 +145,18 @@ FloatingWindow {
     // to make all sixty pages at once to look into them: half a gigabyte of memory, and Settings stood still while they came
     // and again twenty seconds later, when they went
     property var searchIndex: []
-    Connections { target: I18n; function onLangChanged() { win.searchIndex = [] } }
-    FileView { id: searchF; path: ""; printErrors: false; blockLoading: true }
+    Connections { target: I18n; function onTableChanged() { Qt.callLater(win.refreshSearchIndex) } }
+    FileView {
+        id: searchF
+        path: Quickshell.shellDir + "/search.json"
+        printErrors: false
+        onLoaded: Qt.callLater(win.refreshSearchIndex)
+        onLoadFailed: Qt.callLater(win.refreshSearchIndex)
+    }
+    function refreshSearchIndex() {
+        buildIndex()
+        if (lastQuery !== "") runSearch(lastQuery)
+    }
     readonly property var synonyms: ({
         colour: ["color"], colors: ["color", "theme", "scheme"],
         glass: ["glass", "blur"], frosted: ["glass", "blur"], transparent: ["opacity", "transparency"], transparency: ["opacity", "transparency"], seethrough: ["opacity"],
@@ -178,7 +188,6 @@ FloatingWindow {
         const here = {}
         for (const e of out) here[e.page] = e.pageName
         try {
-            if (searchF.path === "") searchF.path = Quickshell.shellDir + "/search.json"
             // [page, name, section, line under it, "section" or "row"], in English
             for (const r of JSON.parse(searchF.text())) if (here[r[0]] !== undefined)
                 out.push({ page: r[0], label: I18n.t(r[1]), section: r[2] ? I18n.t(r[2]) : "", desc: r[3] ? I18n.t(r[3]) : "", pageName: here[r[0]], kind: r[4] || "row" })
@@ -219,17 +228,15 @@ FloatingWindow {
         q = plain(q.trim())
         searchSel = 0
         if (!q.length) { results = []; return }
-        if (!searchIndex.length) buildIndex()
-        const toks = q.split(/\s+/).filter(t => t.length)
+        const toks = q.split(/\s+/).map(t => [t].concat(win.synonyms[t] || []))
         const scored = []
         for (const e of searchIndex) {
             const L = e.L, S = e.S, P = e.P, D = e.D, E = e.E
             let score = 0, ok = true
-            for (const t of toks) {
-                const alts = [t].concat(win.synonyms[t] || [])
+            for (const alts of toks) {
                 let best = 0
                 for (const a of alts) {
-                    const w = a === t ? 1 : 0.8
+                    const w = a === alts[0] ? 1 : 0.8
                     if (L.startsWith(a) || L.indexOf(" " + a) >= 0) best = Math.max(best, 7 * w)
                     else if (L.indexOf(a) >= 0) best = Math.max(best, 5 * w)
                     else if (E.indexOf(a) >= 0) best = Math.max(best, 4 * w)
@@ -274,7 +281,9 @@ FloatingWindow {
         interval: 380
         onTriggered: {
             const slot = jumpTo.hit ? win.slotOf(jumpTo.hit.page) : null
-            const it = slot ? win.itemOf(slot, jumpTo.hit) : null
+            if (!slot || win.page !== slot.idx) return
+            if (slot.loading) { jumpTo.restart(); return }
+            const it = win.itemOf(slot, jumpTo.hit)
             if (!it) return
             // in a section you folded: it opens first
             for (let q = it; q && q !== slot; q = q.parent) {

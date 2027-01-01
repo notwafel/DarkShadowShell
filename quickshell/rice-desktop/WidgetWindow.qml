@@ -128,18 +128,20 @@ PanelWindow {
     }
 
     readonly property var outputRects: Desk.outputRects[screen ? screen.name : ""] || Desk.noRects
-    readonly property var exposed: editing || Look.locked || ts <= 0 ? null
-        : Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2, dispW, dispH, ts, outputRects)
-    readonly property bool occluded: exposed !== null && exposed.length === 0
-    // Most reveals are a single strip. Use a scene-graph clip for that first pixel;
-    // a texture mask is only needed when the exposed area has several pieces.
-    readonly property bool rectClip: exposed !== null && exposed.length <= 1 && ts === 1 && tx === 0 && ty === 0
-    readonly property rect strip: rectClip && !occluded ? exposed[0] : Qt.rect(0, 0, 0, 0)
-    // Window mapping is kept warm for smooth reveals; only exposed content needs to run.
+    readonly property bool coveredByWindows: {
+        if (editing || Look.locked || ts <= 0 || outputRects.length === 0) return false
+        const parts = Desk.visibleParts(px + tx + dispW * (1 - ts) / 2, py + ty + dispH * (1 - ts) / 2,
+                                        dispW, dispH, ts, outputRects)
+        return parts !== null && parts.length === 0
+    }
+    // The bottom layer keeps its last frame. Only pause updates after the window has had time to animate in.
+    property bool occluded: false
+    onCoveredByWindowsChanged: {
+        if (coveredByWindows) coverDelay.restart()
+        else { coverDelay.stop(); occluded = false }
+    }
+    Timer { id: coverDelay; interval: 350; onTriggered: w.occluded = w.coveredByWindows }
     readonly property bool contentActive: active && (visible || full) && fk > 0 && !occluded && !Look.locked
-    // A passing window can cover the last pixel briefly. Keep the Wayland surface mapped
-    // through that gap while immediately hiding its contents and input region.
-    // On Hyprland the window can start moving again at any time, so keep the empty surface mapped.
     visible: active && !full && (Desk.warm || fk > 0)
     // Edit mode: its content moves into the editor's window (Look.editHost), and back when you are done
     color: "transparent"
@@ -160,7 +162,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: (keys && !editing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // only the widget itself takes clicks; the visualizer (passive) and widgets in the editor take none,
     // so whatever is under them (other widgets, the desktop) stays clickable
-    mask: Region { item: (w.passive || w.editing || w.occluded || w.fk < 0.6) ? nothing : (w.rectClip ? aperture : holder) }
+    mask: Region { item: (w.passive || w.editing || w.fk < 0.6) ? nothing : holder }
     // niri: the blurred wallpaper behind the card (Settings > Widgets > Blur; Hyprland blurs this layer with a rule)
     // only behind the widget's cards (Card.qml): widgets drawn as a shape (the clock, the gauges ...) get no square
     // of blur around them, and a widget made of a few cards gets it behind each card
@@ -168,78 +170,23 @@ PanelWindow {
     NiriBlur { win: w; items: w.blurCards; radius: w.pal.radius
         on: Look.blur && !w.passive && w.bgv * Look.widgetAlpha > 0.05 && !w.editing }
     Item { id: nothing; width: 0; height: 0 }
-    property bool maskWarm: false
-    readonly property bool needsMask: exposed !== null && !rectClip
-    onNeedsMaskChanged: {
-        if (needsMask) {
-            discardMask.stop()
-            maskWarm = true
-        } else if (maskWarm) {
-            discardMask.restart()
-        }
-    }
-    Timer { id: discardMask; interval: 180; onTriggered: w.maskWarm = false }
-    Loader {
-        id: exposureMask
-        active: w.visible && w.maskWarm && !w.editing
-        width: holder.width; height: holder.height
-        sourceComponent: Item {
-            id: maskLayer
-            visible: false
-            layer.enabled: true
-            // A single window splits the widget into at most four pieces.
-            property int capacity: 4
-            readonly property int count: w.exposed ? w.exposed.length : 1
-            onCountChanged: capacity = Math.max(capacity, count)
-            Component.onCompleted: capacity = Math.max(capacity, count)
-            Repeater {
-                model: maskLayer.capacity
-                Rectangle {
-                    required property int index
-                    readonly property rect piece: w.exposed ? (w.exposed[index] || Qt.rect(0, 0, 0, 0))
-                        : Qt.rect(0, 0, index === 0 ? w.dispW : 0, w.dispH)
-                    x: piece.x; y: piece.y
-                    width: piece.width; height: piece.height
-                    color: "white"
-                }
-            }
-        }
-    }
-
-    Item {
-        id: aperture
-        parent: w.contentItem
-        z: holder.z
-        x: w.px - w.mx + (w.rectClip ? w.strip.x : 0)
-        y: w.py - w.my + (w.rectClip ? w.strip.y : 0)
-        width: w.rectClip ? w.strip.width : w.dispW
-        height: w.rectClip ? w.strip.height : w.dispH
-        clip: w.rectClip
-    }
-
     Item {
         id: holder
         readonly property bool widgetHolder: true
         property var cards: []                    // the Card items inside (they add themselves)
-        parent: w.full ? Look.editHost : aperture
+        parent: w.full ? Look.editHost : w.contentItem
         z: w.dragging ? 1 : 0                     // the one you hold is on top of the others
-        x: w.full ? w.px : w.rectClip ? -w.strip.x : 0
-        y: w.full ? w.py : w.rectClip ? -w.strip.y : 0
+        x: w.full ? w.px : w.px - w.mx
+        y: w.full ? w.py : w.py - w.my
         width: w.dispW
         height: w.dispH
         // op: how solid it is (the editor); its own change is soft, the way in and out is not slowed down by that
         property real opS: w.op
         Behavior on opS { NumberAnimation { duration: 120 } }
         opacity: opS * w.fk
-        visible: w.fk > 0 && !w.occluded
+        visible: w.fk > 0
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
-        layer.enabled: w.contentActive && !w.rectClip && exposureMask.item !== null
-        layer.effect: MultiEffect {
-            autoPaddingEnabled: false
-            maskEnabled: true
-            maskSource: exposureMask.item
-        }
 
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as
         // Hyprland does it for the layer: where it is more than a hint)

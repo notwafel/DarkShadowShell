@@ -83,7 +83,9 @@ PanelWindow {
         name: "snip-open"; fresh: true
         onFired: function(o) {
             const p = o.trim().split(/\s+/)
-            if (p.length < 3) return
+            const deadline = Number(p[0]) * 1000 + 2500
+            if (p.length < 8 || !Number.isFinite(deadline) || Date.now() >= deadline) return
+            if (sn.open) sn.cancel()
             sn.pic = p[1]
             sn.outName = p[2]
             const d = parseFloat(p[3]); sn.dpr = isNaN(d) || d <= 0 ? 1 : d
@@ -91,12 +93,15 @@ PanelWindow {
             sn.purpose = p[5] === "rec" ? "rec" : "shot"
             const px = parseFloat(p[6]), py = parseFloat(p[7])
             sn.ox = isNaN(px) ? 0 : px; sn.oy = isNaN(py) ? 0 : py
+            const ready = (sn.rec || frozen.status === Image.Ready) && Date.now() < deadline
+            ack.reply = [p[0], ready ? "ready" : "error"]
+            ack.running = true
+            if (!ready) { sn.pic = ""; return }
             if (sn.rec) recCfg.running = true
             sn.glide = false
             sn.sx = 0; sn.sy = 0; sn.sw = 0; sn.sh = 0
             sn.wins = []; sn.hoverWin = -1; sn.busy = false
             sn.open = true; sn.t = 1
-            ack.running = true
             if (!Wm.niri) winsProc.running = true
             editProc.running = true
             if (sn.mode === "screen") sn.pickScreen()
@@ -104,8 +109,12 @@ PanelWindow {
         }
     }
     Timer { id: focusT; interval: 30; onTriggered: keys.forceActiveFocus() }
-    // tells rice-hotcorner the picture was taken in (else it falls back to the plain selection tool)
-    Process { id: ack; command: ["bash", "-c", "printf '%s\\n' \"$(date +%s)\" > \"$HOME/.cache/rice/snip-ack\""] }
+    // Acknowledge only this request, after the frozen picture has decoded.
+    Process {
+        id: ack
+        property var reply: []
+        command: ["bash", "-c", "printf '%s %s\n' \"$1\" \"$2\" > \"$HOME/.cache/rice/snip-ack\"", "_"].concat(reply)
+    }
     Process {
         id: editProc
         command: ["bash", "-c", "command -v satty >/dev/null || command -v swappy >/dev/null"]

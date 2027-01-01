@@ -349,7 +349,7 @@ def default_binds(f, term, files):
 ACTION_KEYS = {
     "terminal": "Mod+Return", "launcher": "Mod+D", "launcher2": "Alt+Space", "settings": "Mod+U", "wallpaper": "Mod+W",
     "quick": "Mod+A", "cc": "Mod+N", "gamebar": "Mod+G", "hud": "Mod+Shift+G", "lens": "Mod+Shift+T", "emoji": "Mod+Shift+Period", "dashboard": "Mod+Alt+D", "lock": "Mod+L", "close": "Mod+Q",
-    "float": "Mod+Shift+V", "clipboard": "Mod+V", "shot": "Print", "shotfull": "Shift+Print", "record": "Mod+Shift+R", "widgets": "Mod+Alt+W",
+    "float": "Mod+Shift+V", "fullscreen": "Mod+Shift+F", "clipboard": "Mod+V", "shot": "Print", "shotfull": "Shift+Print", "record": "Mod+Shift+R", "widgets": "Mod+Alt+W",
     "taskview": "Mod+Tab", "switcher": "Alt+Tab", "keys": "Mod+Slash",
 }
 
@@ -554,8 +554,11 @@ def known_outputs():
             new = sorted(set(seen) | set(names))
             if new != sorted(seen):
                 os.makedirs(RICE, exist_ok=True)
-                with open(p, "w") as fh:
-                    json.dump(new, fh)
+                with tempfile.TemporaryDirectory(dir=RICE) as staging:
+                    tmp = os.path.join(staging, os.path.basename(p))
+                    with open(tmp, "w") as fh:
+                        json.dump(new, fh)
+                    os.replace(tmp, p)
             seen = new
         except Exception:
             pass
@@ -852,9 +855,15 @@ def misc(f, gaming, fx, flat):
 def colors(s):
     """border colors: yours (Settings > Desktop > Windows) or the ones from the wallpaper"""
     b = s.get("borders") or {}
-    if b.get("mode") == "custom" or os.path.exists(RICE + "/border-custom"):
+    if b.get("mode") == "custom":
         a = hex6(b.get("active"), "#f6f5f4")
         return a, a, hex6(b.get("inactive"), "#444444")
+    pal = jload(RICE + "/palette.json", {})
+    if isinstance(pal, dict):
+        primary, tertiary = (hex6(pal.get(k), "") if isinstance(pal.get(k), str) else ""
+                             for k in ("primary", "tertiary"))
+        if primary and tertiary:
+            return primary, tertiary, "#59595980"
     try:
         c = open(HYPR + "/border-colors.txt").read().split()
     except Exception:

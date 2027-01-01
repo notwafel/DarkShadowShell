@@ -21,6 +21,7 @@ Undo: rice-minimal off.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -99,9 +100,16 @@ def border_color():
     try:
         s = json.load(open(DIR + "/hypr.json"))
         b = s.get("borders", {})
-        if os.path.exists(DIR + "/border-custom") and b.get("active"):
+        if b.get("mode") == "custom" and b.get("active"):
             return b["active"].lstrip("#")[:6]
     except Exception:
+        pass
+    try:
+        with open(DIR + "/palette.json") as f:
+            p = json.load(f)
+        if all(re.fullmatch(r"#?[0-9a-fA-F]{6}", p.get(k, "")) for k in ("primary", "tertiary")):
+            return p["primary"].lstrip("#")
+    except (OSError, ValueError, AttributeError, TypeError):
         pass
     try:
         c = open(HYPR + "/border-colors.txt").read().split()[0].lstrip("#")[:6]

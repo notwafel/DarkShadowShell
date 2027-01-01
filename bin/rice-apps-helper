@@ -30,6 +30,7 @@ import mimetypes
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -540,15 +541,27 @@ def strip_arch(name):
     return os.path.splitext(name)[0]
 
 
+def safe_zip_path(path):
+    path = path.replace("\\", "/")
+    return bool(path) and "\0" not in path and not path.startswith("/") and ".." not in path.split("/")
+
+
 def safe_names(a):
     """Every member stays in the folder it is unpacked into: an archive cannot write over other files."""
     # tar/zip: read the real names here. GNU tar hides a leading ../ when it lists, so its output is not trusted.
     try:
         if zipfile.is_zipfile(a):
             with zipfile.ZipFile(a) as z:
-                names = z.namelist()
-            return all(not n.replace("\\", "/").startswith("/") and ".." not in n.replace("\\", "/").split("/")
-                       for n in names)
+                for member in z.infolist():
+                    if not safe_zip_path(member.orig_filename):
+                        return False
+                    if stat.S_ISLNK(member.external_attr >> 16):
+                        with z.open(member) as link:
+                            target = link.read(4097)
+                        # shortcut: fail closed on targets over Linux PATH_MAX, revisit for other platforms.
+                        if len(target) > 4096 or not safe_zip_path(os.fsdecode(target)):
+                            return False
+            return True
         if tarfile.is_tarfile(a):
             with tarfile.open(a) as t:
                 for m in t.getmembers():

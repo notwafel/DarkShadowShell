@@ -29,8 +29,8 @@ DEFAULTS = {
 }
 # niri: the same actions, its keys (the launcher is SUPER + D there)
 NIRI_DEFAULTS = dict(DEFAULTS, launcher="SUPER + D", emoji="SUPER + SHIFT + period")
-for _k in ("fullscreen", "maximize", "browser"):
-    NIRI_DEFAULTS.pop(_k, None)      # niri has Mod+Shift+F / Mod+F itself
+for _k in ("maximize", "browser"):
+    NIRI_DEFAULTS.pop(_k, None)      # niri has its own Mod+F
 # niri: no minimizing; stacking is niri's own (Mod+T tabs, Mod+[ ] consume / expel)
 for _k in ("minimize", "restore", "stack", "stack_next", "stack_prev", "join_left", "join_right"):
     NIRI_DEFAULTS.pop(_k, None)
@@ -100,7 +100,7 @@ SHEET_NIRI = [
     ("Apps and menus", "apps", [[{"launcher": "Super + D", "emoji": "Super + Shift + ."}.get(k[2], k[0]), k[1], k[2]] for k in APPS]),
     ("Windows", "select_window", [
         ["Super + Q", "Close the window", "close"], ["Super + Shift + V", "Float / tile the window", "float"],
-        ["Super + F", "Make the column as wide as the screen", ""], ["Super + Shift + F", "Fullscreen", ""],
+        ["Super + F", "Make the column as wide as the screen", ""], ["Super + Shift + F", "Fullscreen", "fullscreen"],
         ["Super + T", "Windows of a column as tabs", ""], ["Super + R", "Next column width", ""],
         ["Super + Minus / Equal", "Column narrower / wider", ""], ["Super + Arrows", "Focus the window next to it", ""],
         ["Super + Ctrl + Arrows", "Move the window", ""], ["Super + Home / End", "First / last column", ""]]),

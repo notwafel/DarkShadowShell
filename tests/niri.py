@@ -3,8 +3,12 @@
 import glob
 import importlib.machinery
 import importlib.util
+import json
 import os
+from pathlib import Path
 import re
+import tempfile
+from unittest.mock import patch
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import sys
@@ -16,6 +20,31 @@ loader.exec_module(rn)
 qml = os.path.join(root, "quickshell", "rice-desktop")
 f = rn.F((26, 4))
 rules = "\n".join(rn.layer_rules(f, False))
+
+with tempfile.TemporaryDirectory() as temp:
+    rice = Path(temp)
+    with patch.object(rn, "RICE", temp):
+        (rice / "border-custom").touch()
+        (rice / "palette.json").write_text('{"primary":"#112233","tertiary":"#445566"}')
+        assert rn.colors({"borders": {"mode": "wallpaper"}})[:2] == ("#112233", "#445566")
+        assert rn.colors({"borders": {"mode": "custom", "active": "#abcdef"}})[:2] == ("#abcdef", "#abcdef")
+        (rice / "keys.conf").write_text("fullscreen = SUPER + ALT + F\n")
+        binds = "\n".join(rn.binds_section(f, {}, "foot", "thunar"))
+        assert re.search(r'Mod\+Alt\+F[^\n]*\{ fullscreen-window; \}', binds)
+        assert "Mod+Shift+F" not in binds
+
+        sock = rice / "niri-socket"
+        sock.touch()
+        cache = rice / "niri-outputs.json"
+        cache.write_text('["DP-1"]')
+        with patch.dict(os.environ, {"NIRI_SOCKET": str(sock)}), patch.object(rn, "niri_bin", return_value="niri"), \
+                patch.object(rn.subprocess, "run") as run:
+            run.return_value.stdout = '{"HDMI-A-1":{}}'
+            with patch.object(rn.os, "replace", side_effect=OSError("interrupted write")):
+                rn.known_outputs()
+            assert json.loads(cache.read_text()) == ["DP-1"]
+            assert rn.known_outputs() == ["DP-1", "HDMI-A-1"]
+            assert json.loads(cache.read_text()) == ["DP-1", "HDMI-A-1"]
 
 # the wallpaper stays still behind the workspaces
 back = re.search(r'match namespace="(\^\([^"]*mpvpaper[^"]*)"', rules).group(1)

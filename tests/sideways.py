@@ -36,7 +36,8 @@ for k in ("NIRI_SOCKET", "MANGO_INSTANCE_SIGNATURE"):
 # Hyprland says the size of the panel as it is built, and beside it how it is turned
 mons = [{"id": 0, "name": "DP-1", "width": 1920, "height": 1080, "x": 0, "y": 0, "scale": 1, "transform": 0, "refreshRate": 60, "focused": False, "reserved": [0, 0, 0, 0]},
         {"id": 1, "name": "HDMI-A-1", "width": 1366, "height": 768, "x": 1920, "y": 0, "scale": 1, "transform": 1, "refreshRate": 60, "focused": True, "reserved": [0, 0, 0, 0]}]
-wins = [{"title": "Rice Settings", "at": [1954, 283], "size": [700, 800], "monitor": 1}]
+wins = [{"title": "Rice Settings", "hidden": True, "at": [0, 0], "size": [400, 400], "monitor": 0},
+        {"title": "Rice Settings", "address": "0x1234", "at": [1954, 283], "size": [700, 800], "monitor": 1}]
 json.dump(mons, open(t + "/mons", "w"))
 json.dump(wins, open(t + "/wins", "w"))
 tool(fake, "hyprctl", 'case "$*" in *monitors*) cat %s/mons;; *clients*) cat %s/wins;; *dispatch*) echo "$*" >>%s/did;; esac\n' % (t, t, t))
@@ -58,10 +59,11 @@ json.dump(mons, open(t + "/mons", "w"))
 
 subprocess.run(["bash", ROOT + "/bin/rice-settings-size", "700", "800"], env=env, capture_output=True, timeout=60)
 ok("Settings in the middle of a screen on its side is left where it is", not os.path.exists(t + "/did"))
-wins[0]["at"] = [2200, 20]
+wins[1]["at"] = [2200, 20]
 json.dump(wins, open(t + "/wins", "w"))
 subprocess.run(["bash", ROOT + "/bin/rice-settings-size", "700", "800"], env=env, capture_output=True, timeout=60)
-ok("... and goes to its middle (1954, 283) from anywhere else", "x = 1954, y = 283" in open(t + "/did").read())
+ok("... and moves the visible window to its middle (1954, 283)",
+   'x = 1954, y = 283, relative = false, window = "address:0x1234"' in open(t + "/did").read())
 
 # the recorder: with two screens it is told which one
 os.symlink(ROOT + "/bin/rice-wm", home + "/.local/bin/rice-wm")

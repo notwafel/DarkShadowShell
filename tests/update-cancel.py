@@ -56,3 +56,36 @@ while True:
                 child.wait(timeout=3)
 
 print("update-cancel: interrupted foreground and installer jobs release the package lock")
+
+installer = (root / "install.sh").read_text()
+cleanup = installer[installer.index("SHELL_STOPPED=0"):installer.index("# one installer at a time")]
+apps = installer[installer.index("step_apps() {"):installer.index("copy_bins() {")]
+with tempfile.TemporaryDirectory() as temp:
+    temp = Path(temp)
+    (temp / "quickshell/rice-desktop").mkdir(parents=True)
+    (temp / "bin").mkdir()
+    desktop = temp / "bin/rice-desktop"
+    desktop.write_text('#!/bin/sh\necho "$1"\n[ "$1" != status ] || [ "$RUNNING" = 1 ]\n')
+    desktop.chmod(0o755)
+    (temp / "bin/rice-app").symlink_to(desktop)
+    script = """
+set -euo pipefail
+ROOT=$1 HOME=$1 BIN=$1/bin DRY_RUN=0 MODE=update SUDO_PID=
+PATH=$BIN:$PATH
+show_cursor() { :; }
+warn() { :; }
+with_old_parts() { return 1; }
+t() { "$@"; }
+task() { [ "$2" != copy_tree ] || "$2"; }
+copy_tree() { [ "$INTERRUPT" = 0 ] || kill -TERM "$$"; }
+""" + cleanup + apps + "\nstep_apps"
+    for running, interrupt, status, events in (
+        ("1", "1", 143, ["tray", "stop", "restart"]),
+        ("1", "0", 0, ["tray", "stop", "restart"]),
+        ("0", "1", 143, []),
+    ):
+        result = subprocess.run(["bash", "-c", script, "_", str(temp)],
+                                env={**os.environ, "RUNNING": running, "INTERRUPT": interrupt},
+                                capture_output=True, text=True, timeout=5)
+        assert result.returncode == status and result.stdout.splitlines() == events, result
+print("update-cancel: a running desktop is restored once, even if the QML copy is interrupted")

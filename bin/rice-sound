@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HOME = os.path.expanduser("~")
@@ -211,8 +212,13 @@ def main(a):
             c[a[2]] = a[3]
         else:
             sys.exit(__doc__)
-        os.makedirs(os.path.dirname(CONF), exist_ok=True)
-        json.dump(c, open(CONF, "w"))
+        directory = os.path.dirname(CONF)
+        os.makedirs(directory, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            tmp = os.path.join(staging, os.path.basename(CONF))
+            with open(tmp, "w") as f:
+                json.dump(c, f)
+            os.replace(tmp, CONF)
     elif cmd == "get":
         print(round(to_d(now(), c) * 100))
     elif cmd == "step" and len(a) == 3 and re.match(r"^[+-]\d{1,2}$", a[2]):

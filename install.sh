@@ -141,7 +141,16 @@ IN_NIRI=0; [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null 2>&1 && IN_NI
 IN_MANGO=0; [ "$IN_HYPR$IN_NIRI" = 00 ] && [ -n "${MANGO_INSTANCE_SIGNATURE:-}" ] && command -v mmsg >/dev/null 2>&1 && IN_MANGO=1
 BIN="$HOME/.local/bin"
 SUDO_PID=""
-cleanup() { [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null; rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"; show_cursor; }
+SHELL_STOPPED=0
+cleanup() {
+  [ -n "$SUDO_PID" ] && kill "$SUDO_PID" 2>/dev/null
+  rm -f "${PKG_SPLIT:-}" "${PRE_LIST:-}"
+  if [ "$SHELL_STOPPED" = 1 ]; then
+    warn "Install interrupted: starting the desktop shell again"
+    T=10 t "$BIN/rice-desktop" restart || true
+  fi
+  show_cursor
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -1171,10 +1180,9 @@ step_apps() {
     esac
     # the running shell reloads on its own at the first changed file, so it saw half of the new version ("Config
     # reload failed: Pill is not a type"): it stops for the moment its files are copied, then starts again
-    local was_on=0
     if [ "$d" = rice-desktop ] && [ "$DRY_RUN" != 1 ] && [ -x "$BIN/rice-desktop" ] && "$BIN/rice-desktop" status >/dev/null 2>&1; then
-      was_on=1
       T=10 t "$BIN/rice-desktop" tray
+      SHELL_STOPPED=1
       T=10 t "$BIN/rice-desktop" stop
     fi
     # A CLI update can retire the old Settings process before swapping its QML.
@@ -1184,7 +1192,10 @@ step_apps() {
       task "Reloading Settings for the update" t "$BIN/rice-settings" park
     fi
     task "$n  ->  ~/.config/quickshell/$d" copy_tree "$ROOT/quickshell/$d" "$HOME/.config/quickshell/$d"
-    [ "$was_on" = 1 ] && T=10 t "$BIN/rice-desktop" restart
+    if [ "$d" = rice-desktop ] && [ "$SHELL_STOPPED" = 1 ]; then
+      T=10 t "$BIN/rice-desktop" restart
+      SHELL_STOPPED=0
+    fi
   done
   if with_old_parts && [ "$DRY_RUN" != 1 ]; then
     local old

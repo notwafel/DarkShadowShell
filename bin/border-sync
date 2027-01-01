@@ -1,15 +1,42 @@
 #!/usr/bin/env bash
-# border-sync: window borders in the colors of the wallpaper (unless you picked your own in Settings)
-[ -f "$HOME/.config/rice/border-custom" ] && exit 0
-f="$HOME/.config/hypr/border-colors.txt"
-[ -f "$f" ] || exit 0
-# niri and mango: the colors are part of their config (rice-niri, rice-mango read border-colors.txt)
+# niri and mango write the border colors into their generated config.
 case "$("$HOME/.local/bin/rice-wm" 2>/dev/null)" in
   niri) exec "$HOME/.local/bin/rice-niri" apply ;;
   mango) exec "$HOME/.local/bin/rice-mango" apply ;;
 esac
-c1=$(sed -n 1p "$f" | tr -d '# \r')
-c2=$(sed -n 2p "$f" | tr -d '# \r')
+colors=$(python3 - "$HOME/.config/rice" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+def load(name):
+    try:
+        return json.loads((Path(sys.argv[1]) / name).read_text())
+    except (OSError, ValueError):
+        return {}
+
+settings = load("hypr.json")
+borders = settings.get("borders") if isinstance(settings, dict) else None
+if isinstance(borders, dict) and borders.get("mode") == "custom":
+    print("custom")
+else:
+    palette = load("palette.json")
+    if isinstance(palette, dict):
+        colors = [palette.get(role) for role in ("primary", "tertiary")]
+        if all(isinstance(c, str) and re.fullmatch(r"#?[0-9a-fA-F]{6}", c) for c in colors):
+            print(*(c.lstrip("#") for c in colors))
+PY
+)
+[ "$colors" = custom ] && exit 0
+if [ -n "$colors" ]; then
+  read -r c1 c2 <<<"$colors"
+else
+  f="$HOME/.config/hypr/border-colors.txt"
+  [ -f "$f" ] || exit 0
+  c1=$(sed -n 1p "$f" | tr -d '# \r')
+  c2=$(sed -n 2p "$f" | tr -d '# \r')
+fi
 # the file is pushed through hyprctl eval as Lua: only a plain hex color may go in
 for c in "$c1" "$c2"; do
   [[ "$c" =~ ^[0-9a-fA-F]{6}$ ]] || exit 0

@@ -139,10 +139,10 @@ assert m.get_bibata("Bibata-Modern-Amber") is False
 PY
 
 # ---- border-sync: the color file is read as Lua by hyprctl eval, so it may not carry code
-mkdir -p "$tmp/bs/home/.config/hypr" "$tmp/bs/bin"
+mkdir -p "$tmp/bs/home/.config/"{hypr,rice} "$tmp/bs/bin"
 cat >"$tmp/bs/bin/hyprctl" <<'EOF'
 #!/usr/bin/env bash
-touch "$HYPR_MARK"
+printf '%s\n' "$*" >"$HYPR_MARK"
 EOF
 chmod +x "$tmp/bs/bin/hyprctl"
 run_border() { HOME="$tmp/bs/home" PATH="$tmp/bs/bin:$PATH" HYPR_MARK="$tmp/bs/ran" bash "$root/bin/border-sync"; }
@@ -152,10 +152,20 @@ rm -f "$tmp/bs/ran"; run_border
 printf '%s\n%s\n' '#aabbcc' '#ddeeff' >"$tmp/bs/home/.config/hypr/border-colors.txt"
 rm -f "$tmp/bs/ran"; run_border
 [ -e "$tmp/bs/ran" ] && ok "border-sync still applies plain colors" || bad "border-sync refused a plain color"
+rice="$tmp/bs/home/.config/rice"
+touch "$rice/border-custom"
+printf '%s\n' '{"borders":{"mode":"wallpaper"},"other":{"mode":"custom"}}' >"$rice/hypr.json"
+printf '%s\n' '{"primary":"#012345","tertiary":"#6789ab"}' >"$rice/palette.json"
+rm -f "$tmp/bs/ran"; run_border
+grep -q '012345ff.*6789abff' "$tmp/bs/ran" && ok "border-sync uses the current palette despite a stale flag" || bad "border-sync ignored the current palette"
+rm -f "$rice/border-custom" "$tmp/bs/ran"
+printf '%s\n' '{"borders":{"mode":"custom"}}' >"$rice/hypr.json"
+run_border
+[ ! -e "$tmp/bs/ran" ] && ok "border-sync preserves custom colors without a flag" || bad "border-sync overwrote custom colors"
 
 # ---- rice-apps-helper: opening an archive does not write outside the folder it is opened in
 python3 - "$root/bin/rice-apps-helper" "$tmp/evil.tar" "$tmp/good.tar" "$tmp/evil.zip" <<'PYA' && ok "an archive member with .. is refused" || bad "rice-apps-helper would unpack .."
-import importlib.machinery, importlib.util, sys, zipfile
+import importlib.machinery, importlib.util, stat, sys, zipfile
 loader = importlib.machinery.SourceFileLoader("ah", sys.argv[1])
 spec = importlib.util.spec_from_loader("ah", loader)
 m = importlib.util.module_from_spec(spec)
@@ -165,6 +175,14 @@ assert m.safe_names(sys.argv[3]) is True, "refused a plain archive"
 with zipfile.ZipFile(sys.argv[4], "w") as z:
     z.writestr("../escaped", "x")
 assert m.safe_names(sys.argv[4]) is False, "accepted ../ in zip"
+assert m.safe_zip_path("/absolute") is False
+with zipfile.ZipFile(sys.argv[4], "w") as z:
+    link = zipfile.ZipInfo("shortcut")
+    link.create_system = 3
+    link.external_attr = (stat.S_IFLNK | 0o777) << 16
+    z.writestr(link, "file.txt")
+    z.writestr("file.txt", "x")
+assert m.safe_names(sys.argv[4]) is True, "refused a relative zip symlink"
 PYA
 
 # ---- hypr-set: a command with an accent reaches the Lua config as UTF-8, not as an escape Lua cannot read

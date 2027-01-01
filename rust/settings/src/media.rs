@@ -19,7 +19,7 @@ impl Run {
 #[derive(Default)]
 pub struct Player { info: Option<Info>, serial: u32, path: String, said: f64, want: bool, run: Option<Arc<Run>>, vol: Arc<AtomicU32>, pic: Option<(Arc<Img>, u64)>, still: Option<Arc<Run>>, next: Option<f64>, size: (i32, i32), wide: f64, ticking: bool }
 thread_local! { static ALL: RefCell<Vec<Id>> = const { RefCell::new(vec![]) }; static N: std::cell::Cell<u64> = const { std::cell::Cell::new(1) }; }
-fn me(i: Id) -> &'static mut Player { if let Nat::Play(p) = &mut ob(i).n { p } else { panic!("no player") } }
+fn me(i: Id) -> &'static mut Player { if let Nat::Play(p) = &mut ob(i).n { p } else { Box::leak(Default::default()) } }
 fn set(i: Id, k: &str, v: V) { if let Some(c) = cell(i, at(k)) { set_raw(i, c, v) } }
 fn state(i: Id, s: i32) { set(i, "playbackState", V::F(s as f64)); set(i, "playing", V::B(s == 1)); eng::flush_soon() }
 fn status(i: Id, s: i32) { set(i, "mediaStatus", V::F(s as f64)); eng::flush_soon() }

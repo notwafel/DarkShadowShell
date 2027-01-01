@@ -3,10 +3,10 @@ use crate::{anim, eng::{self, alive, alloc, cell, e, emit, num, ob, peek, pr, pu
 use std::{cell::RefCell, collections::HashMap};
 
 #[derive(Default)]
-pub struct Rep { pub items: Vec<Id>, content: Id, mark: Id, head: Id, foot: Id, high: Vec<f64>, live: bool, fresh: Vec<Id>, /// where the list went by itself the last time, to keep its chosen row in place
+pub struct Rep { pub items: Vec<Id>, content: Id, mark: Id, head: Id, foot: Id, high: Vec<f64>, live: bool, fresh: Vec<Id>, turn: u32, /// where the list went by itself the last time, to keep its chosen row in place
     went: f64, glide: Option<(f64, f64, f64)> }
 thread_local! { static VIEWS: RefCell<Vec<(Id, Id)>> = const { RefCell::new(vec![]) }; static LOADED: RefCell<HashMap<Id, (Id, String)>> = RefCell::new(HashMap::new()); static BOXES: RefCell<HashMap<Id, Id>> = RefCell::new(HashMap::new()); pub static NTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
-fn rep(i: Id) -> &'static mut Rep { if let Nat::Rep(r) = &mut ob(i).n { r } else { panic!("no list") } }
+fn rep(i: Id) -> &'static mut Rep { if let Nat::Rep(r) = &mut ob(i).n { r } else { Box::leak(Default::default()) } }
 pub fn content(i: Id) -> Id { if let Some(c) = BOXES.with(|b| b.borrow().get(&i).copied()) { return c } let c = alloc(T::Item, &ob(i).ctx.clone(), i, "contentItem"); ob(c).done = true; ob(i).kids.insert(0, c); BOXES.with(|b| b.borrow_mut().insert(i, c)); if is(ob(i).ty, T::ListView) { rep(i).content = c } c }
 pub fn gone(i: Id) { VIEWS.with(|v| v.borrow_mut().retain(|x| x.0 != i)); LOADED.with(|l| l.borrow_mut().remove(&i)); BOXES.with(|l| l.borrow_mut().remove(&i)); crate::draw::gone(i) }
 
@@ -14,14 +14,14 @@ pub fn gone(i: Id) { VIEWS.with(|v| v.borrow_mut().retain(|x| x.0 != i)); LOADED
 fn size(m: &V) -> usize { match m { V::F(n) => n.max(0.0) as usize, V::B(b) => *b as usize, V::S(s) => s.parse::<f64>().map(|v| v as usize).unwrap_or(!s.is_empty() as usize), V::J(j) if js::is_array(j.0) => js::len(j.0), V::O(o) if alive(*o) => match &ob(*o).n { Nat::Model(r) => r.len(), Nat::Dir(d) => d.rows.len(), _ => 1 }, V::J(_) => 1, _ => 0 } }
 /// what the delegate number k gets to know
 fn data(i: Id, m: &V, k: usize) -> Id {
-    let c = ob(i).ctx.clone(); let d = alloc(T::Data, &c, 0, "model"); ob(d).done = true; eng::say_prop(d, A().index, V::F(k as f64)); let val = match m { V::F(_) | V::B(_) | V::S(_) => V::F(k as f64), V::J(j) if js::is_array(j.0) => js::from(js::idx(j.0, k as u32).0), V::O(o) => { if let Nat::Model(r) = &ob(*o).n { let row = r[k]; for q in 0..ob(row).names.len() { let (a, v) = (ob(row).names[q], ob(row).props[q].val.clone()); eng::say_prop(d, a, v) } V::O(row) } else if let Nat::Dir(r) = &ob(*o).n { let r = r.rows[k].clone(); for c in crate::dir::COLS { eng::say_prop(d, at(c), crate::dir::field(&r, c)) } V::U } else { V::O(*o) } } v => v.clone() };
+    let c = ob(i).ctx.clone(); let d = alloc(T::Data, &c, 0, "model"); ob(d).done = true; eng::say_prop(d, A().index, V::F(k as f64)); let val = match m { V::F(_) | V::B(_) | V::S(_) => V::F(k as f64), V::J(j) if js::is_array(j.0) => js::from(js::idx(j.0, k as u32).0), V::O(o) => { if ob(*o).ty == T::ScriptModel { if let Nat::Model(r) = &ob(*o).n { peek(r[k], A().modelData) } else { V::U } } else if let Nat::Model(r) = &ob(*o).n { let row = r[k]; for q in 0..ob(row).names.len() { let (a, v) = (ob(row).names[q], ob(row).props[q].val.clone()); eng::say_prop(d, a, v) } V::O(row) } else if let Nat::Dir(r) = &ob(*o).n { let r = r.rows[k].clone(); for c in crate::dir::COLS { eng::say_prop(d, at(c), crate::dir::field(&r, c)) } V::U } else { V::O(*o) } } v => v.clone() };
     eng::say_prop(d, A().modelData, val); eng::say_prop(d, A().model, V::O(d)); d
 }
 fn model(i: Id) -> V { peek(i, A().model) }
 pub fn rep_changed(i: Id, a: Atom) {
     if !ob(i).done { return } if a != 0 && a != A().model && a != A().delegate { if a == A().cur || a == A().highlight { show_mark(i) } if a == A().cur && is(ob(i).ty, T::ListView) { chase(i) } if ob(i).ty != T::Repeater { eng::poke(i, at("@view")) } return }
     let m = model(i); if let V::O(o) = m { VIEWS.with(|v| { let mut v = v.borrow_mut(); v.retain(|x| x.0 != i); v.push((i, o)) }) }
-    if ob(i).ty == T::Repeater { rebuild(i) } else { clear(i); let r = rep(i); r.items = vec![0; size(&m)]; r.high = vec![-1.0; r.items.len()]; let n = r.items.len(); set(i, A().count, n); if !r.live { r.live = true; let c = cell(i, at("@view")).unwrap(); pr(i, c).fl |= eng::LIVE; show_mark(i); ends(i) } eng::poke(i, at("@view")) }
+    if ob(i).ty == T::Repeater { rebuild(i) } else { clear(i); if !alive(i) { return } let r = rep(i); r.items = vec![0; size(&m)]; r.high = vec![-1.0; r.items.len()]; let n = r.items.len(); set(i, A().count, n); if !r.live { r.live = true; let c = cell(i, at("@view")).unwrap(); pr(i, c).fl |= eng::LIVE; show_mark(i); ends(i) } eng::poke(i, at("@view")) }
 }
 /// the header and the footer of a list
 fn ends(i: Id) { let c = content(i); for (k, n) in ["header", "footer"].iter().enumerate() { let h = peek(i, at(n)).o(); if h == 0 { continue } let Some(o) = spawn(h, c, 0, |_| {}) else { continue }; if k == 0 { rep(i).head = o } else { rep(i).foot = o } let p = cell(i, at(if k == 0 { "headerItem" } else { "footerItem" })).unwrap(); set_raw(i, p, V::O(o)); if k == 0 { let side = num(i, A().orient) as i32 == 1; let s = num(o, if side { A().width } else { A().height }); origin(i, side, -s); let cy = if side { A().cx } else { A().cy }; if num(i, cy) == 0.0 { put(i, cy, V::F(-s - num(i, at(if side { "leftMargin" } else { "topMargin" })))); } } } }
@@ -33,10 +33,11 @@ pub fn settle(f: Id) { if !alive(f) || crate::input::held(f) { return } for up i
 fn set(i: Id, a: Atom, n: usize) { let c = cell(i, a).unwrap(); set_raw(i, c, V::F(n as f64)) }
 fn clear(i: Id) { let old = std::mem::take(&mut rep(i).items); for (k, o) in old.into_iter().enumerate() { if alive(o) { if ob(i).ty == T::Repeater && eng::heard(i, at("itemRemoved")) { let w = Jv(eng::wrap(o)); emit(i, at("itemRemoved"), &[js::to(&V::F(k as f64)), w.0]) } eng::kill(o) } } }
 fn rebuild(i: Id) {
-    clear(i); if !alive(i) { return } let m = model(i); let n = size(&m); let d = peek(i, A().delegate).o(); set(i, A().count, if d != 0 { n } else { 0 }); if d == 0 { return } for k in 0..n { insert(i, &m, k, d); if !alive(i) { return } }
+    // (another model can come while this one is still being put in: then it is the other one's turn)
+    rep(i).turn += 1; let turn = rep(i).turn; clear(i); if !alive(i) || rep(i).turn != turn { return } let m = model(i); let n = size(&m); let d = peek(i, A().delegate).o(); set(i, A().count, if d != 0 { n } else { 0 }); if d == 0 { return } for k in 0..n { insert(i, &m, k, d); if !alive(i) || rep(i).turn != turn { return } }
 }
 fn insert(i: Id, m: &V, k: usize, d: Id) {
-    let up = { let mut p = ob(i).up; while p != 0 && !types::visual(ob(p).ty) { p = ob(p).up } p }; let dt = data(i, m, k); let Some(o) = spawn(d, up, dt, |_| {}) else { return }; if !alive(i) { eng::kill(o); return }
+    let up = { let mut p = ob(i).up; while p != 0 && !types::visual(ob(p).ty) { p = ob(p).up } p }; let turn = rep(i).turn; let dt = data(i, m, k); let Some(o) = spawn(d, up, dt, |_| {}) else { return }; if !alive(i) || rep(i).turn != turn { eng::kill(o); return }
     if up != 0 { let after = if k > 0 { rep(i).items.get(k - 1).copied().unwrap_or(i) } else { i }; let kids = &mut ob(up).kids; if let Some(p) = kids.iter().position(|x| *x == o) { kids.remove(p); } let p = kids.iter().position(|x| *x == after).map(|p| p + 1).unwrap_or(kids.len()); kids.insert(p, o); eng::poke(up, A().kids) }
     let it = &mut rep(i).items; it.insert(k.min(it.len()), o); if eng::heard(i, at("itemAdded")) { let w = Jv(eng::wrap(o)); emit(i, at("itemAdded"), &[js::to(&V::F(k as f64)), w.0]) }
 }
@@ -47,7 +48,7 @@ pub fn whole(m: Id) { let vs: Vec<Id> = VIEWS.with(|v| v.borrow().iter().filter(
 pub fn fresh(m: Id, k: usize) { let vs: Vec<Id> = VIEWS.with(|v| v.borrow().iter().filter(|x| x.1 == m).map(|x| x.0).collect()); let Nat::Dir(r) = &ob(m).n else { return }; let r = r.rows[k].clone(); for i in vs { let o = rep(i).items.get(k).copied().unwrap_or(0); if !alive(o) { continue } for d in ob(o).own.clone() { if ob(d).ty == T::Data { for c in crate::dir::COLS { let (a, v) = (at(c), crate::dir::field(&r, c)); put(d, a, v.clone()); if ob(o).find(a).is_some() { put(o, a, v); } } } } } }
 /// a ListModel changed at one place
 pub fn rows(m: Id, what: u8, k: usize, to: usize) {
-    if let Nat::Model(r) = &ob(m).n { let n = r.len(); set(m, A().count, n) } let vs: Vec<Id> = VIEWS.with(|v| v.borrow().iter().filter(|x| x.1 == m).map(|x| x.0).collect());
+    if let Nat::Model(r) = &ob(m).n { let n = r.len(); if ob(m).ty == T::ListModel { set(m, A().count, n) } } let vs: Vec<Id> = VIEWS.with(|v| v.borrow().iter().filter(|x| x.1 == m).map(|x| x.0).collect());
     for i in vs { if !alive(i) { continue } let mv = V::O(m); match (ob(i).ty == T::Repeater, what) {
         (true, 0) => { let d = peek(i, A().delegate).o(); insert(i, &mv, k, d) } (true, 1) => { let o = rep(i).items.remove(k); eng::kill(o) } (true, _) => { let o = rep(i).items.remove(k); rep(i).items.insert(to, o) }
         (false, 0) => { let r = rep(i); r.items.insert(k, 0); r.high.insert(k, -1.0); r.fresh.push(k as Id) } (false, 1) => { let r = rep(i); r.high.remove(k); let o = r.items.remove(k); if alive(o) { let t = peek(i, at("remove")).o(); if t == 0 || !anim::transition(t, o, &[], anim::Then::Kill(o)) { eng::kill(o) } } } (false, _) => { let r = rep(i); let (o, h) = (r.items.remove(k), r.high.remove(k)); r.items.insert(to, o); r.high.insert(to, h) }
@@ -103,6 +104,24 @@ fn position(i: Id, k: usize, mode: i32) {
     let to = match mode { 0 => if k == 0 || over { y - hh } else { y }, 1 => y - (h - me) / 2.0, 2 => y + me - h, 3 => if y > now + h { y - h + me } else if y + me <= now { y } else { now }, _ => { let mut p = now; if y + me >= p + h { p = y + me - h } let s = if over { hh } else { 0.0 }; if y - s < p { p = y - s } p } }; put(i, ax, V::F(to.min(hi).max(lo)));
 }
 
+// ---------- Variants, Instantiator, ScriptModel ----------
+fn alike(a: &V, b: &V) -> bool { match (a, b) { (V::J(x), V::J(y)) => unsafe { rquickjs_sys::JS_IsStrictEqual(js::cx(), x.0, y.0) }, _ => a.same(b) } }
+fn each(m: &V) -> Vec<V> { match m { V::J(j) if js::is_array(j.0) => (0..js::len(j.0)).map(|k| js::from(js::idx(j.0, k as u32).0)).collect(), V::U | V::N => vec![], m => (0..size(m)).map(|k| V::F(k as f64)).collect() } }
+/// one of the delegate for everything in the model; what is in it still keeps its own
+pub fn variants(i: Id) {
+    if !ob(i).done { return } let d = peek(i, A().delegate).o(); let inst = ob(i).ty == T::Instantiator; let want = if d == 0 || inst && !yes(i, A().active) { vec![] } else { each(&model(i)) }; let Nat::Many(old) = &mut ob(i).n else { return }; let mut old = std::mem::take(old); let mut now = vec![]; let mut todo = vec![];
+    for (k, v) in want.into_iter().enumerate() { match old.iter().position(|o| alike(&o.0, &v)) { Some(p) => now.push(old.remove(p)), None => { now.push((v.clone(), 0)); todo.push(k) } } }
+    if let Nat::Many(n) = &mut ob(i).n { *n = now.clone() } for (_, o) in old { eng::kill(o) } if !alive(i) { return }
+    for k in todo { let c = ob(i).ctx.clone(); let dt = alloc(T::Data, &c, 0, "model"); ob(dt).done = true; eng::say_prop(dt, A().index, V::F(k as f64)); eng::say_prop(dt, A().modelData, now[k].0.clone()); let Some(o) = eng::quiet(|| spawn(d, i, dt, |_| {})) else { continue }; if !alive(i) { return } now[k].1 = o; if let Nat::Many(n) = &mut ob(i).n { if let Some(x) = n.get_mut(k) { x.1 = o } } }
+    if inst { set(i, A().count, now.len()); let c = cell(i, at("object")).unwrap(); set_raw(i, c, now.first().map(|o| V::O(o.1)).unwrap_or(V::N)) } else { let l = V::J(Jv(js::array(now.iter().map(|o| eng::wrap(o.1)).collect()))); let c = cell(i, at("instances")).unwrap(); set_raw(i, c, l) } eng::flush_soon()
+}
+/// a list that says what came, went and moved instead of starting over
+pub fn script(m: Id) {
+    let want = each(&peek(m, at("values"))); let val = |r: Id| peek(r, A().modelData); let rows_ = |m: Id| if let Nat::Model(r) = &ob(m).n { r.clone() } else { vec![] };
+    let mut k = rows_(m).len(); while k > 0 { k -= 1; let r = rows_(m)[k]; let v = val(r); if !want.iter().any(|w| alike(w, &v)) { if let Nat::Model(l) = &mut ob(m).n { l.remove(k); } if ob(m).done { rows(m, 1, k, 0) } eng::kill(r) } }
+    for (k, w) in want.iter().enumerate() { let now = rows_(m); match now.iter().skip(k).position(|r| alike(&val(*r), w)).map(|p| p + k) { Some(p) if p == k => {} Some(p) => { if let Nat::Model(l) = &mut ob(m).n { let r = l.remove(p); l.insert(k, r) } if ob(m).done { rows(m, 2, p, k) } } None => { let c = ob(m).ctx.clone(); let r = alloc(T::Data, &c, m, "row"); ob(r).done = true; eng::say_prop(r, A().modelData, w.clone()); if let Nat::Model(l) = &mut ob(m).n { l.insert(k, r) } if ob(m).done { rows(m, 0, k, 0) } } } }
+}
+
 // ---------- Loader ----------
 pub fn loader(i: Id) {
     if !ob(i).done { return } let a = A(); let lazy = ob(i).ty == T::LazyLoader; let on = yes(i, a.active) || lazy && yes(i, at("activeAsync")); let (c, s) = (peek(i, if lazy { at("component") } else { a.scomp }).o(), peek(i, a.source).s().to_string()); let want = if !on { (0, String::new()) } else if alive(c) { (c, String::new()) } else { (0, s) }; let have = LOADED.with(|l| l.borrow().get(&i).cloned()).unwrap_or_default(); if have == want { return }
@@ -120,7 +139,7 @@ pub fn list_of(i: Id) -> (Id, Id) { let mut j = i; while j != 0 && alive(j) { le
 pub fn window_of(i: Id) -> Id { let mut p = i; while p != 0 && alive(p) { if crate::types::is(ob(p).ty, T::Window) { return p } p = ob(p).up } e().root }
 pub fn attached(i: Id, n: &str) -> JSValue {
     let o = js::eval("(function(n){return Object.create(globalThis[n] || null)})", "").and_then(|f| js::call(f.0, js::UNDEF, &[Jv(js::text(n)).0])).map(|v| v.keep()).unwrap_or(js::UNDEF); let w = |i: Id| if alive(i) { eng::wrap(i) } else { rquickjs_sys::JS_NULL };
-    if n == "Window" { js::set(o, "activeFocusItem", w(crate::input::holder())); let r = window_of(i); js::set(o, "window", w(r)); js::set(o, "active", js::to(&V::B(true))); js::set(o, "visibility", js::to(&V::F(2.0))); for (k, a) in [("width", A().width), ("height", A().height)] { js::set(o, k, js::to(&eng::get(r, a))) } } else { let (l, j) = list_of(i); js::set(o, "view", w(l)); if l != 0 { js::set(o, "isCurrentItem", js::to(&V::B(eng::get(l, A().curItem).o() == j))) } } o
+    if n == "Screen" { let r = window_of(i); let s = eng::get(r, at("screen")); let s = if let V::J(j) = s { j } else { js::eval("Quickshell.screens[0] || {}", "").unwrap() }; for k in ["width", "height", "devicePixelRatio", "name", "x", "y"] { let n = if k == "x" { "virtualX" } else if k == "y" { "virtualY" } else { k }; js::set(o, n, js::gets(s.0, k).keep()) } js::set(o, "pixelDensity", js::to(&V::F(3.78))); for (n, k) in [("desktopAvailableWidth", "width"), ("desktopAvailableHeight", "height")] { js::set(o, n, js::gets(s.0, k).keep()) } return o } if n == "Window" { js::set(o, "activeFocusItem", w(crate::input::holder())); let r = window_of(i); js::set(o, "window", w(r)); js::set(o, "active", js::to(&V::B(true))); js::set(o, "visibility", js::to(&V::F(2.0))); for (k, a) in [("width", A().width), ("height", A().height)] { js::set(o, k, js::to(&eng::get(r, a))) } } else { let (l, j) = list_of(i); js::set(o, "view", w(l)); if l != 0 { js::set(o, "isCurrentItem", js::to(&V::B(eng::get(l, A().curItem).o() == j))) } } o
 }
 pub fn call(i: Id, n: &str, a: &[JSValue]) -> JSValue {
     let k = js::arg(a, 0).num() as i64;

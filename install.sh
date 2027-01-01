@@ -1436,7 +1436,7 @@ reimagined_cleanup() {
   for x in I18nData StarField PresetPreview PresetScene LiquidWave PassField WavyRing ShapeImage AutostartPage NcMini PanelMock PopupMock ZoneCard; do rm -f "$HOME/.config/quickshell/rice-settings/$x.qml"; done
   for x in WeatherWidget CalendarWidget UserCard NotesWidget NowRingWidget PlayPillWidget LyricsWidget GaugeWidget \
     ProgressWidget WeatherPillsWidget TodoWidget Vibe VibeCover VibeEdge VibeWeather VibeLyrics VibeUser VizStrip \
-    Garland Snow HugShape Strings LiquidRing ScreenFrame BlackHoleMark NotchShape MusicPop VolumeMenu BatteryMenu WifiMenu BluetoothMenu PowerMenu; do
+    Garland Snow HugShape Strings LiquidRing ScreenFrame BlackHoleMark NotchShape MusicPop VolumeMenu BatteryMenu WifiMenu BluetoothMenu PowerMenu BarFar; do
     rm -f "$HOME/.config/quickshell/rice-desktop/$x.qml"
   done
   # V9.4.0: the glowing strings of the visualizer and the Focus module of the bar with its program (the Focus widget stays)

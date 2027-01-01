@@ -23,6 +23,8 @@ Item {
     readonly property int fs: nf ? nf.fontSize : 13
     readonly property bool fromRight: !nf || nf.posX !== "left"
     readonly property string img: n && n.image && (!nf || nf.images) ? n.image : ""
+    // "image://icon/NAME": only when there is such an icon (Icons.qml knows)
+    readonly property bool hasPic: img.indexOf("image://icon/") !== 0 || img.indexOf("image://icon//") === 0 || Icons.get(img.substring(13).split("?")[0]) !== ""
     implicitHeight: body.implicitHeight + 30
     height: implicitHeight
 
@@ -122,7 +124,9 @@ Item {
             onLinkActivated: function(l) { Quickshell.execDetached(["xdg-open", l]) } }
         // a picture it sent (a screenshot, a cover ...)
         Item {
-            visible: nc.img !== "" && !(Ease.present && nc.popup)
+            id: pc
+            // (the name of an icon that is not there is no picture)
+            visible: nc.img !== "" && !(Ease.present && nc.popup) && nc.hasPic
             width: parent.width; height: visible ? 126 : 0
             RoundImage { anchors.fill: parent; anchors.topMargin: 6; cornerRadius: 16; source: nc.img }
         }

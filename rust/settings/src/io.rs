@@ -2,7 +2,7 @@
 use crate::{eng::{self, alive, cell, e, emit, get, num, ob, peek, pr, put, set_raw, yes, Hand}, js::{self, at, name, Atom, Id, Jv, JSValue, V}, types::{Nat, A, T}};
 use std::{cell::RefCell, collections::HashMap, ffi::CString, io::{Read, Write}, os::{fd::{FromRawFd, OwnedFd}, unix::{ffi::OsStrExt, process::CommandExt}}, process::{Child, ChildStdin, Command, Stdio}, sync::{mpsc, Arc, Mutex, OnceLock}, thread};
 
-pub enum Ev { Piece(Id, u32, u8, String), End(Id, u32, i32, String, String), File(String), Folder(String), Image(String), Show(String), Dropped(u32, String), Players(String), Call(Box<dyn FnOnce() + Send>) }
+pub enum Ev { Piece(Id, u32, u8, String), End(Id, u32, i32, String, String), File(String), Folder(String), Image(String), Show(String), Dropped(u32, String), Call(Box<dyn FnOnce() + Send>) }
 type Tell = Box<dyn Fn(Ev) + Send>;
 static TX: OnceLock<Mutex<Tell>> = OnceLock::new();
 pub fn listen(f: Tell) { let _ = TX.set(Mutex::new(f)); }
@@ -12,7 +12,7 @@ pub fn small() -> thread::Builder { thread::Builder::new().stack_size(96 << 10) 
 
 pub enum Do { Run(Box<dyn FnOnce()>), Kill(Id), Call(Jv), Loaded(Id, u32), Js(Jv, Vec<Jv>) }
 #[derive(Default)]
-struct All { timers: Vec<(Id, f64)>, soon: Vec<(f64, u64, Do)>, n: u64, now: f64, files: HashMap<String, Vec<Id>>, folders: HashMap<Id, String>, dirs: HashMap<String, i32>, fd: i32, wd: Arc<Mutex<HashMap<i32, String>>> }
+struct All { timers: Vec<(Id, f64)>, soon: Vec<(f64, u64, Do)>, n: u64, now: f64, files: HashMap<String, Vec<Id>>, folders: HashMap<Id, String>, apps: Vec<String>, dirs: HashMap<String, i32>, fd: i32, wd: Arc<Mutex<HashMap<i32, String>>> }
 thread_local! { static ALL: RefCell<All> = RefCell::new(Default::default()); }
 fn all<R>(f: impl FnOnce(&mut All) -> R) -> R { ALL.with(|a| f(&mut a.borrow_mut())) }
 pub fn set_now(t: f64) { all(|a| a.now = t) }
@@ -38,6 +38,7 @@ pub fn changed(i: Id, a: Atom) {
     }
 }
 /// a whole folder is watched ("": not any more)
+pub fn watch_apps(d: &str) { let d = d.to_string(); all(|a| { a.apps.push(d.clone()); look_at(a, d) }) }
 pub fn watch_dir(i: Id, d: &str) { if all(|a| a.folders.remove(&i)).is_some() {} if d.is_empty() { return } let d = if d == "/" { d } else { d.trim_end_matches('/') }.to_string(); all(|a| { a.folders.insert(i, d.clone()); look_at(a, d) }) }
 pub fn gone(i: Id) { all(|a| { a.folders.remove(&i); a.timers.retain(|t| t.0 != i); for v in a.files.values_mut() { v.retain(|x| *x != i) } }); if ob(i).ty == T::Process { end(i) } if ob(i).ty == T::Connections { let t = if let Nat::Conn(t) = ob(i).n { t } else { 0 }; if alive(t) { ob(t).hands.retain(|h| !matches!(h.1, Hand::Via(c, _) if c == i)) } } if ob(i).ty == T::Binding { unbind(i) } }
 
@@ -71,8 +72,9 @@ pub fn got(ev: Ev) {
             set_raw(i, cell(i, A().running).unwrap(), V::B(false)); let v = V::F(code as f64); emit(i, at("exited"), &[js::to(&v), js::to(&V::F(if code < 0 { 1.0 } else { 0.0 }))]); eng::flush_soon()
         }
         Ev::File(p) => { let l = all(|a| a.files.get(&p).cloned().unwrap_or_default()); for i in l { if alive(i) { emit(i, at("fileChanged"), &[]) } } }
+        Ev::Folder(d) if all(|a| a.apps.contains(&d)) => crate::serv::apps_changed(),
         Ev::Folder(d) => for i in all(|a| a.folders.iter().filter(|f| *f.1 == d).map(|f| *f.0).collect::<Vec<_>>()) { crate::dir::touched(i) },
-        Ev::Image(k) => crate::img::arrived(&k), Ev::Players(t) => crate::qt::players(&t), Ev::Call(f) => f(), Ev::Show(_) | Ev::Dropped(..) => {}
+        Ev::Image(k) => crate::img::arrived(&k), Ev::Call(f) => f(), Ev::Show(_) | Ev::Dropped(..) => {}
     } eng::flush_soon()
 }
 
@@ -99,7 +101,7 @@ pub fn call(i: Id, n: &str, a: &[JSValue]) -> JSValue {
         (T::Process, "startDetached") => detached(&peek(i, A().command)), (T::Process, "exec") => { put(i, A().command, js::arg(a, 0)); put(i, A().running, V::B(false)); put(i, A().running, V::B(true)); }
         (T::FileView, "reload") => { load(i, true); watch(i) } (T::FileView, "text") => { let p = get(i, A().path).s(); if let Nat::File(f) = &ob(i).n { if f.seen != *p || f.serial == 0 { load(i, false) } } get(i, A().loadedp); if let Nat::File(f) = &ob(i).n { return js::text(&f.text) } }
         (T::FileView, "setText") => { let s = js::arg(a, 0).s(); let p = plain(&peek(i, A().path).s()).to_string(); let t = format!("{p}.new{}", std::process::id()); let real = std::fs::canonicalize(&p).map(|x| x.to_string_lossy().into_owned()).unwrap_or(p.clone()); let ok = std::fs::write(&t, s.as_bytes()).is_ok() && std::fs::rename(&t, &real).is_ok(); if let Nat::File(f) = &mut ob(i).n { f.text = s.to_string() } emit(i, at(if ok { "saved" } else { "saveFailed" }), &[]) }
-        (T::MprisPlayer, m) => { let id = peek(i, at("dbusName")).s(); let c = match m { "togglePlaying" => "play-pause", "raise" => return js::UNDEF, m => m }; detached(&V::J(Jv(js::array(["playerctl", "-p", &id, c].iter().map(|s| js::text(s)).collect())))) }
+        (T::MprisPlayer, m) => crate::serv::player(i, m, js::arg(a, 0)),
         _ => {}
     } js::UNDEF
 }

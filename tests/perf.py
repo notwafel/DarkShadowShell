@@ -43,7 +43,7 @@ for file in ("BarPop.qml", "DynIsland.qml"):
        file + " reveals its full-size content inside the growing island")
 ok("(roots || joinSpan > 0)" in bar
    and "hugFill: bar.fillOf(host)" in bar
-   and "rooted ? P.smooth(t)" in read("BarPop.qml")
+   and "readonly property real kw: rooted ? Math.min(1, P.wide(" in read("BarPop.qml")
    and "rooted ? P.smooth(t)" in read("DynIsland.qml"),
    "Flow, Floating and Notch share the host glass and reveal their cards directly from the edge")
 ok("anchors.fill: hitBar" in bar and "z: -1" in bar and "onClicked: bar.dismissCards()" in bar,
@@ -107,7 +107,7 @@ ok("clip: w.rectClip" in widget and "exposed.length <= 1" in widget
    and "layer.enabled: w.contentActive && !w.rectClip" in widget,
    "a widget's first exposed strip draws with a rectangular clip")
 ok("indexedApps: apps.map" in launcher and "score(e.name, q, e.terms, e.comment)" in launcher
-   and "list.sort((a, b) => b.s - a.s)" in launcher,
+   and "list.sort((a, b) => b.s - a.s || a.i - b.i)" in launcher,
    "launcher ranks normalized app data without rereading desktop entries on each keystroke")
 ok("searching: m3.spot && ln.open && !m3.home && count > 0" in m3
    and "onSearchingChanged:" in m3 and "-6 * (1 - listV.reveal)" in m3,
@@ -126,7 +126,7 @@ ok("parent: pw.joined ? pw.bar.cardRoot" in pour and "joinSpan > 0 ? P.islandWid
    "the game panel uses the bar surface, island motion and input region when joined")
 ok("compactMotion ? Item.Center" in m3 and "opacity: m3.soft" in m3,
    "the launcher settles gently with its configured surface opacity")
-desktop = read("shell.qml")
+desktop = read("shell.qml") + read("Front.qml")
 ok(all("running: " + name + ".contentActive" in desktop for name in ("mediaWin", "musicWin", "playerWin", "vizWin", "termWin"))
    and "fk > 0 && !occluded && !Look.locked" in read("WidgetWindow.qml")
    and "moving: false" in read("MediaWidget.qml"),
@@ -226,7 +226,7 @@ ok("cc.toggleFrom(cc.shortcutBar" in read("ControlCenter.qml") and "Math.min(580
 ok("notificationTarget" in read("DynIsland.qml") and "centerCardOpen" in read("DynIsland.qml")
    and "Hyprland.focusedMonitor" in desktop and "Look.hush(" not in read("Notifs.qml"),
    "notifications use one output and do not pause other panels")
-ok("model: Quickshell.screens" in desktop and "bar: root.cardOwner" in desktop
+ok("model: Quickshell.screens" in desktop and "bar: fr.cardOwner" in desktop
    and "dc.bar.dismissCards()" in read("DeskCatch.qml") and "!outsideCatcher" in bar,
    "outside clicks across outputs and outside keypresses can dismiss bar cards")
 
@@ -251,7 +251,7 @@ ok("tall: desktopH > desktopW" in editor and "width: ed.desktopW; height: ed.des
    and "root.sw" not in editor and "root.sh" not in editor,
    "portrait preview, dragging and resize use the edited output's logical dimensions")
 ok('tall && mode === "desktop" ? ph - 214 - portraitPanelH' in editor
-   and 'ph - sideEnd - portraitPanelH' in editor and "maxH: ed.sideHeight" in editor,
+   and 'ph - sideEnd - portraitPanelH' in editor and "maxH: ed.panelH" in editor,
    "portrait desktop editing keeps the controls below a bounded preview")
 ok("maskSource: previewMask" in editor and "width: stage.width * ed.k; height: stage.height * ed.k" in editor,
    "the editor rounds and outlines the scaled desktop itself")

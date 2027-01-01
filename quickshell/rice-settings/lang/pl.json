@@ -3150,7 +3150,7 @@
  "One in each corner, the middle stays free": "Po jednej w każdym rogu, środek zostaje wolny",
  "Corners grow and shrink with the slider.": "Rogi rosną i maleją razem z suwakiem.",
  "Switch to Rust": "Przełącz na Rusta",
- "A test: Settings, the apps, the launcher, the wallpaper picker and the welcome run in Rust instead of Quickshell. The bar and everything else stay as they are": "Test: Ustawienia, aplikacje, launcher, wybór tapety i powitanie działają w Ruście zamiast w Quickshell. Pasek i cała reszta zostają bez zmian",
+ "A test: Settings, the apps, the bar, the island, the dock, the side panel, the launcher, the wallpaper picker and notifications run in Rust instead of Quickshell. They look the same and need less memory. The shell may start again once": "Test: Ustawienia, aplikacje, pasek, wyspa, dock, panel boczny, launcher, wybór tapety i powiadomienia działają w Ruście zamiast w Quickshell. Wyglądają tak samo i potrzebują mniej pamięci. Powłoka może się raz uruchomić ponownie",
  "It opens in the Quickshell version, and this window stays your default.": "Otworzy się w wersji Quickshell, a to okno zostaje domyślne.",
  "Open it there": "Otwórz tam"
 }

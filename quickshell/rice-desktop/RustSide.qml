@@ -2,60 +2,66 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// V10, Settings > Home > Switch to Rust: the launcher and the wallpaper picker in a small program of their own (rust-panels.qml,
-// drawn by rice-settings-rs). It runs as long as the shell does. `on`: it is there and has them; when it stops, the shell has
-// them again at once, so there is always a launcher.
+// V10, Settings > Home > Switch to Rust: the front of the shell (Front.qml) in a small program of its own (rust-panels.qml, drawn by
+// rice-settings-rs). It runs as long as the shell does. `has`: it has the front; when it stops, the shell has it again at once, so
+// there is always a bar. They talk over its input and output, one line each time.
 Scope {
     id: rs
-    property var bar: null
-    property bool busy: false                  // the shell's own one is open: it is not taken away from under your hands
-    property bool on: false
-    property bool want: false
+    property bool busy: false                  // something of the shell's own front is open: it is not taken away from under your hands
+    property var desk: ({})                    // how the desktop is, for the other side
+    signal edit(string sec)
+    property bool on: false                    // it is there
+    readonly property bool has: on || (want && early)
+    property bool early: true                  // the shell has just started: it waits for the other one instead of showing its own for a moment
+    Timer { interval: 6000; running: true; onTriggered: rs.early = false }
+    readonly property bool want: file.text().trim() === "rust"
     property int tries: 0
     property double since: 0
     readonly property string home: Quickshell.env("HOME")
-    FileView { path: rs.home + "/.config/rice/engine"; watchChanges: true; printErrors: false
-        onFileChanged: reload(); onLoaded: rs.want = text().trim() === "rust"; onLoadFailed: rs.want = false }
-    onWantChanged: { tries = 0; if (want) tell(); if (want && busy) again.restart(); else run.running = want }
+    FileView { id: file; path: Quickshell.env("HOME") + "/.config/rice/engine"; blockLoading: true; watchChanges: true; printErrors: false; onFileChanged: reload() }
+    // the notifications belong to one program at a time, and Quickshell does not let go of them while it runs: when the shell has
+    // them already, it starts again, and the other side has them from the start
+    property bool served: false
+    onWantChanged: {
+        tries = 0
+        if (!want) run.running = false
+        else if (served) Quickshell.execDetached([rs.home + "/.local/bin/rice-desktop", "restart"])
+        else if (busy) again.restart()
+        else run.running = true
+    }
+    Component.onCompleted: if (want) run.running = true
     Process {
         id: run
         command: ["bash", "-c", "[ \"$(\"$HOME/.local/bin/rice-engine\" state)\" = rust ] && exec \"$HOME/.local/bin/rice-settings-rs\" --app \"$1\" 2>\"$HOME/.cache/rice/panels-rs.log\"", "_", Quickshell.shellPath("rust-panels.qml")]
+        stdinEnabled: true
         stdout: SplitParser { onRead: function(l) { rs.heard(l) } }
         onRunningChanged: {
             if (running) { rs.since = Date.now(); return }
-            rs.on = false; rs.pour = null
+            rs.on = false
             if (Date.now() - rs.since > 60000) rs.tries = 0
-            if (rs.want && ++rs.tries < 4) again.restart()
+            if (rs.want && ++rs.tries < 4 && !rs.served) again.restart(); else rs.early = false
         }
     }
-    Timer { id: again; interval: 1000; onTriggered: if (!rs.want) return; else if (rs.busy) restart(); else run.running = true }
+    Timer { id: again; interval: 400; onTriggered: if (!rs.want || rs.served) return; else if (rs.busy) restart(); else run.running = true }
 
-    // what it says: it is there, and how far its launcher stands out of the bar
-    property var pour: null
+    property alias far: ff
+    FrontFar { id: ff; live: rs.has; onAsk: function(what) { rs.tell(what) } }
+    // the other side has something open: the shell leaves it alone for now
+    property bool farBusy: false
     function heard(l) {
-        if (l === "ready") { rs.on = true; return }
-        if (l.indexOf("pour ") !== 0) return
-        let p = null
-        try { p = JSON.parse(l.substring(5)) } catch (e) { }
-        rs.pour = p
+        const i = l.indexOf(" "), w = i < 0 ? l : l.substring(0, i), t = i < 0 ? "" : l.substring(i + 1)
+        let j = null
+        switch (w) {
+        case "ready": rs.on = true; rs.early = false; rs.sayDesk(); break
+        case "edit": rs.edit(t); break
+        case "busy": rs.farBusy = t === "1"; break
+        case "bar": case "dock":
+            try { j = JSON.parse(t) } catch (e) { return }
+            ff.said = w === "bar" ? { bar: j, dock: ff.said.dock } : { bar: ff.said.bar, dock: j }
+        }
     }
-    component Corner: Item { property real r: 0; property int turn: 0; readonly property var ball: null; width: r; height: r; visible: r > 0.5 }
-    Scope {
-        readonly property var p: rs.pour || [0, 0, 0, 0, 0, 0, 0]
-        id: at
-        property list<Item> skin: [
-            Item { id: cardO; width: at.p[1]; height: at.p[2]; readonly property real topLeftRadius: at.p[3]; readonly property real topRightRadius: at.p[3]; readonly property real bottomLeftRadius: at.p[4]; readonly property real bottomRightRadius: at.p[4] },
-            Corner { id: cl; r: at.p[5]; turn: at.p[6]; x: -r; y: turn === 2 ? at.p[2] - r : 0 },
-            Corner { id: cr; r: at.p[5]; turn: cl.turn === 2 ? 3 : 0; x: at.p[1]; y: cl.y }
-        ]
-    }
-    Pourer { bar: rs.bar; on: rs.pour !== null; sx: at.p[0]; w: at.p[1]; h: at.p[2]; skin: [cardO, cl, cr] }
-
-    // what the bar looks like, for the launcher: written when it changed
-    readonly property string says: !want || !bar ? "" : JSON.stringify({ on: bar.on === true, atBottom: bar.atBottom === true, vertical: bar.vertical === true, roots: bar.roots === true, notch: bar.notch === true,
-        shownBar: bar.shownBar === true, pourEdge: bar.pourEdge, gap: bar.gap, flowFill: String(bar.flowFill), eco: Look.eco })
-    onSaysChanged: if (says !== "") sayT.start()
-    function tell() { if (says !== "") out.setText(says + "\n") }
-    Timer { id: sayT; interval: 40; onTriggered: rs.tell() }
-    FileView { id: out; path: rs.want ? rs.home + "/.cache/rice/bar-says" : ""; printErrors: false; preload: false }
+    function tell(what) { if (run.running) run.write(JSON.stringify(what) + "\n") }
+    function sayDesk() { if (on) tell(Object.assign({ do: "desk" }, desk)) }
+    onDeskChanged: sayT.start()
+    Timer { id: sayT; interval: 8; onTriggered: rs.sayDesk() }
 }

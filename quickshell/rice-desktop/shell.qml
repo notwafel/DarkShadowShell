@@ -225,10 +225,6 @@ ShellRoot {
     readonly property string editTab: cfg.editTab || ""
     onEditingChanged: if (editing && editTab !== "") { editSec = ""; editSec = editTab }
     onEditTabChanged: if (editing && editTab !== "") { editSec = ""; editSec = editTab }
-    readonly property var dockRef: dockObj
-    Binding { target: Look; property: "pins"; value: root.cfg.dock && Array.isArray(root.cfg.dock.apps) ? root.cfg.dock.apps : [] }
-    Binding { target: Look; property: "iconLook"; value: dockObj ? dockObj.look : "original" }
-    Binding { target: Look; property: "iconShape"; value: dockObj ? dockObj.shape : "" }
     // how app icons look (Edit mode > Icons): the icon pack goes to Icons, the rest to the dock
     readonly property var iconCfg: cfg.icons ? cfg.icons : ({})
     Binding { target: Icons; property: "theme"; value: root.iconCfg.theme || "" }
@@ -340,7 +336,7 @@ ShellRoot {
     onDockOutputChanged: restartCoverage()
     onWidgetOutputChanged: restartCoverage()
     readonly property bool trackGeometry: !Wm.told && (Object.keys(wins).length > 0
-        || (dockObj.on && dockObj.smartHide) || (Fest.snow !== "" && !Fest.calm))
+        || (dockRef.on && dockRef.smartHide) || (Fest.snow !== "" && !Fest.calm))
     onTrackGeometryChanged: restartCoverage()
 
     property bool askedH: false
@@ -348,7 +344,7 @@ ShellRoot {
     readonly property bool asked: askedH || (Wm.told && Wm.known)
     Timer { interval: 1500; running: !root.asked; onTriggered: root.askedH = true }
     Binding { target: Desk; property: "shown"; value: root.asked && (Wm.hypr || !root.busy || root.editing || root.locked) && !(Wm.mango && Wm.overview && !root.locked) }
-    Binding { target: Desk; property: "edge"; value: mainBar.bc.position || "top" }
+    Binding { target: Desk; property: "edge"; value: root.barRef.bc.position || "top" }
     Binding { target: Look; property: "blursAll"; value: Wm.mango && Look.glassBlur && !Look.flat }
     Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return Wm.mango && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
     readonly property bool covered: (!Desk.awake || root.editing || (Wm.hypr && root.busy)) && !root.locked
@@ -773,9 +769,15 @@ ShellRoot {
     readonly property var deskRoot: root
     LazyLoader { active: root.editing; EditorWindow { root: deskRoot } }
 
-    // The launcher builds its index on demand and releases it after a short idle period.
-    Panels { id: panels; bar: root.barRef; off: rustSide.on }
-    RustSide { id: rustSide; bar: root.barRef; busy: panels.busy }
+    // the bar, the island, the dock, the control center, the notifications, the launcher and the wallpaper picker (Front.qml). When you
+    // switched to Rust (Settings > Home) a small program beside this one draws them, and this one only knows how they stand
+    LazyLoader { id: frontL; active: !rustSide.has
+        Front { cfg: root.cfg; editing: root.editing; windowRects: root.dockRects; windowGeometryReady: root.dockGeometryReady; onEdit: function(sec) { root.startEditing(sec) } } }
+    RustSide { id: rustSide; busy: frontL.item !== null && frontL.item.busy; served: frontL.item !== null && frontL.item.served; onEdit: function(sec) { root.startEditing(sec) }
+        desk: ({ rects: root.dockRects, ready: root.dockGeometryReady, editing: root.editing, eco: Look.eco, covered: root.covered, locked: root.locked }) }
+    readonly property var frontRef: frontL.item !== null ? frontL.item : rustSide.far
+    readonly property var barRef: frontRef.bar
+    readonly property var dockRef: frontRef.dock
     // SUPER + Tab: every workspace with its windows; ALT + Tab: the window switcher (rice-taskview)
     TaskView { }
     // V10: the wheel of modes (SUPER + SHIFT + M)
@@ -786,88 +788,15 @@ ShellRoot {
     LazyPanel { name: "osk-open"; keep: 60000; file: "ScreenKeys.qml" }
     LazyPanel { name: "board-open"; keep: 3600000; file: "Board.qml" }
     // the clipboard history (SUPER + V)
-    LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: dockObj.bottomClearance } }
+    LazyPanel { name: "clip-open"; ClipboardPanel { dockClearance: root.dockRef.bottomClearance } }
     // V9.00: our own animations of a new wallpaper (made for the moment it takes)
     // V9.1.2: back from the lock screen (the file is there from the start, so the first time is noticed at once too)
     Component.onCompleted: Quickshell.execDetached(["bash", "-c", "mkdir -p \"$HOME/.cache/rice\"; cd \"$HOME/.cache/rice\"; touch -a arrive tools-open board-open osk-open"])
-    LazyPanel { name: "arrive"; keep: 20000; Arrive { wallpaper: root.wallpaper; onLockedNow: { Desk.away(); mainBar.hideAway() } onBack: { Desk.comeBack(); mainBar.comeBack() } } }
+    LazyPanel { name: "arrive"; keep: 20000; Arrive { wallpaper: root.wallpaper; onLockedNow: { Desk.away(); root.frontRef.hideAway() } onBack: { Desk.comeBack(); root.frontRef.comeBack() } } }
     LazyPanel { name: "wall-fx"; keep: 8000; WallFx { } }
-    property var cardOwner: null
-    function trackBarCard(bar) {
-        if (bar.sticky) {
-            const previous = cardOwner
-            cardOwner = bar
-            if (previous && previous !== bar) previous.closeCards()
-        } else if (cardOwner === bar) {
-            cardOwner = null
-        }
-    }
-    readonly property string notificationOutput: {
-        const output = Wm.hypr && Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : Wm.focusedOutput
-        return Mon.everywhere && Mon.others.some(screen => screen.name === output)
-            ? output : (mainBar.screen ? mainBar.screen.name : "")
-    }
-    Bar {
-        id: mainBar
-        gamePanel: gameP.item
-        nf: notifs
-        notificationTarget: screen && screen.name === root.notificationOutput
-        onStickyChanged: root.trackBarCard(mainBar)
-        onToggleControl: function(x) { root.toggleControl(mainBar, x) }
-        onAskCard: function(kind, y) { root.menu(kind, "0 " + (vertical ? 1 : Math.round(root.sw / 2)) + " " + y) }
-    }
-    readonly property var barRef: mainBar
     // V8.10: the person in your wallpaper, cut out when the wallpaper changes (rice-depth: only once it is set up)
     Connections { target: Depth; function onCurrentChanged() { depthT.restart() } }
     Timer { id: depthT; interval: 1500; running: true; onTriggered: if (Depth.current !== "" && Depth.current !== Depth.wall) Quickshell.execDetached([root.home + "/.local/bin/rice-depth", "make"]) }
-    // the bar on the left or right edge (Settings > Bar > Position)
-    // V4.96: the side bar only while the bar is on the left or right (and a moment after, for its way out)
-    property bool vbAlive: false
-    readonly property bool vbWant: mainBar.vertical && mainBar.bc.enabled !== false
-    onVbWantChanged: { if (vbWant) { vbOff.stop(); vbAlive = true } else vbOff.restart() }
-    Timer { id: vbOff; interval: 2500; onTriggered: root.vbAlive = false }
-    LazyLoader { active: root.vbAlive; VBar { } }
-    // Settings > System > Monitors > Bar on every screen: the same bar on the other screens too
-    Variants {
-        model: Mon.everywhere ? Mon.others : []
-        Scope {
-            id: ob
-            required property var modelData
-            Bar {
-                id: otherBar
-                scr: ob.modelData
-                nf: notifs
-                notificationTarget: screen && screen.name === root.notificationOutput
-                onStickyChanged: root.trackBarCard(otherBar)
-                onToggleControl: function(x) { root.toggleControl(otherBar, x) }
-            }
-        }
-    }
-    Variants {
-        model: Quickshell.screens
-        DeskCatch { required property var modelData; screen: modelData; bar: root.cardOwner }
-    }
-    // V9.1.6: the equalizer follows the output you listen on, from the start
-    readonly property bool eqOn: Eq.on
-    // ... and screen time counts from the start, once you turned it on (Usage.qml)
-    readonly property bool usageOn: Usage.on
-    // V8.20: Wi-Fi, Bluetooth, sound, battery and power are cards of the bar (BarPop.qml), from a key or a script too; from
-    // the dock, a side bar or with the bar off they open in a window of their own (BarMenus.qml)
-    function menu(kind, o) {
-        const p = o.trim().split(/\s+/), x = parseFloat(p[1]), y = p[2] || ""
-        const dock = y.indexOf("dock:") === 0 ? (parseFloat(y.substring(5)) || 80) : -1
-        if (dock < 0 && mainBar.takesCards) { if (menusL.item) menusL.item.open = false; mainBar.popKind(kind, x); return }
-        menusL.active = true
-        menusL.item.toggle(kind, x, parseFloat(y), dock)
-        menusT.restart()
-    }
-    Trigger { name: "wifi-open"; onFired: function(o) { root.menu("wifi", o) } }
-    Trigger { name: "bluetooth-open"; onFired: function(o) { root.menu("bluetooth", o) } }
-    Trigger { name: "volume-open"; onFired: function(o) { root.menu("sound", o) } }
-    Trigger { name: "battery-open"; onFired: function(o) { root.menu("battery", o) } }
-    Trigger { name: "power-open"; onFired: function(o) { root.menu("power", o) } }
-    LazyLoader { id: menusL; active: false; BarMenus { bc: mainBar.bc } }
-    Timer { id: menusT; interval: 120000; repeat: true; running: menusL.active; onTriggered: if (menusL.item && !menusL.item.visible) menusL.active = false }
     // Print: the screenshot tool (the screen frozen, then Region / Window / Screen / Color), and the record menu
     LazyPanel { name: "snip-open"; Snip { } }
     // V9.1.8: the screen in your language, and the password window
@@ -890,38 +819,10 @@ ShellRoot {
     LazyPanel { name: "keys-open"; Cheatsheet { } }
     // SUPER + .: every emoji by kind
     LazyPanel { name: "emoji-open"; EmojiPanel { } }
-    VolumeOsd { islandTakes: mainBar.islandVolume || Vol.look !== "pill" }
-    LazyLoader { active: Vol.look === "columns"; VolumeColumns { } }
     // V9.00: numbers and keys over your games (Settings > Gaming); two small files are watched, nothing else while off
     Hud { }
-    LazyPanel { id: gameP; name: "gamebar-open"; keep: 20000; GamePanel { bar: root.barRef; gb: root.cfg.gamebar ? root.cfg.gamebar : ({}) } }
-    Catch { on: gameP.item !== null && gameP.item.pre && !gameP.item.joined; dim: gameP.item && !gameP.item.hug ? 0.28 : 0; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
-    Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode }
-    property var controlRequest: null
-    function startControlRequest() {
-        if (!ccP.item || !controlRequest) return
-        const request = controlRequest
-        controlRequest = null
-        if (request.bar) ccP.item.toggleFrom(request.bar, request.x)
-    }
-    function toggleControl(bar, x) {
-        controlRequest = { bar: bar, x: x }
-        ccP.load()
-        startControlRequest()
-    }
-    LazyPanel {
-        id: ccP
-        name: "cc-open"
-        keep: 30000
-        retain: !!item && item.busy
-        onItemChanged: root.startControlRequest()
-        ControlCenter { nf: notifs; shortcutBar: root.barRef }
-    }
-    Catch { on: ccP.item !== null && ccP.item.pre && !ccP.item.attached; dim: ccP.item && ccP.item.edit ? 0.45 : 0; hole: ccP.item ? Qt.rect(ccP.item.sw - ccP.item.implicitWidth, 0, ccP.item.implicitWidth, 9999) : Qt.rect(0, 0, 0, 0); onHit: ccP.item.away() }
 
     // V9.3.1 Christmas: snow that gathers on windows and widgets (off until you turn it on)
-    LazyLoader { active: Fest.onWins || Fest.onWids; SnowPile { bar: mainBar; dock: dockObj; wins: root.wins; editing: root.editing || root.locked } }
-    Dock { id: dockObj; windowRects: root.dockRects; windowGeometryReady: root.dockGeometryReady; dc: root.cfg.dock ? root.cfg.dock : ({}); ic: root.iconCfg; desk: root; editing: root.editing }
-
+    LazyLoader { active: Fest.onWins || Fest.onWids; SnowPile { bar: root.barRef; dock: root.dockRef; wins: root.wins; editing: root.editing || root.locked } }
 
 }

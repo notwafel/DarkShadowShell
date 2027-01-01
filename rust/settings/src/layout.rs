@@ -7,7 +7,7 @@ pub struct Pos { pub at: Vec<(Id, f64, f64)>, pub w: f64, pub h: f64, n: f64 }
 pub fn native(n: &str) -> fn(Id) -> V {
     match n {
         "x" => |i| V::F(place(i, true)), "y" => |i| V::F(place(i, false)), "w" => |i| V::F(size(i, true)), "h" => |i| V::F(size(i, false)), "iw" => |i| V::F(implicit(i, true)), "ih" => |i| V::F(implicit(i, false)),
-        "vis" => |i| V::B(yes(i, A().shown) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || is(ob(p).ty, T::Window) || yes(p, A().visible) }), "en" => |i| V::B(yes(i, A().able) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || yes(p, A().enabled) }),
+        "vis" => |i| V::B(yes(i, A().shown) && (is(ob(i).ty, T::Window) || { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || is(ob(p).ty, T::Window) || yes(p, A().visible) })), "en" => |i| V::B(yes(i, A().able) && { let p = ob(i).up; p == 0 || !types::visual(ob(p).ty) || yes(p, A().enabled) }),
         "parent" => |i| { if let Some(V::O(p)) = explicit(i, cell(i, A().parent).unwrap()) { return V::O(p) } let mut p = ob(i).up; while p != 0 && !types::visual(ob(p).ty) { p = ob(p).up } if p == 0 { V::N } else { V::O(p) } }, "self" => V::O, "content" => |i| V::O(crate::view::content(i)),
         "children" => |i| { let c = types::content(i); num(c, A().kids); V::J(crate::js::Jv(crate::js::array(ob(c).kids.iter().map(|k| eng::wrap(*k)).collect()))) },
         "own" => |i| V::J(crate::js::Jv(crate::js::array(ob(i).own.iter().filter(|k| eng::alive(**k) && ob(**k).ty != T::Data).map(|k| eng::wrap(*k)).collect()))),
@@ -69,7 +69,7 @@ fn implicit(i: Id, w: bool) -> f64 {
     if is(t, T::Text) { let (l, tp, r, b) = pads(i); return if w { let s = peek(i, a.text).s(); if s.is_empty() { l + r } else { natural(i) + l + r } } else { laid(i).h as f64 + tp + b } }
     if is(t, T::Row) { num(i, a.layout); if let Nat::Pos(p) = &ob(i).n { return if w { p.w } else { p.h } } return 0.0 }
     if t == T::Loader { let o = peek(i, a.item).o(); return if eng::alive(o) { if sized(i, w) { num(o, if w { a.implicitWidth } else { a.implicitHeight }) } else { num(o, if w { a.width } else { a.height }) } } else { 0.0 } }
-    if is(t, T::Image) { num(i, a.img); let s = crate::img::size(i); return if w { s.0 } else { s.1 } }
+    if t == T::IconImage { return num(i, crate::js::at("implicitSize")) } if is(t, T::Image) { num(i, a.img); let s = crate::img::size(i); return if w { s.0 } else { s.1 } }
     if t == T::VideoOutput { let s = crate::media::natural(i); return if w { s.0 } else { s.1 } } if t == T::TextInput { let s = crate::input::edit_size(i); return if w { s.0 + num(i, a.pl) + num(i, a.pr) } else { s.1 + num(i, a.pt) + num(i, a.pb) } } 0.0
 }
 fn arrange(i: Id) -> V {
@@ -82,7 +82,7 @@ fn arrange(i: Id) -> V {
         _ => { let cols = num(i, a.columns); let rowsp = match peek(i, a.rspace) { V::U => sp, v => v.num() }; let colsp = match peek(i, a.cspace) { V::U => sp, v => v.num() }; let n = if cols > 0.0 { cols as usize } else { let rows = peek(i, crate::js::at("rows")).num(); if rows > 0.0 { kids.len().div_ceil(rows as usize) } else { 4 } }.max(1);
             let (va, ha) = (num(i, a.vitem) as i32, num(i, a.hitem) as i32); let nr = kids.len().div_ceil(n); let mut cw = vec![0.0f64; n]; let mut rh = vec![0.0f64; nr]; for (q, (_, kw, kh)) in kids.iter().enumerate() { cw[q % n] = cw[q % n].max(*kw); rh[q / n] = rh[q / n].max(*kh) }
             let mut y = tp; for (ri, q) in kids.chunks(n).enumerate() { let mut x = l; for (ci, (k, kw, kh)) in q.iter().enumerate() { at.push((*k, x + match ha { 4 => (cw[ci] - kw) / 2.0, 2 => cw[ci] - kw, _ => 0.0 }, y + match va { 128 => (rh[ri] - kh) / 2.0, 64 => rh[ri] - kh, _ => 0.0 })); x += cw[ci] + colsp } y += rh[ri] + rowsp }
-            let used = kids.len().min(n); w = l + r + cw[..used].iter().sum::<f64>() + colsp * used.saturating_sub(1) as f64; h = tp + b + rh.iter().sum::<f64>() + rowsp * nr.saturating_sub(1) as f64 }
+            /* (like Qt: a row that is not full counts one more column, and the room before it) */ let used = if kids.is_empty() { 0 } else { (kids.len() + 1).min(n) }; w = l + r + cw[..used].iter().sum::<f64>() + colsp * used.saturating_sub(1) as f64; h = tp + b + rh.iter().sum::<f64>() + rowsp * nr.saturating_sub(1) as f64 }
     }
     crate::anim::glide(i, &at); let Nat::Pos(p) = &mut ob(i).n else { return V::F(0.0) }; if p.at != at || p.w != w || p.h != h { p.at = at; p.w = w; p.h = h; p.n += 1.0 } V::F(p.n)
 }

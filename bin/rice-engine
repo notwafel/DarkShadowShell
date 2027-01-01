@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# rice-engine: what draws Settings, the apps (Files, Photos, Music, Videos, Clips), the launcher, the wallpaper picker and the
-# welcome. Quickshell is the default; Rust is a test (Settings > Home > Switch to Rust). The bar and the desktop are always
-# Quickshell: it sees the change by itself and hands the launcher and the picker over (quickshell/rice-desktop/RustSide.qml).
+# rice-engine: what draws Settings, the apps (Files, Photos, Music, Videos, Clips), the welcome and the front of the shell: the
+# bar, the island, the dock, the side panel, the launcher, the wallpaper picker and the notifications. Quickshell is the
+# default; Rust is a test (Settings > Home > Switch to Rust). The widgets, the lock screen and the rest are always Quickshell:
+# it sees the change by itself and hands the front over (quickshell/rice-desktop/RustSide.qml).
 #   rice-engine state               rust or quickshell
 #   rice-engine have                yes when the Rust version runs on this computer
 #   rice-engine rust [PAGE]         they run in Rust from now on; with a page the window changes over at once

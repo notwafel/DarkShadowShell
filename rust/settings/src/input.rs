@@ -45,8 +45,10 @@ fn out(i: Id) { if ob(i).ty == T::MouseArea { raw(i, A().contains, V::B(false));
 pub fn again(root: Id) { if st(|s| s.inside && s.btns == 0) { hover(root) } }
 fn hover(root: Id) {
     let (x, y) = st(|s| (s.x, s.y)); let l = under(root, x, y); let mut now: Vec<(Id, f64, f64)> = vec![]; let mut cur = -1;
-    for (i, lx, ly) in &l { for h in handlers(*i) { if ob(h).ty == T::HoverHandler { now.push((h, *lx, *ly)); if cur < 0 { let c = num(h, A().cursor) as i32; if c >= 0 { cur = c } } } }
-        if ob(*i).ty == T::MouseArea { if cur < 0 { if let Some(c) = ob(*i).find(A().cursor) { cur = eng::quiet(|| eng::read(*i, c)).num() as i32 } } if yes(*i, A().hover) { now.push((*i, *lx, *ly)); if cur < 0 { cur = 0 } break } } }
+    // (a MouseArea takes the hover from everything behind it, but not from the handlers of the items it is in)
+    let mut stop = 0; let inside = |mut c: Id, i: Id| { while c != 0 && alive(c) { if c == i { return true } c = ob(c).up } false };
+    for (i, lx, ly) in &l { if stop != 0 && !inside(stop, *i) { continue } for h in handlers(*i) { if ob(h).ty == T::HoverHandler { now.push((h, *lx, *ly)); if cur < 0 { let c = num(h, A().cursor) as i32; if c >= 0 { cur = c } } } }
+        if ob(*i).ty == T::MouseArea && stop == 0 { if cur < 0 { if let Some(c) = ob(*i).find(A().cursor) { cur = eng::quiet(|| eng::read(*i, c)).num() as i32 } } if yes(*i, A().hover) { now.push((*i, *lx, *ly)); if cur < 0 { cur = 0 } stop = *i } } }
     st(|s| s.cursor = cur.max(0)); let old = st(|s| std::mem::replace(&mut s.hov, now.iter().map(|n| n.0).collect())); for i in &old { if alive(*i) && !now.iter().any(|n| n.0 == *i) { out(*i) } }
     for (i, lx, ly) in now { if !alive(i) { continue } let new = !old.contains(&i); if ob(i).ty == T::MouseArea { let ch = num(i, A().mouseX) != lx || num(i, A().mouseY) != ly; raw(i, A().mouseX, V::F(lx)); raw(i, A().mouseY, V::F(ly)); if new { raw(i, A().contains, V::B(true)); eng::flush_soon(); emit(i, at("entered"), &[]) } if ch && !new && alive(i) { eng::flush_soon(); let m = mouse(lx, ly, 0); emit(i, at("positionChanged"), &[m.0]) } }
         else { let p = Jv(point(lx, ly)); raw(i, at("point.position"), V::J(p)); if new { raw(i, A().hovered, V::B(true)) } eng::flush_soon(); if alive(i) && heard(i, at("pointChanged")) { emit(i, at("pointChanged"), &[]) } } }
@@ -144,7 +146,7 @@ pub fn chosen(i: Id, l: &crate::text::Laid) -> Vec<[f32; 4]> { let (o, a, b) = s
 pub fn text_call(i: Id, n: &str, a: &[JSValue]) -> JSValue { let c = chars(i).len(); match n { "selectAll" => choose(i, 0, c), "deselect" => choose(i, 0, 0), "select" => choose(i, js::arg(a, 0).num() as usize, js::arg(a, 1).num() as usize), "copy" => { let s = peek(i, at("selectedText")).s(); if !s.is_empty() { copy(&s) } } "getText" => { let v = chars(i); let (p, q) = (js::arg(a, 0).num().max(0.0) as usize, js::arg(a, 1).num().max(0.0) as usize); return js::text(&v[p.min(c)..q.clamp(p.min(c), c)].iter().collect::<String>()) } _ => {} } js::UNDEF }
 
 // ---------- a line of text that can be written in ----------
-fn ed(i: Id) -> &'static mut Edit { if let Nat::Edit(e) = &mut ob(i).n { e } else { panic!() } }
+fn ed(i: Id) -> &'static mut Edit { if let Nat::Edit(e) = &mut ob(i).n { e } else { Box::leak(Default::default()) } }
 fn chars(i: Id) -> Vec<char> { peek(i, A().text).s().chars().collect() }
 pub fn shown_text(i: Id) -> String { let t = peek(i, A().text).s(); if num(i, A().echo) as i32 == 2 { t.chars().map(|_| '\u{2022}').collect() } else { t.to_string() } }
 pub fn edit_laid(i: Id) -> Rc<crate::text::Laid> { let f = layout::font(i); let s = shown_text(i); layout::with(|t| t.lay(&s, &f, &crate::text::Want { wide: f32::MAX, wrap: 0, elide: 3, max: 1, format: 0, lh: 1.0, tall: f32::MAX })) }

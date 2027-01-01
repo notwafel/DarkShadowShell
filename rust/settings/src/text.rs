@@ -114,7 +114,7 @@ impl Text {
             } } (out, x, chars, ends)
     }
     /// Qt counts what the last letter reaches out over its own width, in whole pixels
-    fn over(&mut self, g: &[G], e: f32, st: &[Sty]) -> f32 { let Some(l) = g.last() else { return 0.0 }; let s = st[l.st as usize]; let font = self.faces[l.face as usize].font(); let mut sc = self.scale.builder(font).size(s.px).hint(false).variations(&Self::axes(s.wt, s.rond)).build(); let Some(o) = sc.scale_outline(l.id) else { return 0.0 }; if o.is_empty() { return 0.0 } (o.bounds().max.x.ceil() - (e - l.x) - 0.03).round().max(0.0) }
+    fn over(&mut self, g: &[G], e: f32, st: &[Sty]) -> f32 { let Some(l) = g.last() else { return 0.0 }; let s = st[l.st as usize]; let font = self.faces[l.face as usize].font(); let mut sc = self.scale.builder(font).size(s.px).hint(false).variations(&Self::axes(s.wt, s.rond)).build(); let Some(o) = sc.scale_outline(l.id) else { return 0.0 }; if o.is_empty() { return 0.0 } /* (letters made bolder by hand: FreeType puts whole pixels to both the letter and its width) */ let b = self.bold(l.face, s.wt, s.px) * 2.0; (( o.bounds().max.x - 0.002).ceil() + b.ceil() - (e - l.x + 0.5).floor() - (b - 0.5).ceil()).max(0.0) }
     /// where a line begins: align 1 left, 2 right, 4 middle
     #[inline] fn left(lw: f32, wide: f32, align: u8) -> f32 { match align { 2 => wide - lw, 4 => (wide - lw) / 2.0, _ => 0.0 } }
     #[allow(clippy::too_many_arguments)]

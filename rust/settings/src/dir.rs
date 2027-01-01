@@ -8,7 +8,7 @@ pub struct Row { pub name: String, pub path: String, pub dir: bool, pub size: f6
 pub struct Dir { pub rows: Vec<Row>, serial: u32, path: String, again: bool }
 #[derive(Clone)]
 struct Want { path: String, files: bool, dirs: bool, first: bool, hidden: bool, readable: bool, dots: bool, by: i32, rev: bool, names: Vec<String>, exact: bool }
-fn me(i: Id) -> &'static mut Dir { if let Nat::Dir(d) = &mut ob(i).n { d } else { panic!("no folder") } }
+fn me(i: Id) -> &'static mut Dir { if let Nat::Dir(d) = &mut ob(i).n { d } else { Box::leak(Default::default()) } }
 pub const COLS: [&str; 10] = ["fileName", "filePath", "fileURL", "fileUrl", "fileBaseName", "fileSuffix", "fileSize", "fileModified", "fileAccessed", "fileIsDir"];
 pub fn suffix(n: &str) -> &str { n.rsplit_once('.').map(|x| x.1).unwrap_or("") }
 fn date(t: f64) -> V { V::J(js::eval(&format!("new Date({t})"), "").unwrap()) }

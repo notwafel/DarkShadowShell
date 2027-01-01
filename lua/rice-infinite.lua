@@ -941,7 +941,6 @@ end
 
 if TIMER then
     pcall(restore)
-    if RI.on then pcall(sync_zoom) end
     TIMER:set_enabled(RI.on)
     pcall(bind_toggle)
 end

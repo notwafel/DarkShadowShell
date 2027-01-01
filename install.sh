@@ -1583,6 +1583,10 @@ step_finish() {
   offer_depth
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
     task "Reloading Hyprland" t hyprctl reload || return 1
+    if [ "$MODE" = update ] && [ "${WANT[3]}" = 1 ] && [ -x "$BIN/rice-canvas-plugin" ]; then
+      task "Preparing Infinite Desktop zoom" "$BIN/rice-canvas-plugin" --prepare ||
+        warn "Canvas zoom could not be prepared. See $LOG for the compiler or compositor error."
+    fi
     if [ "$MODE" = update ] && [ -x "$BIN/border-sync" ]; then
       task "Restoring the saved border colors" t "$BIN/border-sync" --after-update || return 1
     fi

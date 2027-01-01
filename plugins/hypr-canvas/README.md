@@ -7,11 +7,14 @@ This port supports Hyprland 0.56.2 through 0.57.2 on x86-64. Its camera is limit
 output. `Super + Ctrl + scroll` uses Hyprland's input manager and scales the
 workspace render pass. It never opens an input device or resizes an application.
 
-The installer bundles the source. When Infinite Desktop turns on, the
-shell builds it locally if there is no cached build for those sources and
-that compositor build. The build needs a C++26 compiler, pkg-config, and
-the headers and development dependencies for the running Hyprland.
-Build and load errors go to `~/.cache/rice/canvas-plugin.log`.
+The updater builds the bundled source when there is no cached build for those
+sources and the running Hyprland. If Infinite Desktop is active, it pauses
+during compilation and resumes once the plugin loads. If it is off, the
+updater only builds the library. First activation can still build when the
+updater had no running Hyprland session to build against. The build needs a
+C++26 compiler, pkg-config, and matching Hyprland development headers.
+The installer logs its builds, and activation logs go to
+`~/.cache/rice/canvas-plugin.log`.
 
 The terminal updater uses the distribution's package sources when package
 updates are enabled. The graphical updater can run the package step when

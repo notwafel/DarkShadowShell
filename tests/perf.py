@@ -127,7 +127,9 @@ ok("running: mc.running && mc.open && mc.wordsState.loading" in music
 widget = read("WidgetWindow.qml")
 ok(widget.index("id: depthMask") < widget.index("id: holder")
    and "parent: w.contentItem" in widget
-   and "active: !w.full && w.wallDepth && Depth.on" in widget,
+   and "layer.enabled: !w.full && item !== null && item.ready" in widget
+   and "active: w.full && w.wantsDepth" in widget
+   and "w.depthVisible || (depthMask.item && depthMask.item.failed)" in widget,
    "the wallpaper mask lives outside the widget texture and stays in the desktop window during editing")
 ok("WlrLayershell.layer: WlrLayer.Bottom" in widget and "visible: w.fk > 0" in widget
    and "interval: 350; onTriggered: w.occluded = w.coveredByWindows" in widget

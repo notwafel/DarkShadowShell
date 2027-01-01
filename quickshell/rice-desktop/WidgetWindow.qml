@@ -42,8 +42,10 @@ PanelWindow {
     readonly property real gone: 1 - Desk.ease(wp)        // the way that is left
     // the clock behind something in your wallpaper: it stays in its place (what stands in front must not move), its
     // digits come up in it
-    property bool fixed: depthVisible
+    property bool fixed: wantsDepth
     property bool wallDepth: wc.wallDepth === true
+    readonly property bool wantsDepth: wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
+        && (!screen || !Walls.of(screen.name) || Walls.of(screen.name) === Depth.current)
     readonly property bool depthVisible: !full && depthMask.layer.enabled
     readonly property real tx: fixed ? 0 : gone * (free ? 0 : (Desk.edge === "left" ? -44 : (Desk.edge === "right" ? 44 : 0)))
     readonly property real ty: fixed ? 0 : gone * (free ? (py > bh / 2 ? 60 : -60) : (Desk.edge === "top" ? -44 : (Desk.edge === "bottom" ? 44 : 0)))
@@ -179,22 +181,22 @@ PanelWindow {
         width: holder.width; height: holder.height
         visible: false
         clip: true
-        layer.enabled: active && item !== null && item.ready
-            && w.backingWindowVisible
+        layer.enabled: !w.full && item !== null && item.ready && w.backingWindowVisible
         layer.smooth: true
-        active: !w.full && w.wallDepth && Depth.on && GraphicsInfo.api !== GraphicsInfo.Software
-            && (!w.screen || !Walls.of(w.screen.name) || Walls.of(w.screen.name) === Depth.current)
+        active: w.wantsDepth
         sourceComponent: Item {
             readonly property bool ready: cutout.status === Image.Ready
-            Image {
-                id: cutout
-                x: -w.px; y: -w.py
-                width: w.bw; height: w.bh
-                source: "file://" + Depth.cut
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-            }
+            readonly property bool failed: cutout.status === Image.Error
+            Subject { id: cutout }
         }
+    }
+
+    component Subject: Image {
+        x: -w.px; y: -w.py
+        width: w.bw; height: w.bh
+        source: "file://" + Depth.cut
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
     }
 
     Item {
@@ -211,7 +213,7 @@ PanelWindow {
         property real opS: w.op
         Behavior on opS { NumberAnimation { duration: 120 } }
         opacity: opS * w.fk
-        visible: w.fk > 0
+        visible: w.fk > 0 && (w.full || !w.wantsDepth || w.depthVisible || (depthMask.item && depthMask.item.failed))
         scale: w.ts
         transform: Translate { x: w.tx; y: w.ty }
 
@@ -259,6 +261,15 @@ PanelWindow {
             height: w.free ? holder.height : w.ch
             scale: w.free ? 1 : w.sc
             transformOrigin: Item.TopLeft
+        }
+
+        // A regular image previews the foreground without an editor-side texture mask.
+        Loader {
+            anchors.fill: parent
+            z: 2
+            clip: true
+            active: w.full && w.wantsDepth
+            sourceComponent: Item { Subject {} }
         }
 
         // a click on a part of the widget that is not a field ends the typing

@@ -41,6 +41,7 @@ Item {
             const start = new Date(year, 0, 1), end = new Date(year + 1, 0, 1)
             return { label: Tr.t("Year"), title: String(year), icon: "calendar_view_month",
                 info: Tr.t("Day %1 of %2").replace("%1", Holi.days(start, midnight) + 1).replace("%2", Holi.days(start, end)),
+                note: Tr.t("%1 days left").replace("%1", Holi.days(midnight, end) - 1),
                 caption: Tr.t("Year elapsed"), progress: (now - start) / (end - start) }
         }
         if (tab === 3) {
@@ -54,7 +55,7 @@ Item {
         }
         return { label: Tr.day(now.getDay()), title: now.getDate() + " " + Tr.month(now.getMonth()), icon: "partly_cloudy_day",
             metric: wx ? wx.temp + "°" + wx.unit : "", condition: wx && wx.cond,
-            info: wx ? Tr.wx(wx.cond) : Tr.t("Looking outside..."), note: wx ? wx.place : "",
+            info: wx ? Tr.wx(wx.cond) : Tr.t("Looking outside..."), note: wx ? [wx.place, wx.lo != null && wx.hi != null ? wx.lo + "° – " + wx.hi + "°" : ""].filter(Boolean).join(" · ") : "",
             caption: Tr.t("Day elapsed"), progress: (now - midnight) / (tomorrow - midnight) }
     }
 
@@ -118,58 +119,59 @@ Item {
         duration: Look.ms(360); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: summary.bp.chip
-        radius: Look.sq ? 0 : 20
-    }
     Item {
         anchors.fill: parent
-        anchors.margins: 12
         clip: true
-        Item {
-            anchors.fill: parent
+        Column {
+            width: parent.width
+            y: Math.max(0, (parent.height - height) / 2)
+            spacing: 8
             opacity: summary.arrival
             transform: Translate { x: 18 * summary.direction * (1 - summary.arrival) }
-            Column {
-                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                spacing: 5
-                Text {
-                    width: parent.width; elide: Text.ElideRight
-                    text: summary.facts.label || ""; color: summary.bp.acc; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold
-                }
-                Text {
-                    width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                    text: summary.facts.title || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 21; font.weight: Font.Bold
-                }
-            }
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: summary.progress >= 0 ? 6 : 20
-                width: parent.width; spacing: 10
-                Item {
-                    id: badge
-                    width: 40; height: 40
-                    Blob { anchors.fill: parent; kind: Look.shape; color: summary.bp.cont }
-                    WxIcon { anchors.centerIn: parent; size: 23; visible: !!summary.facts.condition
-                        cond: summary.facts.condition || ""; color: summary.bp.inkCont }
-                    MIcon { anchors.centerIn: parent; size: 21; visible: !summary.facts.condition
-                        name: summary.facts.icon || "partly_cloudy_day"; glyph: ""; color: summary.bp.inkCont }
-                }
+            Rectangle {
+                width: parent.width
+                implicitHeight: details.implicitHeight + 20
+                color: summary.bp.chip
+                radius: Look.sq ? 0 : 16
                 Column {
-                    anchors.verticalCenter: badge.verticalCenter
-                    width: parent.width - badge.width - parent.spacing
-                    Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
-                        text: summary.facts.metric || ""; color: summary.bp.fg; font.family: Fonts.numbers; font.pixelSize: 20; font.weight: Font.Bold }
-                    Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
-                        text: summary.facts.info || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 12 }
-                    Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
-                        text: summary.facts.note || ""; color: summary.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
+                    id: details
+                    x: 10; y: 10
+                    width: parent.width - 20
+                    spacing: 4
+                    Text {
+                        width: parent.width; elide: Text.ElideRight
+                        text: summary.facts.label || ""; color: summary.bp.acc; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold
+                    }
+                    Text {
+                        width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                        text: summary.facts.title || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 21; font.weight: Font.Bold
+                    }
+                    Row {
+                        width: parent.width; spacing: 8
+                        Item {
+                            id: badge
+                            width: 40; height: 40
+                            Blob { anchors.fill: parent; kind: Look.shape; color: summary.bp.cont }
+                            WxIcon { anchors.centerIn: parent; size: 23; visible: !!summary.facts.condition
+                                cond: summary.facts.condition || ""; color: summary.bp.inkCont }
+                            MIcon { anchors.centerIn: parent; size: 21; visible: !summary.facts.condition
+                                name: summary.facts.icon || "partly_cloudy_day"; glyph: ""; color: summary.bp.inkCont }
+                        }
+                        Column {
+                            anchors.verticalCenter: badge.verticalCenter
+                            width: parent.width - badge.width - parent.spacing
+                            Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
+                                text: summary.facts.metric || ""; color: summary.bp.fg; font.family: Fonts.numbers; font.pixelSize: 20; font.weight: Font.Bold }
+                            Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
+                                text: summary.facts.info || ""; color: summary.bp.fg; font.family: Fonts.main; font.pixelSize: 12 }
+                            Text { width: parent.width; visible: text !== ""; elide: Text.ElideRight
+                                text: summary.facts.note || ""; color: summary.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
+                        }
+                    }
                 }
             }
             Column {
                 visible: summary.progress >= 0
-                anchors.bottom: parent.bottom
                 width: parent.width
                 Row {
                     width: parent.width; spacing: 6

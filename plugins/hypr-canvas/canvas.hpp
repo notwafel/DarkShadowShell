@@ -10,7 +10,9 @@ class CCanvas {
   public:
     void installHooks();
     ~CCanvas();
-    bool isTransformed() const;
+    bool isTransformed(PHLMONITOR monitor) const;
+    void selectMonitor(PHLMONITOR monitor);
+    PHLMONITORREF zoomMonitor;
     Vector2D screenToCanvas(const Vector2D& screen) const;
     Vector2D canvasToScreen(const Vector2D& canvas) const;
     void applyZoom(double target, const Vector2D& pointer);

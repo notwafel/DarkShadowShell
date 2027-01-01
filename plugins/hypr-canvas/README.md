@@ -3,8 +3,7 @@
 Adapted from [hypr-canvas](https://github.com/aaronsb/hypr-canvas/tree/a5f9cdaccb864db094a6a978498bb77c7e90fc53)
 under the included MIT license.
 
-This port supports Hyprland 0.56.2 through 0.57.2 on x86-64. Its camera is limited to one
-output. `Super + Ctrl + scroll` uses Hyprland's input manager and scales the
+This port supports Hyprland 0.56.2 through 0.57.2 on x86-64. The camera follows the output under the pointer when you scroll. `Super + Ctrl + scroll` uses Hyprland's input manager and scales the
 workspace render pass. It never opens an input device or resizes an application.
 
 The updater builds the bundled source when there is no cached build for those

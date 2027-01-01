@@ -1,13 +1,13 @@
 import QtQuick
 
 // A string of lights made from the wire and two alternating bulb images (xmas/*.svg).
-// Only tiles crossed by a panel need to composite those images against its outline.
+// Clip each swag to the visible spans so the wire and bulbs cannot draw behind a panel.
 // `up`: the string lies on an edge below it (a bar at the bottom).
 Item {
     id: ga
     property bool up: false
-    property var cuts: []
-    property point cutOrigin: Qt.point(x, y)
+    property var cuts: []                    // sorted [left, right] pairs in bar coordinates
+    property real cutX: x
     property string bulbs: Fest.bulbs
     property bool still: Fest.lights !== "twinkle" || Fest.calm
     property real step: 120                    // about as wide as one swag
@@ -24,6 +24,20 @@ Item {
     property real lightB: ga.still || Fest.lit === 1 ? 1 : 0.12
     Behavior on lightA { NumberAnimation { duration: 460; easing.type: Easing.InOutSine } }
     Behavior on lightB { NumberAnimation { duration: 460; easing.type: Easing.InOutSine } }
+    function visibleSpans(left, width) {
+        const right = left + width
+        const spans = []
+        let start = left
+        for (const cut of cuts) {
+            if (cut[1] <= start) continue
+            if (cut[0] >= right) break
+            if (cut[0] > start) spans.push([start - left, cut[0] - start])
+            start = Math.max(start, cut[1])
+            if (start >= right) return spans
+        }
+        if (start < right) spans.push([start - left, right - start])
+        return spans
+    }
     component Art: Image {
         property string part: ""
         anchors.fill: parent
@@ -39,65 +53,21 @@ Item {
             required property int index
             x: Math.round(index * ga.one)
             width: Math.round((index + 1) * ga.one) - x; height: ga.height
-            readonly property var covers: ga.cuts.filter(c => c.rect.x < ga.cutOrigin.x + x + width
-                && c.rect.x + c.rect.width > ga.cutOrigin.x + x)
-            Art { id: wire; visible: !mask.active }
-            Art { id: bulbsA; part: "-a"; visible: !mask.active; opacity: ga.lightA }
-            Art { id: bulbsB; part: "-b"; visible: !mask.active; opacity: ga.lightB }
-            Loader {
-                id: mask
-                anchors.fill: parent
-                active: tile.visible && tile.covers.length > 0
-                sourceComponent: Canvas {
-                    readonly property var covers: tile.covers
-                    readonly property real originX: ga.cutOrigin.x + tile.x
-                    readonly property real originY: ga.cutOrigin.y
-                    readonly property bool up: ga.up
-                    readonly property real lightA: ga.lightA
-                    readonly property real lightB: ga.lightB
-                    readonly property var sources: [wire.source, bulbsA.source, bulbsB.source]
-                    function loadArt() {
-                        if (!available) return
-                        for (const source of sources) loadImage(source, wire.sourceSize)
-                        requestPaint()
-                    }
-                    onSourcesChanged: loadArt()
-                    onImageLoaded: requestPaint()
-                    onCoversChanged: requestPaint()
-                    onOriginXChanged: requestPaint()
-                    onOriginYChanged: requestPaint()
-                    onUpChanged: requestPaint()
-                    onLightAChanged: requestPaint()
-                    onLightBChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    onAvailableChanged: loadArt()
-                    onPaint: {
-                        const ctx = getContext("2d")
-                        ctx.reset()
-                        ctx.clearRect(0, 0, width, height)
-                        ctx.globalCompositeOperation = "source-over"
-                        ctx.drawImage(isImageLoaded(sources[0]) ? sources[0] : wire, 0, 0, width, height)
-                        ctx.globalAlpha = lightA
-                        ctx.drawImage(isImageLoaded(sources[1]) ? sources[1] : bulbsA, 0, 0, width, height)
-                        ctx.globalAlpha = lightB
-                        ctx.drawImage(isImageLoaded(sources[2]) ? sources[2] : bulbsB, 0, 0, width, height)
-                        ctx.globalAlpha = 1
-                        ctx.globalCompositeOperation = "destination-out"
-                        if (up) { ctx.translate(0, height); ctx.scale(1, -1) }
-                        ctx.translate(-originX, -originY)
-                        for (const cut of covers) {
-                            ctx.save()
-                            ctx.beginPath()
-                            ctx.rect(cut.rect.x, cut.rect.y, cut.rect.width, cut.rect.height)
-                            ctx.clip()
-                            ctx.translate(cut.x, cut.y)
-                            ctx.path = cut.path
-                            ctx.fill()
-                            ctx.lineWidth = 0.6
-                            ctx.stroke()
-                            ctx.restore()
-                        }
+            readonly property var spans: ga.visibleSpans(ga.cutX + x, width)
+            Repeater {
+                model: tile.spans.length
+                delegate: Item {
+                    id: span
+                    required property int index
+                    x: tile.spans[index]?.[0] ?? 0
+                    width: tile.spans[index]?.[1] ?? 0
+                    height: tile.height
+                    clip: width < tile.width
+                    Item {
+                        x: -span.x; width: tile.width; height: tile.height
+                        Art {}
+                        Art { part: "-a"; opacity: ga.lightA }
+                        Art { part: "-b"; opacity: ga.lightB }
                     }
                 }
             }

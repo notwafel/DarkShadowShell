@@ -915,27 +915,14 @@ PanelWindow {
         const covers = []
         for (const joint of [isl.joint, barPop.joint, pourer ? pourer.joint : null]) {
             if (!joint || !joint.visible || joint.width <= 0 || joint.height <= 0.01) continue
-            const y = joint.down ? barH : -joint.height
-            const path = joint.paintPath
-            if (joint.merged) {
-                const left = Math.min(0, joint.hl) - 1, right = Math.max(joint.width, joint.hr) + 1
-                covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + left, y, right - left, joint.height) })
-                // The merged contour includes the host. On the bar side, cut only glass that extends past it.
-                const seam = joint.down ? y - lightInset : 0
-                if (joint.hl > 0) covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + left, seam, joint.hl - left, lightInset) })
-                if (joint.hr < joint.width) covers.push({ x: joint.at, y, path, rect: Qt.rect(joint.at + joint.hr, seam, right - joint.hr, lightInset) })
-            } else {
-                const margin = Math.max(20, joint.el, joint.er, joint.neck)
-                covers.push({ x: joint.at, y, path,
-                    rect: Qt.rect(joint.at - margin, y - margin, joint.width + 2 * margin, joint.height + 2 * margin) })
-            }
+            // The curve on the panel side can extend into the host by at most its rise.
+            const left = joint.merged ? Math.min(joint.seamRise, Math.max(0, -joint.hl) / 2) : joint.el
+            const right = joint.merged ? Math.min(joint.seamRise, Math.max(0, joint.hr - joint.width) / 2) : joint.er
+            covers.push([Math.floor(joint.at - left) - 2, Math.ceil(joint.at + joint.width + right) + 2])
         }
-        if (pourer && !pourer.joint && pourer.height > 0.01) {
-            const x = pourer.at, y = atBottom ? -pourer.height : barH
-            covers.push({ x, y, path: barPop.joint.skinPath(pourer.skin),
-                rect: Qt.rect(x - 22, y, pourer.width + 44, pourer.height) })
-        }
-        return covers
+        if (pourer && !pourer.joint && pourer.height > 0.01)
+            covers.push([Math.floor(pourer.at) - 24, Math.ceil(pourer.at + pourer.width) + 24])
+        return covers.sort((a, b) => a[0] - b[0])
     }
     // Geometry is in the body's coordinates. Sample the painted skin rather than the
     // input region, which deliberately stays at the menu's full size during its animation.
@@ -1367,11 +1354,8 @@ PanelWindow {
                             parent: strip.paintItem
                             width: strip.width
                             up: bar.atBottom
-                            // Panel outlines are in bar coordinates. Keep them there when the lights move to their surface.
-                            cuts: bar.lightCovers.filter(c => c.path
-                                && c.rect.x < strip.x + width && c.rect.x + c.rect.width > strip.x
-                                && c.rect.y < strip.y + height && c.rect.y + c.rect.height > strip.y)
-                            cutOrigin: Qt.point(strip.x, strip.y)
+                            cuts: bar.lightCovers
+                            cutX: strip.x
                         }
                     }
                 }

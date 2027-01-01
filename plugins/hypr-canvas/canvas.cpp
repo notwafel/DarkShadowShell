@@ -2,7 +2,6 @@
 #include "canvas.hpp"
 
 #include <hyprland/src/desktop/state/FocusState.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
@@ -14,6 +13,13 @@
 #include <hyprland/src/render/pass/ClearPassElement.hpp>
 #include <hyprland/src/render/pass/Pass.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
+#ifdef CANVAS_RENDER_CONTEXT
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/render/Context.hpp>
+#include <hyprland/src/render/scene/SceneSelection.hpp>
+#else
+#include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 
@@ -33,8 +39,11 @@ static void scheduleFrame() {
 }
 
 static void onMouseWheel(IPointer::SAxisEvent e, Event::SCallbackInfo& info) {
-    constexpr uint32_t zoomMods = HL_MODIFIER_META | HL_MODIFIER_CTRL;
-    constexpr uint32_t relevantMods = zoomMods | HL_MODIFIER_SHIFT | HL_MODIFIER_ALT;
+#ifdef CANVAS_RENDER_CONTEXT
+    using enum Input::eKeyboardModifiers;
+#endif
+    constexpr auto zoomMods = HL_MODIFIER_META | HL_MODIFIER_CTRL;
+    constexpr auto relevantMods = zoomMods | HL_MODIFIER_SHIFT | HL_MODIFIER_ALT;
     const auto mods = g_pInputManager->getModsFromAllKBs();
     if (info.cancelled || (mods & relevantMods) != zoomMods || !usable() ||
         e.axis != WL_POINTER_AXIS_VERTICAL_SCROLL)
@@ -69,16 +78,27 @@ static bool hkShouldRenderWindow(IHyprRenderer* self, PHLWINDOW pWindow, PHLMONI
 
     // When zoomed out, render all windows — the zoom transform will place them correctly
     if (g_pCanvas && g_pCanvas->isTransformed() && pWindow && pMonitor &&
-        pWindow->m_isMapped && !pWindow->isHidden() && pWindow->m_workspace == pMonitor->m_activeWorkspace)
+        Desktop::View::validMapped(pWindow) && !pWindow->isHidden() && pWindow->m_workspace == pMonitor->m_activeWorkspace)
         return true;
 
     return original(self, pWindow, pMonitor);
 }
 
-typedef CRegion (*renderPassRenderFn)(CRenderPass*, const CRegion&);
-
+#ifdef CANVAS_RENDER_CONTEXT
+using Render::CRenderContext;
+using Render::eSceneMode;
+using renderPassRenderFn = CRegion (*)(CRenderPass*, CRenderContext&, const CRegion&);
+static CRegion hkRenderPassRender(CRenderPass* self, CRenderContext& ctx, const CRegion& damage) {
+    auto original = [&](const CRegion& region) {
+        return ((renderPassRenderFn)g_pCanvas->m_renderPassHook->m_original)(self, ctx, region);
+    };
+#else
+using renderPassRenderFn = CRegion (*)(CRenderPass*, const CRegion&);
 static CRegion hkRenderPassRender(CRenderPass* self, const CRegion& damage) {
-    auto original = (renderPassRenderFn)g_pCanvas->m_renderPassHook->m_original;
+    auto original = [&](const CRegion& region) {
+        return ((renderPassRenderFn)g_pCanvas->m_renderPassHook->m_original)(self, region);
+    };
+#endif
 
     if (g_pCanvas && g_pCanvas->isTransformed()) {
         // Expand damage to cover the full virtual viewport so no elements get culled
@@ -91,20 +111,36 @@ static CRegion hkRenderPassRender(CRenderPass* self, const CRegion& damage) {
                 g_pCanvas->offset.x * mon->m_scale, g_pCanvas->offset.y * mon->m_scale,
                 monSize.x / g_pCanvas->zoom, monSize.y / g_pCanvas->zoom
             });
-            return original(self, expanded);
+            return original(expanded);
         }
     }
 
-    return original(self, damage);
+    return original(damage);
 }
 
 // --- Render hook ---
 
-typedef void (*renderAllClientsFn)(IHyprRenderer*, PHLMONITOR, PHLWORKSPACE, const steady_tp&, const Vector2D&, const float&);
-
+#ifdef CANVAS_RENDER_CONTEXT
+using renderAllClientsFn = void (*)(IHyprRenderer*, CRenderContext&, PHLMONITOR, PHLWORKSPACE, const steady_tp&, eSceneMode, const Vector2D&, const float&);
+static void hkRenderAllClientsForWorkspace(IHyprRenderer* self, CRenderContext& ctx, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace,
+                                           const steady_tp& now, eSceneMode mode, const Vector2D& translate, const float& scale) {
+    auto original = [&](const Vector2D& position, const float& factor) {
+        ((renderAllClientsFn)g_pCanvas->m_renderHook->m_original)(self, ctx, pMonitor, pWorkspace, now, mode, position, factor);
+    };
+    if (mode != eSceneMode::MONITOR) {
+        original(translate, scale);
+        return;
+    }
+    auto& data = ctx.m_data;
+#else
+using renderAllClientsFn = void (*)(IHyprRenderer*, PHLMONITOR, PHLWORKSPACE, const steady_tp&, const Vector2D&, const float&);
 static void hkRenderAllClientsForWorkspace(IHyprRenderer* self, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace,
                                            const steady_tp& now, const Vector2D& translate, const float& scale) {
-    auto original = (renderAllClientsFn)g_pCanvas->m_renderHook->m_original;
+    auto original = [&](const Vector2D& position, const float& factor) {
+        ((renderAllClientsFn)g_pCanvas->m_renderHook->m_original)(self, pMonitor, pWorkspace, now, position, factor);
+    };
+    auto& data = self->m_renderData;
+#endif
 
     if (usable() && g_pCanvas)
         g_pCanvas->advanceZoom(now);
@@ -115,18 +151,23 @@ static void hkRenderAllClientsForWorkspace(IHyprRenderer* self, PHLMONITOR pMoni
             g_pCanvas->offset.x * pMonitor->m_scale, g_pCanvas->offset.y * pMonitor->m_scale,
             monSize.x / g_pCanvas->zoom, monSize.y / g_pCanvas->zoom
         };
-        self->m_renderData.damage.add(virtualViewport);
-        self->m_renderData.clipBox = {};  // no clip
-        self->m_renderData.noSimplify = true;
-        self->m_renderPass.add(makeUnique<CClearPassElement>(CClearPassElement::SClearData{{0.1, 0.1, 0.1, 1.0}}));
+        data.damage.add(virtualViewport);
+        data.clipBox = {};  // no clip
+        data.noSimplify = true;
+        auto clear = makeUnique<CClearPassElement>(CClearPassElement::SClearData{{0.1, 0.1, 0.1, 1.0}});
+#ifdef CANVAS_RENDER_CONTEXT
+        self->addPassElement(ctx, std::move(clear));
+#else
+        self->m_renderPass.add(std::move(clear));
+#endif
 
         // SRenderModifData applies translate then scale: (W + translate) * scale
         // We want (W - offset) * zoom, so translate = -offset
         Vector2D canvasTranslate = g_pCanvas->offset * -pMonitor->m_scale;
         float    canvasScale     = (float)g_pCanvas->zoom;
-        original(self, pMonitor, pWorkspace, now, canvasTranslate, canvasScale);
+        original(canvasTranslate, canvasScale);
     } else {
-        original(self, pMonitor, pWorkspace, now, translate, scale);
+        original(translate, scale);
     }
 }
 
@@ -188,7 +229,11 @@ void CCanvas::installHooks() {
     m_popupPositionHook = hook("applyPositioning", "CXDGPopupResource::applyPositioning(", (void*)&hkApplyPositioning);
     m_shouldRenderHook = hook("shouldRenderWindow", "CMonitor", (void*)&hkShouldRenderWindow);
     m_renderPassHook = hook("CRenderPass", "CRenderPass::render(", (void*)&hkRenderPassRender);
+#ifdef CANVAS_RENDER_CONTEXT
+    m_renderHook = hook("renderAllClientsForWorkspace", "Render::eSceneMode", (void*)&hkRenderAllClientsForWorkspace);
+#else
     m_renderHook = hook("renderAllClientsForWorkspace", "IHyprRenderer::renderAllClientsForWorkspace(", (void*)&hkRenderAllClientsForWorkspace);
+#endif
     m_waylandToXWCoordHook = hook("waylandToXWaylandCoords", "waylandToXWaylandCoords(Hyprutils::Math::Vector2D const&)", (void*)&hkWaylandToXWaylandCoords);
     if (ready())
         m_wheelListener = Event::bus()->m_events.input.mouse.axis.listen(onMouseWheel);

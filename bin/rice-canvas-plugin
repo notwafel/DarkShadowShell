@@ -31,8 +31,10 @@ def build_path(src, cache, version):
     return cache / ("canvas-" + digest.hexdigest() + ".so")
 
 
-def build(src, library):
+def build(src, library, release):
     flags = shlex.split(command("pkg-config", "--cflags", "hyprland", "pixman-1", "libdrm"))
+    if release >= (0, 57, 0):
+        flags.append("-DCANVAS_RENDER_CONTEXT")
     with tempfile.TemporaryDirectory(dir=library.parent) as temp:
         output = Path(temp) / "canvas.so"
         command("c++", "-shared", "-fPIC", "-std=c++2c", "-O2", *flags,
@@ -79,13 +81,19 @@ def sync():
                 raise ValueError("the canvas plugin currently requires x86-64")
             version = command("hyprctl", "-j", "version")
             info = json.loads(version)
-            if info.get("commit") != "efb50993780079460b0cbed1363e2166a2de1d9f":
-                raise ValueError(f"the canvas plugin targets Hyprland 0.56.2; running {info.get('version', 'unknown')}")
+            running = info.get("version", "unknown")
+            parts = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", running)
+            release = tuple(map(int, parts.groups())) if parts else ()
+            if not (0, 56, 2) <= release <= (0, 57, 2):
+                raise ValueError(f"canvas zoom supports Hyprland 0.56.2 through 0.57.2; running {running}")
             library = build_path(src, cache, version)
             if not library.is_file():
+                headers = command("pkg-config", "--modversion", "hyprland")
+                if headers != running:
+                    raise ValueError(f"Hyprland headers are {headers}, but the session is {running}. Restart Hyprland after a system update.")
                 notify("Building canvas zoom", "The first build can take a minute. You can keep using Infinite Desktop.")
                 print(f"Building {library.name}", flush=True)
-                build(src, library)
+                build(src, library, release)
             elif library == previous:
                 return
             if not wanted():

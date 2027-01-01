@@ -1798,6 +1798,9 @@ if [ "$FAMILY" = debian ] || [ "$FAMILY" = suse ]; then
   if [ "${WANT[0]}" = 1 ]; then native_ready || exit 1; fi
 fi
 wm_packages
+if [ "$FAMILY" = arch ] && has_hypr && [ "$(uname -m)" = x86_64 ]; then
+  ARCH_PKGS+=(gcc pkgconf)
+fi
 # the terminal and the browser picked in install/tui.py
 if [ -n "${RICE_ADD_PKGS:-}" ]; then
   read -r -a add_pkgs <<<"$RICE_ADD_PKGS"

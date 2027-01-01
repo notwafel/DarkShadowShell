@@ -580,8 +580,18 @@ def repair():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def gui_package_args():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("sudo"):
+        try:
+            if subprocess.run(["sudo", "-n", "-v"], capture_output=True, timeout=5).returncode == 0:
+                return []
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return ["--no-packages"]
+
+
 def gui(args):
-    """the update without a terminal: install.sh --update --yes --no-packages, detached from Settings (the update
+    """the update without a terminal: install.sh --update --yes, detached from Settings (the update
     puts new Settings files in place, so Settings reloads in the middle; this keeps running and Settings reads on)"""
     os.makedirs(CACHE, exist_ok=True)
     # two clicks (Settings and the Update Center at once) started two installers: one at a time
@@ -622,7 +632,9 @@ def gui(args):
     env.pop("SUDO_ASKPASS", None)
     if yes:
         env["RICE_TRUST_UPDATE"] = "1"     # asked and answered in the Update Center
-    want = ["--update", "--yes"] + (args if args else ["--no-packages"])
+    want = ["--update", "--yes"] + (args if args else gui_package_args())
+    if not old and not args and "--no-packages" in want and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        log.write("    System packages require administrator access. Run rice-update in a terminal to update Hyprland.\n")
     code = 1
     try:
         if old:

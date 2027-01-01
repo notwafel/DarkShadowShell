@@ -25,13 +25,17 @@ with tempfile.TemporaryDirectory() as temp:
     fail = False
     load_result = "ok"
     original = None
+    running = "0.57.1"
+    headers = running
 
     def command(*args):
         calls.append(args)
         if args == ("hyprctl", "-j", "version"):
-            return json.dumps({"commit": version})
+            return json.dumps({"commit": version, "version": running})
         if args == ("hyprctl", "-j", "instances"):
             return json.dumps([{"instance": "test"}])
+        if args == ("pkg-config", "--modversion", "hyprland"):
+            return headers
         if args[0] == "pkg-config":
             return ""
         if args[0] == "c++":
@@ -94,5 +98,17 @@ with tempfile.TemporaryDirectory() as temp:
         assert not original.exists()
         assert len(list(cache.glob("canvas-*.so"))) == 1
         assert len(builds) == 3
+
+        running = "0.57.2"
+        try:
+            sync()
+        except ValueError as exc:
+            assert "Restart Hyprland" in str(exc)
+        else:
+            raise AssertionError("running and installed Hyprland must match before compiling")
+        assert len(builds) == 3
+        headers = running
+        sync()
+        assert len(builds) == 4
 
 print("canvas plugin cache, build failures, and load/unload verified")

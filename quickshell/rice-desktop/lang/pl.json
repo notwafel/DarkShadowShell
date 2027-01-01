@@ -946,5 +946,15 @@
  "Terminal 2": "Terminal 2",
  "Terminal 3": "Terminal 3",
  "Boot animation": "Animacja startu",
- "Ctrl+C copies": "Ctrl+C kopiuje"
+ "Ctrl+C copies": "Ctrl+C kopiuje",
+ "Christmas Day": "Boże Narodzenie",
+ "Christmas Eve": "Wigilia",
+ "Easter": "Wielkanoc",
+ "Good Friday": "Wielki Piątek",
+ "Halloween": "Halloween",
+ "Labour Day": "Święto Pracy",
+ "New Year's Day": "Nowy Rok",
+ "New Year's Eve": "Sylwester",
+ "Valentine's Day": "Walentynki",
+ "d": "d"
 }

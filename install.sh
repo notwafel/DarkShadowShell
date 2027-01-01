@@ -12,6 +12,7 @@ HAVE_VERSION="$(tr -d ' \r\n' 2>/dev/null <"$HOME/.config/rice/version" || true)
 # never hear of the update; bin/rice-update label does the same)
 vlabel() {
   case "$1" in
+    9.90) printf 9.9.0 ;;
     9.[1-9]0|[1-9][0-9].[1-9]0) printf '%s' "${1%0}" ;;
     9.0[1-9]|9.[1-9][1-9]|[1-9][0-9].0[1-9]|[1-9][0-9].[1-9][1-9]) printf '%s.%s' "${1%?}" "${1#"${1%?}"}" ;;
     *) printf '%s' "$1" ;;
@@ -1565,8 +1566,23 @@ step_finish() {
     fi
   fi
   offer_depth
+  if [ "$MODE" = update ] && [ "$DRY_RUN" != 1 ] && ver_newer 9.91 "${HAVE_VERSION:-0}" && [ -x "$BIN/rice-bar" ]; then
+    if [ "${RICE_GUI:-0}" = 1 ]; then
+      printf 'pending\n' >"$HOME/.cache/rice/update-bar-layout"
+    elif [ "$ASSUME_YES" != 1 ] && [ -t 0 ]; then
+      if confirm_yes "Show tray apps in a menu instead of on the bar?"; then
+        t "$BIN/rice-bar" set tray_layout menu
+      fi
+      if confirm_yes "Use wide Dynamic Island panels with a summary beside the tabs?"; then
+        t "$BIN/rice-bar" set island_panel wide
+      fi
+    fi
+  fi
   if [ "$IN_HYPR" = 1 ] && [ "$DRY_RUN" != 1 ]; then
     task "Reloading Hyprland" t hyprctl reload
+    if with_old_parts && [ -x "$BIN/border-sync" ]; then
+      task "Restoring the saved border colors" t "$BIN/border-sync"
+    fi
     task "Restarting the bar and the desktop widgets" restart_shell
   elif [ "$IN_NIRI$IN_MANGO" != 00 ] && [ "$DRY_RUN" != 1 ]; then
     # niri and mango load their new config by themselves

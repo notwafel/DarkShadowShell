@@ -17,7 +17,8 @@ PanelWindow {
     readonly property bool atBottom: fromDock || bc.position === "bottom"
     readonly property real space: fromDock ? dockSpace : 12
     property alias open: card.open
-    function toggle(kind, x, y, dock) { dockSpace = dock; cy = isNaN(y) ? -1 : y; card.toggle(kind, isNaN(x) || x <= 0 ? (screen ? screen.width : 1920) - 220 : x) }
+    property alias trayFilter: card.trayFilter
+    function toggle(kind, x, y, dock, item) { dockSpace = dock; cy = isNaN(y) ? -1 : y; card.toggle(kind, isNaN(x) || x <= 0 ? (screen ? screen.width : 1920) - 220 : x, item) }
     visible: card.open || card.t > 0.01
     color: "transparent"
     anchors { top: true; left: true; right: true; bottom: true }

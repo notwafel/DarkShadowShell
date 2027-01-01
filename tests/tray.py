@@ -89,3 +89,8 @@ for exited in (True, False):
         assert [c.args for c in send.call_args_list] == [(9, signal.SIGTERM)] + ([] if exited else [(9, signal.SIGKILL)])
         poll.return_value.poll.assert_called_once_with(5000)
 print("tray: waits five seconds and force-quits only the same process if it stays")
+
+# Watchers can wrap property values in a D-Bus tuple. Keep the item's object path for Id.
+with patch.object(tray, "bus", side_effect=[[[":1.43/StatusNotifierItem"]], [4312], ["test-item"]]):
+    [item] = tray.items()
+    assert (item["service"], item["id"], item["pid"]) == (":1.43", "test-item", 4312)

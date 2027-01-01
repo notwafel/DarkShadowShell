@@ -12,7 +12,7 @@ import sys
 
 def bus(*args):
     try:
-        r = subprocess.run(["busctl", "--user", "--json=short"] + list(args), capture_output=True, text=True, timeout=4)
+        r = subprocess.run(["busctl", "--user", "--json=short", "--timeout=1s"] + list(args), capture_output=True, text=True, timeout=4)
         return json.loads(r.stdout).get("data") if r.returncode == 0 and r.stdout.strip() else None
     except Exception:
         return None
@@ -29,9 +29,13 @@ def items():
     out = []
     for watcher in ("org.kde.StatusNotifierWatcher", "org.freedesktop.StatusNotifierWatcher"):
         reg = bus("get-property", watcher, "/StatusNotifierWatcher", watcher, "RegisteredStatusNotifierItems")
-        if not reg:
+        if isinstance(reg, list) and len(reg) == 1 and isinstance(reg[0], list):
+            reg = reg[0]
+        if not isinstance(reg, list):
             continue
         for r in reg:
+            if not isinstance(r, str):
+                continue
             svc, path = (r.split("/", 1) + [""])[:2] if "/" in r else (r, "")
             svc = svc.rstrip("@")
             path = "/" + path if path else "/StatusNotifierItem"
@@ -39,8 +43,11 @@ def items():
             iid = None
             for iface in ("org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"):
                 iid = bus("get-property", svc, path, iface, "Id")
-                if iid:
+                if isinstance(iid, list) and len(iid) == 1:
+                    iid = iid[0]
+                if isinstance(iid, str) and iid:
                     break
+                iid = None
             name = ""
             if pid:
                 try:

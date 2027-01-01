@@ -20,7 +20,7 @@ FloatingWindow {
     implicitWidth: Prefs.winW(sw0, Prefs.size)
     implicitHeight: Prefs.winH(sh0, Prefs.size)
     // While the size changes the window is pinned to it for a moment (Hyprland keeps a floating window inside these limits)
-    property bool pin: false
+    property bool pin: true
     minimumSize: pin ? Qt.size(implicitWidth, implicitHeight) : Qt.size(0, 0)
     maximumSize: pin ? Qt.size(implicitWidth, implicitHeight) : Qt.size(16384, 16384)
     // A floating window cannot resize itself on Wayland, only Hyprland can. rice-settings-size asks it and checks the result.
@@ -35,8 +35,7 @@ FloatingWindow {
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-settings-size\" \"$1\" \"$2\" >/dev/null 2>&1 || true", "_", String(win.implicitWidth), String(win.implicitHeight)]
         onExited: if (win.sizeAgain) { win.sizeAgain = false; running = true }
     }
-    Timer { id: unpin; interval: 1200; onTriggered: win.pin = false }
-    Timer { interval: 600; running: true; onTriggered: win.applySize() }
+    Timer { id: unpin; interval: 1200; running: true; onTriggered: win.pin = false }
     Timer { id: sizeSoon; interval: 120; onTriggered: win.applySize() }
     Connections { target: Prefs; function onSizeChanged() { sizeSoon.restart() } }
     color: "transparent"
@@ -85,7 +84,6 @@ FloatingWindow {
         else if (parked || startHidden) {
             parked = false
             Quickshell.execDetached(["bash", "-c", "rm -f \"$HOME/.cache/rice/settings-parked\""])
-            sizeSoon.restart()
             // it may have waited a long time: what the pages show is read again
             hrefresh.restart()
         }

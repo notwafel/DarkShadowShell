@@ -73,7 +73,13 @@ Singleton {
     Timer { id: foldT; interval: 350; onTriggered: prefs.save("folds", prefs.folds) }
     readonly property real wheel: 1.0 * scroll       // pixels per wheel unit on a page (one notch: 120 px at 1x)
     // size of the Settings window: 1 = the default size, 0.75 smaller, 1.5 bigger
-    property real size: 1.0
+    property real size: {
+        try {
+            const value = JSON.parse(settingsFile.text()).size
+            if (typeof value === "number") return Math.max(0.75, Math.min(1.5, value))
+        } catch (e) { }
+        return 1.0
+    }
     // the Settings window in pixels on a screen of sw x sh at size k (the window and the preview use the same formula)
     function winW(sw, k) { return Math.min(sw - 20, Math.round(Math.max(Math.min(1000, sw - 40), Math.min(1180, Math.round(sw * 0.6))) * k)) }
     function winH(sh, k) { return Math.min(sh - 40, Math.round(Math.max(Math.min(680, sh - 60), Math.min(820, Math.round(sh * 0.74))) * k)) }
@@ -91,6 +97,8 @@ Singleton {
             key, JSON.stringify(value)])
     }
     FileView {
+        id: settingsFile
+        blockLoading: true
         path: Quickshell.env("HOME") + "/.config/rice/settings-app.json"
         watchChanges: true
         printErrors: false
@@ -136,7 +144,6 @@ Singleton {
                     if (j.cornerScale !== undefined) prefs.cornerScale = Math.max(0.3, Math.min(1.5, Number(j.cornerScale)))
                     if (typeof j.accentShape === "string" && j.accentShape !== "") prefs.accentShape = j.accentShape
                     if (j.bounce !== undefined) prefs.bounce = Math.max(0, Math.min(2, Number(j.bounce)))
-                    if (j.size !== undefined) prefs.size = Math.max(0.75, Math.min(1.5, Number(j.size)))
                 } catch (e) { }
             }
         }

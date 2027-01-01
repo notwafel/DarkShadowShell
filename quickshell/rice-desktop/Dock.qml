@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
@@ -133,6 +134,32 @@ Scope {
         const tl = ToplevelManager.toplevels.values
         for (let j = 0; j < tl.length; j++) if (tid(tl[j]) === it.tkey) return tl[j]
         return null
+    }
+    function closeApp(it) {
+        const window = tlOf(it)
+        if (!window) return
+        if (Wm.hypr) {
+            const hypr = Hyprland.toplevels.values.find(w => w.wayland === window)
+            if (hypr && /^(?:0x)?[0-9a-f]+$/i.test(hypr.address))
+                closeDeadline.createObject(dock, { window: hypr })
+        }
+        window.close()
+    }
+    Component {
+        id: closeDeadline
+        Timer {
+            required property var window
+            interval: 5000
+            running: true
+            onTriggered: {
+                if (window && Hyprland.toplevels.values.includes(window)) {
+                    const address = window.address.replace(/^0x/i, "")
+                    if (/^[0-9a-f]+$/i.test(address))
+                        Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.window.kill({ window = "address:0x' + address + '" }))'])
+                }
+                destroy()
+            }
+        }
     }
     function entryOf(it) {
         if (!it || !it.eid) return null

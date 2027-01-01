@@ -2969,5 +2969,17 @@
  "How round cards, lists, menus, buttons and fields are in Settings.": "Zaokrąglenie kart, list, menu, przycisków i pól w Ustawieniach.",
  "Terminal ": "Terminal ",
  "Wi-Fi  ·  connected": "Wi-Fi  ·  połączono",
- "Your shape: ": "Twój kształt: "
+ "Your shape: ": "Twój kształt: ",
+ "Two lines in your desktop colors": "Dwie linie w kolorach pulpitu",
+ "Outer line width": "Grubość zewnętrznej linii",
+ "Thickness of the outer line of the double frame": "Grubość zewnętrznej linii podwójnej ramki",
+ "Clear terminal scrollback": "Czyść bufor przewijania terminala",
+ "In Kitty with Fish, clear also removes the lines you can scroll back to": "W Kitty z powłoką Fish polecenie clear usuwa też wcześniejsze wiersze z bufora przewijania",
+ "They grow out of the island. Urgent notifications still pop up.": "Wysuwają się z wyspy. Pilne powiadomienia nadal pojawiają się w osobnym oknie.",
+ "Tray layout": "Układ zasobnika",
+ "Show app icons on the bar or put them in a panel": "Pokaż ikony aplikacji na pasku lub w panelu",
+ "Menu": "Menu",
+ "Choose your bar layouts": "Wybierz układ paska",
+ "Keep current": "Zachowaj obecny",
+ "Could not save the bar layout": "Nie udało się zapisać układu paska"
 }

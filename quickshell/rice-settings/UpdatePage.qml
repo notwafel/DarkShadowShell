@@ -164,6 +164,28 @@ Item {
     }
     Timer { id: startGuard; interval: 15000; onTriggered: page.starting = false }
 
+    property bool layoutOffered: false
+    property string trayChoice: "keep"
+    property string panelChoice: "keep"
+    FileView {
+        path: Quickshell.env("HOME") + "/.cache/rice/update-bar-layout"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: page.layoutOffered = text().trim() === "pending"
+        onLoadFailed: page.layoutOffered = false
+    }
+    Process {
+        id: layoutApply
+        command: ["bash", "-c",
+            'set -e; bar="$HOME/.local/bin/rice-bar"; if [ "$1" != keep ]; then "$bar" set tray_layout "$1"; fi; if [ "$2" != keep ]; then "$bar" set island_panel "$2"; fi; rm -f "$HOME/.cache/rice/update-bar-layout"',
+            "_", page.trayChoice, page.panelChoice]
+        onExited: function(code) {
+            if (code === 0) page.layoutOffered = false
+            else page.ctl.status = I18n.t("Could not save the bar layout")
+        }
+    }
+
     PageScroll {
         id: scroll
         anchors.fill: parent
@@ -283,6 +305,26 @@ Item {
                 }
                 T { visible: !!page.st.error && !page.running; text: I18n.t("Could not reach GitHub: %1", page.st.error || ""); font.pixelSize: 12; color: M3.inkDim
                     leftPadding: 6; width: parent.width; wrapMode: Text.WordWrap }
+
+                Column {
+                    visible: page.layoutOffered && !page.running && !page.failed
+                    width: parent.width
+                    spacing: 6
+                    SectionTitle { text: I18n.t("Choose your bar layouts") }
+                    SegRow {
+                        label: I18n.t("Tray layout")
+                        options: [{ label: I18n.t("Keep current"), value: "keep" }, { label: I18n.t("Icons"), value: "icons" }, { label: I18n.t("Menu"), value: "menu" }]
+                        current: page.trayChoice
+                        onChosen: v => page.trayChoice = v
+                    }
+                    SegRow {
+                        label: I18n.t("Island panel layout")
+                        options: [{ label: I18n.t("Keep current"), value: "keep" }, { label: I18n.t("Narrow"), value: "narrow" }, { label: I18n.t("Wide"), value: "wide" }]
+                        current: page.panelChoice
+                        onChosen: v => page.panelChoice = v
+                    }
+                    Btn { text: I18n.t("Apply"); enabled: !layoutApply.running; onClicked: layoutApply.running = true }
+                }
 
                 // ---------- what the update is doing, live ----------
                 SectionTitle {

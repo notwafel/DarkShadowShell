@@ -242,7 +242,7 @@ Item {
         restoreMode: Binding.RestoreNone
     }
     readonly property real restW: ghost ? 0 : heldW > 0 ? heldW : tw
-    width: Math.round(restW); height: bh
+    width: restW; height: bh
     // a calm change of width: the modules beside it and the notch move with it, so no bounce here
     Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
 
@@ -652,7 +652,7 @@ Item {
                 tA.duration = Math.max(1, out ? Look.ms(enter) * (1 - t) : Look.ms(leave) * t)
                 tA.start()
             }
-            SampledMotion { id: tA; target: card; property: "t"; frameInterval: isl.cardMode === "notif" ? 1000 / 60 : 0
+            SampledMotion { id: tA; target: card; property: "t"; frameInterval: 0
                 easing.type: Easing.Linear; onFinished: if (!isl.big) isl.cardMode = "" }
             visible: t > 0.01
             readonly property real give: Math.min(1.3, 0.8 * Look.give)

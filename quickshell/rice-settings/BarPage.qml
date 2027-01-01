@@ -526,6 +526,12 @@ Item {
             current: String(page.v("height", 38))
             onChosen: function(x) { page.setv("height", x) }
         }
+        SegRow {
+            label: I18n.t("Tray layout")
+            desc: I18n.t("Show app icons on the bar or put them in a panel")
+            options: [{ label: I18n.t("Icons"), value: "icons" }, { label: I18n.t("Menu"), value: "menu" }]
+            current: page.v("tray_layout", "icons"); onChosen: function(v) { page.setv("tray_layout", v) }
+        }
         SliderRow {
             label: I18n.t("Tray icon size")
             desc: I18n.t("How big the app icons in the tray are")

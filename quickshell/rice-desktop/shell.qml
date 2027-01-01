@@ -902,7 +902,19 @@ ShellRoot {
     readonly property bool vbWant: mainBar.vertical && mainBar.bc.enabled !== false
     onVbWantChanged: { if (vbWant) { vbOff.stop(); vbAlive = true } else vbOff.restart() }
     Timer { id: vbOff; interval: 2500; onTriggered: root.vbAlive = false }
-    LazyLoader { active: root.vbAlive; VBar { } }
+    LazyLoader {
+        active: root.vbAlive
+        VBar {
+            id: sideBar
+            onTrayRequested: (x, y, item) => {
+                mainBar.dismissCards()
+                menusL.active = true
+                menusL.item.trayFilter = entry => sideBar.showTrayItem(entry)
+                menusL.item.toggle(item ? "tray" : "traylist", x, y, -1, item)
+                menusT.restart()
+            }
+        }
+    }
     // Settings > System > Monitors > Bar on every screen: the same bar on the other screens too
     Variants {
         model: Mon.everywhere ? Mon.others : []

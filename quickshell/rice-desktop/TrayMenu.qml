@@ -9,16 +9,24 @@ Column {
     property var item: null
     property real maxHeight: 428
     signal close()
+    signal backToList()
+    property bool listBack: false
+    readonly property bool hasBack: stack.length > 0 || listBack
     spacing: 2
 
     property var stack: []
+    property bool quitting: false
     onItemChanged: {
+        quitting = false
         stack = []
         if (!item && enabled) close()
     }
-    onEnabledChanged: if (!enabled) stack = []
+    onEnabledChanged: {
+        if (enabled) quitting = false
+        else stack = []
+    }
     // Release the remote menu as soon as the card loses input, even while it animates away.
-    readonly property var cur: !enabled || !item ? null : stack.length > 0 ? stack[stack.length - 1] : item.menu
+    readonly property var cur: !enabled || quitting || !item ? null : stack.length > 0 ? stack[stack.length - 1] : item.menu
     QsMenuOpener { id: op; menu: tmu.cur }
     readonly property var entries: op.children ? op.children.values : []
 
@@ -28,16 +36,19 @@ Column {
         width: parent.width; height: 52
         Item { id: hIc; x: 6; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38
             Blob { anchors.fill: parent; kind: Look.shape; color: tmu.pal ? tmu.pal.container : "#333" }
-            IconImage { anchors.centerIn: parent; implicitSize: 20; source: tmu.item ? Icons.src(tmu.item.icon) : ""; visible: tmu.stack.length === 0 }
-            MIcon { anchors.centerIn: parent; size: 18; name: "arrow_back"; glyph: ""; visible: tmu.stack.length > 0; color: tmu.pal ? tmu.pal.inkContainer : "white" }
-            MouseArea { anchors.fill: parent; enabled: tmu.stack.length > 0; cursorShape: Qt.PointingHandCursor
-                onClicked: tmu.stack = tmu.stack.slice(0, tmu.stack.length - 1) } }
+            IconImage { anchors.centerIn: parent; implicitSize: 20; source: tmu.item ? Icons.src(tmu.item.icon) : ""; visible: !tmu.hasBack }
+            MIcon { anchors.centerIn: parent; size: 18; name: "arrow_back"; glyph: ""; visible: tmu.hasBack; color: tmu.pal ? tmu.pal.inkContainer : "white" }
+            MouseArea { anchors.fill: parent; enabled: tmu.hasBack; cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (tmu.stack.length > 0) tmu.stack = tmu.stack.slice(0, tmu.stack.length - 1)
+                    else tmu.backToList()
+                } } }
         Column {
             anchors.left: hIc.right; anchors.leftMargin: 12; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             Text { width: parent.width; elide: Text.ElideRight; color: tmu.pal ? tmu.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold
                 text: tmu.item ? (tmu.item.tooltipTitle || tmu.item.title || tmu.item.id) : "" }
             Text { width: parent.width; elide: Text.ElideRight; color: tmu.pal ? tmu.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11
-                text: tmu.stack.length > 0 ? Tr.t("Back") : Tr.t("Running in the background") }
+                text: tmu.hasBack ? Tr.t("Back") : Tr.t("Running in the background") }
         }
     }
     // the entries scroll when the menu is taller than the room it has (header 52, line, Close app 44)
@@ -126,6 +137,7 @@ Column {
             id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: {
                 const id = tmu.item ? tmu.item.id : ""
+                tmu.quitting = true
                 tmu.close()
                 if (id) Qt.callLater(() => Quickshell.execDetached(
                     [Quickshell.env("HOME") + "/.local/bin/rice-tray", "quit", id]))

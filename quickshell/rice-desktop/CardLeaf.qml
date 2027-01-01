@@ -34,6 +34,7 @@ Item {
     readonly property var st: pop.st
     readonly property var sink: pop.sink
     readonly property bool open: pop.open && front
+    enabled: open
     readonly property int tab: pop.tabs[kind] || 0
     readonly property var memo: pop.memo
     function setTab(i) { pop.setTab(kind, i) }
@@ -83,7 +84,7 @@ Item {
             // Kept while the card folds away.
             active: (lf.pop.visible || (lf.open && (lf.clippedReveal || lf.pop.embeddedInto))) && lf.kind !== "" && lf.kind !== "control"
             asynchronous: lf.clippedReveal && lf.kind !== "tray"
-            sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray })[lf.kind] || null
+            sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray, traylist: cTrayList })[lf.kind] || null
         }
     }
     Component { id: cMusic; CardMusic { bp: lf } }
@@ -95,6 +96,10 @@ Item {
     Component { id: cWifi; CardWifi { bp: lf } }
     Component { id: cBatt; CardBattery { bp: lf } }
     Component { id: cPower; CardPower { bp: lf } }
+    Component {
+        id: cTrayList
+        TrayList { pal: lf.pal; filter: lf.pop.trayFilter; onClose: lf.close() }
+    }
     Component {
         id: cTray
         TrayMenu { pal: lf.pal; item: lf.trayItem; enabled: lf.open; onClose: lf.close() }

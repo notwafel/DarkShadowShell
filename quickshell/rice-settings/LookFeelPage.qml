@@ -236,7 +236,7 @@ Item {
         SegRow {
             visible: page.mn.on === true
             label: I18n.t("Window frame")
-            desc: page.mn.frame === "double" ? I18n.t("Your theme color with a dark line outside it")
+            desc: page.mn.frame === "double" ? I18n.t("Two lines in your desktop colors")
                 : (page.mn.frame === "single" ? I18n.t("Your theme color only") : I18n.t("One quiet line"))
             options: [{ label: I18n.t("Double"), value: "double" }, { label: I18n.t("Single"), value: "single" }, { label: I18n.t("Thin"), value: "thin" }]
             current: page.mn.frame || "double"
@@ -249,6 +249,14 @@ Item {
             from: 1; to: 8; step: 1; unit: " px"
             value: page.mn.width || 3
             onCommitted: function(v) { page.setMin(["set", "width", Math.round(v)]) }
+        }
+        SliderRow {
+            visible: page.mn.on === true && page.mn.frame === "double"
+            label: I18n.t("Outer line width")
+            desc: I18n.t("Thickness of the outer line of the double frame")
+            from: 1; to: 8; step: 1; unit: " px"
+            value: page.mn.outer_width || 2
+            onCommitted: function(v) { page.setMin(["set", "outer_width", Math.round(v)]) }
         }
         ToggleRow {
             visible: page.mn.on === true

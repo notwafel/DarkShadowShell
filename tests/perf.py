@@ -171,7 +171,7 @@ viz = read("BarViz.qml")
 ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
-ok("!enabled || !item ? null" in tm and "if (!item && enabled) close()" in tm
+ok("!enabled || quitting || !item ? null" in tm and "if (!item && enabled) close()" in tm
    and tm.index("tmu.close()", tm.index("id: qm")) < tm.index("Qt.callLater", tm.index("id: qm")),
    "the tray releases the remote menu before quitting its owner and closes if the owner disappears")
 bar_pop = read("BarPop.qml")
@@ -202,11 +202,11 @@ ok("interval: 42" in island and "delta * (delta > 0 ? 0.42 : 0.27)" in island
    and "mark.heightAt(i, a) !== mark.heightAt(i, b)" in island
    and "height: eq.heightAt(index, eq.levels)" in island,
    "sharp audio changes settle progressively and stop once the displayed heights reach the target")
-ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: {\n        stack = []" in tm
+ok("ListView {" in tm and "menuHeight" in tm and "onItemChanged: {" in tm and "stack = []" in tm
    and "entry.triggered()" in tm and "tmu.close()" in tm,
    "tray rows are virtualized and each app starts at its root menu")
 
-ok(all("model: SystemTray.items" in read(name) and "model: " + bar_id + ".trayItems" not in read(name)
+ok(all("SystemTray.items" in read(name) and "model: " + bar_id + ".trayItems" not in read(name)
        for name, bar_id in (("Bar.qml", "bar"), ("VBar.qml", "vb")))
    and "height: tmu.enabled && tmu.cur ? fitHeight : lastOpenHeight" in tm,
    "removing one tray item keeps the other delegates and the closing panel height")

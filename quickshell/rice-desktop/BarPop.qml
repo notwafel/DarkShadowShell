@@ -62,7 +62,9 @@ Item {
         battery: [["battery_full", Tr.t("Battery")], ["bolt", Tr.t("Power")], ["mouse", Tr.t("Devices")]],
         power: []
     })
+    property var trayFilter: null
     function cardW(k, wide = false) {
+        if (k === "traylist") return Math.min(544, areaW - 16)
         if (wide) return Math.min(660, areaW - 16)
         return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" ? 400 : (k === "sound" ? 390 : 372))
     }
@@ -76,7 +78,7 @@ Item {
     function toggle(k, x, item, islandPanel = false) {
         const tray = k === "tray"
         if (open && (later ? later[0] : kind) === k && (!tray || leaf.trayItem === item) && (later ? later[3] : leaf.islandPanel) === islandPanel) { close(); return }
-        const sharedSwitch = tray || kind === "tray" || k === "control" || kind === "control"
+        const sharedSwitch = tray || kind === "tray" || k === "traylist" || kind === "traylist" || k === "control" || kind === "control"
             || (k === "wifi" && kind === "power") || (k === "power" && kind === "wifi")
         const nextHost = hostOf ? hostOf(x) : null
         if (open && (t > 0.25 || sharedSwitch || (joinSpan > 0 && nextHost && nextHost === host))) {

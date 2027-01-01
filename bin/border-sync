@@ -18,19 +18,23 @@ def load(name):
 
 settings = load("hypr.json")
 borders = settings.get("borders") if isinstance(settings, dict) else None
-if isinstance(borders, dict) and borders.get("mode") == "custom":
+mode = borders.get("mode") if isinstance(borders, dict) else None
+if mode == "custom" or (mode is None and (Path(sys.argv[1]) / "border-custom").is_file()):
     print("custom")
 else:
     palette = load("palette.json")
     if isinstance(palette, dict):
         colors = [palette.get(role) for role in ("primary", "tertiary")]
         if all(isinstance(c, str) and re.fullmatch(r"#?[0-9a-fA-F]{6}", c) for c in colors):
-            print(*(c.lstrip("#") for c in colors))
+            surface = palette.get("surface")
+            if not isinstance(surface, str) or not re.fullmatch(r"#?[0-9a-fA-F]{6}", surface):
+                surface = "161616"
+            print(*(c.lstrip("#") for c in colors), surface.lstrip("#"))
 PY
 )
 [ "$colors" = custom ] && exit 0
 if [ -n "$colors" ]; then
-  read -r c1 c2 <<<"$colors"
+  read -r c1 c2 outer <<<"$colors"
 else
   f="$HOME/.config/hypr/border-colors.txt"
   [ -f "$f" ] || exit 0
@@ -45,6 +49,9 @@ done
 if grep -q '"on": true' "$HOME/.config/rice/minimal.json" 2>/dev/null; then
   a=ff
   grep -q '"frame": "thin"' "$HOME/.config/rice/minimal.json" && a=b0
+  if grep -q '"frame": "double"' "$HOME/.config/rice/minimal.json"; then
+    hyprctl eval "hl.config({ decoration = { shadow = { color = 0xff${outer:-161616}, color_inactive = 0xff${outer:-161616} } } })" >/dev/null
+  fi
   hyprctl eval "hl.config({ general = { col = { active_border = \"rgba(${c1}${a})\" } } })" >/dev/null
   exit 0
 fi

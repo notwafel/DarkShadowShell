@@ -17,6 +17,7 @@ import QtQuick
 // (The top / bottom bar is Bar.qml; only one of the two shows.)
 PanelWindow {
     id: vb
+    signal trayRequested(real x, real y, var item)
     screen: Mon.screen
 
     // ---------- settings (~/.config/rice/bar.json, the same file as the top bar) ----------
@@ -157,8 +158,8 @@ PanelWindow {
     readonly property var batt: UPower.displayDevice
     readonly property bool hasBatt: batt && batt.isPresent && batt.isLaptopBattery
     readonly property real battPct: batt ? Math.round(batt.percentage * 100) : 0
-    readonly property bool charging: batt && (batt.state === UPowerDeviceState.Charging || batt.state === UPowerDeviceState.FullyCharged)
     readonly property bool plugged: hasBatt && !UPower.onBattery
+    readonly property bool charging: plugged && (batt.state === UPowerDeviceState.Charging || batt.state === UPowerDeviceState.FullyCharged)
     readonly property var svc: BarSvc.state
     Binding { target: BarSvc; property: "sideShown"; value: vb.on }
     property var now: new Date()
@@ -375,9 +376,21 @@ PanelWindow {
     }
 
     Component { id: cTray
-        Column { spacing: 6
+        Column { id: sideTray; spacing: 6
+            readonly property bool inMenu: vb.bc.tray_layout === "menu"
+            Item {
+                visible: parent.inMenu && SystemTray.items.values.some(item => vb.showTrayItem(item))
+                width: vb.barW - 10
+                height: 24
+                MIcon { anchors.centerIn: parent; size: 20; name: "apps"; glyph: ""; color: vb.fg }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: vb.trayRequested(vb.menuX(), parent.mapToItem(null, 0, height / 2).y, null)
+                }
+            }
             Repeater {
-                model: SystemTray.items
+                model: sideTray.inMenu ? null : SystemTray.items
                 delegate: Item {
                     id: ti
                     required property var modelData
@@ -389,9 +402,8 @@ PanelWindow {
                         id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         onClicked: function(m) {
-                            if ((m.button === Qt.RightButton || modelData.onlyMenu) && modelData.hasMenu) {
-                                const p = ti.mapToItem(null, vb.atRight ? -4 : ti.width + 4, 0)
-                                modelData.display(vb, p.x, p.y)
+                            if (m.button === Qt.RightButton || modelData.onlyMenu) {
+                                vb.trayRequested(vb.menuX(), ti.mapToItem(null, 0, ti.height / 2).y, modelData)
                             } else if (m.button === Qt.MiddleButton) modelData.secondaryActivate()
                             else modelData.activate()
                         }

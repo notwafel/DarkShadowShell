@@ -156,6 +156,13 @@ Item {
         SegRow { label: I18n.t("Shape"); options: [{ label: I18n.t("Block"), value: "block" }, { label: I18n.t("Beam"), value: "beam" }, { label: I18n.t("Underline"), value: "underline" }]; dflt: "block"
             current: page.t.cursor || "block"; onChosen: function(v) { page.set("cursor", v) } }
         ToggleRow { label: I18n.t("It blinks"); dflt: true; checked: page.t.blink !== false; onToggled: function(v) { page.set("blink", v) } }
+        ToggleRow {
+            visible: page.kitty
+            label: I18n.t("Clear terminal scrollback")
+            desc: I18n.t("In Kitty with Fish, clear also removes the lines you can scroll back to")
+            dflt: false; checked: page.t.clear_scrollback === true
+            onToggled: function(v) { page.set("clear_scrollback", v) }
+        }
         ToggleRow { visible: page.kitty; label: I18n.t("It leaves a trail"); desc: I18n.t("When it jumps far, it glides there (kitty)"); dflt: false; checked: page.t.trail === true; onToggled: function(v) { page.set("trail", v) } }
 
         SectionTitle { text: I18n.t("History"); sym: "history"; sub: I18n.t("How far you can scroll back") }

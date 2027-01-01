@@ -803,9 +803,9 @@ local function sync_zoom()
     end
 end
 
-function RI.set(on)
+function RI.set(on, quiet)
     on = on and true or false
-    if not TIMER then return end
+    if not TIMER or RI.building then return end
     if on == RI.on then
         if on then pcall(sync_zoom) end
         return
@@ -835,7 +835,7 @@ function RI.set(on)
         local a = hl.get_active_window()
         RI.last = a and a.address or nil
         bind_keys()
-        notify("Infinite Desktop on")
+        if not quiet then notify("Infinite Desktop on") end
     else
         reset_poll()
         TIMER:set_enabled(false)
@@ -886,10 +886,22 @@ function RI.set(on)
         end
         RI.on = false
         unbind_keys()
-        notify("Infinite Desktop off")
+        if not quiet then notify("Infinite Desktop off") end
     end
     save()
-    pcall(sync_zoom)
+    if not quiet then pcall(sync_zoom) end
+end
+
+function RI.pause_build()
+    assert(RI.on and not RI.building, "Infinite Desktop is not available for a build")
+    RI.set(false, true)
+    RI.building = true
+end
+
+function RI.finish_build(ready)
+    local paused = RI.building
+    RI.building = false
+    if paused and ready then RI.set(true, true) end
 end
 
 function RI.toggle()

@@ -77,6 +77,17 @@ end
 
 check(not timer.enabled, "the pointer timer sleeps while the canvas is off")
 
+RiceInfinite.set(true)
+RiceInfinite.pause_build()
+check(not RiceInfinite.on and not timer.enabled, "building the zoom plugin pauses Infinite Desktop")
+RiceInfinite.set(true)
+check(not RiceInfinite.on, "Infinite Desktop cannot turn on during the build")
+RiceInfinite.finish_build(true)
+check(RiceInfinite.on and timer.enabled, "a successful build resumes Infinite Desktop")
+RiceInfinite.pause_build()
+RiceInfinite.finish_build(false)
+check(not RiceInfinite.on and not timer.enabled, "a failed build leaves Infinite Desktop off")
+
 -- screens = 1: only the workspace it was turned on
 RiceInfinite.cfg.screens = 1
 RiceInfinite.set(true)

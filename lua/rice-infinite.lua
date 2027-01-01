@@ -1,7 +1,7 @@
 -- Infinite Desktop is based on the idea of Sarods2D: https://github.com/sarodscommits/hyprland-infinitie-desktop-v2 (MIT)
 -- DarkShadow's Shell: Infinite Desktop (Settings > Desktop > Infinite Desktop, or SUPER + F)
 -- The windows of a workspace float on an endless canvas. While it is on:
---   CTRL + mouse wheel          zoom out / in around the pointer (the windows get smaller and come together)
+--   SUPER + CTRL + mouse wheel  zoom out to the canvas preview / return to the desktop
 --   SUPER + SHIFT + wheel        pan sideways
 --   SUPER + ALT + arrows         pan the canvas
 --   hold SUPER + ALT             pan with the pointer
@@ -56,7 +56,7 @@ local bind_keys, unbind_keys
 
 -- your keys (Settings > Desktop > Infinite Desktop > Keys): on / off, the keys you hold (with the mouse or the
 -- arrows), the ones for going to the next window, and the one for zooming with the wheel
-RI.keys = { key_toggle = "SUPER + F", mod_hold = "SUPER + ALT", mod_go = "SUPER + CTRL", mod_zoom = "CTRL" }
+RI.keys = { key_toggle = "SUPER + F", mod_hold = "SUPER + ALT", mod_go = "SUPER + CTRL", mod_zoom = "SUPER + CTRL" }
 
 function RI.load_cfg()
     local f = io.open(CONF, "r")
@@ -302,10 +302,13 @@ function RI.zoom_to(nz, cx, cy)
     save()
 end
 
--- dir > 0: closer (bigger), dir < 0: farther away (smaller)
-function RI.zoom(dir)
-    local f = 1 + RI.cfg.step
-    RI.zoom_to(dir > 0 and RI.z * f or RI.z / f)
+local preview_sequence = 0
+local function preview(direction)
+    if direction ~= 0 and not here() then return end
+    -- The task view scales captured frames. The compositor keeps the clients at their original sizes.
+    preview_sequence = preview_sequence + 1
+    write_atomic(HOME .. "/.cache/rice/taskview-open",
+        string.format("%d canvas %d %d %.3f\n", os.time(), direction, preview_sequence, RI.cfg.step))
 end
 
 -- live: many small moves in a row (SUPER + ALT + mouse); the place is written down once at the end
@@ -550,22 +553,23 @@ function RI.reveal(address)
     end
 end
 
--- a window that opened on the canvas: float it, give it its own room next to the last one, glide there
+-- Center newly opened windows without resizing them.
 function RI.opened(w)
     if not RI.on then return end
     local wsid = w and w.workspace and w.workspace.id
     local all = shared()
     if wsid == nil or not ((all and shown(w, wsid)) or (not all and wsid == RI.ws)) then return end
-    if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) then return end
-    if not w.floating then
-        -- it would have been tiled: it tiles again when Infinite Desktop is turned off
+    if w.pinned or w.hidden or (tonumber(w.fullscreen) or 0) ~= 0 or overlay(w) or not w.at or not w.size then return end
+    -- Settings and installer prompts already have compositor rules for their initial geometry.
+    if w.title == "Rice Settings" or tostring(w.class):lower() == "zenity" then return end
+    local s = canvas(w)
+    local was_tiled = not w.floating
+    if was_tiled then
         RI.tiled[w.address] = true
         run(hl.dsp.window.float({ action = "set", window = sel(w) }))
     end
     -- a bubble of its app keeps its own place and does not drag the canvas along
-    if w.at and w.size and popup(w) then
-        RI.world[w.address] = { x = (w.at.x - RI.ox) / RI.z, y = (w.at.y - RI.oy) / RI.z,
-                                w = w.size.x / RI.z, h = w.size.y / RI.z }
+    if popup(w) then
         -- V7.31: a hover card keeps its place *and* does not take the focus: focusing it made Library's flyout
         -- flicker and stole the click from the main window
         save()
@@ -577,11 +581,10 @@ function RI.opened(w)
     for _, o in ipairs(wins()) do
         if o.address ~= w.address then canvas(o) end
     end
-    local mx, my, W, H = middle(w.monitor)
-    local nw, nh = (W * 0.6) / RI.z, (H * 0.7) / RI.z
-    local x, y = (mx - RI.ox) / RI.z - nw / 2, (my - RI.oy) / RI.z - nh / 2
-    RI.world[w.address] = { x = x, y = y, w = nw, h = nh }
-    place(w, RI.world[w.address], true)
+    local mx, my = middle(w.monitor)
+    s.x, s.y = (mx - RI.ox) / RI.z - s.w / 2, (my - RI.oy) / RI.z - s.h / 2
+    -- Hyprland can give a tiled window a new size when floating it.
+    place(w, s, was_tiled)
     focus(w)
     if RI.last ~= w.address then RI.prev = RI.last end
     RI.last = w.address
@@ -659,8 +662,8 @@ bind_keys = function()
         k(go, "left"), k(go, "right"), k(go, "up"), k(go, "down") }
     pcall(hl.unbind, "SUPER + mouse_down")
     pcall(hl.unbind, "SUPER + mouse_up")
-    pcall(hl.bind, k(zoom, "mouse_down"), function() RI.zoom(-1) end)
-    pcall(hl.bind, k(zoom, "mouse_up"), function() RI.zoom(1) end)
+    pcall(hl.bind, k(zoom, "mouse_down"), function() preview(-1) end)
+    pcall(hl.bind, k(zoom, "mouse_up"), function() preview(1) end)
     pcall(hl.bind, "SUPER + mouse_down", function() RI.pan(0, -p()) end)
     pcall(hl.bind, "SUPER + mouse_up", function() RI.pan(0, p()) end)
     pcall(hl.bind, "SUPER + SHIFT + mouse_down", function() RI.pan(-p(), 0) end)
@@ -669,7 +672,7 @@ bind_keys = function()
     pcall(hl.bind, k(hold, "right"), function() RI.pan(-p(), 0) end, { repeating = true })
     pcall(hl.bind, k(hold, "up"), function() RI.pan(0, p()) end, { repeating = true })
     pcall(hl.bind, k(hold, "down"), function() RI.pan(0, -p()) end, { repeating = true })
-    pcall(hl.bind, k(hold, "0"), function() RI.zoom_to(1.0) end)
+    pcall(hl.bind, k(hold, "0"), function() preview(0); RI.zoom_to(1.0) end)
     pcall(hl.bind, k(go, "left"), function() RI.go("left") end)
     pcall(hl.bind, k(go, "right"), function() RI.go("right") end)
     pcall(hl.bind, k(go, "up"), function() RI.go("up") end)
@@ -851,6 +854,7 @@ function RI.set(on)
         bind_keys()
         notify("Infinite Desktop on")
     else
+        preview(0)
         reset_poll()
         TIMER:set_enabled(false)
         stop_wait()

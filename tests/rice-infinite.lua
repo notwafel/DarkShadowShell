@@ -140,6 +140,13 @@ RiceInfinite.opened(fresh)
 check(math.abs((fresh.at.x + fresh.size.x / 2) - 2460) < 2
       and math.abs((fresh.at.y + fresh.size.y / 2) - 960) < 2,
     "a new window opens at the center of its portrait monitor even when the pointer is on the other screen")
+check(fresh.size.x == 700 and fresh.size.y == 500, "opening a window on the canvas preserves its size")
+local settings = win("0x190", 11, M2, 2000, 300, 1120, 800)
+settings.title = "Rice Settings"
+local previous_moves = #moves
+RiceInfinite.opened(settings)
+check(#moves == previous_moves and not RiceInfinite.world[settings.address],
+    "Settings retains its compositor-managed geometry on open")
 local background = win("0x1d", 12, M2, 2000, 300)
 local previous_focus = #focuses
 RiceInfinite.opened(background)
@@ -492,6 +499,23 @@ local function msgfile()
     return t
 end
 check(msgfile():find("Infinite Desktop on", 1, true) ~= nil, "turning it on writes a short island message")
+check(binds["SUPER + CTRL + mouse_down"] and binds["SUPER + CTRL + mouse_up"],
+    "Super and Ctrl together bind the canvas wheel")
+check(not binds["CTRL + mouse_down"] and not binds["CTRL + mouse_up"], "Ctrl alone stays with applications")
+local move_count = #moves
+local preview_sizes = {}
+for i, w in ipairs(W) do preview_sizes[i] = {w.size.x, w.size.y} end
+binds["SUPER + CTRL + mouse_down"]()
+local preview_file = assert(io.open(H .. "/.cache/rice/taskview-open", "r"))
+check(preview_file:read("*a"):find(" canvas -1 ", 1, true) ~= nil, "scrolling down requests the visual preview")
+preview_file:close()
+binds["SUPER + CTRL + mouse_up"]()
+preview_file = assert(io.open(H .. "/.cache/rice/taskview-open", "r"))
+check(preview_file:read("*a"):find(" canvas 1 ", 1, true) ~= nil, "scrolling up approaches the desktop again")
+preview_file:close()
+local same_geometry = #moves == move_count
+for i, w in ipairs(W) do same_geometry = same_geometry and w.size.x == preview_sizes[i][1] and w.size.y == preview_sizes[i][2] end
+check(same_geometry, "canvas preview wheel leaves every client geometry unchanged")
 RiceInfinite.set(false)
 check(msgfile():find("Infinite Desktop off", 1, true) ~= nil, "turning it off writes a short island message")
 

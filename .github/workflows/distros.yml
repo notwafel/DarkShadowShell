@@ -1,13 +1,12 @@
-# The whole installer on real distributions, in containers. It takes a while, so it runs when the installer changes or by hand.
+# The whole installer on real distributions, in containers. It takes long (20 minutes each), so it runs by hand:
+#   gh workflow run distros.yml -f only=Void        one of them, or all without -f
 name: Distributions
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - install.sh
-      - install/**
-      - tests/distro-install.sh
-      - .github/workflows/distros.yml
+    inputs:
+      only:
+        description: "One of them (its name), empty for all"
+        default: ""
 
 jobs:
   install:
@@ -26,5 +25,7 @@ jobs:
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
+        if: inputs.only == '' || inputs.only == matrix.name
       - name: ${{ matrix.name }}, ${{ matrix.wm }}
+        if: inputs.only == '' || inputs.only == matrix.name
         run: docker run --rm -v "$PWD:/w:ro" ${{ matrix.image }} sh -c 'command -v bash >/dev/null || xbps-install -Sy bash; exec bash /w/tests/distro-install.sh ${{ matrix.wm }}'

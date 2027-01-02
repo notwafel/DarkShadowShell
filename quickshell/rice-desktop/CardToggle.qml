@@ -9,7 +9,7 @@ Rectangle {
     property string sub: ""
     property bool on: false
     signal flipped()
-    width: parent ? parent.width : 300; height: 60; radius: Look.sq ? 0 : (on ? 22 : 30); color: cm.containsMouse ? Qt.lighter(bp.chip, 1.2) : bp.chip
+    width: parent ? parent.width : 300; height: 60; radius: Look.sq ? 0 : Look.rk * (on ? 22 : 30); color: cm.containsMouse ? Qt.lighter(bp.chip, 1.2) : bp.chip
     Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play(ct.on ? "switch-off" : "switch-on"); ct.flipped() } }
     MIcon { x: 19; anchors.verticalCenter: parent.verticalCenter; size: 21; name: ct.icon; glyph: ""; color: ct.on ? ct.bp.acc : ct.bp.fg }

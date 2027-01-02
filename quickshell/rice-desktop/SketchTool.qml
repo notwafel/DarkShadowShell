@@ -54,7 +54,7 @@ FocusScope {
         property bool can: true
         property real s: 34
         signal hit()
-        width: s; height: s; radius: Look.sq ? 0 : on || bm.pressed ? s * 0.32 : s / 2; color: on ? sk.pal.primary : bm.containsMouse && can ? sk.pal.cardHi : sk.pal.card; opacity: can ? 1 : 0.4
+        width: s; height: s; radius: Look.sq ? 0 : Look.rk * (on || bm.pressed ? s * 0.32 : s / 2); color: on ? sk.pal.primary : bm.containsMouse && can ? sk.pal.cardHi : sk.pal.card; opacity: can ? 1 : 0.4
         Behavior on radius { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 140 } }
         MIcon { anchors.centerIn: parent; size: 18; name: bb.icon; glyph: ""; color: bb.on ? sk.pal.inkPrimary : sk.pal.fg }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: tipL.say(containsMouse ? bb.tip : ""); onClicked: { sk.endText(); if (bb.can) { Sfx.play("click"); bb.hit() } sk.forceActiveFocus() } }
@@ -63,7 +63,7 @@ FocusScope {
 
     Rectangle {
         id: paper
-        width: parent.width; height: parent.height - tools.height - 10; radius: Look.sq ? 0 : 22; color: sk.pal.card; clip: true
+        width: parent.width; height: parent.height - tools.height - 10; radius: Look.sq ? 0 : Look.rk * 22; color: sk.pal.card; clip: true
         DrawPad {
             id: pad
             anchors.fill: parent; roam: true; dots: true; dotInk: Qt.alpha(sk.pal.fg, 0.13); ink: sk.cols[0]; size: 4; font: Fonts.main
@@ -83,7 +83,7 @@ FocusScope {
         // small or big
         B { anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; color: sk.pal.surface; icon: sk.wide ? "close_fullscreen" : "open_in_full"; tip: sk.wide ? Tr.t("Smaller") : Tr.t("Bigger"); onHit: tp.wide = !tp.wide }
         // how near
-        Rectangle { x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 10; width: zr.width + 8; height: 38; radius: Look.sq ? 0 : 19; color: sk.pal.surface
+        Rectangle { x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 10; width: zr.width + 8; height: 38; radius: Look.sq ? 0 : Look.rk * 19; color: sk.pal.surface
             Row { id: zr; x: 4; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                 B { s: 30; color: "transparent"; icon: "remove"; tip: Tr.t("Farther"); onHit: pad.zoomTo(pad.zoom / 1.4) }
                 Item { width: 50; height: 30; Text { anchors.centerIn: parent; text: Math.round(pad.zoom * 100) + "%"; color: sk.pal.fg; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); pad.zoomTo(1) } } }
@@ -91,11 +91,11 @@ FocusScope {
                 B { s: 30; color: "transparent"; icon: "fit_screen"; tip: Tr.t("See all of it"); can: !pad.empty; onHit: pad.fit() } } }
         // what the sign under the pointer does
         Rectangle { id: tipL; property string t: ""; function say(x) { if (x !== "") { t = x; op.stop(); opacity = 1 } else op.restart() }
-            opacity: 0; visible: opacity > 0.01; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12; width: tl.implicitWidth + 22; height: 30; radius: Look.sq ? 0 : 15; color: sk.pal.surface
+            opacity: 0; visible: opacity > 0.01; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12; width: tl.implicitWidth + 22; height: 30; radius: Look.sq ? 0 : Look.rk * 15; color: sk.pal.surface
             Behavior on width { NumberAnimation { duration: Look.ms(180); easing.type: Easing.OutCubic } }
             SequentialAnimation { id: op; PauseAnimation { duration: 260 } NumberAnimation { target: tipL; property: "opacity"; to: 0; duration: 160 } }
             Text { id: tl; anchors.centerIn: parent; text: tipL.t; color: sk.pal.fg; font.family: Fonts.main; font.pixelSize: 12 } }
-        Rectangle { visible: tp.fetchWhy === "none"; anchors.horizontalCenter: parent.horizontalCenter; y: 14; width: nT.implicitWidth + 28; height: 34; radius: Look.sq ? 0 : 17; color: sk.pal.surface; Text { id: nT; anchors.centerIn: parent; text: Tr.t("You have not copied a picture"); color: sk.pal.fg; font.family: Fonts.main; font.pixelSize: 13 }
+        Rectangle { visible: tp.fetchWhy === "none"; anchors.horizontalCenter: parent.horizontalCenter; y: 14; width: nT.implicitWidth + 28; height: 34; radius: Look.sq ? 0 : Look.rk * 17; color: sk.pal.surface; Text { id: nT; anchors.centerIn: parent; text: Tr.t("You have not copied a picture"); color: sk.pal.fg; font.family: Fonts.main; font.pixelSize: 13 }
             Timer { interval: 2600; running: parent.visible; onTriggered: tp.fetchWhy = "" } }
     }
     Flow {
@@ -106,7 +106,7 @@ FocusScope {
         Item { width: sk.wide ? 14 : 0; height: 34; visible: sk.wide }
         Repeater { model: sk.cols
             Item { id: co; required property var modelData; readonly property bool on: Qt.colorEqual(pad.ink, modelData); width: 24; height: 34
-                Rectangle { anchors.centerIn: parent; width: co.on ? 24 : 20; height: width; radius: Look.sq ? 0 : co.on ? 9 : 10; color: co.modelData; border.width: co.on ? 3 : 1; border.color: co.on ? sk.pal.primary : sk.pal.line; Behavior on width { NumberAnimation { duration: Look.ms(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+                Rectangle { anchors.centerIn: parent; width: co.on ? 24 : 20; height: width; radius: Look.sq ? 0 : Look.rk * (co.on ? 9 : 10); color: co.modelData; border.width: co.on ? 3 : 1; border.color: co.on ? sk.pal.primary : sk.pal.line; Behavior on width { NumberAnimation { duration: Look.ms(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { sk.endText(); Sfx.play("click"); pad.ink = co.modelData; if (pad.held && pad.held.k !== "img") { const i = pad.picked; pad.set(pad.strokes.map(function(s, j) { return j === i ? Object.assign({}, s, { c: String(pad.ink) }) : s })); pad.picked = i } sk.forceActiveFocus() } } } }
         // how thick
         Item { width: 92; height: 34

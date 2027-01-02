@@ -836,7 +836,7 @@ FloatingWindow {
             y: win.mat ? 10 : 14
             width: parent.width - x - y
             height: parent.height - 2 * y
-            radius: M3.sq ? 0 : (Math.round((win.mat ? 24 : 32) * M3.shapeK))
+            radius: M3.sq ? 0 : M3.rk * (Math.round((win.mat ? 24 : 32) * M3.shapeK))
             // (the Material one: a lighter pane lies on the glass)
             color: win.mat ? M3.alpha(M3.light ? M3.surfaceLowest : M3.surfaceC, win.solid >= 0.96 ? 1 : win.solid * 0.6) : M3.alpha(M3.surfaceLow, win.solid >= 0.96 ? 1 : win.solid * 0.45)
             border.width: M3.sq || M3.edge || win.mat ? 1 : 0
@@ -882,7 +882,7 @@ FloatingWindow {
             }
             Rectangle {
                 anchors.fill: parent
-                radius: M3.sq ? 0 : (width / 2)
+                radius: M3.sq ? 0 : M3.rk * (width / 2)
                 color: Qt.rgba(0, 0, 0, 0.5)
                 opacity: avm.containsMouse ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -918,7 +918,7 @@ FloatingWindow {
                 x: win.slim ? (win.railW - width) / 2 : 12
                 width: win.slim ? 54 : win.railW - 24
                 height: 44 + (win.subCount ? win.subCount * win.subStep + 8 : 0)
-                radius: M3.sq ? 0 : 22 * M3.shapeK
+                radius: M3.sq ? 0 : M3.rk * 22 * M3.shapeK
                 color: win.slim ? M3.tone.box : M3.alpha(M3.tone.box, M3.light ? 0.62 : 0.5)
                 y: win.curRailIdx * win.railStep
                 Behavior on y { NumberAnimation { duration: M3.d(M3.bouncy ? 460 : 340); easing.type: M3.bouncy ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.7 * Prefs.bounce } }
@@ -942,12 +942,12 @@ FloatingWindow {
                         height: win.railStep + (on ? win.subCount * win.subStep + (win.subCount ? 8 : 0) : 0)
                         Behavior on height { NumberAnimation { duration: M3.d(380); easing.type: Easing.OutCubic } }
                         clip: true
-                        Rectangle { x: 12; width: parent.width - 24; height: 44; radius: M3.sq ? 0 : 22 * M3.shapeK; color: M3.surfaceC; opacity: rim.containsMouse && !ri.on && !win.slim ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
+                        Rectangle { x: 12; width: parent.width - 24; height: 44; radius: M3.sq ? 0 : M3.rk * 22 * M3.shapeK; color: M3.surfaceC; opacity: rim.containsMouse && !ri.on && !win.slim ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
                         Rectangle {
                             id: chip
                             x: win.slim ? (win.railW - width) / 2 : 18; y: 5
                             width: 34; height: 34
-                            radius: M3.sq ? 0 : (ri.on ? 17 : 11 * M3.shapeK)
+                            radius: M3.sq ? 0 : M3.rk * (ri.on ? 17 : 11 * M3.shapeK)
                             color: ri.on ? ri.tn.c : ri.tn.box
                             scale: rim.pressed ? 0.9 : (rim.containsMouse && !ri.on ? 1.08 : 1)
                             Behavior on radius { NumberAnimation { duration: M3.d(340); easing.type: M3.springy; easing.overshoot: 1.6 * Prefs.bounce } }
@@ -970,7 +970,7 @@ FloatingWindow {
                                 readonly property int at: Math.max(0, ri.modelData.pages.indexOf(win.page))
                                 height: ri.modelData.pages.length * win.subStep
                                 Rectangle { x: 34; y: 4; width: 2; radius: 1; height: parent.height - 10; color: M3.alpha(ri.tn.inkBox, 0.18) }
-                                Rectangle { x: 58; width: parent.width - 58 - 20; height: win.subStep - 4; y: subs.at * win.subStep; radius: M3.sq ? 0 : height / 2; color: ri.tn.c
+                                Rectangle { x: 58; width: parent.width - 58 - 20; height: win.subStep - 4; y: subs.at * win.subStep; radius: M3.sq ? 0 : M3.rk * height / 2; color: ri.tn.c
                                     Behavior on y { NumberAnimation { duration: M3.d(M3.bouncy ? 420 : 300); easing.type: M3.springy; easing.overshoot: 1.1 * Prefs.bounce } } }
                                 Rectangle { x: 31; width: 8; height: 16; radius: 4; color: ri.tn.c; y: subs.at * win.subStep + (win.subStep - 4 - height) / 2
                                     Behavior on y { NumberAnimation { duration: M3.d(M3.bouncy ? 520 : 360); easing.type: M3.springy; easing.overshoot: 1.4 * Prefs.bounce } } }
@@ -982,7 +982,7 @@ FloatingWindow {
                                         required property int index
                                         readonly property bool on: ri.on && win.page === modelData
                                         x: 58; y: index * win.subStep; width: subs.width - 58 - 20; height: win.subStep - 4
-                                        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : height / 2; color: M3.alpha(ri.tn.inkBox, 0.1); opacity: spm.containsMouse && !sp.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
+                                        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * height / 2; color: M3.alpha(ri.tn.inkBox, 0.1); opacity: spm.containsMouse && !sp.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
                                         T { x: 14; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 24; elide: Text.ElideRight; text: I18n.t(win.pages[sp.modelData].name)
                                             font.pixelSize: 13; font.weight: sp.on ? Font.DemiBold : Font.Medium; color: sp.on ? ri.tn.ink : M3.alpha(ri.tn.inkBox, 0.86); Behavior on color { ColorAnimation { duration: 180 } } }
                                         MouseArea { id: spm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.page = sp.modelData }
@@ -1015,7 +1015,7 @@ FloatingWindow {
             z: 50
             height: 36
             width: tipT.implicitWidth + 28
-            radius: M3.sq ? 0 : (18)
+            radius: M3.sq ? 0 : M3.rk * (18)
             color: M3.inverseSurface
             T { id: tipT; anchors.centerIn: parent; text: parent.it ? I18n.t(parent.it.name) : ""; font.pixelSize: 13; font.weight: Font.Medium; color: M3.surface }
         }
@@ -1117,7 +1117,7 @@ FloatingWindow {
                 property string sym: ""
                 property string gl: ""
                 signal hit()
-                width: 42; height: 42; radius: M3.sq ? 0 : (hbm.pressed ? 14 : 21)
+                width: 42; height: 42; radius: M3.sq ? 0 : M3.rk * (hbm.pressed ? 14 : 21)
                 color: hero.plain ? (hbm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh) : M3.alpha(M3.inkPrimaryC, hbm.containsMouse ? 0.22 : 0.1)
                 Behavior on radius { NumberAnimation { duration: 160 } }
                 Behavior on color { ColorAnimation { duration: 140 } }
@@ -1176,7 +1176,7 @@ FloatingWindow {
                     width: it ? it.width : 0
                     y: 4
                     height: 36
-                    radius: M3.sq ? 0 : (18)
+                    radius: M3.sq ? 0 : M3.rk * (18)
                     color: M3.tone.c
                     Behavior on color { ColorAnimation { duration: 240 } }
                     onItChanged: Qt.callLater(function() { tabFlick.keep(tabPill.it) })
@@ -1195,7 +1195,7 @@ FloatingWindow {
                             readonly property bool on: win.page === modelData
                             width: tbt.implicitWidth + 36
                             height: 44
-                            Rectangle { x: 0; y: 4; width: parent.width; height: 36; radius: M3.sq ? 0 : (18); color: tb.on ? "transparent" : tbm.containsMouse ? M3.surfaceHighest : M3.surfaceC
+                            Rectangle { x: 0; y: 4; width: parent.width; height: 36; radius: M3.sq ? 0 : M3.rk * (18); color: tb.on ? "transparent" : tbm.containsMouse ? M3.surfaceHighest : M3.surfaceC
                                 Behavior on color { ColorAnimation { duration: 140 } } }
                             T {
                                 id: tbt
@@ -1218,7 +1218,7 @@ FloatingWindow {
                 id: upBtn
                 readonly property bool on: win.scroller !== null && win.lift > headLayer.height * 0.6
                 anchors.right: parent.right; anchors.rightMargin: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-                width: 46; height: 46; radius: M3.sq ? 0 : (upM.pressed ? 15 : 23)
+                width: 46; height: 46; radius: M3.sq ? 0 : M3.rk * (upM.pressed ? 15 : 23)
                 color: upM.containsMouse ? M3.primary : M3.secondaryContainer
                 opacity: on ? 1 : 0; visible: opacity > 0.01; scale: 0.7 + 0.3 * opacity
                 Behavior on opacity { NumberAnimation { duration: 180 } } Behavior on color { ColorAnimation { duration: 140 } }
@@ -1238,7 +1238,7 @@ FloatingWindow {
                 property string gl: ""
                 property bool dim: false
                 signal hit()
-                y: 8; width: 38; height: 38; radius: M3.sq ? 0 : (pbm.pressed ? 12 : 19)
+                y: 8; width: 38; height: 38; radius: M3.sq ? 0 : M3.rk * (pbm.pressed ? 12 : 19)
                 color: pbm.containsMouse && !dim ? M3.veil(0.1) : "transparent"; opacity: dim ? 0.35 : 1
                 Behavior on radius { NumberAnimation { duration: 160 } }
                 Behavior on color { ColorAnimation { duration: 140 } }
@@ -1262,7 +1262,7 @@ FloatingWindow {
             opacity: win.slim && !win.mat ? Math.max(0, 1 - headLayer.lift / 40) : 1; visible: opacity > 0.01
             width: win.slim ? Math.max(120, Math.min(210, parent.width * 0.24)) : win.railW - (win.mat ? 24 : 28)
             height: win.slim ? (win.mat ? 40 : 42) : 46
-            radius: M3.sq ? 0 : (height / 2)
+            radius: M3.sq ? 0 : M3.rk * (height / 2)
             color: win.mat ? M3.alpha(M3.light ? M3.surfaceLowest : M3.surfaceHigh, searchIn.activeFocus ? 1 : 0.7) : searchIn.activeFocus ? M3.surfaceHighest : M3.surfaceHigh
             border.width: searchIn.activeFocus ? 2 : 0; border.color: M3.primary
             Behavior on color { ColorAnimation { duration: 160 } }
@@ -1293,7 +1293,7 @@ FloatingWindow {
             }
             Rectangle {
                 visible: searchIn.text.length > 0
-                width: 26; height: 26; radius: M3.sq ? 0 : (13)
+                width: 26; height: 26; radius: M3.sq ? 0 : M3.rk * (13)
                 anchors.right: parent.right; anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 color: clrM.containsMouse ? M3.veil(0.12) : "transparent"
@@ -1328,7 +1328,7 @@ FloatingWindow {
             readonly property real wantH: Math.min(parent.height - searchBox.y - searchBox.height - 28, win.results.length ? resultList.contentHeight + 16 : 116)
             height: wantH
             Behavior on height { enabled: resultBox.p > 0.5; NumberAnimation { duration: 340; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-            radius: M3.sq ? 0 : (M3.rL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rL)
             color: M3.surfaceHigh
             border.width: 1
             border.color: M3.outlineVariant
@@ -1347,7 +1347,7 @@ FloatingWindow {
             WheelScroll { flick: resultList }
             highlightFollowsCurrentItem: false
             // the chosen one: a tonal pill that glides
-            highlight: Rectangle { opacity: win.results.length > 0 ? 1 : 0; width: resultList.width; height: 54; radius: M3.sq ? 0 : 18; color: M3.secondaryContainer; y: Math.max(0, win.searchSel) * 56; Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1 } } }
+            highlight: Rectangle { opacity: win.results.length > 0 ? 1 : 0; width: resultList.width; height: 54; radius: M3.sq ? 0 : M3.rk * 18; color: M3.secondaryContainer; y: Math.max(0, win.searchSel) * 56; Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1 } } }
             delegate: Item {
                 id: hit
                 required property int index
@@ -1366,7 +1366,7 @@ FloatingWindow {
                 transform: Translate { y: (1 - hit.come) * 14 }
                 readonly property bool sel: index === win.searchSel
                 width: resultList.width; height: 54
-                Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: M3.sq ? 0 : (hit.sel ? 13 : 19); color: hit.sel ? M3.primary : M3.surfaceHighest
+                Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: M3.sq ? 0 : M3.rk * (hit.sel ? 13 : 19); color: hit.sel ? M3.primary : M3.surfaceHighest
                     Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                     Icon { anchors.centerIn: parent; size: 18; color: hit.sel ? M3.inkPrimary : M3.inkDim; glyph: "\uf002"
                         name: Symbols.of(I18n.en(hit.r.label || "")) || Symbols.of(I18n.en(hit.r.section || "")) || (win.pages[hit.r.page] ? Symbols.of(win.pages[hit.r.page].name) : "") || "tune" } }
@@ -1574,7 +1574,7 @@ PanelWindow {
         property real pulse: 1
         opacity: dimWin.k * dimWin.sk * pulse
         x: dimWin.ix - 4; y: dimWin.iy - 4; width: dimWin.iw + 8; height: dimWin.ih + 8
-        radius: M3.sq ? 0 : (height / 2)
+        radius: M3.sq ? 0 : M3.rk * (height / 2)
         color: "transparent"
         border.width: 3
         border.color: M3.primary

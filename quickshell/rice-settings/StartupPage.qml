@@ -34,7 +34,7 @@ Item {
                     T { visible: k.modelData.apps.length === 0; text: I18n.t("No app on this computer opens it"); color: M3.inkDim; font.pixelSize: 13 }
                     Repeater { model: page.open === k.modelData.key ? k.modelData.apps : []
                         delegate: Rectangle { id: o; required property var modelData; readonly property bool on: modelData.id === k.modelData.now
-                            width: or.implicitWidth + 26; height: 42; radius: M3.sq ? 0 : on ? 14 : 21; color: on ? M3.primary : om.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
+                            width: or.implicitWidth + 26; height: 42; radius: M3.sq ? 0 : M3.rk * (on ? 14 : 21); color: on ? M3.primary : om.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
                             Row { id: or; anchors.centerIn: parent; spacing: 8; Image { anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; sourceSize.width: 48; sourceSize.height: 48; source: Icons.get(o.modelData.icon || "application-x-executable", true) } T { anchors.verticalCenter: parent.verticalCenter; text: o.modelData.name; font.pixelSize: 13; color: o.on ? M3.inkPrimary : M3.ink } }
                             MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.tell(["default", k.modelData.key, o.modelData.id]); page.ctl.status = I18n.t(k.modelData.name) + ": " + o.modelData.name } } } } }
             }
@@ -45,14 +45,14 @@ Item {
             delegate: SettingRow { id: st; required property var modelData; sym: "rocket_launch"; label: modelData.name; desc: modelData.wait > 0 ? I18n.t("After %1 seconds").replace("%1", modelData.wait) : I18n.t("Right away"); reserved: 270
                 Row { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                     Seg { anchors.verticalCenter: parent.verticalCenter; options: [{ label: "0 s", value: "0" }, { label: "5 s", value: "5" }, { label: "20 s", value: "20" }]; current: String(st.modelData.wait); onChosen: function(v) { page.tell(["wait", st.modelData.id, v]) } }
-                    Rectangle { width: 38; height: 38; anchors.verticalCenter: parent.verticalCenter; radius: M3.sq ? 0 : 19; color: xm.containsMouse ? M3.errorContainer : "transparent"; Icon { anchors.centerIn: parent; name: "close"; glyph: "\uf00d"; size: 18; color: M3.inkDim } MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.tell(["remove", st.modelData.id]) } } } }
+                    Rectangle { width: 38; height: 38; anchors.verticalCenter: parent.verticalCenter; radius: M3.sq ? 0 : M3.rk * 19; color: xm.containsMouse ? M3.errorContainer : "transparent"; Icon { anchors.centerIn: parent; name: "close"; glyph: "\uf00d"; size: 18; color: M3.inkDim } MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.tell(["remove", st.modelData.id]) } } } }
         }
         AppPick { width: parent.width; list: page.s.apps.filter(function(a) { return !page.s.starts.some(function(x) { return x.id === a.id }) }); hint: I18n.t("Find an app to add"); onPicked: function(id) { page.tell(["add", id]) } }
         SectionTitle { text: I18n.t("Hidden in the launcher"); sub: I18n.t("They stay installed. In the launcher: Tab on an app, Hide it.") }
         Flow {
             width: parent.width; spacing: 6; visible: page.s.hidden.length > 0
             Repeater { model: page.s.hidden
-                delegate: Rectangle { id: hd; required property var modelData; width: hr.implicitWidth + 26; height: 40; radius: M3.sq ? 0 : 20; color: hm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
+                delegate: Rectangle { id: hd; required property var modelData; width: hr.implicitWidth + 26; height: 40; radius: M3.sq ? 0 : M3.rk * 20; color: hm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
                     Row { id: hr; anchors.centerIn: parent; spacing: 8; Icon { anchors.verticalCenter: parent.verticalCenter; name: "visibility"; glyph: "\uf06e"; size: 17; color: M3.primary } T { anchors.verticalCenter: parent.verticalCenter; text: page.appOf(hd.modelData).name; font.pixelSize: 13 } }
                     MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.tell(["show", hd.modelData]) } } }
         }

@@ -17,7 +17,7 @@ Column {
             delegate: Rectangle {
                 id: it
                 required property var modelData
-                width: r.implicitWidth + 26; height: 40; radius: M3.sq ? 0 : m.pressed ? 12 : 20; color: m.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
+                width: r.implicitWidth + 26; height: 40; radius: M3.sq ? 0 : M3.rk * (m.pressed ? 12 : 20); color: m.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
                 Behavior on radius { NumberAnimation { duration: 160 } }
                 Row { id: r; anchors.centerIn: parent; spacing: 8
                     Image { anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; sourceSize.width: 44; sourceSize.height: 44; source: Icons.get(it.modelData.icon || "application-x-executable", true) }

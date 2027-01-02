@@ -44,32 +44,32 @@ Item {
                     required property var modelData
                     readonly property bool on: Prefs.winLook === modelData[0]
                     readonly property bool mat: modelData[0] === "dynamic"
-                    width: (parent.width - 10) / 2; height: 232; radius: M3.sq ? 0 : (wm.pressed ? M3.rM : M3.rL)
+                    width: (parent.width - 10) / 2; height: 232; radius: M3.sq ? 0 : M3.rk * (wm.pressed ? M3.rM : M3.rL)
                     color: on ? M3.secondaryContainer : wm.containsMouse ? M3.cardHi : M3.card
                     border.width: on ? 2 : 0; border.color: M3.primary
                     Behavior on color { ColorAnimation { duration: 160 } }
                     // a small one of it
                     Rectangle {
-                        x: 14; y: 14; width: parent.width - 28; height: 146; radius: M3.sq ? 0 : 14; clip: true
+                        x: 14; y: 14; width: parent.width - 28; height: 146; radius: M3.sq ? 0 : M3.rk * 14; clip: true
                         gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: M3.primary } GradientStop { position: 1; color: M3.tertiary } }
-                        Rectangle { anchors.fill: parent; anchors.margins: 9; radius: M3.sq ? 0 : 10; color: M3.alpha(M3.surface, 0.84)
+                        Rectangle { anchors.fill: parent; anchors.margins: 9; radius: M3.sq ? 0 : M3.rk * 10; color: M3.alpha(M3.surface, 0.84)
                             // the side
                             Rectangle { visible: !wk.mat; x: 9; y: 9; width: 13; height: 13; radius: 6.5; color: M3.primary }
                             Column { visible: wk.mat; x: 9; y: 9; spacing: 2; Repeater { model: 3; Rectangle { width: 9; height: 1.5; color: M3.ink } } }
                             Rectangle { visible: wk.mat; x: 22; y: 9; width: 34; height: 5; radius: 2.5; color: M3.ink; opacity: 0.8 }
-                            Rectangle { visible: wk.mat; x: 7; y: 21; width: 66; height: 16; radius: M3.sq ? 0 : 7; color: M3.surfaceHighest; Rectangle { x: 4; y: 4; width: 8; height: 8; radius: 4; color: M3.primary } Rectangle { x: 16; y: 6; width: 26; height: 4; radius: 2; color: M3.ink; opacity: 0.7 } }
+                            Rectangle { visible: wk.mat; x: 7; y: 21; width: 66; height: 16; radius: M3.sq ? 0 : M3.rk * 7; color: M3.surfaceHighest; Rectangle { x: 4; y: 4; width: 8; height: 8; radius: 4; color: M3.primary } Rectangle { x: 16; y: 6; width: 26; height: 4; radius: 2; color: M3.ink; opacity: 0.7 } }
                             Column { x: 9; y: wk.mat ? 44 : 30; spacing: wk.mat ? 6 : 5
                                 Repeater { model: wk.mat ? 6 : 5; Item { required property int index; width: 62; height: wk.mat ? 8 : 13
-                                    Rectangle { visible: !wk.mat; width: 13; height: 13; radius: M3.sq ? 0 : index === 1 ? 6.5 : 4; color: index < M3.tones.length ? (index === 1 ? M3.tones[index].c : M3.tones[index].box) : M3.primary }
-                                    Rectangle { visible: wk.mat && index === 1; x: -3; y: -3; width: 66; height: 14; radius: M3.sq ? 0 : 7; color: M3.secondaryContainer }
+                                    Rectangle { visible: !wk.mat; width: 13; height: 13; radius: M3.sq ? 0 : M3.rk * (index === 1 ? 6.5 : 4); color: index < M3.tones.length ? (index === 1 ? M3.tones[index].c : M3.tones[index].box) : M3.primary }
+                                    Rectangle { visible: wk.mat && index === 1; x: -3; y: -3; width: 66; height: 14; radius: M3.sq ? 0 : M3.rk * 7; color: M3.secondaryContainer }
                                     Rectangle { visible: wk.mat; x: 2; y: 1; width: 6; height: 6; radius: 2; color: M3.ink; opacity: 0.7 }
                                     Rectangle { x: wk.mat ? 14 : 19; anchors.verticalCenter: parent.verticalCenter; width: [30, 38, 26, 34, 28, 36][index]; height: 4; radius: 2; color: M3.ink; opacity: 0.6 } } } }
                             // the page
-                            Rectangle { x: 80; y: 6; width: parent.width - 86; height: parent.height - 12; radius: M3.sq ? 0 : 9; color: wk.mat ? M3.alpha(M3.light ? M3.surfaceLowest : M3.surfaceHigh, 0.75) : M3.alpha(M3.surfaceLow, 0.6); clip: true
-                                Rectangle { visible: !wk.mat; x: 6; y: 6; width: parent.width - 12; height: 26; radius: M3.sq ? 0 : 8; color: M3.primaryContainer; Rectangle { x: 7; y: 6; width: 14; height: 14; radius: 7; color: M3.primary } Rectangle { x: 28; y: 11; width: 40; height: 5; radius: 2.5; color: M3.ink } }
+                            Rectangle { x: 80; y: 6; width: parent.width - 86; height: parent.height - 12; radius: M3.sq ? 0 : M3.rk * 9; color: wk.mat ? M3.alpha(M3.light ? M3.surfaceLowest : M3.surfaceHigh, 0.75) : M3.alpha(M3.surfaceLow, 0.6); clip: true
+                                Rectangle { visible: !wk.mat; x: 6; y: 6; width: parent.width - 12; height: 26; radius: M3.sq ? 0 : M3.rk * 8; color: M3.primaryContainer; Rectangle { x: 7; y: 6; width: 14; height: 14; radius: 7; color: M3.primary } Rectangle { x: 28; y: 11; width: 40; height: 5; radius: 2.5; color: M3.ink } }
                                 Row { visible: wk.mat; x: 9; y: 8; spacing: 7; Repeater { model: 2; Rectangle { width: 6; height: 1.5; color: M3.ink; opacity: 0.7 } } }
                                 Rectangle { visible: wk.mat; x: 9; y: 19; width: 52; height: 7; radius: 3.5; color: M3.ink; opacity: 0.85 }
-                                Column { x: 6; y: 38; width: parent.width - 12; spacing: 4; Repeater { model: 3; Rectangle { required property int index; width: parent.width; height: 20; radius: M3.sq ? 0 : 6; color: M3.surfaceC; Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: [44, 58, 38][index]; height: 4; radius: 2; color: M3.ink; opacity: 0.5 }
+                                Column { x: 6; y: 38; width: parent.width - 12; spacing: 4; Repeater { model: 3; Rectangle { required property int index; width: parent.width; height: 20; radius: M3.sq ? 0 : M3.rk * 6; color: M3.surfaceC; Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: [44, 58, 38][index]; height: 4; radius: 2; color: M3.ink; opacity: 0.5 }
                                     Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 9; radius: 4.5; color: M3.primary } } } } } }
                     }
                     Icon { visible: wk.on; anchors.right: parent.right; anchors.rightMargin: 14; y: 170; name: "check_circle"; glyph: "\uf00c"; size: 18; color: M3.primary; filled: true }
@@ -92,7 +92,7 @@ Item {
                     required property var modelData
                     readonly property bool on: page.isOn(modelData)
                     width: (gr.width - (gr.columns - 1) * 10) / gr.columns; height: 168
-                    radius: M3.sq ? 0 : (lm.pressed ? M3.rM : M3.rL)
+                    radius: M3.sq ? 0 : M3.rk * (lm.pressed ? M3.rM : M3.rL)
                     color: on ? M3.secondaryContainer : lm.containsMouse ? M3.cardHi : M3.card
                     border.width: on ? 2 : 0; border.color: M3.primary
                     Behavior on radius { NumberAnimation { duration: 160 } } Behavior on color { ColorAnimation { duration: 160 } }
@@ -103,14 +103,14 @@ Item {
                         readonly property real a: 1 - lk.modelData[3] / 100
                         function c(l, s) { return Qt.hsla(M3.hue, M3.sat * s * k, l, 1) }
                         x: 12; y: 12; width: parent.width - 24; height: 88
-                        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 14
+                        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 14
                             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: M3.primary } GradientStop { position: 0.55; color: Qt.darker(M3.primary, 2.2) } GradientStop { position: 1; color: M3.tertiary } } }
-                        Rectangle { x: 8; y: 8; width: parent.width - 16; height: parent.height - 16; radius: M3.sq ? 0 : 9; color: M3.alpha(mini.c(0.07, 0.5), mini.a)
-                            Column { x: 7; y: 9; spacing: 5; Repeater { model: 4; Rectangle { required property int index; width: 20; height: 7; radius: M3.sq ? 0 : 3.5; color: index === 0 ? M3.primary : Qt.rgba(1, 1, 1, 0.22) } } }
-                            Rectangle { x: 34; y: 7; width: parent.width - 41; height: 20; radius: M3.sq ? 0 : 6
+                        Rectangle { x: 8; y: 8; width: parent.width - 16; height: parent.height - 16; radius: M3.sq ? 0 : M3.rk * 9; color: M3.alpha(mini.c(0.07, 0.5), mini.a)
+                            Column { x: 7; y: 9; spacing: 5; Repeater { model: 4; Rectangle { required property int index; width: 20; height: 7; radius: M3.sq ? 0 : M3.rk * 3.5; color: index === 0 ? M3.primary : Qt.rgba(1, 1, 1, 0.22) } } }
+                            Rectangle { x: 34; y: 7; width: parent.width - 41; height: 20; radius: M3.sq ? 0 : M3.rk * 6
                                 color: lk.modelData[5] === "plain" ? "transparent" : M3.alpha(Qt.hsla(M3.hue, M3.sat * 0.8 * (0.3 + 0.7 * mini.k), 0.3, 1), lk.modelData[5] === "color" ? 1 : 0.75)
                                 Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.4; height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.75) } }
-                            Column { x: 34; y: 32; spacing: 4; Repeater { model: 2; Rectangle { width: mini.width - 57; height: 13; radius: M3.sq ? 0 : 4; color: M3.alpha(mini.c(0.17, 0.42), Math.max(0.42, mini.a * 0.94)) } } } }
+                            Column { x: 34; y: 32; spacing: 4; Repeater { model: 2; Rectangle { width: mini.width - 57; height: 13; radius: M3.sq ? 0 : M3.rk * 4; color: M3.alpha(mini.c(0.17, 0.42), Math.max(0.42, mini.a * 0.94)) } } } }
                     }
                     Icon { visible: lk.on; anchors.right: parent.right; anchors.rightMargin: 12; y: 108; name: "check_circle"; glyph: "\uf00c"; size: 18; color: M3.primary; filled: true }
                     T { x: 14; y: 108; text: I18n.t(lk.modelData[1]); font.pixelSize: 14; font.weight: Font.DemiBold }

@@ -67,7 +67,7 @@ Item {
                 real.put(i, it, null, ...corners)
                 now += corners.join(",") + ":"
             } else {
-                const r = Look.sq ? 0 : Math.round(Math.min(it.width / 2, it.height / 2, parts[i][1]) * k)
+                const r = Look.sq ? 0 : Math.round(Math.min(it.width / 2, it.height / 2, parts[i][1]) * k * Look.rk)
                 real.put(i, it, null, r, r, r, r)
             }
             const p0 = it.mapToItem(null, 0, 0), p1 = it.mapToItem(null, it.width, it.height)

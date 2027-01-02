@@ -307,7 +307,7 @@ Scope {
     component DockTile: Item {
         property color color: "transparent"
         anchors.fill: parent
-        Rectangle { anchors.fill: parent; visible: dock.shape === ""; radius: Look.sq ? 0 : (width * 0.36); color: parent.color
+        Rectangle { anchors.fill: parent; visible: dock.shape === ""; radius: Look.sq ? 0 : Look.rk * (width * 0.36); color: parent.color
             Behavior on color { ColorAnimation { duration: 140 } } }
         Blob { anchors.fill: parent; visible: dock.shape !== ""; kind: dock.shape === "squircle" ? "square" : dock.shape; corner: 0.34; color: parent.color }
     }
@@ -425,7 +425,7 @@ Scope {
             width: dock.vert ? dock.thick + bleed : (full ? parent.width : (list.implicitWidth + 20) * tight)
             height: dock.vert ? (full ? parent.height : (list.implicitHeight + 20) * tight) : dock.thick + bleed
             clip: dock.grown && dock.t < 0.98
-            readonly property real rr: Look.sq ? 0 : (full ? 0 : Math.min(dock.thick / 2, 26))
+            readonly property real rr: Look.sq ? 0 : Look.rk * (full ? 0 : Math.min(dock.thick / 2, 26))
             radius: rr
             topLeftRadius: dock.grown && dock.edge === "left" ? 0 : radius
             topRightRadius: dock.grown && dock.edge === "right" ? 0 : radius
@@ -524,7 +524,7 @@ Scope {
                     id: appsB
                     width: dock.tile; height: dock.tile
                     // (its shape closes in while the menu is out, and the menu grows out of it)
-                    Rectangle { anchors.fill: parent; visible: apps.open; radius: Look.sq ? 0 : 11; color: pal.primary }
+                    Rectangle { anchors.fill: parent; visible: apps.open; radius: Look.sq ? 0 : Look.rk * 11; color: pal.primary }
                     DockTile { visible: !apps.open; color: appsM.containsMouse ? pal.cardHi : pal.card }
                     MIcon { anchors.centerIn: parent; name: "apps"; glyph: String.fromCodePoint(0xF003B); size: 18; color: apps.open ? pal.inkPrimary : pal.fg; rotation: apps.open ? 90 : 0
                         Behavior on rotation { NumberAnimation { duration: Look.ms(380); easing.type: Easing.OutBack } } }
@@ -538,7 +538,7 @@ Scope {
                     readonly property bool pill: dock.style === "pills"
                     width: mediaG.width + (pill ? 20 : 0)
                     height: mediaG.height + (pill ? 16 : 0)
-                    radius: Look.sq ? 0 : (Math.min(width, height) / 2)
+                    radius: Look.sq ? 0 : Look.rk * (Math.min(width, height) / 2)
                     color: pill ? pal.surface : "transparent"
                     border.width: pill ? 1 : 0; border.color: pal.line
                 Grid {
@@ -559,7 +559,7 @@ Scope {
                         T { width: parent.width; elide: Text.ElideRight; font.pixelSize: 10; color: pal.dim; text: dock.player ? (dock.player.trackArtist || "") : "" }
                     }
                     Rectangle {
-                        width: 34; height: 34; radius: Look.sq ? 0 : (17)
+                        width: 34; height: 34; radius: Look.sq ? 0 : Look.rk * (17)
                         color: playM.containsMouse ? pal.cardHi : pal.card
                         Behavior on color { ColorAnimation { duration: 140 } }
                         MIcon { anchors.centerIn: parent; size: 16
@@ -622,7 +622,7 @@ Scope {
                         // open: a dot, the focused one a longer line
                         Rectangle {
                             visible: app.running
-                            radius: Look.sq ? 0 : (2)
+                            radius: Look.sq ? 0 : Look.rk * (2)
                             color: app.act ? pal.primary : pal.fg
                             opacity: app.act ? 1 : 0.5
                             width: dock.vert ? 4 : (app.act ? 14 : 5)
@@ -657,7 +657,7 @@ Scope {
         }
 
         // the soft corners where it meets the edge of the screen (its "edge" style)
-        Ear { id: earA; r: dock.grown && !panel.bare ? 22 * dock.t1 : 0; fill: pal.surface; turn: dock.edge === "left" ? 3 : 2
+        Ear { id: earA; r: dock.grown && !panel.bare ? 22 * Look.rk * dock.t1 : 0; fill: pal.surface; turn: dock.edge === "left" ? 3 : 2
             x: dock.vert ? (dock.edge === "left" ? 0 : parent.width - r) : panel.x - r; y: dock.vert ? panel.y - r : parent.height - r }
         Ear { id: earB; r: earA.r; fill: pal.surface; turn: dock.edge === "bottom" ? 3 : (dock.edge === "left" ? 0 : 1)
             x: dock.vert ? (dock.edge === "left" ? 0 : parent.width - r) : panel.x + panel.width; y: dock.vert ? panel.y + panel.height : parent.height - r }

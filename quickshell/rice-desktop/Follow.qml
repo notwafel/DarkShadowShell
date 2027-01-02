@@ -40,6 +40,7 @@ Scope {
             let j = {}
             try { j = JSON.parse(t) } catch (e) { j = {} }
             Look.sqOn = j.on === true
+            Look.round = typeof j.round === "number" ? j.round : 100
             Look.frame = j.frame === "single" || j.frame === "thin" ? j.frame : "double"
             fw.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2
         } }

@@ -86,7 +86,7 @@ Item {
                 Repeater {
                     model: [["", "V" + nv.info.version], ["speed", I18n.t("Performance")], ["brush", I18n.t("Looks")], ["auto_awesome", I18n.t("New features")]]
                     delegate: Rectangle { id: hc; required property var modelData; required property int index; readonly property real q: nv.part(nv.h, 0.25 + index * 0.1, 0.6 + index * 0.1)
-                        width: hr.width + 28; height: 34; radius: M3.sq ? 0 : 17; color: index === 0 ? M3.primary : M3.secondaryContainer; opacity: q; scale: 0.7 + 0.3 * q
+                        width: hr.width + 28; height: 34; radius: M3.sq ? 0 : M3.rk * 17; color: index === 0 ? M3.primary : M3.secondaryContainer; opacity: q; scale: 0.7 + 0.3 * q
                         Row { id: hr; anchors.centerIn: parent; spacing: 7
                             Icon { visible: hc.modelData[0] !== ""; anchors.verticalCenter: parent.verticalCenter; size: 16; name: hc.modelData[0]; glyph: ""; color: M3.inkSecondaryC }
                             T { anchors.verticalCenter: parent.verticalCenter; text: hc.modelData[1]; font.pixelSize: 13; font.weight: Font.DemiBold; color: hc.index === 0 ? M3.inkPrimary : M3.inkSecondaryC } } }
@@ -105,7 +105,7 @@ Item {
             readonly property var s: nv.cur || ({ kind: "", title: "", body: "", points: [], art: "" })
             Rectangle {
                 id: pic
-                width: Math.round(parent.width * 0.5); height: parent.height; radius: M3.sq ? 0 : 36; color: M3.primaryContainer
+                width: Math.round(parent.width * 0.5); height: parent.height; radius: M3.sq ? 0 : M3.rk * 36; color: M3.primaryContainer
                 // round corners for what is drawn in it too
                 layer.enabled: !M3.sq
                 layer.effect: MultiEffect { maskEnabled: true; maskSource: picM; maskThresholdMin: 0.5; maskSpreadAtMin: 1; autoPaddingEnabled: false }
@@ -116,7 +116,7 @@ Item {
             Column {
                 anchors.left: pic.right; anchors.leftMargin: 40; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 14
                 component Rise: Item { default property alias it: rh.data; property int nth: 0; readonly property real q: nv.part(nv.w, 0.16 + nth * 0.07, 0.58 + nth * 0.07); width: parent.width; height: rh.childrenRect.height; opacity: q; transform: Translate { y: (1 - q) * 22 } Item { id: rh; width: parent.width; height: childrenRect.height } }
-                Rise { nth: 0; Rectangle { width: kr.width + 26; height: 32; radius: M3.sq ? 0 : 16; color: M3.primary
+                Rise { nth: 0; Rectangle { width: kr.width + 26; height: 32; radius: M3.sq ? 0 : M3.rk * 16; color: M3.primary
                     Row { id: kr; anchors.centerIn: parent; spacing: 7
                         Icon { anchors.verticalCenter: parent.verticalCenter; size: 15; glyph: ""; color: M3.inkPrimary; name: ({ Performance: "speed", Looks: "brush" })[pg.s.kind] || "auto_awesome" }
                         T { anchors.verticalCenter: parent.verticalCenter; text: I18n.t(pg.s.kind); font.pixelSize: 12; font.weight: Font.Bold; color: M3.inkPrimary } } } }
@@ -124,7 +124,7 @@ Item {
                 Rise { nth: 2; T { width: parent.width; wrapMode: Text.WordWrap; kind: "reading"; text: I18n.t(pg.s.body); font.pixelSize: 15; color: M3.inkDim; lineHeight: 1.25 } }
                 Repeater { model: pg.s.points || []
                     delegate: Rise { id: po; required property string modelData; required property int index; nth: 3 + index
-                        Row { spacing: 11; Rectangle { width: 24; height: 24; radius: M3.sq ? 0 : 12; color: M3.secondaryContainer; Icon { anchors.centerIn: parent; name: "check"; glyph: "\uf00c"; size: 14; color: M3.inkSecondaryC } }
+                        Row { spacing: 11; Rectangle { width: 24; height: 24; radius: M3.sq ? 0 : M3.rk * 12; color: M3.secondaryContainer; Icon { anchors.centerIn: parent; name: "check"; glyph: "\uf00c"; size: 14; color: M3.inkSecondaryC } }
                             T { anchors.verticalCenter: parent.verticalCenter; text: I18n.t(po.modelData); font.pixelSize: 14 } } } }
                 Rise { nth: 6; visible: pg.s.page !== undefined || pg.s["try"] !== undefined; Btn { text: I18n.t("Try it"); sym: "play_circle"; icon: "\uf04b"; onClicked: nv.tryIt(pg.s) } }
             }
@@ -133,7 +133,7 @@ Item {
         Row {
             visible: nv.at > 0; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 46; spacing: 7
             Repeater { model: nv.slides.length
-                delegate: Rectangle { required property int index; readonly property bool on: nv.at === index + 1; width: on ? 34 : 10; height: 10; radius: M3.sq ? 0 : 5; color: on ? M3.primary : (index + 1 < nv.at ? M3.primaryContainer : M3.surfaceHighest)
+                delegate: Rectangle { required property int index; readonly property bool on: nv.at === index + 1; width: on ? 34 : 10; height: 10; radius: M3.sq ? 0 : M3.rk * 5; color: on ? M3.primary : (index + 1 < nv.at ? M3.primaryContainer : M3.surfaceHighest)
                     Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 200 } }
                     MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: nv.go(index + 1) } } }
         }
@@ -149,7 +149,7 @@ Item {
     // a list that glides, notch by notch
     Component { id: aScroll; Item { width: pic.width * 0.66; height: pic.height * 0.8; clip: true
         Column { id: sc; width: parent.width; spacing: 10; y: -((nv.tick % 4) * 128) + 10; Behavior on y { SpringAnimation { spring: 2.2; damping: 0.42; epsilon: 0.3 } }
-            Repeater { model: 14; delegate: Rectangle { required property int index; width: sc.width; height: 54; radius: M3.sq ? 0 : 27; color: M3.alpha(M3.surface, 0.62)
+            Repeater { model: 14; delegate: Rectangle { required property int index; width: sc.width; height: 54; radius: M3.sq ? 0 : M3.rk * 27; color: M3.alpha(M3.surface, 0.62)
                 Blob { x: 9; y: 9; width: 36; height: 36; kind: index % 3 ? "circle" : Prefs.accentShape; color: index % 3 ? M3.alpha(M3.primary, 0.4) : M3.primary }
                 Rectangle { x: 58; y: 15; width: sc.width * (0.3 + (index * 37 % 30) / 100); height: 9; radius: 4.5; color: M3.alpha(M3.ink, 0.75) }
                 Rectangle { x: 58; y: 31; width: sc.width * (0.2 + (index * 53 % 24) / 100); height: 7; radius: 3.5; color: M3.alpha(M3.ink, 0.3) } } } } } }
@@ -161,31 +161,31 @@ Item {
             Repeater { model: ["graphic_eq", "wifi", "battery_full"]; delegate: Icon { required property string modelData; required property int index; x: ab.width * [0.3, 0.52, 0.72][index] - width / 2; anchors.verticalCenter: parent.verticalCenter; name: modelData; glyph: ""; size: 20; color: ab.k === index ? M3.primary : M3.ink } } }
         Ear { r: 22; turn: 0; y: 44; fill: M3.surface } Ear { r: 22; turn: 1; x: ab.width - 22; y: 44; fill: M3.surface }
         Rectangle { id: cd; readonly property real f: ab.out ? 1 : 0; property real g: f; Behavior on g { NumberAnimation { duration: ab.out ? 760 : 320; easing.type: ab.out ? Easing.OutBack : Easing.InCubic; easing.overshoot: 0.9 } }
-            width: 60 + (ab.width * 0.52 - 60) * Math.max(0, g); height: Math.max(0, ab.height * 0.56 * g); x: Math.max(30, Math.min(ab.width - width - 30, ab.mx - width / 2)); y: 44; color: M3.surface; bottomLeftRadius: M3.sq ? 0 : Math.min(28, height / 2); bottomRightRadius: bottomLeftRadius; clip: true
+            width: 60 + (ab.width * 0.52 - 60) * Math.max(0, g); height: Math.max(0, ab.height * 0.56 * g); x: Math.max(30, Math.min(ab.width - width - 30, ab.mx - width / 2)); y: 44; color: M3.surface; bottomLeftRadius: M3.sq ? 0 : M3.rk * Math.min(28, height / 2); bottomRightRadius: bottomLeftRadius; clip: true
             Column { anchors.horizontalCenter: parent.horizontalCenter; y: 20; width: ab.width * 0.52 - 40; spacing: 12; opacity: Math.max(0, cd.g * 2 - 1)
-                Rectangle { width: parent.width * 0.72; height: 30; radius: M3.sq ? 0 : 15; color: M3.primary }
+                Rectangle { width: parent.width * 0.72; height: 30; radius: M3.sq ? 0 : M3.rk * 15; color: M3.primary }
                 WavyBar { width: parent.width; height: 20; value: 0.62; running: nv.open }
-                Repeater { model: 3; Rectangle { required property int index; width: parent.width; height: 36; radius: M3.sq ? 0 : 18; color: index === 0 ? M3.primaryContainer : M3.surfaceHigh; Rectangle { x: 6; y: 6; width: 24; height: 24; radius: M3.sq ? 0 : 12; color: index === 0 ? M3.primary : M3.secondaryContainer } } } } }
+                Repeater { model: 3; Rectangle { required property int index; width: parent.width; height: 36; radius: M3.sq ? 0 : M3.rk * 18; color: index === 0 ? M3.primaryContainer : M3.surfaceHigh; Rectangle { x: 6; y: 6; width: 24; height: 24; radius: M3.sq ? 0 : M3.rk * 12; color: index === 0 ? M3.primary : M3.secondaryContainer } } } } }
         Ear { visible: cd.height > 20; r: 20; turn: 1; x: cd.x - 20; y: 44; fill: M3.surface } Ear { visible: cd.height > 20; r: 20; turn: 0; x: cd.x + cd.width; y: 44; fill: M3.surface } } }
     // the three workspaces
     Component { id: aWs; Column { id: wsC; spacing: 34; readonly property int a: [0, 2, 1, 4, 3][nv.tick % 5]; readonly property var o: [true, true, false, true, true]
-        component Pill2: Rectangle { default property alias it: hold2.data; width: hold2.childrenRect.width + 44; height: 78; radius: M3.sq ? 0 : 39; color: M3.surfaceLowest; anchors.horizontalCenter: parent.horizontalCenter; Item { id: hold2; anchors.centerIn: parent; width: childrenRect.width; height: childrenRect.height } }
-        Pill2 { WsNumbers { u: 46; act: wsC.a; occ: wsC.o; acc: M3.primary; ink: M3.inkPrimary; fg: M3.ink; dim: M3.inkDim; cont: M3.surfaceHighest; sq: M3.sq; shape: Prefs.accentShape; family: Fonts.main; dur: 420 } }
-        Pill2 { WsLetters { u: 46; act: wsC.a; occ: wsC.o; acc: M3.primary; ink: M3.inkPrimary; fg: M3.ink; dim: M3.inkDim; cont: M3.surfaceHighest; sq: M3.sq; family: Fonts.main; dur: 420 } }
-        Pill2 { WsPac { u: 48; act: wsC.a; occ: wsC.o; acc: M3.primary; ink: M3.inkPrimary; fg: M3.ink; dim: M3.inkDim; sq: M3.sq; dur: 420 } } } }
+        component Pill2: Rectangle { default property alias it: hold2.data; width: hold2.childrenRect.width + 44; height: 78; radius: M3.sq ? 0 : M3.rk * 39; color: M3.surfaceLowest; anchors.horizontalCenter: parent.horizontalCenter; Item { id: hold2; anchors.centerIn: parent; width: childrenRect.width; height: childrenRect.height } }
+        Pill2 { WsNumbers { u: 46; act: wsC.a; occ: wsC.o; acc: M3.primary; ink: M3.inkPrimary; fg: M3.ink; dim: M3.inkDim; cont: M3.surfaceHighest; sq: M3.sq; rk: M3.rk; shape: Prefs.accentShape; family: Fonts.main; dur: 420 } }
+        Pill2 { WsLetters { u: 46; act: wsC.a; occ: wsC.o; acc: M3.primary; ink: M3.inkPrimary; fg: M3.ink; dim: M3.inkDim; cont: M3.surfaceHighest; sq: M3.sq; rk: M3.rk; family: Fonts.main; dur: 420 } }
+        Pill2 { WsPac { u: 48; act: wsC.a; occ: wsC.o; acc: M3.primary; ink: M3.inkPrimary; fg: M3.ink; dim: M3.inkDim; sq: M3.sq; rk: M3.rk; dur: 420 } } } }
     // glass that slides over shapes
     Component { id: aGlass; Item { id: ag; width: pic.width; height: pic.height
         Item { id: agB; anchors.fill: parent
             Rectangle { anchors.fill: parent; color: M3.primaryContainer }
             Blob { x: ag.width * 0.1; y: ag.height * 0.12; width: ag.width * 0.42; height: width; kind: Prefs.accentShape; color: M3.primary; RotationAnimator on rotation { from: 0; to: 360; duration: 26000; loops: Animation.Infinite; running: nv.open } }
-            Rectangle { x: ag.width * 0.5; y: ag.height * 0.46; width: ag.width * 0.34; height: width; radius: M3.sq ? 0 : 50; rotation: 18; color: M3.tertiary } }
+            Rectangle { x: ag.width * 0.5; y: ag.height * 0.46; width: ag.width * 0.34; height: width; radius: M3.sq ? 0 : M3.rk * 50; rotation: 18; color: M3.tertiary } }
         MultiEffect { id: agS; anchors.fill: parent; visible: false; source: agB; blurEnabled: true; blurMax: 64; blur: 0.9; autoPaddingEnabled: false; layer.enabled: true }
         Item { id: agG; width: ag.width * 0.56; height: ag.height * 0.42; property real f: nv.tick % 2; Behavior on f { NumberAnimation { duration: 1400; easing.type: Easing.InOutCubic } }
             x: ag.width * (0.08 + 0.3 * f); y: ag.height * (0.2 + 0.24 * f)
-            Rectangle { id: agM; anchors.fill: parent; radius: M3.sq ? 0 : 34; visible: false; layer.enabled: true }
+            Rectangle { id: agM; anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 34; visible: false; layer.enabled: true }
             ShaderEffectSource { id: agC; anchors.fill: parent; visible: false; sourceItem: agS; sourceRect: Qt.rect(agG.x, agG.y, agG.width, agG.height) }
             MultiEffect { anchors.fill: parent; source: agC; maskEnabled: true; maskSource: agM; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-            Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 34; color: M3.alpha(M3.surface, 0.42); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)
+            Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 34; color: M3.alpha(M3.surface, 0.42); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)
                 Column { x: 24; y: 24; spacing: 12; Rectangle { width: agG.width * 0.5; height: 12; radius: 6; color: M3.ink } Rectangle { width: agG.width * 0.7; height: 9; radius: 4.5; color: M3.alpha(M3.ink, 0.45) } Rectangle { width: agG.width * 0.6; height: 9; radius: 4.5; color: M3.alpha(M3.ink, 0.45) } } } } } }
     // the drawn clock and who wrote
     Component { id: aLock; Item { id: al; width: pic.width; height: pic.height
@@ -194,7 +194,7 @@ Item {
         function two(v) { return (v < 10 ? "0" : "") + v }
         Digits { anchors.horizontalCenter: parent.horizontalCenter; y: al.height * 0.12; text: al.two(al.d.getHours()) + al.two(al.d.getMinutes()); look: "line"; tall: 2.6; size: Math.round(Math.min(al.height * 0.36, al.width * 0.42)); colA: M3.primary; colB: M3.ink }
         Column { x: 26; anchors.bottom: parent.bottom; anchors.bottomMargin: 28; spacing: 8
-            Repeater { model: 3; delegate: Rectangle { required property int index; width: al.width * 0.5; height: 42; radius: M3.sq ? 0 : 21; color: M3.alpha(M3.surface, 0.6); Blob { x: 7; y: 7; width: 28; height: 28; kind: "circle"; color: index ? M3.secondaryContainer : M3.primary } Rectangle { x: 46; y: 16; width: al.width * (0.2 - index * 0.03); height: 9; radius: 4.5; color: M3.alpha(M3.ink, 0.8) } } } } } }
+            Repeater { model: 3; delegate: Rectangle { required property int index; width: al.width * 0.5; height: 42; radius: M3.sq ? 0 : M3.rk * 21; color: M3.alpha(M3.surface, 0.6); Blob { x: 7; y: 7; width: 28; height: 28; kind: "circle"; color: index ? M3.secondaryContainer : M3.primary } Rectangle { x: 46; y: 16; width: al.width * (0.2 - index * 0.03); height: 9; radius: 4.5; color: M3.alpha(M3.ink, 0.8) } } } } } }
     // the login screen: the clock, a face, the field that opens and what you type
     Component { id: aLogin; Item { id: ag2; width: pic.width; height: pic.height; readonly property int st: nv.tick % 4; readonly property bool inn: st > 0
         Blob { x: ag2.width * 0.5; y: ag2.height * 0.42; width: ag2.width * 0.7; height: width; kind: "puffy"; color: M3.alpha(M3.primary, 0.16) }
@@ -202,10 +202,10 @@ Item {
             Behavior on y { NumberAnimation { duration: 620; easing.type: Easing.OutExpo } } Behavior on scale { NumberAnimation { duration: 620; easing.type: Easing.OutExpo } } }
         Item { width: 92; height: 92; anchors.horizontalCenter: parent.horizontalCenter; y: ag2.height * 0.38; opacity: ag2.inn ? 1 : 0; scale: ag2.inn ? 1 : 0.6; Behavior on opacity { NumberAnimation { duration: 300 } } Behavior on scale { NumberAnimation { duration: 520; easing.type: Easing.OutBack } }
             Blob { anchors.fill: parent; kind: Prefs.accentShape; color: M3.primary } Icon { anchors.centerIn: parent; name: "person"; glyph: "\uf007"; size: 40; color: M3.inkPrimary } }
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: ag2.height * 0.64; height: 50; width: ag2.inn ? ag2.width * 0.62 : 50; radius: M3.sq ? 0 : 25; color: M3.alpha(M3.surface, 0.62); opacity: ag2.inn ? 1 : 0; Behavior on width { NumberAnimation { duration: 560; easing.type: Easing.OutExpo } } Behavior on opacity { NumberAnimation { duration: 260 } }
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: ag2.height * 0.64; height: 50; width: ag2.inn ? ag2.width * 0.62 : 50; radius: M3.sq ? 0 : M3.rk * 25; color: M3.alpha(M3.surface, 0.62); opacity: ag2.inn ? 1 : 0; Behavior on width { NumberAnimation { duration: 560; easing.type: Easing.OutExpo } } Behavior on opacity { NumberAnimation { duration: 260 } }
             Row { anchors.verticalCenter: parent.verticalCenter; anchors.horizontalCenter: parent.horizontalCenter; anchors.horizontalCenterOffset: -20; spacing: 7
                 Repeater { model: ["cookie6", "clover", "verysunny", "pentagon", "heart"]; Blob { required property string modelData; required property int index; width: 17; height: 17; kind: modelData; color: index % 3 === 1 ? M3.ink : M3.primary; scale: ag2.st > 1 ? 1 : 0; Behavior on scale { SequentialAnimation { PauseAnimation { duration: index * 110 } NumberAnimation { duration: 380; easing.type: Easing.OutBack } } } } } }
-            Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: M3.sq ? 0 : (ag2.st > 1 ? 19 : 13); color: ag2.st > 1 ? M3.primary : M3.surfaceHigh; Behavior on color { ColorAnimation { duration: 240 } } Icon { anchors.centerIn: parent; name: "arrow_forward"; glyph: "\uf061"; size: 18; color: ag2.st > 1 ? M3.inkPrimary : M3.ink } } } } }
+            Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: M3.sq ? 0 : M3.rk * (ag2.st > 1 ? 19 : 13); color: ag2.st > 1 ? M3.primary : M3.surfaceHigh; Behavior on color { ColorAnimation { duration: 240 } } Icon { anchors.centerIn: parent; name: "arrow_forward"; glyph: "\uf061"; size: 18; color: ag2.st > 1 ? M3.inkPrimary : M3.ink } } } } }
     // our own wallpaper animations, one after another
     Component { id: aTrans; Item { id: tw; width: pic.width; height: pic.height
         readonly property var ways: [[5, "Atom"], [3, "Drops"], [4, "Water"], [1, "Curtain"], [2, "Clock hand"], [0, "Blades"], [6, "Ink"]]
@@ -229,20 +229,20 @@ Item {
             NumberAnimation { target: tw; property: "t"; from: 0; to: 1; duration: 1700 }
             PauseAnimation { duration: 700 }
             ScriptAction { script: { tw.n++; tw.t = 0 } } }
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 26; width: an.width + 32; height: 36; radius: M3.sq ? 0 : 18; color: M3.surface
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 26; width: an.width + 32; height: 36; radius: M3.sq ? 0 : M3.rk * 18; color: M3.surface
             T { id: an; anchors.centerIn: parent; text: I18n.t(tw.ways[tw.n % 7][1]); font.pixelSize: 14; font.weight: Font.DemiBold } } } }
     // the performance overlay, with numbers that live
     Component { id: aHud; Item { id: ah; width: pic.width; height: pic.height
         readonly property int f: 141 + (nv.tick * 7) % 11
         Blob { anchors.centerIn: parent; width: parent.width * 0.92; height: width; kind: "cookie6"; color: M3.alpha(M3.primary, 0.2) }
-        HudPerf { anchors.centerIn: parent; size: 1.25; back: 0.86; accent: M3.primary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq
+        HudPerf { anchors.centerIn: parent; size: 1.25; back: 0.86; accent: M3.primary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; rk: M3.rk
             items: ["fps", "graph", "gpu", "gtemp", "cpu", "ctemp", "vram", "ram"]
             d: ({ fps: ah.f, gpu: 92 + nv.tick % 5, gtemp: 64 + nv.tick % 3, cpu: 31 + (nv.tick * 5) % 9, ctemp: 58 + nv.tick % 4, vram: 5.8, vramt: 8, ram: 11.2, ramt: 32 })
             frames: { const o = []; for (let i = 0; i < 60; i++) o.push(6.9 + 1.1 * Math.sin((i + nv.tick * 6) * 0.7) + ((i + nv.tick * 6) % 23 === 0 ? 5 : 0)); return o } } } }
     // the keys, pressed in a little rhythm
     Component { id: aKeys; Item { id: ak; width: pic.width; height: pic.height
         Blob { anchors.centerIn: parent; width: parent.width * 0.92; height: width; kind: "clover"; color: M3.alpha(M3.primary, 0.2) }
-        HudKeys { id: akk; anchors.centerIn: parent; size: 1.15; back: 0.86; accent: M3.primary; inkOn: M3.inkPrimary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; stats: ["kps", "total"]
+        HudKeys { id: akk; anchors.centerIn: parent; size: 1.15; back: 0.86; accent: M3.primary; inkOn: M3.inkPrimary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; rk: M3.rk; stats: ["kps", "total"]
             keys: [{ c: 32, l: "D", x: 0, y: 0, w: 1 }, { c: 33, l: "F", x: 1, y: 0, w: 1 }, { c: 36, l: "J", x: 2, y: 0, w: 1 }, { c: 37, l: "K", x: 3, y: 0, w: 1 }] }
         property int n: 0
         Timer { interval: 170; repeat: true; running: nv.open; onTriggered: { const s = [32, 36, 33, 37, 33, 36, 32, 37, 36, 33]; akk.feed(s[ak.n % 10], false); ak.n++; akk.feed(s[ak.n % 10], true) } } } }
@@ -262,7 +262,7 @@ Item {
         Blob { anchors.centerIn: parent; width: parent.width * 0.92; height: width; kind: "sun"; color: M3.alpha(M3.primary, 0.2); rotation: aq.k * 6 }
         Shape { anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
             ShapePath { strokeWidth: 7; strokeColor: M3.primary; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; capStyle: ShapePath.RoundCap; PathPolyline { path: aq.rope } } }
-        Repeater { model: 10; Rectangle { required property int index; width: 20; height: 20; radius: M3.sq ? 0 : 10; color: M3.primaryContainer; border.width: 5; border.color: M3.primary; x: aq.x0 + index * aq.st - 10; y: aq.height / 2 - aq.at(index) * aq.height * 0.032 - 10 } } } }
+        Repeater { model: 10; Rectangle { required property int index; width: 20; height: 20; radius: M3.sq ? 0 : M3.rk * 10; color: M3.primaryContainer; border.width: 5; border.color: M3.primary; x: aq.x0 + index * aq.st - 10; y: aq.height / 2 - aq.at(index) * aq.height * 0.032 - 10 } } } }
     // a week of screen time, day after day
     Component { id: aTime; Item { id: at; width: pic.width; height: pic.height
         readonly property var w: [0.55, 0.8, 0.4, 0.68, 0.95, 0.72, 0.3]
@@ -270,15 +270,15 @@ Item {
         Blob { anchors.centerIn: parent; width: parent.width * 0.92; height: width; kind: "cookie"; color: M3.alpha(M3.primary, 0.2) }
         Row { anchors.centerIn: parent; spacing: at.width * 0.025
             Repeater { model: 7; Item { id: tc; required property int index; readonly property bool on: index === at.here; width: at.width * 0.085; height: at.height * 0.46
-                Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : width / 2; color: M3.alpha(M3.surface, 0.6) }
-                Rectangle { width: parent.width; height: parent.height * at.w[tc.index] * (tc.on ? 1.05 : 0.94); y: parent.height - height; radius: M3.sq ? 0 : width / 2; color: tc.on ? M3.primary : M3.alpha(M3.primary, 0.42)
+                Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * width / 2; color: M3.alpha(M3.surface, 0.6) }
+                Rectangle { width: parent.width; height: parent.height * at.w[tc.index] * (tc.on ? 1.05 : 0.94); y: parent.height - height; radius: M3.sq ? 0 : M3.rk * width / 2; color: tc.on ? M3.primary : M3.alpha(M3.primary, 0.42)
                     Behavior on height { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2 } } Behavior on color { ColorAnimation { duration: 260 } } } } } } } }
     // emoji that pop up, another crowd each time
     Component { id: aEmoji; Item { id: ae; width: pic.width; height: pic.height
         readonly property var all: ["😀", "🎉", "🦊", "🍕", "🚀", "🌊", "🎮", "🐧", "🌙", "🍓", "🎧", "🪴", "⚡", "🐸", "🍩", "🧩", "🏔️", "💜", "🦉", "🥐", "🎨", "🛸", "🌻", "🐙", "☕", "🔥", "🍉"]
         Grid { anchors.centerIn: parent; columns: 3; spacing: 16
             Repeater { model: 9; delegate: Rectangle { id: ec; required property int index; readonly property string e: ae.all[(Math.floor(nv.tick / 2) * 9 + index) % 27]; property string now: ""
-                width: ae.width * 0.23; height: width; radius: M3.sq ? 0 : width * 0.32; color: M3.alpha(M3.surface, 0.62)
+                width: ae.width * 0.23; height: width; radius: M3.sq ? 0 : M3.rk * width * 0.32; color: M3.alpha(M3.surface, 0.62)
                 onEChanged: ep.restart(); Component.onCompleted: ep.restart()
                 T { id: et; anchors.centerIn: parent; text: ec.now; font.pixelSize: Math.round(ec.width * 0.5); font.family: "Noto Color Emoji" }
                 SequentialAnimation { id: ep; PauseAnimation { duration: ec.index * 45 } NumberAnimation { target: et; property: "scale"; to: 0; duration: 140; easing.type: Easing.InCubic } ScriptAction { script: ec.now = ec.e } NumberAnimation { target: et; property: "scale"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2 } } } } } } }
@@ -288,12 +288,12 @@ Item {
         readonly property var q: qs[Math.floor(nv.tick / 3) % 3]
         readonly property bool found: nv.tick % 3 > 0
         Column { anchors.centerIn: parent; width: parent.width * 0.76; spacing: 16
-            Rectangle { width: parent.width; height: 58; radius: M3.sq ? 0 : 29; color: M3.surface
+            Rectangle { width: parent.width; height: 58; radius: M3.sq ? 0 : M3.rk * 29; color: M3.surface
                 Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: "search"; glyph: ""; size: 22; color: M3.inkDim }
                 T { id: ft; x: 54; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 18; property int c: 0; text: af.q[0].slice(0, c)
                     NumberAnimation on c { id: fc; from: 0; to: 9; duration: 900; running: nv.open }
                     Connections { target: af; function onQChanged() { fc.restart() } } } }
-            Rectangle { width: parent.width; height: 112; radius: M3.sq ? 0 : 30; color: M3.primary; opacity: af.found ? 1 : 0; scale: af.found ? 1 : 0.86
+            Rectangle { width: parent.width; height: 112; radius: M3.sq ? 0 : M3.rk * 30; color: M3.primary; opacity: af.found ? 1 : 0; scale: af.found ? 1 : 0.86
                 Behavior on opacity { NumberAnimation { duration: 220 } } Behavior on scale { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
                 Row { anchors.centerIn: parent; spacing: 16
                     Icon { anchors.verticalCenter: parent.verticalCenter; name: af.q[2]; glyph: ""; size: 38; color: M3.inkPrimary }
@@ -305,8 +305,8 @@ Item {
             Blob { anchors.fill: parent; kind: Prefs.accentShape; color: M3.primary } T { anchors.centerIn: parent; text: "24"; font.pixelSize: Math.round(aw.width * 0.15); font.weight: Font.Bold; color: M3.inkPrimary } }
         Bob { ph: 2; x: aw.width * 0.55; y: aw.height * 0.16; width: aw.width * 0.36; height: width; Blob { anchors.fill: parent; kind: "clover"; color: M3.tertiary } Icon { anchors.centerIn: parent; name: "image"; glyph: "\uf03e"; size: Math.round(aw.width * 0.11); color: M3.surfaceLowest } }
         Bob { ph: 4; x: aw.width * 0.08; y: aw.height * 0.6; width: aw.width * 0.84; height: 84
-            Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 30; color: M3.alpha(M3.surface, 0.66)
+            Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 30; color: M3.alpha(M3.surface, 0.66)
                 Row { id: awr; x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 6; readonly property int d: nv.tick % 7; readonly property real sm: (parent.width - 28 - 36) / 8.4
-                    Repeater { model: 7; Rectangle { required property int index; readonly property bool on: awr.d === index; width: on ? awr.sm * 2.4 : awr.sm; height: 56; radius: M3.sq ? 0 : (on ? 24 : width / 2); color: on ? M3.primary : M3.alpha(M3.ink, 0.1); Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 240 } } T { anchors.centerIn: parent; text: index + 21; font.pixelSize: on ? 22 : 13; font.weight: Font.Bold; color: parent.on ? M3.inkPrimary : M3.ink } } } } } }
+                    Repeater { model: 7; Rectangle { required property int index; readonly property bool on: awr.d === index; width: on ? awr.sm * 2.4 : awr.sm; height: 56; radius: M3.sq ? 0 : M3.rk * (on ? 24 : width / 2); color: on ? M3.primary : M3.alpha(M3.ink, 0.1); Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 240 } } T { anchors.centerIn: parent; text: index + 21; font.pixelSize: on ? 22 : 13; font.weight: Font.Bold; color: parent.on ? M3.inkPrimary : M3.ink } } } } } }
     } }
 }

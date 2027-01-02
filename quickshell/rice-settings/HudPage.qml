@@ -46,13 +46,13 @@ Item {
 
         // ---------- how it looks ----------
         Rectangle {
-            width: parent.width; height: Math.max(190, pv.height + 60); radius: M3.sq ? 0 : M3.rXL; clip: true
+            width: parent.width; height: Math.max(190, pv.height + 60); radius: M3.sq ? 0 : M3.rk * M3.rXL; clip: true
             Behavior on height { NumberAnimation { duration: M3.d(280); easing.type: Easing.OutCubic } }
             gradient: Gradient { GradientStop { position: 0; color: M3.mix(M3.primaryContainer, M3.primary, 0.35) } GradientStop { position: 1; color: M3.surfaceLow } }
             Blob { width: 260; height: 260; x: parent.width - 200; y: -70; kind: "flower"; color: M3.alpha(M3.inkPrimaryC, 0.07) }
             Blob { width: 170; height: 170; x: -40; y: parent.height - 90; kind: "flower"; color: M3.alpha(M3.primary, 0.12) }
             HudPerf { id: pv; anchors.centerIn: parent; d: page.d; frames: page.frames; items: page.c.items || []; inRow: page.c.row === true; size: page.c.size || 1; back: page.c.back
-                accent: M3.primary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; now: Qt.formatTime(new Date(), "HH:mm")
+                accent: M3.primary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; rk: M3.rk; now: Qt.formatTime(new Date(), "HH:mm")
                 scale: Math.min(1, (parent.width - 40) / Math.max(1, width)) }
         }
 
@@ -82,9 +82,9 @@ Item {
                 let y = run(order, 44); y = l0 = Math.max(y, 84) + 16; y = run(off, y + 38); pos = p; line = l0; tall = y + 16
             }
             property real l0: 0
-            Rectangle { width: parent.width; height: field.line; topLeftRadius: M3.sq ? 0 : M3.rL; topRightRadius: topLeftRadius; bottomLeftRadius: M3.sq ? 0 : M3.rRowIn; bottomRightRadius: bottomLeftRadius; color: M3.surfaceHigh
+            Rectangle { width: parent.width; height: field.line; topLeftRadius: M3.sq ? 0 : M3.rk * M3.rL; topRightRadius: topLeftRadius; bottomLeftRadius: M3.sq ? 0 : M3.rk * M3.rRowIn; bottomRightRadius: bottomLeftRadius; color: M3.surfaceHigh
                 Behavior on height { NumberAnimation { duration: M3.d(300); easing.type: Easing.OutCubic } } }
-            Rectangle { y: field.line + 3; width: parent.width; height: parent.height - y; topLeftRadius: M3.sq ? 0 : M3.rRowIn; topRightRadius: topLeftRadius; bottomLeftRadius: M3.sq ? 0 : M3.rL; bottomRightRadius: bottomLeftRadius; color: M3.surfaceLow
+            Rectangle { y: field.line + 3; width: parent.width; height: parent.height - y; topLeftRadius: M3.sq ? 0 : M3.rk * M3.rRowIn; topRightRadius: topLeftRadius; bottomLeftRadius: M3.sq ? 0 : M3.rk * M3.rL; bottomRightRadius: bottomLeftRadius; color: M3.surfaceLow
                 Behavior on y { NumberAnimation { duration: M3.d(300); easing.type: Easing.OutCubic } } }
             T { x: 18; y: 14; text: I18n.t("On it. Drag to change the order, click to take off"); font.pixelSize: 12; color: M3.inkDim }
             T { x: 18; y: field.line + 14; text: I18n.t("Not on it. Click to add"); font.pixelSize: 12; color: M3.inkDim
@@ -106,7 +106,7 @@ Item {
                     x: mine ? hx : to.x; y: mine ? hy : to.y; z: mine ? 5 : 1
                     Behavior on x { enabled: !chip.mine; NumberAnimation { duration: M3.d(360); easing.type: Easing.OutCubic } }
                     Behavior on y { enabled: !chip.mine; NumberAnimation { duration: M3.d(360); easing.type: Easing.OutCubic } }
-                    radius: M3.sq ? 0 : (on ? 13 * M3.shapeK : 19 * M3.shapeK)
+                    radius: M3.sq ? 0 : M3.rk * (on ? 13 * M3.shapeK : 19 * M3.shapeK)
                     Behavior on radius { NumberAnimation { duration: M3.d(260) } }
                     color: on ? M3.primary : (cm.containsMouse ? M3.surfaceHighest : "transparent")
                     Behavior on color { ColorAnimation { duration: M3.d(220) } }

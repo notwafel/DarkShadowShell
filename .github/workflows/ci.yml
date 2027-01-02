@@ -49,6 +49,7 @@ jobs:
           python3 tests/lock-ways.py
           python3 tests/rust-calls.py
           python3 tests/looks.py
+          python3 tests/v1002.py
           python3 tests/luasums.py
           python3 tests/extras.py
           python3 tests/walls.py

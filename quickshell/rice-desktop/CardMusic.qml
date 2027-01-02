@@ -39,7 +39,7 @@ Item {
             opacity: mp.st(1); transform: Translate { x: (1 - mp.st(1)) * 26 }
             Row { spacing: 6
                 Repeater { model: Player.has ? [Player.p.identity || Tr.t("Music")] : []
-                    Rectangle { required property string modelData; height: 24; width: idt.implicitWidth + 34; radius: Look.sq ? 0 : 12; color: mp.bp.cont
+                    Rectangle { required property string modelData; height: 24; width: idt.implicitWidth + 34; radius: Look.sq ? 0 : Look.rk * 12; color: mp.bp.cont
                         Row { x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                             Repeater { model: [6, 11, 8]; Rectangle { required property int modelData; width: 2.5; radius: 1.2; anchors.bottom: parent.bottom; color: mp.bp.acc; height: modelData } } }
                         Text { id: idt; x: 26; anchors.verticalCenter: parent.verticalCenter; text: modelData; color: mp.bp.inkCont; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.DemiBold } } } }
@@ -110,7 +110,7 @@ Item {
                 required property int index
                 readonly property bool cur: Lyrics.cur === index
                 width: lv.width; height: tx.implicitHeight + 14
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 16; color: mp.bp.chip; opacity: lm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 16; color: mp.bp.chip; opacity: lm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
                 Text { id: tx; x: 12; width: parent.width - 24; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; text: Lyrics.textAt(ln.index) || "♪"
                     color: ln.cur ? mp.bp.acc : mp.bp.fg; opacity: ln.cur ? 1 : Math.max(0.22, 0.62 - 0.1 * Math.abs(ln.index - Lyrics.cur)); font.family: Fonts.main; font.pixelSize: 18; font.weight: Font.Bold
                     transformOrigin: Item.Left; scale: ln.cur ? 1 : 0.9
@@ -124,7 +124,7 @@ Item {
         Empty { visible: !lyr.synced && Lyrics.plain === ""; icon: "lyrics"; busy: Lyrics.loading
             text: Lyrics.note
             // the songs' names go to lrclib.net, so it asks once
-            Rectangle { visible: Lyrics.lyOff && Player.has && !Lyrics.loading; anchors.horizontalCenter: parent.horizontalCenter; width: onTx.implicitWidth + 44; height: 40; radius: Look.sq ? 0 : (onM.pressed ? 12 : 20); color: mp.bp.acc
+            Rectangle { visible: Lyrics.lyOff && Player.has && !Lyrics.loading; anchors.horizontalCenter: parent.horizontalCenter; width: onTx.implicitWidth + 44; height: 40; radius: Look.sq ? 0 : Look.rk * (onM.pressed ? 12 : 20); color: mp.bp.acc
                 Behavior on radius { NumberAnimation { duration: 160 } }
                 Text { id: onTx; anchors.centerIn: parent; text: Tr.t("Turn on lyrics"); color: mp.bp.ink; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
                 MouseArea { id: onM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Lyrics.turnOn() } } }
@@ -147,7 +147,7 @@ Item {
         id: snd
         bp: mp.bp; nth: 4
         implicitHeight: 260; height: implicitHeight
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 30; color: mp.bp.chip }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 30; color: mp.bp.chip }
         Item {
             id: rays
             anchors.centerIn: parent; width: 236; height: 236
@@ -198,7 +198,7 @@ Item {
         property bool main: false
         readonly property real vol: Vol.of(node)
         readonly property bool muted: !!node && !!node.audio && node.audio.muted
-        width: parent.width; height: 56; radius: Look.sq ? 0 : 28; color: mp.bp.chip; clip: true
+        width: parent.width; height: 56; radius: Look.sq ? 0 : Look.rk * 28; color: mp.bp.chip; clip: true
         Rectangle { height: parent.height; radius: parent.radius; color: vr.main ? mp.bp.acc : mp.bp.cont; opacity: vr.muted ? 0.35 : 1; width: Math.max(56, parent.width * Math.min(1, vr.vol)); Behavior on width { enabled: !vm.pressed; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } } }
         MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 20; name: vr.muted ? "volume_off" : vr.icon; glyph: ""; color: vr.main ? mp.bp.ink : mp.bp.inkCont }
         Text { x: 68; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 142; elide: Text.ElideRight; text: vr.name; color: vr.main && vr.vol > 0.4 ? mp.bp.ink : mp.bp.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -225,7 +225,7 @@ Item {
         opacity: dimmed ? 0.4 : 1
         Rectangle {
             anchors.fill: parent
-            radius: Look.sq ? 0 : (bm.pressed ? 14 : (b.strong ? (Player.playing ? 18 : 27) : (b.lit ? 18 : 27)))
+            radius: Look.sq ? 0 : Look.rk * ((bm.pressed ? 14 : (b.strong ? (Player.playing ? 18 : 27) : (b.lit ? 18 : 27))))
             Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
             color: b.strong ? mp.bp.acc : (b.lit ? mp.bp.cont : (bm.containsMouse && !b.dimmed ? mp.bp.cont : mp.bp.chip))
             Behavior on color { ColorAnimation { duration: 160 } }

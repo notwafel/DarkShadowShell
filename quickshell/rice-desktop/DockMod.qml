@@ -68,7 +68,7 @@ Item {
     // ---------- the pill ----------
     Rectangle {
         anchors.fill: parent
-        radius: Look.sq ? 0 : (Math.min(width, height) / 2 > 22 ? 22 : Math.min(width, height) / 2)
+        radius: Look.sq ? 0 : Look.rk * (Math.min(width, height) / 2 > 22 ? 22 : Math.min(width, height) / 2)
         visible: dm.kind !== "spaces"
         color: dm.kind === "quick" ? (ma.containsMouse ? dm.np.primary : dm.np.container) : ma.containsMouse ? dm.np.cardHi : dm.np.card
         Behavior on color { ColorAnimation { duration: 140 } }
@@ -184,7 +184,7 @@ Item {
                     readonly property bool full: { Wm.tick; return Wm.occupied(index + 1, sg.out) }
                     readonly property real s: Math.round(dm.tile * 0.66)
                     width: dm.vert ? s : here ? s * 1.5 : s; height: dm.vert && here ? s * 1.5 : s
-                    radius: Look.sq ? 0 : (here ? 9 : s / 2); color: here ? dm.np.primary : sm.containsMouse ? dm.np.cardHi : full ? dm.np.card : "transparent"
+                    radius: Look.sq ? 0 : Look.rk * (here ? 9 : s / 2); color: here ? dm.np.primary : sm.containsMouse ? dm.np.cardHi : full ? dm.np.card : "transparent"
                     Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
                     Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                     Text { anchors.centerIn: parent; text: sb.index + 1; color: sb.here ? dm.np.inkPrimary : sb.full ? dm.np.fg : dm.np.dim; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }

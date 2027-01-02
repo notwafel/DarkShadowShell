@@ -99,7 +99,7 @@ Item {
         property string icon: ""
         property bool on: false
         signal hit()
-        width: 42; height: 42; radius: Look.sq ? 0 : (on ? 14 : 21); color: on ? qk.bp.acc : rm.containsMouse ? qk.bp.cont : qk.bp.chip
+        width: 42; height: 42; radius: Look.sq ? 0 : Look.rk * (on ? 14 : 21); color: on ? qk.bp.acc : rm.containsMouse ? qk.bp.cont : qk.bp.chip
         scale: rm.pressed ? 0.92 : 1
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } } Behavior on scale { NumberAnimation { duration: 140 } }
         MIcon { anchors.centerIn: parent; size: 20; name: rd.icon; glyph: ""; color: rd.on ? qk.bp.ink : qk.bp.fg }
@@ -111,7 +111,7 @@ Item {
         property string icon: ""
         property bool on: false
         signal hit()
-        width: 52; height: 52; radius: Look.sq ? 0 : (sm.pressed ? 12 : on ? 16 : 22); color: on ? qk.bp.acc : sm.containsMouse ? qk.bp.cont : qk.bp.chip
+        width: 52; height: 52; radius: Look.sq ? 0 : Look.rk * (sm.pressed ? 12 : on ? 16 : 22); color: on ? qk.bp.acc : sm.containsMouse ? qk.bp.cont : qk.bp.chip
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
         MIcon { anchors.centerIn: parent; size: 21; name: sd.icon; glyph: ""; color: sd.on ? qk.bp.ink : qk.bp.fg }
         MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sd.hit() }
@@ -125,10 +125,10 @@ Item {
         property bool on: false
         signal flipped()
         signal hit()
-        width: (qk.width - 8) / 2; height: 60; radius: Look.sq ? 0 : (wm.pressed ? 18 : on ? 22 : 30); color: on ? qk.bp.cont : wm.containsMouse ? Qt.lighter(qk.bp.chip, 1.2) : qk.bp.chip
+        width: (qk.width - 8) / 2; height: 60; radius: Look.sq ? 0 : Look.rk * (wm.pressed ? 18 : on ? 22 : 30); color: on ? qk.bp.cont : wm.containsMouse ? Qt.lighter(qk.bp.chip, 1.2) : qk.bp.chip
         Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 180 } }
         MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: wd.hit() }
-        Rectangle { x: 9; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42; radius: Look.sq ? 0 : (wd.on ? 15 : 21); color: wd.on ? qk.bp.acc : qk.bp.cont
+        Rectangle { x: 9; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42; radius: Look.sq ? 0 : Look.rk * (wd.on ? 15 : 21); color: wd.on ? qk.bp.acc : qk.bp.cont
             Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 180 } }
             MIcon { anchors.centerIn: parent; size: 21; name: wd.icon; glyph: ""; color: wd.on ? qk.bp.ink : qk.bp.fg }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play(wd.on ? "switch-off" : "switch-on"); wd.flipped() } } }
@@ -152,7 +152,7 @@ Item {
                 Round { icon: "settings"; onHit: { Sfx.play("click"); qk.bp.close(); qk.bin(["rice-settings"]) } }
                 Rectangle {
                     id: pw
-                    width: 68; height: 42; radius: Look.sq ? 0 : (qk.powers ? 14 : 21); color: qk.powers ? qk.bp.acc : pm.containsMouse ? qk.bp.cont : qk.bp.chip
+                    width: 68; height: 42; radius: Look.sq ? 0 : Look.rk * (qk.powers ? 14 : 21); color: qk.powers ? qk.bp.acc : pm.containsMouse ? qk.bp.cont : qk.bp.chip
                     Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
                     MIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "power_settings_new"; glyph: ""; color: qk.powers ? qk.bp.ink : Look.bad }
                     MIcon { x: 38; anchors.verticalCenter: parent.verticalCenter; size: 19; name: "keyboard_arrow_down"; glyph: ""; color: qk.powers ? qk.bp.ink : qk.bp.fg; rotation: qk.powers ? 180 : 0
@@ -176,7 +176,7 @@ Item {
                         id: en
                         required property var modelData
                         readonly property bool hot: qk.armed === modelData[0]
-                        width: (qk.width - 32) / 5; height: 66; radius: Look.sq ? 0 : (hot ? 16 : em.pressed ? 16 : em.containsMouse ? 30 : 22); color: hot ? Look.bad : em.containsMouse ? qk.bp.cont : qk.bp.chip
+                        width: (qk.width - 32) / 5; height: 66; radius: Look.sq ? 0 : Look.rk * (hot ? 16 : em.pressed ? 16 : em.containsMouse ? 30 : 22); color: hot ? Look.bad : em.containsMouse ? qk.bp.cont : qk.bp.chip
                         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
                         MIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 12; size: 21; name: en.modelData[2]; glyph: ""; color: en.hot ? "#1b1b1b" : en.modelData[0] === "poweroff" ? Look.bad : qk.bp.fg }
                         Text { y: 39; width: parent.width - 6; x: 3; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: en.hot ? Tr.t("Sure?") : en.modelData[1]; color: en.hot ? "#1b1b1b" : qk.bp.fg; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.Medium }
@@ -221,14 +221,14 @@ Item {
                     required property int index
                     readonly property bool have: qk.mine.indexOf(modelData) >= 0
                     readonly property bool on: !qk.edit && qk.all[modelData][2] === true && qk.isOn(modelData)
-                    width: (qk.width - 24) / 4; height: 56; radius: Look.sq ? 0 : (tm.pressed ? 12 : on ? 18 : 28)
+                    width: (qk.width - 24) / 4; height: 56; radius: Look.sq ? 0 : Look.rk * (tm.pressed ? 12 : on ? 18 : 28)
                     color: on ? qk.bp.acc : tm.containsMouse ? qk.bp.cont : qk.bp.chip
                     opacity: qk.edit && !have ? 0.45 : 1
                     Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } } Behavior on opacity { NumberAnimation { duration: 160 } }
                     MIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: qk.edit ? -8 : 0; size: 22; color: sq.on ? qk.bp.ink : qk.bp.fg; glyph: ""
                         name: sq.modelData === "mic" && !qk.micOn ? "mic_off" : qk.all[sq.modelData][1] }
                     Text { visible: qk.edit; y: 36; x: 4; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: Tr.t(qk.all[sq.modelData][0]); color: qk.bp.dim; font.family: Fonts.main; font.pixelSize: 10 }
-                    Rectangle { visible: qk.edit; anchors.right: parent.right; anchors.rightMargin: 5; y: 5; width: 16; height: 16; radius: Look.sq ? 0 : 8; color: sq.have ? qk.bp.acc : qk.bp.cont
+                    Rectangle { visible: qk.edit; anchors.right: parent.right; anchors.rightMargin: 5; y: 5; width: 16; height: 16; radius: Look.sq ? 0 : Look.rk * 8; color: sq.have ? qk.bp.acc : qk.bp.cont
                         MIcon { anchors.centerIn: parent; size: 12; name: sq.have ? "check" : "add"; glyph: ""; color: sq.have ? qk.bp.ink : qk.bp.inkCont } }
                     MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: qk.go(sq.modelData) }
                     ToolTipLite { show: tm.containsMouse && !qk.edit; pal: qk.bp.pal; text: Tr.t(qk.all[sq.modelData][0]) }

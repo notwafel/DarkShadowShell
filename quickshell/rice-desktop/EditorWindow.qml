@@ -359,7 +359,7 @@ PanelWindow {
                         width: !fr.w || fr.trn === 0 ? fr.width : fr.w.cw * fr.w.sc; height: !fr.w || fr.trn === 0 ? fr.height : fr.w.ch * fr.w.sc
                         WavyFrame {
                             anchors.fill: parent; anchors.margins: -6 / ed.k
-                            visible: fr.visible; r: Look.sq ? 0 : 20; z1: 1 / ed.k; phase: fr.picked ? ed.wave : ed.waveSlow
+                            visible: fr.visible; r: Look.sq ? 0 : Look.rk * 20; z1: 1 / ed.k; phase: fr.picked ? ed.wave : ed.waveSlow
                             amp: fr.strong ? 2.6 : 1.5; thick: fr.picked ? 3 : 1.8; wlen: fr.picked ? 26 : 22
                             color: Qt.alpha(pal.primary, fr.picked ? 1 : body.containsMouse ? 0.85 : 0.5)
                             Behavior on color { ColorAnimation { duration: 160 } }
@@ -377,7 +377,7 @@ PanelWindow {
                                 readonly property bool grip: fr.pull && !corner
                                 width: corner ? 16 : grip ? 58 : (h === "t" || h === "b" ? 26 : 8)
                                 height: corner ? 16 : grip ? 16 : (h === "t" || h === "b" ? 8 : 26)
-                                radius: Look.sq ? 0 : (corner ? 8 : height / 2)
+                                radius: Look.sq ? 0 : Look.rk * (corner ? 8 : height / 2)
                                 color: pal.primary
                                 Rectangle { visible: parent.grip; anchors.centerIn: parent; width: 22; height: 3; radius: 1.5; color: pal.inkPrimary }
                                 border.width: 2
@@ -461,7 +461,7 @@ PanelWindow {
                         visible: !fr.picked
                         x: 8; y: 8
                         transformOrigin: Item.TopLeft; scale: 1 / ed.k
-                        width: tagT.implicitWidth + 14; height: 20; radius: Look.sq ? 0 : (10)
+                        width: tagT.implicitWidth + 14; height: 20; radius: Look.sq ? 0 : Look.rk * (10)
                         color: Qt.rgba(0.05, 0.05, 0.06, 0.75)
                         T { id: tagT; anchors.centerIn: parent; text: Tr.t(modelData.name); font.pixelSize: 10; color: "#d0d0d4" }
                     }
@@ -525,7 +525,7 @@ PanelWindow {
         readonly property real far: w ? (w.ch * w.sc / 2 + reach) * (tb.knobDown ? -1 : 1) : 0
         readonly property real rad: w ? (w.trn || 0) * Math.PI / 180 : 0
         visible: !!w && tb.turns && ed.book.enabledOf(ed.sel)
-        width: 26; height: 26; radius: Look.sq ? 0 : 13
+        width: 26; height: 26; radius: Look.sq ? 0 : Look.rk * 13
         x: w ? w.px + w.dispW / 2 + Math.sin(rad) * far - 13 : 0; y: w ? w.py + w.dispH / 2 - Math.cos(rad) * far - 13 : 0
         scale: (km.containsMouse || km.pressed ? 1.18 : 1) / ed.k
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
@@ -549,7 +549,7 @@ PanelWindow {
             onDoubleClicked: { tb.turn(0); ed.book.wset(ed.sel, "turn", 0); ed.book.saveGeom(ed.sel) }
         }
         // how far, while you turn it
-        Rectangle { visible: km.pressed; x: 36; anchors.verticalCenter: parent.verticalCenter; width: kd.implicitWidth + 22; height: 30; radius: Look.sq ? 0 : 15; color: pal.primary
+        Rectangle { visible: km.pressed; x: 36; anchors.verticalCenter: parent.verticalCenter; width: kd.implicitWidth + 22; height: 30; radius: Look.sq ? 0 : Look.rk * 15; color: pal.primary
             Text { id: kd; anchors.centerIn: parent; text: (knob.w ? knob.w.trn || 0 : 0) + "°"; color: pal.inkPrimary; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.Bold } }
     }
     property real lockT: 0
@@ -810,7 +810,7 @@ PanelWindow {
         property bool hot: false
         visible: of !== null && of.visible
         x: of ? of.x - 12 : 0; y: of ? of.y - 12 : 0; width: of ? of.width + 24 : 0; height: of ? of.height + 24 : 0
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 26; color: "transparent"; border.width: (mk.on ? 2 : 1) / ed.k; border.color: mk.on ? pal.primary : Qt.rgba(1, 1, 1, mk.hot ? 0.6 : 0.22); Behavior on border.color { ColorAnimation { duration: 140 } } }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 26; color: "transparent"; border.width: (mk.on ? 2 : 1) / ed.k; border.color: mk.on ? pal.primary : Qt.rgba(1, 1, 1, mk.hot ? 0.6 : 0.22); Behavior on border.color { ColorAnimation { duration: 140 } } }
     }
     Mark {
         id: mkC
@@ -840,7 +840,7 @@ PanelWindow {
                 id: hd
                 required property string modelData
                 visible: mkC.on
-                width: modelData === "b" ? 34 : 16; height: modelData === "b" ? 10 : 16; radius: Look.sq ? 0 : height / 2; color: "#F6F5F4"; border.width: 2; border.color: "#101012"
+                width: modelData === "b" ? 34 : 16; height: modelData === "b" ? 10 : 16; radius: Look.sq ? 0 : Look.rk * height / 2; color: "#F6F5F4"; border.width: 2; border.color: "#101012"
                 x: (modelData === "b" ? mkC.width / 2 : mkC.width) - width / 2; y: mkC.height - height / 2
                 scale: (hdm.containsMouse || hdm.pressed ? 1.25 : 1) / ed.k
                 MouseArea {
@@ -902,7 +902,7 @@ PanelWindow {
                 readonly property bool can: modelData[0] === "undo" ? ed.canUndo : modelData[0] === "redo" ? ed.canRedo : true
                 readonly property bool make: modelData[0] === "make"
                 visible: make ? ed.mode !== "dock" : modelData[0] === "shelf" ? ed.canShelf : modelData[2] !== "" || ed.mode !== "dock"
-                width: modelData[2] === "" ? 46 : hr.implicitWidth + 40; height: 46; radius: Look.sq ? 0 : (hbm.pressed ? 14 : 23)
+                width: modelData[2] === "" ? 46 : hr.implicitWidth + 40; height: 46; radius: Look.sq ? 0 : Look.rk * (hbm.pressed ? 14 : 23)
                 color: main ? pal.primary : make ? (hbm.containsMouse ? Qt.lighter(pal.container, 1.12) : pal.container) : (hbm.containsMouse && can ? pal.cardHi : pal.card); opacity: can ? 1 : 0.4
                 Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 Row { id: hr; anchors.centerIn: parent; spacing: 7
@@ -921,10 +921,10 @@ PanelWindow {
         y: ed.mode === "dock" ? 22 + ed.topRoom : (ed.ph - 74 + (1 - ed.ui) * 40) * (1 - ed.sh) + (18 - (1 - ed.ui) * 40) * ed.sh; opacity: ed.ui; visible: opacity > 0.01
         Behavior on x { enabled: ed.ui > 0.98 && (ed.sh === 0 || ed.sh === 1); NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
         Behavior on y { enabled: ed.ui > 0.98 && (ed.sh === 0 || ed.sh === 1); NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
-        width: swr.width + 12; height: 54; radius: Look.sq ? 0 : 27; color: pal.card
+        width: swr.width + 12; height: 54; radius: Look.sq ? 0 : Look.rk * 27; color: pal.card
         readonly property var modes: [["desktop", "desktop_windows", Tr.t("Desktop")], ["lock", "lock", Tr.t("Lock screen")], ["dock", "dock_to_bottom", Tr.t("Dock and icons")]]
         property Item cur: null
-        Rectangle { visible: sw.cur !== null; x: 6 + (sw.cur ? sw.cur.x : 0); y: 6; width: sw.cur ? sw.cur.width : 0; height: 42; radius: Look.sq ? 0 : 21; color: pal.primary
+        Rectangle { visible: sw.cur !== null; x: 6 + (sw.cur ? sw.cur.x : 0); y: 6; width: sw.cur ? sw.cur.width : 0; height: 42; radius: Look.sq ? 0 : Look.rk * 21; color: pal.primary
             Behavior on x { NumberAnimation { duration: Look.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on width { NumberAnimation { duration: Look.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
         Row { id: swr; x: 6; y: 6
             Repeater { model: sw.modes
@@ -971,11 +971,11 @@ PanelWindow {
         property real p: ed.ready && !ed.leaving && !ed.shelf && ed.mode === "lock" ? 1 : 0
         Behavior on p { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.sideX + 60 * (1 - p); y: ed.sideY; width: ed.sideW; height: 52; radius: Look.sq ? 0 : 26; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.sideX + 60 * (1 - p); y: ed.sideY; width: ed.sideW; height: 52; radius: Look.sq ? 0 : Look.rk * 26; color: pal.surface; border.width: 1; border.color: pal.line
         readonly property int at: { for (let i = 0; i < all.length; i++) if (all[i][0] === ed.part) return i; return 0 }
         readonly property real small: 46
         readonly property real big: width - 12 - small * (all.length - 1)
-        Rectangle { x: 6 + lt.at * lt.small; y: 6; width: lt.big; height: 40; radius: Look.sq ? 0 : 20; color: pal.primary
+        Rectangle { x: 6 + lt.at * lt.small; y: 6; width: lt.big; height: 40; radius: Look.sq ? 0 : Look.rk * 20; color: pal.primary
             Behavior on x { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
         Row { x: 6; y: 6
             Repeater { model: lt.all
@@ -1001,7 +1001,7 @@ PanelWindow {
         property real p: shown ? 1 : 0
         Behavior on p { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         visible: p > 0.01; opacity: p
-        x: ed.panelX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.panelW; height: Math.min(ed.panelH - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        x: ed.panelX + 60 * (1 - p); y: ed.sideY + ed.tabsH; width: ed.panelW; height: Math.min(ed.panelH - ed.tabsH, insF.contentHeight + 36); radius: Look.sq ? 0 : Look.rk * 30; color: pal.surface; border.width: 1; border.color: pal.line
         Behavior on height { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         Frame { visible: Look.sq && Look.frameIn > 0 }
         MouseArea { anchors.fill: parent }
@@ -1033,7 +1033,7 @@ PanelWindow {
         property string text: ""
         height: 30
         width: ct.implicitWidth + 18
-        radius: Look.sq ? 0 : (15)
+        radius: Look.sq ? 0 : Look.rk * (15)
         color: pal.surface
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.08)
@@ -1049,7 +1049,7 @@ PanelWindow {
         signal clicked()
         width: big ? 40 : 30
         height: width
-        radius: Look.sq ? 0 : (height / 2)
+        radius: Look.sq ? 0 : Look.rk * (height / 2)
         color: danger ? (im.containsMouse ? "#e0505a" : "#b8434b")
                       : (active ? pal.fg : (im.containsMouse ? pal.cardHi : pal.surface))
         border.width: 1
@@ -1062,7 +1062,7 @@ PanelWindow {
             visible: im.containsMouse && ei.tip.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             y: -height - 6
-            width: tt.implicitWidth + 14; height: 22; radius: Look.sq ? 0 : (7)
+            width: tt.implicitWidth + 14; height: 22; radius: Look.sq ? 0 : Look.rk * (7)
             color: pal.fg
             z: 30
             T { id: tt; anchors.centerIn: parent; text: ei.tip; font.pixelSize: 10; font.bold: true; color: "#0d0d0d" }
@@ -1082,7 +1082,7 @@ PanelWindow {
         onValueChanged: if (!sm.pressed) shown = value
         height: 32
         width: 186
-        radius: Look.sq ? 0 : (16)
+        radius: Look.sq ? 0 : Look.rk * (16)
         color: pal.surface
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.08)
@@ -1091,9 +1091,9 @@ PanelWindow {
         Rectangle {
             id: track
             x: 70; anchors.verticalCenter: parent.verticalCenter
-            width: es.width - 82; height: 8; radius: Look.sq ? 0 : (4)
+            width: es.width - 82; height: 8; radius: Look.sq ? 0 : Look.rk * (4)
             color: Qt.rgba(1, 1, 1, 0.1)
-            Rectangle { width: Math.max(8, parent.width * (es.shown - es.from) / (1 - es.from)); height: parent.height; radius: Look.sq ? 0 : (4); color: pal.primary }
+            Rectangle { width: Math.max(8, parent.width * (es.shown - es.from) / (1 - es.from)); height: parent.height; radius: Look.sq ? 0 : Look.rk * (4); color: pal.primary }
             MouseArea {
                 id: sm
                 anchors.fill: parent
@@ -1109,7 +1109,7 @@ PanelWindow {
             visible: (sm.containsMouse || sm.pressed) && es.tip.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height + 6
-            width: stt.implicitWidth + 14; height: 22; radius: Look.sq ? 0 : (7)
+            width: stt.implicitWidth + 14; height: 22; radius: Look.sq ? 0 : Look.rk * (7)
             color: pal.fg
             T { id: stt; anchors.centerIn: parent; text: es.tip; font.pixelSize: 10; font.bold: true; color: "#0d0d0d" }
         }
@@ -1124,7 +1124,7 @@ PanelWindow {
         function labelOf(v) { for (let i = 0; i < options.length; i++) if (options[i][0] === v) return options[i][1]; return options.length ? options[0][1] : "" }
         height: 32
         width: 140
-        radius: Look.sq ? 0 : (16)
+        radius: Look.sq ? 0 : Look.rk * (16)
         color: dmo.containsMouse || open ? pal.cardHi : pal.surface
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.08)
@@ -1138,7 +1138,7 @@ PanelWindow {
             width: parent.width
             height: Math.min(optCol.implicitHeight + 8, 9 * 30 + 8)
             clip: true
-            radius: Look.sq ? 0 : (10)
+            radius: Look.sq ? 0 : Look.rk * (10)
             color: pal.surface
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.1)
@@ -1151,7 +1151,7 @@ PanelWindow {
                 Repeater {
                     model: dd.options
                     delegate: Rectangle {
-                        width: optCol.width; height: 30; radius: Look.sq ? 0 : (7)
+                        width: optCol.width; height: 30; radius: Look.sq ? 0 : Look.rk * (7)
                         color: om.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
                         T { x: 10; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData[1]); font.pixelSize: 12; font.bold: modelData[0] === dd.current }
                         T { visible: modelData[0] === dd.current; kind: "icon"; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: ""; font.pixelSize: 10 }

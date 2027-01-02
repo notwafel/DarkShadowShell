@@ -11,7 +11,11 @@ Singleton {
     property string seed: "#9ec9bd"
     // V4.98 Minimal mode (Settings > Look & Feel; rice-minimal): every corner square
     property bool sqOn: false
-    readonly property bool sq: sqOn || Skins.square(Prefs.skin)
+    // V10.02: how round everything is (Settings > Bar > Roundness): 100 as it was drawn, 0 square; rk: every corner times this
+    property real round: 100
+    readonly property real rk: Math.max(0, Math.min(1, round / 100))
+    readonly property bool boxed: sqOn || Skins.square(Prefs.skin)
+    readonly property bool sq: boxed || rk < 0.01
     property string frame: "double"
     property bool minSolid: false      // Minimal mode with Solid windows: no blur, no transparency
     FileView {
@@ -19,7 +23,7 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); m.sqOn = j.on === true; m.frame = j.frame || "double"; m.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2 } catch (e) { m.sqOn = false } }
+        onLoaded: { try { const j = JSON.parse(text()); m.sqOn = j.on === true; m.round = typeof j.round === "number" ? j.round : 100; m.frame = j.frame || "double"; m.minSolid = j.on === true && j.solid === true && (j.v || 1) >= 2 } catch (e) { m.sqOn = false } }
         onLoadFailed: m.sqOn = false
     }
     // the accent of your theme (matugen writes it with every new wallpaper): read again whenever it changes, so

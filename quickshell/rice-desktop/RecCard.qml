@@ -90,7 +90,7 @@ PanelWindow {
         property bool main: false
         signal hit()
         width: label !== "" ? lt.implicitWidth + 50 : 46; height: 44
-        radius: Look.sq ? 0 : (am.pressed ? 12 : 22)
+        radius: Look.sq ? 0 : Look.rk * (am.pressed ? 12 : 22)
         color: danger ? (am.containsMouse ? "#93000a" : Qt.rgba(0.58, 0, 0.04, 0.55))
              : (main ? (am.containsMouse ? Qt.lighter(pal.primary, 1.1) : pal.primary) : (am.containsMouse ? pal.cardHi : pal.card))
         Behavior on radius { NumberAnimation { duration: 180 } }
@@ -112,7 +112,7 @@ PanelWindow {
         y: 20 + (1 - rc.t) * 40
         height: col.height + 28
         Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-        radius: Look.sq ? 0 : (28)
+        radius: Look.sq ? 0 : Look.rk * (28)
         color: pal.surface
         border.width: 1; border.color: pal.line
         Fog { under: parent }
@@ -129,7 +129,7 @@ PanelWindow {
             Rectangle {
                 visible: !rc.trim
                 width: parent.width; height: width * 9 / 16
-                radius: Look.sq ? 0 : (18); color: pal.card; clip: true
+                radius: Look.sq ? 0 : Look.rk * (18); color: pal.card; clip: true
                 Image {
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false
@@ -143,7 +143,7 @@ PanelWindow {
                     onStatusChanged: if (status === Loader.Error) rc.openApp() }
                 Rectangle {
                     visible: !rc.gif && (!rc.play || (film.item && !film.item.playing)); opacity: rc.work !== "" ? 0 : 1
-                    anchors.centerIn: parent; width: 60; height: 60; radius: Look.sq ? 0 : (pm.containsMouse ? 22 : 30)
+                    anchors.centerIn: parent; width: 60; height: 60; radius: Look.sq ? 0 : Look.rk * (pm.containsMouse ? 22 : 30)
                     color: Qt.rgba(pal.primary.r, pal.primary.g, pal.primary.b, pm.containsMouse ? 1 : 0.88)
                     scale: pm.pressed ? 0.9 : (pm.containsMouse ? 1.08 : 1)
                     Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
@@ -155,12 +155,12 @@ PanelWindow {
                 Rectangle {
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10
                     visible: rc.info.sec > 0 && !rc.play
-                    width: dur.implicitWidth + 16; height: 24; radius: Look.sq ? 0 : 12; color: Qt.rgba(0, 0, 0, 0.6)
+                    width: dur.implicitWidth + 16; height: 24; radius: Look.sq ? 0 : Look.rk * 12; color: Qt.rgba(0, 0, 0, 0.6)
                     Text { id: dur; anchors.centerIn: parent; text: rc.clock(rc.info.sec).replace(/\.\d$/, ""); color: "white"
                         font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
                 }
                 // large, in the Videos app
-                Rectangle { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 10; visible: hov.hovered && !rc.gif; width: 34; height: 34; radius: Look.sq ? 0 : 17; color: Qt.rgba(0, 0, 0, bm.containsMouse ? 0.8 : 0.55)
+                Rectangle { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 10; visible: hov.hovered && !rc.gif; width: 34; height: 34; radius: Look.sq ? 0 : Look.rk * 17; color: Qt.rgba(0, 0, 0, bm.containsMouse ? 0.8 : 0.55)
                     MIcon { anchors.centerIn: parent; size: 18; name: "open_in_full"; glyph: ""; color: "white" }
                     MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rc.openApp() } }
                 // busy
@@ -182,7 +182,7 @@ PanelWindow {
                     width: parent.width; height: 64
                     readonly property real px: rc.info.sec > 0 ? width / rc.info.sec : 0
                     Rectangle {
-                        anchors.fill: parent; radius: Look.sq ? 0 : 12; color: pal.card; clip: true
+                        anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 12; color: pal.card; clip: true
                         Row {
                             anchors.fill: parent
                             Repeater {
@@ -193,17 +193,17 @@ PanelWindow {
                         }
                     }
                     // the parts left out, dimmed
-                    Rectangle { x: 0; width: rc.a * strip.px; height: parent.height; color: Qt.rgba(0, 0, 0, 0.62); radius: Look.sq ? 0 : 12 }
-                    Rectangle { x: rc.b * strip.px; width: parent.width - x; height: parent.height; color: Qt.rgba(0, 0, 0, 0.62); radius: Look.sq ? 0 : 12 }
+                    Rectangle { x: 0; width: rc.a * strip.px; height: parent.height; color: Qt.rgba(0, 0, 0, 0.62); radius: Look.sq ? 0 : Look.rk * 12 }
+                    Rectangle { x: rc.b * strip.px; width: parent.width - x; height: parent.height; color: Qt.rgba(0, 0, 0, 0.62); radius: Look.sq ? 0 : Look.rk * 12 }
                     // the part kept, in a frame of your color
                     Rectangle { x: rc.a * strip.px; width: (rc.b - rc.a) * strip.px; height: parent.height; color: "transparent"
-                        border.width: 3; border.color: pal.primary; radius: Look.sq ? 0 : 10 }
+                        border.width: 3; border.color: pal.primary; radius: Look.sq ? 0 : Look.rk * 10 }
                     component Handle: Rectangle {
                         id: hd
                         property bool end: false
                         width: 14; height: strip.height + 12; y: -6
                         x: (end ? rc.b : rc.a) * strip.px - width / 2
-                        radius: Look.sq ? 0 : 7; color: pal.primary
+                        radius: Look.sq ? 0 : Look.rk * 7; color: pal.primary
                         scale: hm.pressed ? 1.15 : (hm.containsMouse ? 1.08 : 1)
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
                         Rectangle { anchors.centerIn: parent; width: 3; height: 18; radius: 1.5; color: pal.inkPrimary; opacity: 0.7 }

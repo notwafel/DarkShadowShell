@@ -53,7 +53,7 @@ PanelWindow {
     NPal { id: gp; theme: "shell"; alpha: Math.min(1, vb.alpha + 0.14) }
     readonly property color fg: goo ? gp.fg : Look.light ? "#16171a" : "#F6F5F4"
     readonly property color dim: goo ? gp.dim : Look.mist(0.66)
-    readonly property color bg: Look.sq ? gp.minSurface : (goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
+    readonly property color bg: Look.boxed ? gp.minSurface : (goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
     readonly property color line: goo ? "transparent" : Look.veil(0.07)
     readonly property int nws: bc.workspaces ? bc.workspaces : 5
     function noClock(l) { return (l || []).map(function(m) { return m === "clock" ? "island" : m }) }
@@ -183,17 +183,17 @@ PanelWindow {
             id: zbg
             anchors.fill: parent
             visible: vb.zoned && z.mods.length > 0
-            radius: Look.sq ? 0 : (vb.notch ? 20 : vb.barW / 2)
+            radius: Look.sq ? 0 : Look.rk * (vb.notch ? 20 : vb.barW / 2)
             color: vb.bg
             Fog { under: zbg; r: zbg.radius; flatL: vb.notch && !vb.atRight; flatR: vb.notch && vb.atRight; flatT: vb.notch && z.side < 0; flatB: vb.notch && z.side > 0 }
             // a notch: straight at the edge, soft corners above and below it
             topLeftRadius: vb.notch && (!vb.atRight || z.side < 0) ? 0 : radius; bottomLeftRadius: vb.notch && (!vb.atRight || z.side > 0) ? 0 : radius
             topRightRadius: vb.notch && (vb.atRight || z.side < 0) ? 0 : radius; bottomRightRadius: vb.notch && (vb.atRight || z.side > 0) ? 0 : radius
         }
-        Ear { id: ze1; visible: vb.notch && z.side >= 0 && z.mods.length > 0 && !Look.sq; r: 14; fill: vb.bg; turn: vb.atRight ? 2 : 3; x: vb.atRight ? parent.width - r : 0; y: -r }
-        Ear { id: ze2; visible: vb.notch && z.side <= 0 && z.mods.length > 0 && !Look.sq; r: 14; fill: vb.bg; turn: vb.atRight ? 1 : 0; x: vb.atRight ? parent.width - r : 0; y: parent.height }
+        Ear { id: ze1; visible: vb.notch && z.side >= 0 && z.mods.length > 0 && !Look.sq; r: 14 * Look.rk; fill: vb.bg; turn: vb.atRight ? 2 : 3; x: vb.atRight ? parent.width - r : 0; y: -r }
+        Ear { id: ze2; visible: vb.notch && z.side <= 0 && z.mods.length > 0 && !Look.sq; r: 14 * Look.rk; fill: vb.bg; turn: vb.atRight ? 1 : 0; x: vb.atRight ? parent.width - r : 0; y: parent.height }
         // the first and the last lie in the corners of the screen
-        Ear { id: ze3; visible: vb.notch && z.side !== 0 && z.mods.length > 0 && !Look.sq; r: 14; fill: vb.bg
+        Ear { id: ze3; visible: vb.notch && z.side !== 0 && z.mods.length > 0 && !Look.sq; r: 14 * Look.rk; fill: vb.bg
             turn: z.side < 0 ? (vb.atRight ? 1 : 0) : (vb.atRight ? 2 : 3); x: vb.atRight ? -r : parent.width; y: z.side < 0 ? 0 : parent.height - r }
         Column {
             id: zc
@@ -228,13 +228,13 @@ PanelWindow {
             Frame { }      // V4.98 Minimal mode
             anchors.fill: parent
             visible: vb.one
-            radius: Look.sq || vb.flow ? 0 : vb.barW / 2
+            radius: Look.sq || vb.flow ? 0 : Look.rk * vb.barW / 2
             color: vb.bg
             Fog { under: panel; r: panel.radius }
         }
         // the screen looks rounded beside it
-        Ear { id: footT; visible: vb.flow && !Look.sq; r: 20; fill: vb.bg; turn: vb.atRight ? 1 : 0; x: vb.atRight ? -r : parent.width; y: 0 }
-        Ear { id: footB; visible: vb.flow && !Look.sq; r: 20; fill: vb.bg; turn: vb.atRight ? 2 : 3; x: vb.atRight ? -r : parent.width; y: parent.height - r }
+        Ear { id: footT; visible: vb.flow && !Look.sq; r: 20 * Look.rk; fill: vb.bg; turn: vb.atRight ? 1 : 0; x: vb.atRight ? -r : parent.width; y: 0 }
+        Ear { id: footB; visible: vb.flow && !Look.sq; r: 20 * Look.rk; fill: vb.bg; turn: vb.atRight ? 2 : 3; x: vb.atRight ? -r : parent.width; y: parent.height - r }
         Zone { id: zTop; side: -1; mods: vb.lay.top || []; y: vb.zoned ? 0 : 10 }
         Zone { id: zMid; mods: vb.lay.mid || []; y: (parent.height - height) / 2 }
         // Christmas (Fest.qml): the string goes along its inner side
@@ -291,7 +291,7 @@ PanelWindow {
         signal hit(var mouse)
         signal wheel(var e)
         width: vb.barW - 10; height: width
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (width / 2); color: vb.fg; opacity: bm.containsMouse ? 0.1 : 0
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (width / 2); color: vb.fg; opacity: bm.containsMouse ? 0.1 : 0
             Behavior on opacity { NumberAnimation { duration: 140 } } }
         MIcon { anchors.centerIn: parent; size: b.isz; name: b.icon; glyph: b.glyph; color: b.tint }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -302,7 +302,7 @@ PanelWindow {
     Component { id: cLauncher
         Item { width: vb.barW - 6; height: width
             readonly property bool ink: vb.goo
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (lm.pressed ? width * 0.3 : width / 2); visible: vb.goo
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (lm.pressed ? width * 0.3 : width / 2); visible: vb.goo
                 color: gp.mono ? gp.container : gp.primary; scale: lm.containsMouse ? 1.06 : 1
                 Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } } }
@@ -340,7 +340,7 @@ PanelWindow {
                     Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     Rectangle {
                         anchors.centerIn: parent
-                        width: act ? 10 : (occ ? 9 : 6); height: act ? parent.height - 6 : width; radius: Look.sq ? 0 : (width / 2)
+                        width: act ? 10 : (occ ? 9 : 6); height: act ? parent.height - 6 : width; radius: Look.sq ? 0 : Look.rk * (width / 2)
                         color: act ? (vb.goo ? gp.primary : vb.fg) : (occ ? vb.fg : vb.dim)
                         opacity: act ? 1 : (occ ? 0.75 : 0.35)
                         Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -356,7 +356,7 @@ PanelWindow {
 
     Component { id: cClock
         Rectangle {
-            width: vb.barW - 8; height: cc.implicitHeight + 16; radius: Look.sq ? 0 : (width / 2)
+            width: vb.barW - 8; height: cc.implicitHeight + 16; radius: Look.sq ? 0 : Look.rk * (width / 2)
             color: vb.goo ? gp.container : "transparent"
             Column { id: cc; anchors.centerIn: parent; spacing: -2
                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: vb.h12 ? String((vb.now.getHours() + 11) % 12 + 1) : vb.two(vb.now.getHours())
@@ -410,7 +410,7 @@ PanelWindow {
             onHit: function(m) { vb.run("\"$HOME/.local/bin/rice-wifi\" " + vb.menuAt(nbtn)) } }
     }
     Component { id: cQuick
-        Rectangle { id: qbtn; width: vb.barW - 10; height: qc.implicitHeight + 16; radius: Look.sq ? 0 : (qm.pressed ? 9 : width / 2); color: qm.containsMouse ? gp.primary : gp.container
+        Rectangle { id: qbtn; width: vb.barW - 10; height: qc.implicitHeight + 16; radius: Look.sq ? 0 : Look.rk * (qm.pressed ? 9 : width / 2); color: qm.containsMouse ? gp.primary : gp.container
             Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
             readonly property color ink: qm.containsMouse ? gp.inkPrimary : gp.inkContainer
             Column { id: qc; anchors.centerIn: parent; spacing: 7

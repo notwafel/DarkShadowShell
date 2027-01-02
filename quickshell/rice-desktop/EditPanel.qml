@@ -165,7 +165,7 @@ Item {
         clip: true
         Behavior on height { NumberAnimation { duration: Look.ms(460); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
         opacity: ep.stg(sec.order); transform: Translate { x: (1 - ep.stg(sec.order)) * 30 }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (22); color: sec.open ? pal.card : (hm.containsMouse ? pal.card : Look.veil(0.03))
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (22); color: sec.open ? pal.card : (hm.containsMouse ? pal.card : Look.veil(0.03))
             Behavior on color { ColorAnimation { duration: 200 } } }
         Item {
             id: head
@@ -202,11 +202,11 @@ Item {
         Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; elide: Text.ElideRight; text: sw.label; color: pal.fg; font.family: Fonts.main; font.pixelSize: 12 }
         Rectangle {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            width: 46; height: 28; radius: Look.sq ? 0 : (14)
+            width: 46; height: 28; radius: Look.sq ? 0 : Look.rk * (14)
             color: sw.on ? pal.primary : pal.cardHi
             Behavior on color { ColorAnimation { duration: 180 } }
             Rectangle {
-                width: sw.on ? 20 : 14; height: width; radius: Look.sq ? 0 : (width / 2)
+                width: sw.on ? 20 : 14; height: width; radius: Look.sq ? 0 : Look.rk * (width / 2)
                 anchors.verticalCenter: parent.verticalCenter
                 x: sw.on ? parent.width - width - 4 : 7
                 color: sw.on ? pal.inkPrimary : pal.dim
@@ -228,7 +228,7 @@ Item {
             delegate: Rectangle {
                 readonly property bool on: pls.current === modelData[0]
                 width: pt.implicitWidth + 22; height: 30
-                radius: Look.sq ? 0 : (on ? 15 : 9)
+                radius: Look.sq ? 0 : Look.rk * (on ? 15 : 9)
                 color: on ? pal.primary : (pm.containsMouse ? pal.cardHi : Look.veil(0.05))
                 Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
                 Behavior on color { ColorAnimation { duration: 160 } }
@@ -262,10 +262,10 @@ Item {
             y: 24; width: parent.width; height: 20
             readonly property real hx: 2 + (width - 4) * sl.f
             Rectangle { anchors.verticalCenter: parent.verticalCenter; x: 0; width: Math.max(0, tr.hx - 6); height: 14; color: pal.primary
-                topLeftRadius: Look.sq ? 0 : (7); bottomLeftRadius: Look.sq ? 0 : (7); topRightRadius: Look.sq ? 0 : (3); bottomRightRadius: Look.sq ? 0 : (3) }
+                topLeftRadius: Look.sq ? 0 : Look.rk * (7); bottomLeftRadius: Look.sq ? 0 : Look.rk * (7); topRightRadius: Look.sq ? 0 : Look.rk * (3); bottomRightRadius: Look.sq ? 0 : Look.rk * (3) }
             Rectangle { anchors.verticalCenter: parent.verticalCenter; x: tr.hx + 6; width: Math.max(0, tr.width - x); height: 14; color: pal.cardHi
-                topRightRadius: Look.sq ? 0 : (7); bottomRightRadius: Look.sq ? 0 : (7); topLeftRadius: Look.sq ? 0 : (3); bottomLeftRadius: Look.sq ? 0 : (3) }
-            Rectangle { x: tr.hx - 2; anchors.verticalCenter: parent.verticalCenter; width: 4; height: sl.drag ? 26 : 22; radius: Look.sq ? 0 : (2); color: pal.primary
+                topRightRadius: Look.sq ? 0 : Look.rk * (7); bottomRightRadius: Look.sq ? 0 : Look.rk * (7); topLeftRadius: Look.sq ? 0 : Look.rk * (3); bottomLeftRadius: Look.sq ? 0 : Look.rk * (3) }
+            Rectangle { x: tr.hx - 2; anchors.verticalCenter: parent.verticalCenter; width: 4; height: sl.drag ? 26 : 22; radius: Look.sq ? 0 : Look.rk * (2); color: pal.primary
                 Behavior on height { NumberAnimation { duration: 160 } } }
         }
         MouseArea {
@@ -299,7 +299,7 @@ Item {
                 readonly property string st: mt.kind === "style" ? modelData[0] : mt.sty
                 width: (mt.width - mt.spacing * (mt.options.length - 1)) / Math.max(1, mt.options.length)
                 height: 80
-                radius: Look.sq ? 0 : (on ? 22 : 14)
+                radius: Look.sq ? 0 : Look.rk * (on ? 22 : 14)
                 color: on ? pal.container : (tm.containsMouse ? pal.cardHi : Look.veil(0.05))
                 border.width: on ? 2 : 0; border.color: pal.primary
                 Behavior on radius { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
@@ -308,7 +308,7 @@ Item {
                 Behavior on scale { NumberAnimation { duration: 120 } }
                 Rectangle {
                     id: scr
-                    x: 10; y: 10; width: parent.width - 20; height: 40; radius: Look.sq ? 0 : (10)
+                    x: 10; y: 10; width: parent.width - 20; height: 40; radius: Look.sq ? 0 : Look.rk * (10)
                     color: Qt.rgba(0, 0, 0, 0.3)
                     clip: true
                     readonly property bool v: tl.e !== "bottom"
@@ -323,7 +323,7 @@ Item {
                         id: mini
                         x: scr.v ? (tl.e === "left" ? (scr.flush ? 0 : 3) : scr.width - width - (scr.flush ? 0 : 3)) : (scr.width - width) / 2
                         y: scr.v ? (scr.height - height) / 2 : scr.height - height - (scr.flush ? 0 : 3)
-                        radius: Look.sq ? 0 : (scr.full ? 0 : 4)
+                        radius: Look.sq ? 0 : Look.rk * (scr.full ? 0 : 4)
                         topLeftRadius: scr.grown && tl.e === "left" ? 0 : radius; topRightRadius: scr.grown && tl.e === "right" ? 0 : radius
                         bottomLeftRadius: scr.grown && tl.e !== "right" ? 0 : radius; bottomRightRadius: scr.grown && tl.e !== "left" ? 0 : radius
                         color: tl.st === "pills" ? "transparent" : scr.ink
@@ -333,7 +333,7 @@ Item {
                             spacing: tl.st === "pills" ? 2 : 3
                             Repeater {
                                 model: 4
-                                Rectangle { width: tl.st === "pills" ? 6 : 3; height: width; radius: Look.sq ? 0 : (tl.st === "pills" ? 2 : 1.5)
+                                Rectangle { width: tl.st === "pills" ? 6 : 3; height: width; radius: Look.sq ? 0 : Look.rk * (tl.st === "pills" ? 2 : 1.5)
                                     color: tl.st === "pills" ? scr.ink : (tl.on ? pal.inkPrimary : pal.surface) }
                             }
                         }
@@ -355,7 +355,7 @@ Item {
         property bool danger: false
         property bool dimmed: false
         signal picked()
-        width: 30; height: 30; radius: Look.sq ? 0 : (15)
+        width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * (15)
         color: tbm.containsMouse && !dimmed ? (danger ? Qt.rgba(1, 0.35, 0.35, 0.22) : pal.cardHi) : "transparent"
         opacity: dimmed ? 0.3 : 1
         MIcon { anchors.centerIn: parent; size: 15; name: tb.sym; glyph: tb.glyph; color: tb.danger ? Look.bad : pal.fg }
@@ -368,7 +368,7 @@ Item {
         property string sym: "open_in_new"
         property string glyph: String.fromCodePoint(0xF03CC)
         signal picked()
-        width: lrr.implicitWidth + 28; height: 34; radius: Look.sq ? 0 : (17)
+        width: lrr.implicitWidth + 28; height: 34; radius: Look.sq ? 0 : Look.rk * (17)
         color: lrm.containsMouse ? pal.cardHi : "transparent"
         Row { id: lrr; anchors.centerIn: parent; spacing: 6
             MIcon { size: 15; name: lr.sym; glyph: lr.glyph; color: pal.primary; anchors.verticalCenter: parent.verticalCenter }
@@ -381,7 +381,7 @@ Item {
     Rectangle {
         id: bgr
         anchors.fill: parent
-        radius: Look.sq ? 0 : (28)
+        radius: Look.sq ? 0 : Look.rk * (28)
         color: pal.surface
         border.width: 1; border.color: pal.line
         Skin { r: bgr.radius; live: true }
@@ -427,7 +427,7 @@ Item {
                             readonly property bool picked: ep.ed.sel === modelData.id || (ep.ed.sel !== "" && ep.root.famOf(ep.ed.sel) === modelData.id)
                             width: (widgetGrid.width - widgetGrid.spacing * (widgetGrid.columns - 1)) / widgetGrid.columns
                             height: ep.ed.widePicker ? 62 : 70
-                            radius: Look.sq ? 0 : (wc.on ? 20 : 14)
+                            radius: Look.sq ? 0 : Look.rk * (wc.on ? 20 : 14)
                             color: wc.picked ? pal.primary : (wc.on ? pal.container : (wm.containsMouse ? pal.cardHi : Look.veil(0.05)))
                             Behavior on radius { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
                             Behavior on color { ColorAnimation { duration: 180 } }
@@ -443,7 +443,7 @@ Item {
                             Rectangle {
                                 visible: wc.on
                                 x: parent.width - 22; y: 4
-                                width: 18; height: 18; radius: Look.sq ? 0 : (9)
+                                width: 18; height: 18; radius: Look.sq ? 0 : Look.rk * (9)
                                 color: xm.containsMouse ? Qt.rgba(1, 0.4, 0.4, 0.55) : (wc.picked ? Qt.rgba(0, 0, 0, 0.15) : Look.veil(0.12))
                                 MIcon { anchors.centerIn: parent; size: 11; name: "close"; glyph: "\uf00d"; color: wc.picked ? pal.inkPrimary : pal.inkContainer }
                                 MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -520,9 +520,9 @@ Item {
                 Item {
                     width: parent.width; height: 30
                     readonly property real f: viz.w ? Math.max(0, Math.min(1, (viz.thick - 60) / 640)) : 0.2
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 10; radius: Look.sq ? 0 : (5); color: pal.cardHi }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.max(10, parent.width * parent.f); height: 10; radius: Look.sq ? 0 : (5); color: pal.primary }
-                    Rectangle { x: parent.width * parent.f - 2; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 24; radius: Look.sq ? 0 : (2); color: pal.primary }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 10; radius: Look.sq ? 0 : Look.rk * (5); color: pal.cardHi }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.max(10, parent.width * parent.f); height: 10; radius: Look.sq ? 0 : Look.rk * (5); color: pal.primary }
+                    Rectangle { x: parent.width * parent.f - 2; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 24; radius: Look.sq ? 0 : Look.rk * (2); color: pal.primary }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         function set(x) {
@@ -564,13 +564,13 @@ Item {
                 Column { width: parent.width; spacing: 4
                     Repeater { model: secTerm.favs
                         Rectangle { id: fr; required property string modelData; readonly property bool on: secTerm.cmd === modelData
-                            width: parent.width; height: 34; radius: Look.sq ? 0 : (on ? 17 : 11); color: on ? pal.primary : (frm.containsMouse ? pal.cardHi : Look.veil(0.05))
+                            width: parent.width; height: 34; radius: Look.sq ? 0 : Look.rk * (on ? 17 : 11); color: on ? pal.primary : (frm.containsMouse ? pal.cardHi : Look.veil(0.05))
                             Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
                             Text { x: 13; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: fr.modelData; textFormat: Text.PlainText; color: fr.on ? pal.inkPrimary : pal.fg; font.family: Fonts.mono; font.pixelSize: 12 }
                             MouseArea { id: frm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); secTerm.use(fr.modelData) } }
                             TinyBtn { anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; sym: "close"; glyph: "\uf00d"; onPicked: secTerm.fav(false, fr.modelData) } } } }
                 Rectangle {
-                    width: parent.width; height: 42; radius: Look.sq ? 0 : (ownF.activeFocus ? 21 : 14); color: ownF.activeFocus ? pal.cardHi : Look.veil(0.05); border.width: ownF.activeFocus ? 2 : 0; border.color: pal.primary
+                    width: parent.width; height: 42; radius: Look.sq ? 0 : Look.rk * (ownF.activeFocus ? 21 : 14); color: ownF.activeFocus ? pal.cardHi : Look.veil(0.05); border.width: ownF.activeFocus ? 2 : 0; border.color: pal.primary
                     Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: ownF.forceActiveFocus() }
                     TextInput { id: ownF; x: 14; width: parent.width - 58; anchors.verticalCenter: parent.verticalCenter; clip: true; maximumLength: 300; color: pal.fg; font.family: Fonts.mono; font.pixelSize: 12; selectionColor: pal.primary; selectedTextColor: pal.inkPrimary
@@ -641,7 +641,7 @@ Item {
                             readonly property bool on: at >= 0
                             width: (widgetGrid.width - widgetGrid.spacing * (widgetGrid.columns - 1)) / widgetGrid.columns
                             height: ep.ed.widePicker ? 62 : 70
-                            radius: Look.sq ? 0 : (on ? 20 : 14)
+                            radius: Look.sq ? 0 : Look.rk * (on ? 20 : 14)
                             color: on ? pal.container : (mtm.containsMouse ? pal.cardHi : Look.veil(0.05))
                             border.width: on ? 2 : 0; border.color: pal.primary
                             Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
@@ -653,7 +653,7 @@ Item {
                             Text { anchors.horizontalCenter: parent.horizontalCenter; y: 42; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                                 text: Tr.t(mt.modelData[1]); color: mt.on ? pal.inkContainer : pal.fg; font.family: Fonts.main; font.pixelSize: 11 }
                             // its place in the row (the order you picked them in)
-                            Rectangle { visible: mt.on; x: parent.width - 20; y: 5; width: 16; height: 16; radius: Look.sq ? 0 : (8); color: pal.primary
+                            Rectangle { visible: mt.on; x: parent.width - 20; y: 5; width: 16; height: 16; radius: Look.sq ? 0 : Look.rk * (8); color: pal.primary
                                 Text { anchors.centerIn: parent; text: mt.at + 1; color: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 9; font.weight: Font.Bold } }
                             MouseArea { id: mtm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: {
@@ -690,7 +690,7 @@ Item {
                                 spaces: ["Workspaces", 0xF0379, "view_carousel"], quick: ["Quick panel", 0xF062E, "tune"] })[modelData] || [modelData, 0x3F, "help"]
                             height: 34
                             width: appsPart ? apT.implicitWidth + 44 : 34 + 30 + 30
-                            radius: Look.sq ? 0 : (17)
+                            radius: Look.sq ? 0 : Look.rk * (17)
                             color: appsPart ? pal.primary : Look.veil(0.08)
                             Row {
                                 visible: oc.appsPart
@@ -726,8 +726,8 @@ Item {
                             readonly property var e: DesktopEntries.heuristicLookup(modelData)
                             readonly property int n: (secDock.d.apps || []).length
                             width: parent.width; height: 44
-                            topLeftRadius: Look.sq ? 0 : (index === 0 ? 16 : 6); topRightRadius: Look.sq ? 0 : (topLeftRadius)
-                            bottomLeftRadius: Look.sq ? 0 : (index === n - 1 ? 16 : 6); bottomRightRadius: Look.sq ? 0 : (bottomLeftRadius)
+                            topLeftRadius: Look.sq ? 0 : Look.rk * (index === 0 ? 16 : 6); topRightRadius: Look.sq ? 0 : (topLeftRadius)
+                            bottomLeftRadius: Look.sq ? 0 : Look.rk * (index === n - 1 ? 16 : 6); bottomRightRadius: Look.sq ? 0 : (bottomLeftRadius)
                             color: prm.containsMouse ? pal.cardHi : pal.card
                             Behavior on color { ColorAnimation { duration: 120 } }
                             MouseArea { id: prm; anchors.fill: parent; hoverEnabled: true }
@@ -751,7 +751,7 @@ Item {
                 // add apps: search them here and pin them with +
                 Rectangle {
                     id: addBox
-                    width: parent.width; height: 42; radius: Look.sq ? 0 : (ep.addOpen ? 21 : 14)
+                    width: parent.width; height: 42; radius: Look.sq ? 0 : Look.rk * (ep.addOpen ? 21 : 14)
                     color: ep.addOpen ? pal.cardHi : (abm.containsMouse ? pal.cardHi : Look.veil(0.05))
                     border.width: addField.activeFocus ? 2 : 0; border.color: pal.primary
                     Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
@@ -784,7 +784,7 @@ Item {
                             id: fr
                             required property var modelData
                             readonly property bool pinned: ep.pinnedId(fr.modelData)
-                            width: parent.width; height: 40; radius: Look.sq ? 0 : (14)
+                            width: parent.width; height: 40; radius: Look.sq ? 0 : Look.rk * (14)
                             color: frm.containsMouse ? pal.card : "transparent"
                             AppIcon { x: 8; anchors.verticalCenter: parent.verticalCenter; size: 26
                                 name: fr.modelData.icon || ""; keys: [fr.modelData.id, fr.modelData.name]
@@ -793,7 +793,7 @@ Item {
                                 text: fr.modelData.name; color: pal.fg; font.family: Fonts.main; font.pixelSize: 12 }
                             Rectangle {
                                 anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
-                                width: 30; height: 30; radius: Look.sq ? 0 : (15)
+                                width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * (15)
                                 color: fr.pinned ? pal.primary : (frm.containsMouse ? pal.cardHi : pal.card)
                                 MIcon { anchors.centerIn: parent; size: 15; name: fr.pinned ? "check" : "add"; glyph: String.fromCodePoint(fr.pinned ? 0xF012C : 0xF0415)
                                     color: fr.pinned ? pal.inkPrimary : pal.fg }
@@ -818,7 +818,7 @@ Item {
                 onOpenChanged: if (open) ep.loadPacks()
                 // how the dock looks with it
                 Rectangle {
-                    width: parent.width; height: 66; radius: Look.sq ? 0 : (24)
+                    width: parent.width; height: 66; radius: Look.sq ? 0 : Look.rk * (24)
                     color: Qt.rgba(0, 0, 0, 0.22)
                     border.width: 1; border.color: pal.line
                     Row {
@@ -844,7 +844,7 @@ Item {
                             required property var modelData
                             readonly property bool on: (ep.dk ? ep.dk.look : "original") === modelData[0]
                             width: (parent.width - 6) / 2; height: 78
-                            radius: Look.sq ? 0 : (on ? 22 : 16)
+                            radius: Look.sq ? 0 : Look.rk * (on ? 22 : 16)
                             // the chosen one: an outline, not a fill (its icons' own shapes would melt into it)
                             color: on ? Qt.rgba(0, 0, 0, 0.28) : (ltm.containsMouse ? pal.cardHi : Look.veil(0.05))
                             border.width: on ? 2 : 0; border.color: pal.primary
@@ -903,7 +903,7 @@ Item {
                             id: sc
                             required property string modelData
                             readonly property bool on: (ep.dk ? ep.dk.shape : "") === modelData
-                            width: 48; height: 48; radius: Look.sq ? 0 : (on ? 24 : 14)
+                            width: 48; height: 48; radius: Look.sq ? 0 : Look.rk * (on ? 24 : 14)
                             color: on ? pal.container : (scm.containsMouse ? pal.cardHi : Look.veil(0.05))
                             border.width: on ? 2 : 0; border.color: pal.primary
                             Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.5 } }
@@ -934,8 +934,8 @@ Item {
                             required property int index
                             readonly property bool on: (ep.iconCfg.theme || "") === modelData.id
                             width: parent.width; height: 46
-                            topLeftRadius: Look.sq ? 0 : (index === 0 ? 16 : 6); topRightRadius: Look.sq ? 0 : (topLeftRadius)
-                            bottomLeftRadius: Look.sq ? 0 : (index === ep.packs.length ? 16 : 6); bottomRightRadius: Look.sq ? 0 : (bottomLeftRadius)
+                            topLeftRadius: Look.sq ? 0 : Look.rk * (index === 0 ? 16 : 6); topRightRadius: Look.sq ? 0 : (topLeftRadius)
+                            bottomLeftRadius: Look.sq ? 0 : Look.rk * (index === ep.packs.length ? 16 : 6); bottomRightRadius: Look.sq ? 0 : (bottomLeftRadius)
                             color: on ? pal.container : (pkm.containsMouse ? pal.cardHi : pal.card)
                             Behavior on color { ColorAnimation { duration: 140 } }
                             Row {

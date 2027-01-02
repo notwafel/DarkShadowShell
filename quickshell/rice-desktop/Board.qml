@@ -81,10 +81,10 @@ PanelWindow {
         property bool on: false
         property bool can: true
         signal hit()
-        width: 44; height: 44; radius: Look.sq ? 0 : on ? 15 : 22; color: on ? pal.primary : bm.containsMouse ? pal.cardHi : "transparent"; opacity: can ? 1 : 0.35
+        width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * (on ? 15 : 22); color: on ? pal.primary : bm.containsMouse ? pal.cardHi : "transparent"; opacity: can ? 1 : 0.35
         Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 140 } }
         MIcon { anchors.centerIn: parent; size: 22; name: bb.icon; glyph: ""; color: bb.on ? pal.inkPrimary : pal.fg }
-        Rectangle { visible: bm.containsMouse; anchors.horizontalCenter: parent.horizontalCenter; y: -42; width: tt.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : 14; color: pal.surface; Text { id: tt; anchors.centerIn: parent; text: bb.tip; color: pal.fg; font.family: Fonts.main; font.pixelSize: 12 } }
+        Rectangle { visible: bm.containsMouse; anchors.horizontalCenter: parent.horizontalCenter; y: -42; width: tt.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : Look.rk * 14; color: pal.surface; Text { id: tt; anchors.centerIn: parent; text: bb.tip; color: pal.fg; font.family: Fonts.main; font.pixelSize: 12 } }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); if (te.visible) te.done(); if (bb.can) bb.hit(); keys.forceActiveFocus() } }
     }
     component Gap: Rectangle { width: 1; height: 26; anchors.verticalCenter: parent.verticalCenter; color: pal.line }
@@ -92,7 +92,7 @@ PanelWindow {
         visible: !bd.shooting && bd.open
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - height - 28 + (1 - bd.t) * 100
-        width: br.implicitWidth + 20; height: 60; radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        width: br.implicitWidth + 20; height: 60; radius: Look.sq ? 0 : Look.rk * 30; color: pal.surface; border.width: 1; border.color: pal.line
         scale: Math.min(1, (parent.width - 30) / width)
         Frame { }
         MouseArea { anchors.fill: parent }
@@ -104,7 +104,7 @@ PanelWindow {
             Gap { }
             Repeater { model: bd.cols
                 Item { id: ci; required property var modelData; readonly property bool on: Qt.colorEqual(pad.ink, modelData); width: 30; height: 44
-                    Rectangle { anchors.centerIn: parent; width: ci.on ? 28 : 20; height: width; radius: Look.sq ? 0 : ci.on ? 10 : 10; color: ci.modelData; border.width: ci.on ? 3 : 1; border.color: ci.on ? pal.primary : pal.dim; Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack } } }
+                    Rectangle { anchors.centerIn: parent; width: ci.on ? 28 : 20; height: width; radius: Look.sq ? 0 : Look.rk * (ci.on ? 10 : 10); color: ci.modelData; border.width: ci.on ? 3 : 1; border.color: ci.on ? pal.primary : pal.dim; Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack } } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); pad.ink = ci.modelData; if (pad.tool === "erase" || pad.tool === "laser") pad.tool = "pen" } } } }
             Gap { }
             // how thick

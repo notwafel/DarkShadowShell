@@ -244,7 +244,7 @@ PanelWindow {
         property string label: ""
         signal hit()
         width: 46; height: 46
-        radius: Look.sq ? 0 : (on ? 14 : 23)
+        radius: Look.sq ? 0 : Look.rk * (on ? 14 : 23)
         color: on ? pal.primary : (tm.containsMouse ? pal.cardHi : "transparent")
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
         Behavior on color { ColorAnimation { duration: 150 } }
@@ -258,7 +258,7 @@ PanelWindow {
         y: 24 - (1 - ed.t) * 30
         opacity: ed.t
         width: tools.implicitWidth + 20; height: 62
-        radius: Look.sq ? 0 : 31
+        radius: Look.sq ? 0 : Look.rk * 31
         color: pal.surface
         border.width: 1; border.color: pal.line
         MouseArea { anchors.fill: parent }
@@ -300,7 +300,7 @@ PanelWindow {
             Tool { icon: "undo"; onHit: ed.undo() }
             Tool { icon: "content_copy"; onHit: ed.copy() }
             Rectangle {
-                width: svRow.implicitWidth + 32; height: 46; radius: Look.sq ? 0 : (svM.pressed ? 14 : 23)
+                width: svRow.implicitWidth + 32; height: 46; radius: Look.sq ? 0 : Look.rk * (svM.pressed ? 14 : 23)
                 anchors.verticalCenter: parent.verticalCenter
                 color: pal.primary
                 Behavior on radius { NumberAnimation { duration: 200 } }

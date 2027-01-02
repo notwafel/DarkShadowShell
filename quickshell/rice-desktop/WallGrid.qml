@@ -6,7 +6,7 @@ Rectangle {
     id: wg
     required property var picker
     required property var colors
-    radius: Look.sq ? 0 : 32
+    radius: Look.sq ? 0 : Look.rk * 32
     color: colors.surface
     Frame { }
     MouseArea { anchors.fill: parent; onWheel: function(e) { e.accepted = true } }
@@ -70,18 +70,18 @@ Rectangle {
                 WallCardPic {
                     anchors.fill: parent
                     readW: 640; readH: 400
-                    rad: Look.sq ? 0 : 20
+                    rad: Look.sq ? 0 : Look.rk * 20
                     base: wg.colors.card
                     file: ce.w && ce.w.thumb ? "file://" + wg.picker.enc(ce.w.thumb) : ""
                     dim: cm.containsMouse || ce.on ? 0 : 0.1
                     Behavior on dim { NumberAnimation { duration: 160 } }
                 }
-                Rectangle { anchors.fill: parent; anchors.margins: -6; radius: Look.sq ? 0 : 26; color: "transparent"; border.width: 3; border.color: wg.colors.primary; opacity: ce.on ? 1 : 0
+                Rectangle { anchors.fill: parent; anchors.margins: -6; radius: Look.sq ? 0 : Look.rk * 26; color: "transparent"; border.width: 3; border.color: wg.colors.primary; opacity: ce.on ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 160 } } }
                 // its name while you are on it
                 Rectangle {
                     x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-                    width: Math.min(parent.width - 20, nT.implicitWidth + 22); height: 26; radius: Look.sq ? 0 : 13; color: Qt.rgba(0, 0, 0, 0.6)
+                    width: Math.min(parent.width - 20, nT.implicitWidth + 22); height: 26; radius: Look.sq ? 0 : Look.rk * 13; color: Qt.rgba(0, 0, 0, 0.6)
                     opacity: cm.containsMouse || ce.on ? 1 : 0; visible: opacity > 0.01
                     Behavior on opacity { NumberAnimation { duration: 140 } }
                     Text { id: nT; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 22); elide: Text.ElideRight; text: ce.w ? wg.picker.nice(ce.w) : ""; color: "white"; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.DemiBold }
@@ -90,7 +90,7 @@ Rectangle {
                     anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 9
                     spacing: 5
                     component Tag: Rectangle { property string icon: ""; property bool key: false
-                        width: 26; height: 26; radius: Look.sq ? 0 : 13; color: key ? wg.colors.primary : Qt.rgba(0, 0, 0, 0.58)
+                        width: 26; height: 26; radius: Look.sq ? 0 : Look.rk * 13; color: key ? wg.colors.primary : Qt.rgba(0, 0, 0, 0.58)
                         MIcon { anchors.centerIn: parent; size: 15; filled: true; name: parent.icon; glyph: ""; color: parent.key ? wg.colors.inkPrimary : "white" } }
                     Tag { visible: ce.w !== null && ce.w.live === true; icon: "play_arrow" }
                     Tag { visible: ce.w !== null && wg.picker.isFav(ce.w.path); icon: "star" }

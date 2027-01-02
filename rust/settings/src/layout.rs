@@ -100,7 +100,7 @@ pub fn font(i: Id) -> Font {
     let wt = if yes(o, a.bold) { 700 } else { num(o, a.weight) as u16 }; Font { fam: peek(o, a.family).s(), px: num(o, a.px).max(1.0) as f32, wt, letter: num(o, a.letter) as f32, tnum, rond, wdth, caps: num(o, a.caps) as u8, italic: yes(o, a.italic) }
 }
 pub fn pads(i: Id) -> (f64, f64, f64, f64) { let a = A(); let o = ob(i); if o.find(a.pt).is_none() && o.find(a.pl).is_none() && o.find(a.pr).is_none() && o.find(a.pb).is_none() && o.find(a.padding).is_none() { return (0.0, 0.0, 0.0, 0.0) } let p = num(i, a.padding); let g = |x| if ob(i).find(x).is_some() { num(i, x) } else { p }; (g(a.pl), g(a.pt), g(a.pr), g(a.pb)) }
-fn plain(i: Id) -> Want { Want { wide: f32::MAX, wrap: 0, elide: 3, max: usize::MAX, format: num(i, A().format) as u8, lh: 1.0, tall: f32::MAX } }
+fn plain(i: Id) -> Want { Want { wide: f32::MAX, wrap: 0, elide: 3, max: usize::MAX, format: if ob(i).ty == T::TextEdit { 0 } else { num(i, A().format) as u8 }, lh: 1.0, tall: f32::MAX } }
 /// as wide as it would be on lines of its own
 fn natural(i: Id) -> f64 { let f = font(i); let s = peek(i, A().text).s(); with(|t| t.lay(&s, &f, &plain(i))).nat as f64 }
 fn work_out(i: Id) -> Rc<Laid> {

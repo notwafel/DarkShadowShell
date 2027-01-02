@@ -7,6 +7,8 @@
   rice-services is KEY                    "true" / "false" (KEY, or profile:NAME), for the notification center
   rice-services toggle KEY                flip a switch (the notification center buttons use this)
   rice-services profile power-saver|balanced|performance|get
+  rice-services profile-keep on|off|get   the mode you picked is put back when something else changes it (power.json; the shell
+                                          watches: PowerKeep.qml). profile-back NAME: puts it back, unless an app holds another one
   rice-services bar                       {network, wifi, bluetooth, dnd}: the little the bar shows, cheap (V4.96)
   rice-services pp state|start            power modes: JSON {installed, running, profiles, active, why}; start the daemon
   rice-services session lock|suspend|logout|reboot|poweroff   (the last three ask first)
@@ -20,6 +22,7 @@ import sys
 HOME = os.path.expanduser("~")
 BIN = HOME + "/.local/bin"
 NIGHT = HOME + "/.config/rice/nightlight"
+POWER = HOME + "/.config/rice/power.json"
 # shown in "System services": name, scope, label, what it does
 UNITS = [
     ("NetworkManager", "system", "Network", "Wi-Fi and wired connections"),
@@ -342,9 +345,50 @@ def profile_get():
     return st["active"] or ("balanced" if st["running"] else "")
 
 
-def profile_set(name):
+def power_file(**new):
+    """V10.02: {keep, want, at}: the mode you picked, and whether the shell keeps it"""
+    c = {"keep": True, "want": "", "at": 0}
+    try:
+        raw = json.load(open(POWER))
+        c.update({k: raw[k] for k in c if k in raw and isinstance(raw[k], type(c[k]))})
+    except Exception:
+        pass
+    if new:
+        c.update(new)
+        os.makedirs(os.path.dirname(POWER), exist_ok=True)
+        with open(POWER + ".tmp", "w") as f:
+            json.dump(c, f)
+        os.replace(POWER + ".tmp", POWER)
+    return c
+
+
+def held():
+    """an app asked the daemon for a mode of its own (a game, powerprofilesctl launch): that one counts while it runs"""
+    r, _ = pp_bus("ActiveProfileHolds")
+    return bool(r) and not r.startswith("aa{sv} 0")
+
+
+def profile_lost(name):
+    """the shell gave up: who may it be"""
+    label = {"power-saver": "Power saver", "performance": "Performance", "balanced": "Balanced"}
+    who = []
+    for c, n in (("tlp", "TLP"), ("auto-cpufreq", "auto-cpufreq"), ("tuned", "tuned"), ("thermald", "thermald"), ("asusd", "asusd"), ("system76-power", "system76-power")):
+        r = run(["systemctl", "is-active", c + ".service"])
+        if r and r.stdout.strip() == "active":
+            who.append(n)
+    if run(["pgrep", "-x", "gamemoded"]) and run(["pgrep", "-x", "gamemoded"]).returncode == 0:
+        who.append("GameMode")
+    text = "Something keeps changing it%s. The shell tried a few times and leaves it now." % (
+        " (running here: " + ", ".join(who) + ")" if who else ", most likely the firmware of the computer (heat, battery or a setting in the BIOS)")
+    bg(["notify-send", "-a", "DarkShadowShell Reimagined", "-i", "battery", "%s does not stay on" % label.get(name, name), text])
+
+
+def profile_set(name, mine=True):
     if name not in ("power-saver", "balanced", "performance"):
         sys.exit("profile: power-saver|balanced|performance")
+    if mine:
+        import time
+        power_file(want=name, at=int(time.time() * 1000))
     if not pp_state()["running"]:
         bg(["notify-send", "-a", "DarkShadowShell Reimagined", "Power modes need power-profiles-daemon",
             "Install it (Arch: power-profiles-daemon, NixOS: services.power-profiles-daemon.enable)"])
@@ -419,6 +463,20 @@ def main(a):
             print(profile_get())
         else:
             profile_set(a[2])
+    elif cmd == "profile-keep" and len(a) > 2:
+        if a[2] != "get":
+            power_file(keep=a[2].lower() in ("1", "on", "true", "yes"))
+        print("on" if power_file()["keep"] else "off")
+    elif cmd == "profile-back" and len(a) > 2:
+        if held():
+            print("held")
+        elif profile_get() in (a[2], ""):
+            print("same")
+        else:
+            profile_set(a[2], False)
+            print("set")
+    elif cmd == "profile-lost" and len(a) > 2:
+        profile_lost(a[2])
     elif cmd == "bar":
         bar_state()
     elif cmd == "pp" and len(a) > 2 and a[2] == "state":

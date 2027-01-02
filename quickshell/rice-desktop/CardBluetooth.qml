@@ -21,7 +21,7 @@ Item {
         readonly property real erH: er.visible ? er.implicitHeight + 10 : 0
         Rectangle {
             id: hero
-            width: parent.width; height: BtSvc.radio && bl.now ? 116 : 76; radius: Look.sq ? 0 : 30; color: bl.now && BtSvc.radio ? bl.bp.cont : bl.bp.chip
+            width: parent.width; height: BtSvc.radio && bl.now ? 116 : 76; radius: Look.sq ? 0 : Look.rk * 30; color: bl.now && BtSvc.radio ? bl.bp.cont : bl.bp.chip
             Behavior on height { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } } Behavior on color { ColorAnimation { duration: 220 } }
             readonly property bool big: BtSvc.radio && !!bl.now
             Item { id: hi; x: hero.big ? 14 : 12; anchors.verticalCenter: parent.verticalCenter; width: hero.big ? 88 : 52; height: width
@@ -33,7 +33,7 @@ Item {
                 Text { width: parent.width; elide: Text.ElideRight; text: hero.big ? bl.now.name : "Bluetooth"; color: hero.big ? bl.bp.inkCont : bl.bp.fg; font.family: Fonts.main; font.pixelSize: 17; font.weight: Font.Bold }
                 Text { width: parent.width; elide: Text.ElideRight; text: hero.big ? bl.sub(bl.now) : (BtSvc.radio ? Tr.t("Nothing connected") : Tr.t("Off")); color: bl.bp.dim; font.family: Fonts.main; font.pixelSize: 12 }
                 Item { visible: hero.big; width: 1; height: 5 }
-                Rectangle { visible: hero.big; width: dt.implicitWidth + 28; height: 30; radius: Look.sq ? 0 : 15; color: dm.containsMouse ? bl.bp.acc : Look.veil(0.1); Behavior on color { ColorAnimation { duration: 150 } }
+                Rectangle { visible: hero.big; width: dt.implicitWidth + 28; height: 30; radius: Look.sq ? 0 : Look.rk * 15; color: dm.containsMouse ? bl.bp.acc : Look.veil(0.1); Behavior on color { ColorAnimation { duration: 150 } }
                     Text { id: dt; anchors.centerIn: parent; text: Tr.t("Disconnect"); color: dm.containsMouse ? bl.bp.ink : bl.bp.inkCont; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
                     MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); BtSvc.drop(bl.now) } } } }
             CardSwitch { id: sw; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; bp: bl.bp; on: BtSvc.radio; onFlipped: BtSvc.power(!BtSvc.radio) }
@@ -56,7 +56,7 @@ Item {
         Item { width: parent.width; height: 112
             // the waves
             Repeater { model: 3
-                delegate: Rectangle { required property int index; anchors.centerIn: parent; readonly property real p: (near.wave + index / 3) % 1; width: 56 + 150 * p; height: width; radius: Look.sq ? 0 : width / 2; color: "transparent"; border.width: 2; border.color: bl.bp.acc; opacity: BtSvc.scanning ? (1 - p) * 0.6 : 0; clip: true
+                delegate: Rectangle { required property int index; anchors.centerIn: parent; readonly property real p: (near.wave + index / 3) % 1; width: 56 + 150 * p; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: "transparent"; border.width: 2; border.color: bl.bp.acc; opacity: BtSvc.scanning ? (1 - p) * 0.6 : 0; clip: true
                     transform: Scale { origin.x: width / 2; origin.y: height / 2; yScale: 0.52 } } }
             Blob { id: nb; anchors.centerIn: parent; width: 62; height: 62; kind: Look.shape; color: BtSvc.scanning ? bl.bp.acc : bl.bp.cont; Behavior on color { ColorAnimation { duration: 260 } } SlowSpin { turn: 360; period: BtSvc.scanning ? 6000 : 40000; running: near.on && bl.bp.open } }
             MIcon { anchors.centerIn: nb; size: 26; name: BtSvc.scanning ? "bluetooth_searching" : "refresh"; glyph: ""; color: BtSvc.scanning ? bl.bp.ink : bl.bp.inkCont }

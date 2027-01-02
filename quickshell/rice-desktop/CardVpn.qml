@@ -26,7 +26,7 @@ CardPage {
 
     Rectangle {
         id: hero
-        width: parent.width; height: 84; radius: Look.sq ? 0 : 30; color: pg.cur ? pg.bp.cont : pg.bp.chip; Behavior on color { ColorAnimation { duration: 220 } }
+        width: parent.width; height: 84; radius: Look.sq ? 0 : Look.rk * 30; color: pg.cur ? pg.bp.cont : pg.bp.chip; Behavior on color { ColorAnimation { duration: 220 } }
         Item { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 58; height: 58
             Blob { anchors.centerIn: parent; width: 54; height: 54; kind: pg.cur ? Look.shape : "circle"; color: pg.cur ? pg.bp.acc : pg.bp.cont; SlowSpin { turn: 360; period: pg.busy !== "" ? 2600 : 30000; running: pg.live && (!!pg.cur || pg.busy !== "") } }
             MIcon { anchors.centerIn: parent; size: 24; name: "vpn_key"; glyph: ""; color: pg.cur ? pg.bp.ink : pg.bp.inkCont } }
@@ -47,7 +47,7 @@ CardPage {
                 onHit: pg.run([modelData.on ? "down" : "up", modelData.id], modelData.id)
                 onAct: function(k) { if (k === "ask") { sure = modelData.id; calm.restart() } else pg.run(["remove", modelData.id], "drop") } } } }
     Text { visible: pg.loaded && pg.list.length === 0; y: hero.height + 18 + (pg.msg !== "" ? note.implicitHeight + 12 : 0); x: 12; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: Tr.t("No VPN yet. Your provider gives you a file: .conf for WireGuard or .ovpn for OpenVPN."); color: pg.bp.dim; font.family: Fonts.main; font.pixelSize: 13; lineHeight: 1.2 }
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 44; radius: Look.sq ? 0 : (am.pressed ? 12 : 22); color: am.containsMouse ? pg.bp.cont : pg.bp.chip; opacity: pg.ok ? 1 : 0.4; Behavior on radius { NumberAnimation { duration: 180 } }
+    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 44; radius: Look.sq ? 0 : Look.rk * (am.pressed ? 12 : 22); color: am.containsMouse ? pg.bp.cont : pg.bp.chip; opacity: pg.ok ? 1 : 0.4; Behavior on radius { NumberAnimation { duration: 180 } }
         Row { anchors.centerIn: parent; spacing: 8
             MIcon { anchors.verticalCenter: parent.verticalCenter; size: 18; name: "add"; glyph: ""; color: pg.bp.acc }
             Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Add a VPN file"); color: pg.bp.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold } }

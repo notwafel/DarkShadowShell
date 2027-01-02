@@ -19,8 +19,10 @@ const MORE = {
     sky: [["pill", "Pill"], ["big", "Big number"], ["hours", "Hours"], ["window", "Window"]],
     photo: [["polaroid", "Polaroid"]]
 }
-// the widgets that came in V10: id, name, kind (the gallery's), sign, looks
+// the widgets that came in V10 (V10.02: to-do and note): id, name, kind (the gallery's), sign, looks
 const NEW = [
+    { id: "todo", name: "To-do", kind: "info", icon: "\uf0ae", looks: [["card", "Card"], ["next", "Next one"], ["ring", "Ring"], ["plain", "Without a card"]] },
+    { id: "note", name: "Note", kind: "info", icon: "\uf249", looks: [["sheet", "Sheet"], ["stack", "Pile"], ["card", "Card"], ["plain", "Without a card"]] },
     { id: "hello", name: "Greeting", kind: "time", icon: "\uf27a", looks: [["big", "Big"], ["middle", "Middle"], ["pill", "Pill"]] },
     { id: "day", name: "Day", kind: "time", icon: "\uf252", looks: [["glass", "Glass"], ["line", "Line"], ["ring", "Ring"]] },
     { id: "year", name: "Year", kind: "time", icon: "\uf073", looks: [["dots", "Dots"], ["months", "Months"], ["ring", "Ring"], ["bar", "Bar"]] },
@@ -36,7 +38,7 @@ const NEW = [
 ]
 const PACK = { clock: "Time", date: "Time", week: "Time", month: "Time", count: "Time", world: "Time", focus: "Time", hello: "Time", day: "Time", year: "Time", timer: "Time",
     media: "Music", words: "Music", resources: "Sys", storage: "Sys", battery: "Sys", net: "Sys", dials: "Sys", switches: "Sys", apps: "Sys",
-    sky: "Info", sun: "Info", moon: "Info", meteo: "Info", photo: "Fun", art: "Fun", pet: "Pets" }
+    sky: "Info", sun: "Info", moon: "Info", meteo: "Info", photo: "Fun", todo: "Desk", note: "Desk", art: "Fun", pet: "Pets" }
 // the looks that are drawn in a file of their own
 const PIXEL = ["bloom", "quad", "pills", "watch", "duo", "tide", "arch", "dial"]
 function packOf(id, look) { return id === "clock" && PIXEL.indexOf(look) >= 0 ? "Pixel" : PACK[id] || "" }

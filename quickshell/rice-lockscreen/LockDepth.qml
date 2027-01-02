@@ -232,7 +232,7 @@ Item {
                     property real open: d.phase === "done" ? 0 : lg.part(0.25, 1)
                     Behavior on open { enabled: d.phase === "done"; NumberAnimation { duration: 260; easing.type: Easing.InCubic } }
                     width: height + (parent.width - height) * open
-                    radius: d.sq ? 0 : height / 2
+                    radius: d.sq ? 0 : LockCtx.rk * height / 2
                     opacity: lg.part(0.15, 0.6)
                     clip: true
                     color: d.phase === "wrong" ? Qt.rgba(1, 0.42, 0.42, 0.26) : (d.pal ? Qt.rgba(d.pal.surface.r, d.pal.surface.g, d.pal.surface.b, 0.52) : "#222")
@@ -268,7 +268,7 @@ Item {
                     Rectangle {
                         id: go
                         anchors.right: parent.right; anchors.rightMargin: Math.round(7 * d.k); anchors.verticalCenter: parent.verticalCenter
-                        width: Math.round(50 * d.k); height: width; radius: d.sq ? 0 : (d.pass !== "" || d.phase === "done" ? width / 2 : Math.round(17 * d.k))
+                        width: Math.round(50 * d.k); height: width; radius: d.sq ? 0 : LockCtx.rk * (d.pass !== "" || d.phase === "done" ? width / 2 : Math.round(17 * d.k))
                         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         color: d.phase === "wrong" ? "#ff8a80" : (d.pass !== "" || d.phase === "done" ? (d.pal ? d.pal.primary : "white") : (d.pal ? d.pal.card : "#333"))
                         Behavior on color { ColorAnimation { duration: 200 } }

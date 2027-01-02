@@ -30,7 +30,7 @@ Item {
         property string sym: ""
         property string gl: ""
         signal hit()
-        width: 40; height: 40; radius: M3.sq ? 0 : (rbm.pressed ? 13 : 20)
+        width: 40; height: 40; radius: M3.sq ? 0 : M3.rk * (rbm.pressed ? 13 : 20)
         color: rbm.containsMouse ? M3.veil(0.1) : "transparent"
         Behavior on radius { NumberAnimation { duration: 160 } }
         Behavior on color { ColorAnimation { duration: 140 } }
@@ -54,14 +54,14 @@ Item {
     Rectangle {
         id: acc
         x: ms.slim ? (ms.width - width) / 2 : 12; y: ms.slim && !fold.visible ? 18 : 72
-        width: ms.slim ? 50 : ms.width - 24; height: ms.slim ? 50 : 60; radius: M3.sq ? 0 : (am.pressed ? 16 : height / 2 > 25 && ms.slim ? 25 : 22)
+        width: ms.slim ? 50 : ms.width - 24; height: ms.slim ? 50 : 60; radius: M3.sq ? 0 : M3.rk * (am.pressed ? 16 : height / 2 > 25 && ms.slim ? 25 : 22)
         color: am.containsMouse ? M3.cardHi : M3.card
         Behavior on color { ColorAnimation { duration: 160 } }
         Behavior on radius { NumberAnimation { duration: 180 } }
         Item {
             id: face
             x: ms.slim ? 5 : 10; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40
-            Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 20; color: M3.primary }
+            Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 20; color: M3.primary }
             T { anchors.centerIn: parent; text: ms.win.userName.length ? ms.win.userName[0].toUpperCase() : "?"; font.pixelSize: 17; font.bold: true; color: M3.inkPrimary }
             RoundImage { id: fi; anchors.fill: parent; source: "file://" + ms.win.home + "/.face"; visible: ok }
         }
@@ -90,7 +90,7 @@ Item {
         // the one you are on: a soft pill that glides to it
         Rectangle {
             visible: ms.cur !== null
-            x: 10; width: ms.width - 20; height: ms.rowH - 2; y: ms.cur ? ms.cur.y + 1 : 0; radius: M3.sq ? 0 : 19
+            x: 10; width: ms.width - 20; height: ms.rowH - 2; y: ms.cur ? ms.cur.y + 1 : 0; radius: M3.sq ? 0 : M3.rk * 19
             color: M3.secondaryContainer
             Behavior on y { NumberAnimation { duration: M3.d(M3.bouncy ? 440 : 320); easing.type: M3.springy; easing.overshoot: 0.8 * Prefs.bounce } }
         }
@@ -103,7 +103,7 @@ Item {
                 readonly property bool on: !cap && ms.win.page === modelData.page
                 y: modelData.y; width: ms.width; height: cap ? ms.capH : ms.rowH
                 T { visible: it.cap; x: 24; y: 13; width: parent.width - 40; elide: Text.ElideRight; text: it.cap ? I18n.t(it.modelData.cap) : ""; font.pixelSize: 12; font.weight: Font.DemiBold; color: M3.inkDim }
-                Rectangle { visible: !it.cap; x: 10; y: 1; width: parent.width - 20; height: ms.rowH - 2; radius: M3.sq ? 0 : 19; color: M3.veil(0.07); opacity: im.containsMouse && !it.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 130 } } }
+                Rectangle { visible: !it.cap; x: 10; y: 1; width: parent.width - 20; height: ms.rowH - 2; radius: M3.sq ? 0 : M3.rk * 19; color: M3.veil(0.07); opacity: im.containsMouse && !it.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 130 } } }
                 Icon { visible: !it.cap; x: ms.slim ? (ms.width - width) / 2 : 24; anchors.verticalCenter: parent.verticalCenter; name: it.cap ? "" : ms.win.symOf(it.modelData.page); glyph: it.cap ? "" : ms.win.pages[it.modelData.page].icon; size: 19
                     color: it.on ? M3.inkSecondaryC : M3.ink; Behavior on color { ColorAnimation { duration: 180 } } }
                 T { visible: !it.cap && !ms.slim; x: 56; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; elide: Text.ElideRight; text: it.cap ? "" : I18n.t(ms.win.pages[it.modelData.page].name)

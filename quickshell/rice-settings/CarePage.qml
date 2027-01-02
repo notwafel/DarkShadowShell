@@ -159,7 +159,7 @@ Item {
         Rectangle {
             width: parent.width
             height: useCol.height + 32
-            radius: M3.sq ? 0 : M3.rL
+            radius: M3.sq ? 0 : M3.rk * M3.rL
             color: M3.card
             Column {
                 id: useCol
@@ -203,7 +203,7 @@ Item {
                 required property var modelData
                 width: parent.width
                 height: Math.max(64, fxText.height + 28)
-                radius: M3.sq ? 0 : M3.rM
+                radius: M3.sq ? 0 : M3.rk * M3.rM
                 color: M3.card
                 Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "bolt"; glyph: ""; size: 22; color: M3.primary }
                 T {
@@ -243,7 +243,7 @@ Item {
                 required property var modelData
                 width: parent.width
                 height: umCol.height + 24
-                radius: M3.sq ? 0 : M3.rM
+                radius: M3.sq ? 0 : M3.rk * M3.rM
                 color: M3.card
                 Column {
                     id: umCol
@@ -290,12 +290,12 @@ Item {
                 required property var modelData
                 readonly property bool on: !!page.picked[modelData.id]
                 width: parent.width; height: 58
-                radius: M3.sq ? 0 : M3.rM
+                radius: M3.sq ? 0 : M3.rk * M3.rM
                 color: M3.card
                 opacity: modelData.size > 0 ? 1 : 0.5
                 Rectangle {
                     x: 18; anchors.verticalCenter: parent.verticalCenter
-                    width: 22; height: 22; radius: M3.sq ? 0 : 6
+                    width: 22; height: 22; radius: M3.sq ? 0 : M3.rk * 6
                     color: ci.on ? M3.primary : "transparent"; border.width: 2; border.color: ci.on ? M3.primary : M3.inkDim
                     Icon { anchors.centerIn: parent; visible: ci.on; name: "check"; glyph: ""; size: 16; color: M3.inkPrimary }
                 }
@@ -330,7 +330,7 @@ Item {
                 required property var modelData
                 readonly property bool asking: page.confirm === modelData.path
                 width: parent.width; height: 62
-                radius: M3.sq ? 0 : M3.rM
+                radius: M3.sq ? 0 : M3.rk * M3.rM
                 color: M3.card
                 Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "inventory_2"; glyph: ""; size: 22; color: M3.primary }
                 Column {

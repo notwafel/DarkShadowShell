@@ -30,8 +30,8 @@ Item {
     readonly property var tones: [["christmas", "Red", "#ff8a80", "#8c1d18"], ["forest", "Pine", "#8fd694", "#1f5a2c"], ["gold", "Gold", "#f1c45c", "#5f4400"], ["arctic", "Ice", "#9fd3e3", "#1c4d5b"]]
     component Pick: Rectangle {
         property bool on: false
-        radius: M3.sq ? 0 : 24; color: "transparent"; border.width: on ? 3 : 0; border.color: M3.primary
-        Rectangle { visible: parent.on; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; width: 28; height: 28; radius: M3.sq ? 0 : 14; color: M3.primary
+        radius: M3.sq ? 0 : M3.rk * 24; color: "transparent"; border.width: on ? 3 : 0; border.color: M3.primary
+        Rectangle { visible: parent.on; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; width: 28; height: 28; radius: M3.sq ? 0 : M3.rk * 14; color: M3.primary
             Icon { anchors.centerIn: parent; name: "check"; glyph: ""; size: 17; color: M3.inkPrimary } }
     }
 
@@ -43,7 +43,7 @@ Item {
             width: parent.width; height: Math.max(250, Math.min(360, width * 0.42))
             ClippingRectangle {
                 id: show
-                anchors.fill: parent; radius: M3.sq ? 0 : 32 * M3.shapeK; color: M3.primaryContainer
+                anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 32 * M3.shapeK; color: M3.primaryContainer
                 Image { id: sceneA; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1280; source: page.wallsAt !== "" ? page.pic(page.c.wall) : ""
                     opacity: status === Image.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 320 } } }
                 Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.rgba(0.05, 0.02, 0.05, 0.82) } GradientStop { position: 0.5; color: Qt.rgba(0.05, 0.02, 0.05, 0.42) } GradientStop { position: 0.85; color: "transparent" } } }
@@ -62,7 +62,7 @@ Item {
                 Item { width: 1; height: 4 }
                 Rectangle {
                     id: big
-                    width: bigR.implicitWidth + 52; height: 52; radius: M3.sq ? 0 : (bm.pressed ? 16 : 26)
+                    width: bigR.implicitWidth + 52; height: 52; radius: M3.sq ? 0 : M3.rk * (bm.pressed ? 16 : 26)
                     color: page.c.on ? Qt.rgba(1, 1, 1, bm.containsMouse ? 0.3 : 0.2) : (bm.containsMouse ? "#ffffff" : "#fff3e0")
                     Behavior on radius { NumberAnimation { duration: 180 } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -114,7 +114,7 @@ Item {
                     id: tn
                     required property var modelData
                     readonly property bool on: page.c.colors === modelData[0]
-                    width: (tr.width - 36) / 4; height: 60; radius: M3.sq ? 0 : (on ? 30 : 20)
+                    width: (tr.width - 36) / 4; height: 60; radius: M3.sq ? 0 : M3.rk * (on ? 30 : 20)
                     Behavior on radius { NumberAnimation { duration: M3.d(300); easing.type: M3.springy; easing.overshoot: 1.6 * Prefs.bounce } }
                     color: on ? modelData[3] : (tm.containsMouse ? M3.cardHi : M3.card); Behavior on color { ColorAnimation { duration: 180 } }
                     Blob { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; kind: "cookie6"; color: tn.modelData[2]; rotation: tn.on ? 60 : 0; Behavior on rotation { NumberAnimation { duration: 620; easing.type: Easing.OutBack } }
@@ -139,7 +139,7 @@ Item {
                     id: bt
                     required property var modelData
                     readonly property bool on: page.c.bulbs === modelData[0]
-                    width: (bg.width - 12) / 2; height: 86; radius: M3.sq ? 0 : 24; clip: true
+                    width: (bg.width - 12) / 2; height: 86; radius: M3.sq ? 0 : M3.rk * 24; clip: true
                     color: M3.light ? "#2a2d35" : (bbm.containsMouse ? M3.cardHi : M3.card); border.width: on ? 3 : 0; border.color: M3.primary
                     FairyLights { x: 14; y: 10; width: parent.width - 28; bulbs: bt.modelData[0]; still: page.c.lights === "still" }
                     T { x: 20; y: 56; text: I18n.t(bt.modelData[1]); font.pixelSize: 13; font.weight: bt.on ? Font.Bold : Font.Medium; color: M3.light ? "white" : M3.ink }

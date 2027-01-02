@@ -38,7 +38,7 @@ Item {
         width: Math.min(parent.width - 80, 620)
         height: Math.min(parent.height - 80, head.height + list.contentHeight + foot.height + 48)
         anchors.centerIn: parent
-        radius: M3.sq ? 0 : 28
+        radius: M3.sq ? 0 : M3.rk * 28
         color: M3.surfaceHigh
         opacity: Math.min(1, wn.t * 1.4)
         scale: 0.9 + 0.1 * wn.t
@@ -82,7 +82,7 @@ Item {
                     delegate: Rectangle {
                         width: col.width
                         height: it.implicitHeight + 22
-                        radius: M3.sq ? 0 : 16
+                        radius: M3.sq ? 0 : M3.rk * 16
                         color: M3.surfaceC
                         opacity: Math.min(1, Math.max(0, wn.t * 1.6 - index * 0.06))
                         Blob { x: 14; y: 15; width: 10; height: 10; kind: index % 2 ? "circle" : Prefs.accentShape; color: M3.primary }

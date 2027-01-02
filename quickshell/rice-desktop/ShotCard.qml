@@ -48,7 +48,7 @@ PanelWindow {
         property bool danger: false
         signal hit()
         width: 52; height: 44
-        radius: Look.sq ? 0 : (am.pressed ? 12 : 22)
+        radius: Look.sq ? 0 : Look.rk * (am.pressed ? 12 : 22)
         color: danger ? (am.containsMouse ? "#93000a" : Qt.rgba(0.58, 0, 0.04, 0.55)) : (am.containsMouse ? pal.cardHi : pal.card)
         Behavior on radius { NumberAnimation { duration: 180 } }
         Behavior on color { ColorAnimation { duration: 150 } }
@@ -63,7 +63,7 @@ PanelWindow {
         x: 20; width: 360
         y: 20 + (1 - sc.t) * 40
         height: col.height + 28
-        radius: Look.sq ? 0 : (28)
+        radius: Look.sq ? 0 : Look.rk * (28)
         color: pal.surface
         border.width: 1; border.color: pal.line
         Fog { under: parent }
@@ -78,7 +78,7 @@ PanelWindow {
             // the picture
             Rectangle {
                 width: parent.width; height: Math.min(200, Math.max(110, width / Math.max(0.5, img.ratio)))
-                radius: Look.sq ? 0 : (18); color: pal.card; clip: true
+                radius: Look.sq ? 0 : Look.rk * (18); color: pal.card; clip: true
                 Image {
                     id: img
                     readonly property real ratio: implicitHeight > 0 ? implicitWidth / implicitHeight : 1.6

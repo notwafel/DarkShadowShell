@@ -25,7 +25,7 @@ Item {
     readonly property color surf: pal ? Qt.alpha(pal.surface, 0.62) : Qt.rgba(0.1, 0.1, 0.11, 0.7)
     readonly property var pl: lv ? lv.player : null
     readonly property bool music: !!lv && lv.v("media", true) !== false && first && !!pl && pl.has
-    readonly property real r: LockCtx.sq ? 0 : 1
+    readonly property real r: LockCtx.sq ? 0 : LockCtx.rk * 1
     function shown(n) { return !!lv && lv.v(n, true) !== false }
     function px(n) { return Math.round(n * k) }
     // V10.01: your widgets stand where you put them, and everything here keeps clear of them: each part goes to the nearest free

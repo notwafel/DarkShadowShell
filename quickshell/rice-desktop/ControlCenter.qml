@@ -273,7 +273,7 @@ PanelWindow {
     Shadow {
         parent: presentation
         x: shape.x; y: shape.y; width: shape.width; height: shape.height
-        radius: Look.sq ? 0 : 28
+        radius: Look.sq ? 0 : Look.rk * 28
         opacity: shape.opacity
         on: !cc.attached && Look.shadows && Look.shadowPanels
     }
@@ -300,7 +300,7 @@ PanelWindow {
             z: -1
             anchors.fill: parent
             visible: !cc.attached
-            radius: Look.sq ? 0 : Math.min(28, width / 2, height / 2)
+            radius: Look.sq ? 0 : Look.rk * Math.min(28, width / 2, height / 2)
             color: cc.surface
             border.width: 1; border.color: pal.line
             Fog { under: parent }
@@ -330,7 +330,7 @@ PanelWindow {
                     delegate: Rectangle {
                         required property var modelData
                         readonly property bool on: modelData[1] === 0 && cc.edit
-                        width: on ? 62 : 42; height: 42; radius: Look.sq ? 0 : (hm.pressed ? 12 : (on ? 15 : 21)); color: on ? cc.primary : (hm.containsMouse ? cc.cardHi : cc.card)
+                        width: on ? 62 : 42; height: 42; radius: Look.sq ? 0 : Look.rk * (hm.pressed ? 12 : (on ? 15 : 21)); color: on ? cc.primary : (hm.containsMouse ? cc.cardHi : cc.card)
                         Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
                         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         Behavior on color { ColorAnimation { duration: 160 } }
@@ -374,7 +374,7 @@ PanelWindow {
                     Rectangle {
                         visible: cc.nf && cc.nf.shellMode && cc.nf.count > 0
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: ca.implicitWidth + 26; height: 32; radius: Look.sq ? 0 : (cam.pressed ? 10 : 16); scale: cc.sweep ? 0.9 : 1; opacity: cc.sweep ? 0 : 1
+                        width: ca.implicitWidth + 26; height: 32; radius: Look.sq ? 0 : Look.rk * (cam.pressed ? 10 : 16); scale: cc.sweep ? 0.9 : 1; opacity: cc.sweep ? 0 : 1
                         Behavior on scale { NumberAnimation { duration: 260 } } Behavior on opacity { NumberAnimation { duration: 260 } } Behavior on radius { NumberAnimation { duration: 160 } }
                         color: cam.containsMouse ? cc.cardHi : cc.card
                         Row { id: ca; anchors.centerIn: parent; spacing: 5
@@ -415,7 +415,7 @@ PanelWindow {
                                 Text { anchors.verticalCenter: parent.verticalCenter; text: grp.modelData.app; color: cc.fg
                                     font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold
                                     width: Math.min(implicitWidth, grp.width - 190); elide: Text.ElideRight }
-                                Rectangle { anchors.verticalCenter: parent.verticalCenter; height: 20; width: Math.max(20, gn.implicitWidth + 12); radius: Look.sq ? 0 : 10
+                                Rectangle { anchors.verticalCenter: parent.verticalCenter; height: 20; width: Math.max(20, gn.implicitWidth + 12); radius: Look.sq ? 0 : Look.rk * 10
                                     color: cc.container
                                     Text { id: gn; anchors.centerIn: parent; text: grp.modelData.items.length; color: cc.inkContainer
                                         font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.Bold } }
@@ -423,7 +423,7 @@ PanelWindow {
                             Row {
                                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                                 Rectangle {
-                                    height: 30; width: gsr.implicitWidth + 22; radius: Look.sq ? 0 : 15
+                                    height: 30; width: gsr.implicitWidth + 22; radius: Look.sq ? 0 : Look.rk * 15
                                     color: gsm.containsMouse ? cc.cardHi : cc.card
                                     Behavior on color { ColorAnimation { duration: 120 } }
                                     Row { id: gsr; anchors.centerIn: parent; spacing: 4
@@ -435,7 +435,7 @@ PanelWindow {
                                         onClicked: { const o = Object.assign({}, cc.openGroups); o[grp.modelData.app] = !grp.opened; cc.openGroups = o } }
                                 }
                                 Rectangle {
-                                    width: 30; height: 30; radius: Look.sq ? 0 : 15
+                                    width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * 15
                                     color: gxm.containsMouse ? cc.cardHi : cc.card
                                     MIcon { anchors.centerIn: parent; size: 16; name: "close"; glyph: ""; color: cc.fg }
                                     MouseArea { id: gxm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -464,9 +464,9 @@ PanelWindow {
                             visible: grp.many && !grp.opened
                             width: parent.width; height: grp.modelData.items.length > 2 ? 12 : 4
                             z: -1
-                            Rectangle { visible: grp.modelData.items.length > 2; x: 28; y: -6; width: parent.width - 56; height: 18; radius: Look.sq ? 0 : 12
+                            Rectangle { visible: grp.modelData.items.length > 2; x: 28; y: -6; width: parent.width - 56; height: 18; radius: Look.sq ? 0 : Look.rk * 12
                                 color: Qt.rgba(cc.cardHi.r, cc.cardHi.g, cc.cardHi.b, 0.35) }
-                            Rectangle { x: 14; y: -14; width: parent.width - 28; height: 18; radius: Look.sq ? 0 : 12
+                            Rectangle { x: 14; y: -14; width: parent.width - 28; height: 18; radius: Look.sq ? 0 : Look.rk * 12
                                 color: Qt.rgba(cc.cardHi.r, cc.cardHi.g, cc.cardHi.b, 0.6) }
                         }
                     }
@@ -489,15 +489,15 @@ PanelWindow {
                 // swaync shows them
                 Rectangle {
                     visible: !(cc.nf && cc.nf.shellMode)
-                    width: parent.width; height: 120; radius: Look.sq ? 0 : (22); color: cc.card
+                    width: parent.width; height: 120; radius: Look.sq ? 0 : Look.rk * (22); color: cc.card
                     Column {
                         x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; spacing: 8
                         Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("swaync shows your notifications now. Let the shell show them here, with its own pop-ups?"); color: cc.dim; font.family: Fonts.main; font.pixelSize: 12 }
                         Row { spacing: 8
-                            Rectangle { width: u1.implicitWidth + 28; height: 36; radius: Look.sq ? 0 : (18); color: cc.primary
+                            Rectangle { width: u1.implicitWidth + 28; height: 36; radius: Look.sq ? 0 : Look.rk * (18); color: cc.primary
                                 Text { id: u1; anchors.centerIn: parent; text: Tr.t("Use the shell"); color: cc.inkPrimary; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: cc.bin(["rice-cc", "engine", "shell"]) } }
-                            Rectangle { width: u2.implicitWidth + 28; height: 36; radius: Look.sq ? 0 : (18); color: cc.cardHi
+                            Rectangle { width: u2.implicitWidth + 28; height: 36; radius: Look.sq ? 0 : Look.rk * (18); color: cc.cardHi
                                 Text { id: u2; anchors.centerIn: parent; text: Tr.t("Open swaync"); color: cc.fg; font.family: Fonts.main; font.pixelSize: 13 }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { cc.hide(); cc.sh("swaync-client -t -sw") } } } }
                     }
@@ -521,7 +521,7 @@ PanelWindow {
             cc.attachedCard.x >= width + 14 ? cc.attachedCard.x - width - 14 : cc.attachedCard.x + panel.width + 14))
             : shape.x >= width + 22 ? shape.x - width - 14 + 40 * (1 - p) : shape.x + shape.width + 14 - 40 * (1 - p)
         y: cc.attached ? (!cc.attachBar.atBottom ? cc.attachBar.barH : -Math.min(height, cc.panelH)) : shape.y
-        radius: Look.sq ? 0 : 30; color: Qt.rgba(cc.surface.r, cc.surface.g, cc.surface.b, Math.max(0.96, cc.surface.a)); border.width: 1; border.color: pal.line
+        radius: Look.sq ? 0 : Look.rk * 30; color: Qt.rgba(cc.surface.r, cc.surface.g, cc.surface.b, Math.max(0.96, cc.surface.a)); border.width: 1; border.color: pal.line
         Frame { }
         MouseArea { anchors.fill: parent }
         Column {
@@ -534,7 +534,7 @@ PanelWindow {
                     model: grid.spare
                     delegate: Rectangle {
                         required property string modelData
-                        height: 40; width: cr.implicitWidth + 28; radius: Look.sq ? 0 : (cm.pressed ? 12 : 20); color: cm.containsMouse ? cc.primary : cc.card
+                        height: 40; width: cr.implicitWidth + 28; radius: Look.sq ? 0 : Look.rk * (cm.pressed ? 12 : 20); color: cm.containsMouse ? cc.primary : cc.card
                         Behavior on color { ColorAnimation { duration: 160 } } Behavior on radius { NumberAnimation { duration: 200 } }
                         Row { id: cr; anchors.centerIn: parent; spacing: 7
                             MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: grid.defs[modelData][1]; glyph: ""; color: cm.containsMouse ? cc.inkPrimary : cc.primary }
@@ -548,13 +548,13 @@ PanelWindow {
             Row { spacing: 6
                 Repeater { model: [3, 4, 5, 6]
                     delegate: Rectangle { required property int modelData; readonly property bool on: grid.cols === modelData
-                        width: 60; height: 40; radius: Look.sq ? 0 : (on ? 14 : 20); color: on ? cc.primary : cc.card; Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
+                        width: 60; height: 40; radius: Look.sq ? 0 : Look.rk * (on ? 14 : 20); color: on ? cc.primary : cc.card; Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                         Text { anchors.centerIn: parent; text: modelData; color: parent.on ? cc.inkPrimary : cc.fg; font.family: Fonts.numbers; font.pixelSize: 15; font.weight: Font.Bold }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); grid.setCols(modelData) } } } } }
             Row { spacing: 8
                 Repeater { model: [["restart_alt", Tr.t("Start over")], ["check", Tr.t("Done")]]
                     delegate: Rectangle { required property var modelData; required property int index
-                        width: (sc.width - 8) / 2; height: 44; radius: Look.sq ? 0 : 22; color: index === 1 ? cc.primary : cc.card
+                        width: (sc.width - 8) / 2; height: 44; radius: Look.sq ? 0 : Look.rk * 22; color: index === 1 ? cc.primary : cc.card
                         Row { anchors.centerIn: parent; spacing: 7
                             MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: modelData[0]; glyph: ""; color: index === 1 ? cc.inkPrimary : cc.fg }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; color: index === 1 ? cc.inkPrimary : cc.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold } }

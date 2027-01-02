@@ -50,10 +50,10 @@ Item {
         property real r: 14
         property color tint: M3.surface
         property real a: page.solid
-        Item { id: gm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : gl.r } }
+        Item { id: gm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * gl.r } }
         ShaderEffectSource { id: gsrc; anchors.fill: parent; visible: false; sourceItem: page.on ? soft : back; sourceRect: { stage.width; return Qt.rect(gl.mapToItem(stage, 0, 0).x, gl.mapToItem(stage, 0, 0).y, gl.width, gl.height) } }
         MultiEffect { anchors.fill: parent; source: gsrc; maskEnabled: true; maskSource: gm; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : gl.r; color: M3.alpha(gl.tint, gl.a); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.09); Behavior on color { ColorAnimation { duration: 160 } } }
+        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * gl.r; color: M3.alpha(gl.tint, gl.a); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.09); Behavior on color { ColorAnimation { duration: 160 } } }
     }
 
     PageScroll {
@@ -63,7 +63,7 @@ Item {
         Item {
             id: hold
             width: parent.width; height: Math.round(Math.min(330, width * 0.4))
-            Item { id: hm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 28 } }
+            Item { id: hm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 28 } }
             layer.enabled: true
             layer.effect: MultiEffect { maskEnabled: true; maskSource: hm; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
             Item {
@@ -81,21 +81,21 @@ Item {
 
                 Glass { id: gBar; width: stage.width; height: 28; r: 0
                     Row { x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                        Rectangle { width: 26; height: 12; radius: M3.sq ? 0 : 6; color: M3.primary } Repeater { model: 3; Rectangle { width: 12; height: 12; radius: M3.sq ? 0 : 6; color: M3.alpha(M3.ink, 0.25) } } }
+                        Rectangle { width: 26; height: 12; radius: M3.sq ? 0 : M3.rk * 6; color: M3.primary } Repeater { model: 3; Rectangle { width: 12; height: 12; radius: M3.sq ? 0 : M3.rk * 6; color: M3.alpha(M3.ink, 0.25) } } }
                     T { anchors.centerIn: parent; text: Qt.formatTime(new Date(), "HH:mm"); font.pixelSize: 12; font.bold: true }
                     Row { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 9
                         Repeater { model: ["volume_up", "wifi", "bluetooth"]; Icon { required property string modelData; name: modelData; size: 14; color: M3.ink } } } }
                 Glass { x: parent.width - width - 18; y: 40; width: 214; height: parent.height - 62; r: 22
                     Column { x: 12; y: 12; width: parent.width - 24; spacing: 8
-                        Rectangle { width: parent.width; height: 26; radius: M3.sq ? 0 : 13; color: M3.primary; T { anchors.centerIn: parent; text: I18n.t("Volume"); font.pixelSize: 11; font.bold: true; color: M3.inkPrimary } }
-                        Repeater { model: 4; Rectangle { required property int index; width: parent.width; height: 34; radius: M3.sq ? 0 : 17; color: M3.alpha(M3.surfaceHigh, 0.7)
-                            Rectangle { x: 6; y: 6; width: 22; height: 22; radius: M3.sq ? 0 : 11; color: index === 0 ? M3.primary : M3.primaryContainer } Rectangle { x: 36; y: 14; width: 96 - index * 14; height: 6; radius: M3.sq ? 0 : 3; color: M3.alpha(M3.ink, 0.55) } } } } }
+                        Rectangle { width: parent.width; height: 26; radius: M3.sq ? 0 : M3.rk * 13; color: M3.primary; T { anchors.centerIn: parent; text: I18n.t("Volume"); font.pixelSize: 11; font.bold: true; color: M3.inkPrimary } }
+                        Repeater { model: 4; Rectangle { required property int index; width: parent.width; height: 34; radius: M3.sq ? 0 : M3.rk * 17; color: M3.alpha(M3.surfaceHigh, 0.7)
+                            Rectangle { x: 6; y: 6; width: 22; height: 22; radius: M3.sq ? 0 : M3.rk * 11; color: index === 0 ? M3.primary : M3.primaryContainer } Rectangle { x: 36; y: 14; width: 96 - index * 14; height: 6; radius: M3.sq ? 0 : M3.rk * 3; color: M3.alpha(M3.ink, 0.55) } } } } }
                 Glass { x: 24; y: 48; width: Math.min(300, parent.width * 0.42); height: parent.height - 108; r: 16; a: page.ctl.dst.terminalOpacity !== undefined ? Number(page.ctl.dst.terminalOpacity) : 0.6; tint: "#101014"
                     Column { x: 14; y: 14; spacing: 7
                         T { text: "~ $ fastfetch"; font.family: "monospace"; font.pixelSize: 12; color: M3.primary }
-                        Repeater { model: 5; Rectangle { required property int index; width: [150, 110, 170, 90, 130][index]; height: 6; radius: M3.sq ? 0 : 3; color: M3.alpha(M3.ink, 0.45) } } } }
+                        Repeater { model: 5; Rectangle { required property int index; width: [150, 110, 170, 90, 130][index]; height: 6; radius: M3.sq ? 0 : M3.rk * 3; color: M3.alpha(M3.ink, 0.45) } } } }
                 Glass { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: 210; height: 38; r: 19
-                    Row { anchors.centerIn: parent; spacing: 9; Repeater { model: 6; Rectangle { required property int index; width: 22; height: 22; radius: M3.sq ? 0 : 7; color: index % 2 ? M3.primaryContainer : M3.primary } } } }
+                    Row { anchors.centerIn: parent; spacing: 9; Repeater { model: 6; Rectangle { required property int index; width: 22; height: 22; radius: M3.sq ? 0 : M3.rk * 7; color: index % 2 ? M3.primaryContainer : M3.primary } } } }
             }
         }
 
@@ -110,13 +110,13 @@ Item {
                     required property var modelData
                     readonly property bool cur: page.gs.preset === modelData[0]
                     readonly property var q: (page.gs.presets || {})[modelData[0]] || [0.8, 4, 0.2, 0]
-                    width: (pr.width - 32) / 5; height: 118; radius: M3.sq ? 0 : (cur ? 34 : (pm.pressed ? 14 : 22)); color: cur ? M3.primaryContainer : (pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
+                    width: (pr.width - 32) / 5; height: 118; radius: M3.sq ? 0 : M3.rk * (cur ? 34 : (pm.pressed ? 14 : 22)); color: cur ? M3.primaryContainer : (pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                     Behavior on radius { NumberAnimation { duration: M3.d(300); easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 180 } }
                     // what it does, drawn: a sheet of glass before a shape
                     Item { anchors.horizontalCenter: parent.horizontalCenter; y: 12; width: 74; height: 46
                         Blob { id: pb; x: 20; y: 2; width: 42; height: 42; kind: Prefs.accentShape; color: M3.primary; visible: false; layer.enabled: true }
                         MultiEffect { anchors.fill: pb; source: pb; blurEnabled: pt.q[1] !== null; blurMax: 32; blur: (pt.q[1] || 0) / 11 }
-                        Rectangle { width: 42; height: 46; radius: M3.sq ? 0 : 12; color: M3.alpha(M3.surfaceLowest, pt.q[0] * 0.92); border.width: 1; border.color: M3.alpha(M3.ink, 0.16) } }
+                        Rectangle { width: 42; height: 46; radius: M3.sq ? 0 : M3.rk * 12; color: M3.alpha(M3.surfaceLowest, pt.q[0] * 0.92); border.width: 1; border.color: M3.alpha(M3.ink, 0.16) } }
                     T { y: 66; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pt.modelData[1]; font.pixelSize: 14; font.bold: true; color: pt.cur ? M3.inkPrimaryC : M3.ink }
                     T { y: 87; x: 6; width: parent.width - 12; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: pt.modelData[2]; font.pixelSize: 11; color: M3.inkDim }
                     MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.preset(pt.modelData[0]) }

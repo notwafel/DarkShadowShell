@@ -46,10 +46,10 @@ Item {
                     readonly property color ink: ct.day ? (ww.pal ? ww.pal.inkOn : "black") : (ww.pal ? ww.pal.fg : "white")
                     Repeater { model: 2
                         delegate: Rectangle { required property int index; readonly property bool hr: index === 0
-                            width: hr ? 6 : 4; height: hr ? 20 : 29; radius: Look.sq ? 0 : width / 2; color: face.ink; opacity: hr ? 1 : 0.7
+                            width: hr ? 6 : 4; height: hr ? 20 : 29; radius: Look.sq ? 0 : Look.rk * width / 2; color: face.ink; opacity: hr ? 1 : 0.7
                             x: face.width / 2 - width / 2; y: face.height / 2 - height + width / 2; transformOrigin: Item.Bottom
                             transform: Rotation { origin.x: width / 2; origin.y: height - width / 2; angle: hr ? (ct.h % 12) * 30 + ct.m / 2 : ct.m * 6; Behavior on angle { RotationAnimation { duration: 700; direction: RotationAnimation.Shortest; easing.type: Easing.OutBack } } } } }
-                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: Look.sq ? 0 : 4; color: face.ink }
+                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: Look.sq ? 0 : Look.rk * 4; color: face.ink }
                     MIcon { visible: !ct.day; anchors.horizontalCenter: parent.horizontalCenter; y: 11; size: 11; name: "bedtime"; glyph: String.fromCodePoint(0xF0594); color: face.ink; opacity: 0.55 } }
                 Column { y: 92; width: parent.width; spacing: -1
                     T { anchors.horizontalCenter: parent.horizontalCenter; kind: "number"; text: ct.known ? (ct.h < 10 ? "0" : "") + ct.h + ":" + (ct.m < 10 ? "0" : "") + ct.m : "--:--"; font.pixelSize: 21; font.weight: Font.Bold; color: ww.pal ? ww.pal.fg : "white" }

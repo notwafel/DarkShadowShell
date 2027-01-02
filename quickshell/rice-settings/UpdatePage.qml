@@ -173,7 +173,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: heroCol.implicitHeight + 44
-                    radius: M3.sq ? 0 : (M3.rXL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rXL)
                     color: page.failed ? M3.alpha(M3.error, 0.16) : M3.primaryContainer
                     clip: true
                     Behavior on color { ColorAnimation { duration: 300 } }
@@ -183,7 +183,7 @@ Item {
                     Rectangle {
                         id: badge
                         x: 24; y: 22
-                        width: 76; height: 76; radius: M3.sq ? 0 : (38)
+                        width: 76; height: 76; radius: M3.sq ? 0 : M3.rk * (38)
                         color: M3.primary
                         Icon {
                             id: upIcon
@@ -260,8 +260,8 @@ Item {
                             width: parent.width; height: page.running ? 22 : 0
                             visible: page.running
                             Rectangle {
-                                y: 8; width: parent.width; height: 6; radius: M3.sq ? 0 : (3); color: M3.alpha(M3.primary, 0.2)
-                                Rectangle { width: Math.max(12, parent.width * page.progress); height: parent.height; radius: M3.sq ? 0 : (3); color: M3.primary
+                                y: 8; width: parent.width; height: 6; radius: M3.sq ? 0 : M3.rk * (3); color: M3.alpha(M3.primary, 0.2)
+                                Rectangle { width: Math.max(12, parent.width * page.progress); height: parent.height; radius: M3.sq ? 0 : M3.rk * (3); color: M3.primary
                                     Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } } }
                             }
                             T { anchors.right: parent.right; y: -10; font.pixelSize: 11; color: M3.inkPrimaryC; opacity: 0.7
@@ -296,7 +296,7 @@ Item {
                     visible: page.running || page.steps.length > 0
                     width: parent.width
                     height: Math.min(420, Math.max(80, stepList.contentHeight + 24))
-                    radius: M3.sq ? 0 : (M3.rL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rL)
                     color: M3.card
                     border.width: 1; border.color: M3.outlineVariant
                     clip: true
@@ -324,7 +324,7 @@ Item {
                                 Rectangle {
                                     id: dot
                                     x: 2; anchors.verticalCenter: parent.verticalCenter
-                                    width: 20; height: 20; radius: M3.sq ? 0 : (10)
+                                    width: 20; height: 20; radius: M3.sq ? 0 : M3.rk * (10)
                                     color: modelData.k === "ok" ? M3.alpha(M3.primary, 0.18)
                                         : modelData.k === "fail" ? M3.alpha(M3.error, 0.2)
                                         : modelData.k === "warn" ? M3.alpha("#E8B04A", 0.2) : "transparent"
@@ -390,9 +390,9 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: 70
-                    radius: M3.sq ? 0 : (M3.rM)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rM)
                     color: M3.card
-                    Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: M3.sq ? 0 : (20); color: M3.secondaryContainer
+                    Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: M3.sq ? 0 : M3.rk * (20); color: M3.secondaryContainer
                         Icon { anchors.centerIn: parent; name: "terminal"; glyph: ""; size: 18; color: M3.inkSecondaryC } }
                     Column {
                         x: 68; anchors.verticalCenter: parent.verticalCenter
@@ -413,9 +413,9 @@ Item {
                     visible: page.older !== ""
                     width: parent.width
                     height: 70
-                    radius: M3.sq ? 0 : (M3.rM)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rM)
                     color: M3.card
-                    Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: M3.sq ? 0 : (20); color: M3.secondaryContainer
+                    Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: M3.sq ? 0 : M3.rk * (20); color: M3.secondaryContainer
                         Icon { anchors.centerIn: parent; name: "history"; glyph: "\uf1da"; size: 18; color: M3.inkSecondaryC } }
                     Column {
                         x: 68; anchors.verticalCenter: parent.verticalCenter

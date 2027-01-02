@@ -61,7 +61,7 @@ Item {
         id: badge
         visible: !st.plain
         x: 4; y: st.topPadding
-        width: 44; height: 44; radius: M3.sq ? 0 : (15 * M3.shapeK)
+        width: 44; height: 44; radius: M3.sq ? 0 : M3.rk * (15 * M3.shapeK)
         color: M3.tone.box
         Icon { anchors.centerIn: parent; name: st.pick !== "" ? st.pick : (st.icon !== "" ? "" : "auto_awesome"); glyph: st.icon; size: 21; color: M3.tone.inkBox }
     }
@@ -77,7 +77,7 @@ Item {
     Rectangle {
         visible: st.can
         anchors.right: parent.right; anchors.rightMargin: 8; y: st.topPadding + 4
-        width: 36; height: 36; radius: M3.sq ? 0 : (fm.pressed ? 12 : 18)
+        width: 36; height: 36; radius: M3.sq ? 0 : M3.rk * (fm.pressed ? 12 : 18)
         color: fm.containsMouse ? M3.surfaceHighest : M3.alpha(M3.surfaceHighest, st.folded ? 0.7 : 0)
         Behavior on radius { NumberAnimation { duration: 150 } }
         Behavior on color { ColorAnimation { duration: 140 } }

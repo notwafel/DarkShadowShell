@@ -51,9 +51,9 @@ Item {
     Card { anchors.fill: parent; k: cr.bg; pal: cr.pal }
     readonly property real x0: (width - (count - 1) * d) / 2       // the first string
     // the frame
-    Rectangle { x: 34; y: cr.y0 - 8; width: parent.width - 68; height: 8; radius: Look.sq ? 0 : 4; color: cr.wood }
-    Repeater { model: 2; Rectangle { required property int index; x: index === 0 ? 34 : cr.width - 42; y: cr.y0 - 8; width: 8; height: cr.height - y - 30; radius: Look.sq ? 0 : 4; color: cr.wood } }
-    Rectangle { x: 22; y: parent.height - 34; width: parent.width - 44; height: 12; radius: Look.sq ? 0 : 6; color: cr.wood }
+    Rectangle { x: 34; y: cr.y0 - 8; width: parent.width - 68; height: 8; radius: Look.sq ? 0 : Look.rk * 4; color: cr.wood }
+    Repeater { model: 2; Rectangle { required property int index; x: index === 0 ? 34 : cr.width - 42; y: cr.y0 - 8; width: 8; height: cr.height - y - 30; radius: Look.sq ? 0 : Look.rk * 4; color: cr.wood } }
+    Rectangle { x: 22; y: parent.height - 34; width: parent.width - 44; height: 12; radius: Look.sq ? 0 : Look.rk * 6; color: cr.wood }
     // where they are, on the board
     Repeater { model: cr.count
         Rectangle { required property int index

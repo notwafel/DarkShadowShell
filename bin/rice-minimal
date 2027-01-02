@@ -15,6 +15,8 @@ screen), window frames like a classic floating window manager, a plain bar and a
                                       bar on|off                 (the bar turns flat, with numbered workspaces,
                                                                   while Minimal mode is on; your bar comes back
                                                                   when it is off)
+  rice-minimal round 0-100            how round everything in the shell is (Settings > Bar > Roundness): 100 as it was
+                                      drawn, 0 square. It works without Minimal mode
   rice-minimal apply                  write everything again (the installer runs this)
 
 Undo: rice-minimal off.
@@ -38,7 +40,7 @@ KLINE = "globinclude rice-minimal.conf"
 KMARK = "# DarkShadow's Shell: Minimal mode (Settings > Look & Feel)"
 BIN = HOME + "/.local/bin"
 
-DEFAULTS = {"on": False, "frame": "double", "width": 3, "solid": False, "bar": True}
+DEFAULTS = {"on": False, "frame": "double", "width": 3, "solid": False, "bar": True, "round": 100}
 FRAMES = ("double", "single", "thin")
 
 
@@ -65,6 +67,10 @@ def load():
         c["width"] = int(max(1, min(8, int(c["width"]))))
     except Exception:
         c["width"] = 3
+    try:
+        c["round"] = int(max(0, min(100, round(float(c["round"])))))
+    except Exception:
+        c["round"] = 100
     for k in ("on", "solid", "bar"):
         c[k] = c[k] is True
     return c
@@ -288,6 +294,12 @@ def main(a):
         else:
             sys.exit(__doc__)
         apply(c, had)
+    elif cmd == "round" and len(a) == 2:
+        try:
+            c["round"] = int(max(0, min(100, round(float(a[1])))))
+        except (ValueError, OverflowError):
+            sys.exit("round: 0-100")
+        save(c)                     # (the shell, Settings and the apps watch the file; nothing else has to know)
     elif cmd == "apply":
         apply(c, None, reload_wm="--no-reload" not in a)
     else:

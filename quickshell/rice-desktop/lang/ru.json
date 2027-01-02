@@ -1263,5 +1263,21 @@
  "Move and resize": "Двигать и менять размер",
  "Start after the bar": "Начинать после панели",
  "Take it a few seconds later": "Снять через несколько секунд",
- "Now playing": "Сейчас играет"
+ "Now playing": "Сейчас играет",
+ "Next one": "Следующая",
+ "Sheet": "Листок",
+ "Pile": "Стопка",
+ "Water the plants": "Полить цветы",
+ "Call grandma": "Позвонить бабушке",
+ "Buy milk": "Купить молоко",
+ "Nothing to do": "Дел нет",
+ "All done": "Всё сделано",
+ "%1 to do": "Осталось дел: %1",
+ "Enter adds it, ! in front: important": "Enter добавит, ! в начале: важное",
+ "The day is yours. Write down what should not be forgotten.": "День ваш. Запишите, о чём не стоит забыть.",
+ "Add a task": "Добавить задачу",
+ "Next, and %1 more": "Следующая, и ещё %1",
+ "The last one": "Последняя",
+ "The day is yours": "День ваш",
+ "Ideas, a shopping list, the Wi-Fi password of a friend. Click and write.": "Идеи, список покупок, пароль от Wi-Fi друга. Нажмите и пишите."
 }

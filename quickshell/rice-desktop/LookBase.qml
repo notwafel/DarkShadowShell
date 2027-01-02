@@ -11,6 +11,7 @@ Item {
     property bool running: true
     property var conf: ({})
     property var parts: ({})
+    property var win: null                     // its window on the desktop (WidgetWindow.qml): the keyboard. None: a picture of it
     readonly property bool live: running && !Look.covered && !Look.editHost
     readonly property color fg: pal ? pal.fg : "#F6F5F4"
     readonly property color fg2: pal ? pal.fg2 : "#c8c8cc"

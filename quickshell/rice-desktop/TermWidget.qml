@@ -50,12 +50,12 @@ Item {
     Card { anchors.fill: parent; pal: pal; k: pal.k }
     // the title bar: what runs in it, and three buttons (start it again, smaller and bigger letters)
     Item { id: head; visible: tw.headH > 0; width: parent.width; height: tw.headH; z: 1
-        Rectangle { visible: tw.frame === "window"; anchors.fill: parent; topLeftRadius: Look.sq ? 0 : pal.radius; topRightRadius: topLeftRadius; color: Qt.alpha(tw.ink, tw.typing ? 0.09 : 0.055); Behavior on color { ColorAnimation { duration: 200 } } }
+        Rectangle { visible: tw.frame === "window"; anchors.fill: parent; topLeftRadius: Look.sq ? 0 : Look.rk * pal.radius; topRightRadius: topLeftRadius; color: Qt.alpha(tw.ink, tw.typing ? 0.09 : 0.055); Behavior on color { ColorAnimation { duration: 200 } } }
         Rectangle { visible: tw.frame === "window"; y: parent.height - 1; width: parent.width; height: 1; color: Qt.alpha(tw.ink, 0.1) }
         readonly property string name: tw.cmd !== "" ? (tw.title !== "" ? tw.title : tw.cmd) : tw.title !== "" ? tw.title : (Quickshell.env("SHELL") || "sh").split("/").pop()
         Row { visible: tw.frame === "window"; x: 15; anchors.verticalCenter: parent.verticalCenter; spacing: 8
             Repeater { model: [[1, "replay"], [3, "remove"], [2, "add"]]
-                Rectangle { id: dt; required property var modelData; required property int index; width: 14; height: 14; radius: Look.sq ? 0 : 7; color: tw.typing || hm.hovered ? ["#ff5f57", "#febc2e", "#28c840"][index] : Qt.alpha(["#ff5f57", "#febc2e", "#28c840"][index], 0.72); Behavior on color { ColorAnimation { duration: 180 } }
+                Rectangle { id: dt; required property var modelData; required property int index; width: 14; height: 14; radius: Look.sq ? 0 : Look.rk * 7; color: tw.typing || hm.hovered ? ["#ff5f57", "#febc2e", "#28c840"][index] : Qt.alpha(["#ff5f57", "#febc2e", "#28c840"][index], 0.72); Behavior on color { ColorAnimation { duration: 180 } }
                     MIcon { anchors.centerIn: parent; visible: hm.hovered; name: dt.modelData[1]; size: 11; color: "#99000000" }
                     MouseArea { id: dm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !tw.editing
                         onClicked: { Sfx.play("click"); if (dt.index === 0) { tw.quick = 0; tw.again() } else tw.sized(Math.max(8, Math.min(28, tw.px + (dt.index === 1 ? -1 : 1)))) } } } } }
@@ -64,15 +64,15 @@ Item {
         Text { visible: tw.frame === "window" && parent.width > 420; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: tw.cols + "×" + tw.rows; color: Qt.alpha(tw.ink, 0.4); font.family: Fonts.mono; font.pixelSize: 11 }
         // a tab, the way kitty draws it
         Row { visible: tw.frame === "tab"; x: 12; y: 6; height: 24
-            Rectangle { id: tb; width: tt.implicitWidth + 24; height: 24; topLeftRadius: Look.sq ? 0 : 7; bottomLeftRadius: topLeftRadius; color: tw.typing ? tw.mark : Qt.alpha(tw.ink, 0.28); Text { id: tt; anchors.centerIn: parent; text: "1: " + (head.name.length > 34 ? head.name.slice(0, 33) + "…" : head.name); color: tw.typing ? tw.paper : tw.ink; font.family: Fonts.mono; font.pixelSize: 13; font.weight: Font.Bold } }
+            Rectangle { id: tb; width: tt.implicitWidth + 24; height: 24; topLeftRadius: Look.sq ? 0 : Look.rk * 7; bottomLeftRadius: topLeftRadius; color: tw.typing ? tw.mark : Qt.alpha(tw.ink, 0.28); Text { id: tt; anchors.centerIn: parent; text: "1: " + (head.name.length > 34 ? head.name.slice(0, 33) + "…" : head.name); color: tw.typing ? tw.paper : tw.ink; font.family: Fonts.mono; font.pixelSize: 13; font.weight: Font.Bold } }
             Canvas { width: 13; height: 24; property color c: tb.color; onCChanged: requestPaint(); onPaint: { const x = getContext("2d"); x.reset(); x.fillStyle = Qt.rgba(c.r, c.g, c.b, c.a); x.beginPath(); x.moveTo(0, 0); x.lineTo(12, 12); x.lineTo(0, 24); x.closePath(); x.fill() } } } }
     // an old screen: lines, and the light falls off towards the rim
     Loader { active: tw.retro; anchors.fill: parent; z: 2; sourceComponent: Item {
         Image { anchors.fill: parent; anchors.margins: 3; fillMode: Image.Tile; smooth: false; source: Qt.resolvedUrl("skins/scan.png"); opacity: 0.55 }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : pal.radius; color: "transparent"; border.width: 7; border.color: "#1c211d" }
-        Rectangle { anchors.fill: parent; anchors.margins: 7; radius: Look.sq ? 0 : pal.radius - 6; color: "transparent"; border.width: 2; border.color: Qt.rgba(0.43, 1, 0.6, 0.16) }
-        Rectangle { anchors.fill: parent; anchors.margins: 7; radius: Look.sq ? 0 : pal.radius - 6; gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.07) } GradientStop { position: 0.3; color: Qt.rgba(1, 1, 1, 0.01) } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.22) } } } } }
-    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : pal.radius; color: "transparent"; border.width: 2; border.color: tw.mark; opacity: tw.typing && !tw.retro ? 0.9 : 0
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * pal.radius; color: "transparent"; border.width: 7; border.color: "#1c211d" }
+        Rectangle { anchors.fill: parent; anchors.margins: 7; radius: Look.sq ? 0 : Look.rk * (pal.radius - 6); color: "transparent"; border.width: 2; border.color: Qt.rgba(0.43, 1, 0.6, 0.16) }
+        Rectangle { anchors.fill: parent; anchors.margins: 7; radius: Look.sq ? 0 : Look.rk * (pal.radius - 6); gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.07) } GradientStop { position: 0.3; color: Qt.rgba(1, 1, 1, 0.01) } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.22) } } } } }
+    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * pal.radius; color: "transparent"; border.width: 2; border.color: tw.mark; opacity: tw.typing && !tw.retro ? 0.9 : 0
         Behavior on opacity { NumberAnimation { duration: 200 } } }
     function sized(n) { if (win && win.wid) Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/desktop-set", "wset", win.wid, "px", String(n)]) }
 
@@ -159,7 +159,7 @@ Item {
             property bool lit: true
             visible: tw.cur[2] === 1 && !tw.over
             opacity: lit || !tw.typing ? 1 : 0
-            x: tw.cur[0] * tw.cw; y: tw.cur[1] * tw.chh; width: tw.typing ? Math.max(2, tw.px * 0.16) : tw.cw; height: tw.chh; radius: Look.sq || tw.own ? 0 : 1
+            x: tw.cur[0] * tw.cw; y: tw.cur[1] * tw.chh; width: tw.typing ? Math.max(2, tw.px * 0.16) : tw.cw; height: tw.chh; radius: Look.sq || tw.own ? 0 : Look.rk * 1
             color: tw.typing ? tw.mark : "transparent"; border.width: tw.typing ? 0 : 1; border.color: Qt.alpha(tw.mark, 0.6)
             Behavior on x { NumberAnimation { duration: tw.typing ? 70 : 0; easing.type: Easing.OutCubic } }
             onXChanged: { lit = true; bl.restart() } onYChanged: { lit = true; bl.restart() }
@@ -171,7 +171,7 @@ Item {
         opacity: tw.cur[4] > 0 || bm.containsMouse || bm.pressed ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
         readonly property real part: tw.rows / Math.max(tw.rows, tw.rows + (tw.cur[5] || 0))
         readonly property real th: Math.max(26, height * part)
-        Rectangle { anchors.right: parent.right; anchors.rightMargin: 2; width: bm.containsMouse || bm.pressed ? 7 : 5; height: bar.th; radius: Look.sq ? 0 : width / 2; color: Qt.alpha(tw.ink, 0.42); y: (bar.height - bar.th) * (1 - (tw.cur[4] || 0) / Math.max(1, tw.cur[5] || 1)) }
+        Rectangle { anchors.right: parent.right; anchors.rightMargin: 2; width: bm.containsMouse || bm.pressed ? 7 : 5; height: bar.th; radius: Look.sq ? 0 : Look.rk * width / 2; color: Qt.alpha(tw.ink, 0.42); y: (bar.height - bar.th) * (1 - (tw.cur[4] || 0) / Math.max(1, tw.cur[5] || 1)) }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; enabled: !tw.editing
             function go(y) { tw.say({ to: Math.round((1 - Math.max(0, Math.min(1, (y - bar.th / 2) / Math.max(1, bar.height - bar.th)))) * tw.cur[5]) }) }
             onPressed: function(m) { go(m.y) } onPositionChanged: function(m) { if (pressed) go(m.y) } }

@@ -100,7 +100,7 @@ Item {
     // the empty cells, while you edit
     Repeater {
         model: g.edit ? (Math.max(1, g.plan.rows)) * g.cols : 0
-        Rectangle { required property int index; x: (index % g.cols) * (g.cw + g.gap); y: Math.floor(index / g.cols) * (g.ch + g.gap); width: g.cw; height: g.ch; radius: Look.sq ? 0 : 22
+        Rectangle { required property int index; x: (index % g.cols) * (g.cw + g.gap); y: Math.floor(index / g.cols) * (g.ch + g.gap); width: g.cw; height: g.ch; radius: Look.sq ? 0 : Look.rk * 22
             color: "transparent"; border.width: 1; border.color: g.cc.fg; opacity: 0.09 }
     }
     Repeater {
@@ -137,7 +137,7 @@ Item {
             // ---------- the frame while you edit: drag it anywhere, its corner makes it bigger ----------
             Item {
                 anchors.fill: parent; visible: g.edit
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 24; color: "transparent"; border.width: tl.drag ? 2.5 : 1.5; border.color: g.cc.primary; opacity: tl.drag || mv.containsMouse ? 1 : 0.45; Behavior on opacity { NumberAnimation { duration: 140 } } }
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 24; color: "transparent"; border.width: tl.drag ? 2.5 : 1.5; border.color: g.cc.primary; opacity: tl.drag || mv.containsMouse ? 1 : 0.45; Behavior on opacity { NumberAnimation { duration: 140 } } }
                 MouseArea {
                     id: mv
                     anchors.fill: parent; hoverEnabled: true; cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor; preventStealing: true
@@ -154,13 +154,13 @@ Item {
                     onCanceled: g.held = ""
                 }
                 Rectangle {
-                    x: -6; y: -6; width: 24; height: 24; radius: Look.sq ? 0 : 12; color: xm.containsMouse ? Look.bad : g.cc.cardHi
+                    x: -6; y: -6; width: 24; height: 24; radius: Look.sq ? 0 : Look.rk * 12; color: xm.containsMouse ? Look.bad : g.cc.cardHi
                     border.width: 2; border.color: Qt.rgba(g.cc.surface.r, g.cc.surface.g, g.cc.surface.b, 1)
                     MIcon { anchors.centerIn: parent; size: 13; name: "close"; glyph: ""; color: xm.containsMouse ? "#3b0a0a" : g.cc.fg }
                     MouseArea { id: xm; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("remove"); g.drop(tl.k) } }
                 }
                 Rectangle {
-                    anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: -5; width: 22; height: 22; radius: Look.sq ? 0 : 11; color: g.cc.primary
+                    anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: -5; width: 22; height: 22; radius: Look.sq ? 0 : Look.rk * 11; color: g.cc.primary
                     border.width: 2; border.color: Qt.rgba(g.cc.surface.r, g.cc.surface.g, g.cc.surface.b, 1)
                     scale: grip.pressed ? 1.25 : 1; Behavior on scale { NumberAnimation { duration: 140 } }
                     MIcon { anchors.centerIn: parent; size: 12; rotation: 90; name: "open_in_full"; glyph: ""; color: g.cc.inkPrimary }

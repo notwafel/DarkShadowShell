@@ -40,12 +40,12 @@ Item {
                     required property var modelData
                     readonly property bool now: modelData.now
                     width: (grid.width - (grid.columns - 1) * 12) / grid.columns; height: 196
-                    radius: M3.sq ? 0 : M3.rXL; color: now ? M3.primaryContainer : M3.card; clip: true
+                    radius: M3.sq ? 0 : M3.rk * M3.rXL; color: now ? M3.primaryContainer : M3.card; clip: true
                     readonly property color ink: now ? M3.inkPrimaryC : M3.ink
                     // a little picture of how its windows lie: side by side, a strip that goes on, one layout and another, or loose ones
                     Item {
                         x: 20; y: 20; width: 128; height: 80
-                        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 16; color: c.now ? Qt.rgba(c.ink.r, c.ink.g, c.ink.b, 0.12) : M3.surfaceHighest }
+                        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 16; color: c.now ? Qt.rgba(c.ink.r, c.ink.g, c.ink.b, 0.12) : M3.surfaceHighest }
                         Item { anchors.fill: parent; anchors.margins: 8; clip: true
                             property color w: c.now ? c.ink : M3.primary
                             id: pic
@@ -53,7 +53,7 @@ Item {
                                 model: c.modelData.wm === "mango" ? (cm.hovered ? [[0, 0, 36, 30], [38, 0, 36, 30], [0, 34, 74, 30], [78, 0, 34, 64]] : [[0, 0, 54, 64], [58, 0, 54, 20], [58, 22, 54, 20], [58, 44, 54, 20]])
                                      : c.modelData.wm === "hyprland" ? [[0, 0, 62, 64], [66, 0, 46, 30], [66, 34, 46, 30]] : c.modelData.wm === "niri" ? [[-14, 0, 40, 64], [30, 0, 52, 64], [86, 0, 52, 64]]
                                      : c.modelData.wm === "sway" ? [[0, 0, 54, 64], [58, 0, 54, 64]] : c.modelData.wm === "drift" ? [[2, 8, 34, 26], [44, 22, 40, 30], [90, 4, 26, 22], [20, 44, 20, 16]] : [[0, 6, 58, 42], [34, 20, 62, 44]]
-                                Rectangle { required property var modelData; required property int index; x: modelData[0] + pic.slide; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: M3.sq ? 0 : 7
+                                Rectangle { required property var modelData; required property int index; x: modelData[0] + pic.slide; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: M3.sq ? 0 : M3.rk * 7
                                     Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
                                     Behavior on height { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
                                     color: pic.w; opacity: index === 1 ? 0.95 : 0.45 } }
@@ -69,7 +69,7 @@ Item {
                             text: page.says[c.modelData.wm] || (c.modelData.comment || I18n.t("A desktop of its own")) } }
                     Row {
                         x: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 18; spacing: 8
-                        Rectangle { visible: c.now; height: 36; width: nt.implicitWidth + 44; radius: M3.sq ? 0 : 18; color: Qt.rgba(c.ink.r, c.ink.g, c.ink.b, 0.14)
+                        Rectangle { visible: c.now; height: 36; width: nt.implicitWidth + 44; radius: M3.sq ? 0 : M3.rk * 18; color: Qt.rgba(c.ink.r, c.ink.g, c.ink.b, 0.14)
                             Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: c.ink }
                             T { id: nt; x: 30; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("You are here"); font.pixelSize: 13; font.weight: Font.Medium; color: c.ink } }
                         Btn { visible: !c.now && page.data_.can; primary: true; sym: "logout"; icon: "\uf08b"; text: page.sure === c.modelData.id ? I18n.t("Log out now?") : I18n.t("Go there"); onClicked: page.go(c.modelData) }

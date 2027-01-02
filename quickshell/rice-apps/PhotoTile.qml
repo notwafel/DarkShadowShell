@@ -20,7 +20,7 @@ Item {
         anchors.centerIn: parent
         width: t.chosen ? t.size * 0.84 : t.size
         height: width
-        radius: Theme.sq ? 0 : (t.chosen ? Theme.rL : Theme.rXS)
+        radius: Theme.sq ? 0 : Theme.rk * (t.chosen ? Theme.rL : Theme.rXS)
         color: Theme.surfaceHigh
         Behavior on width { NumberAnimation { duration: Theme.d(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emph } }
         Behavior on radius { NumberAnimation { duration: Theme.d(220) } }
@@ -44,7 +44,7 @@ Item {
         Rectangle {
             visible: t.x_.video
             anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 6
-            width: 26; height: 26; radius: Theme.sq ? 0 : (13)
+            width: 26; height: 26; radius: Theme.sq ? 0 : Theme.rk * (13)
             color: Qt.rgba(0, 0, 0, 0.5)
             Ic { anchors.centerIn: parent; name: "play_arrow"; size: 18; color: "white" }
         }
@@ -58,7 +58,7 @@ Item {
     // the circle: choose it
     Rectangle {
         x: 6; y: 6
-        width: 24; height: 24; radius: Theme.sq ? 0 : (12)
+        width: 24; height: 24; radius: Theme.sq ? 0 : Theme.rk * (12)
         visible: ma.containsMouse || t.ph.selecting
         color: t.chosen ? Theme.primary : "transparent"
         border.width: t.chosen ? 0 : 2

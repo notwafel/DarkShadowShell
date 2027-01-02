@@ -13,7 +13,7 @@ Item {
     property int step: 0
     property real k: 1                             // 0 the old one .. 1 the new one (a little past it, and back)
     property real spin: 0
-    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : width / 2; color: wt.back; visible: wt.back.a > 0 }
+    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * width / 2; color: wt.back; visible: wt.back.a > 0 }
     SequentialAnimation {
         running: wt.running && wt.visible; loops: Animation.Infinite
         ScriptAction { script: { wt.step = (wt.step + 1) % wt.forms.length; turnA.from = wt.spin % 360; turnA.to = turnA.from + 130 } }

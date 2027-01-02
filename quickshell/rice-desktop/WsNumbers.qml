@@ -16,6 +16,7 @@ Item {
     property color dim: "gray"
     property color cont: Qt.rgba(1, 1, 1, 0.13)
     property bool sq: false
+    property real rk: 1          // how round its corners are (1: as drawn)
     property string shape: "cookie"
     property string family: "sans-serif"
     property int dur: 260
@@ -28,7 +29,7 @@ Item {
         delegate: Rectangle {
             required property int index
             readonly property bool on: wn.full(index)
-            readonly property real big: wn.sq ? 0 : wn.u / 2
+            readonly property real big: wn.sq ? 0 : wn.rk * wn.u / 2
             readonly property real a: on && wn.full(index - 1) ? 0 : big
             readonly property real b: on && wn.full(index + 1) ? 0 : big
             // neighbours overlap by a hair, so no line shows between them; the color is solid for that

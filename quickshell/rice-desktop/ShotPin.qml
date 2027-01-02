@@ -55,7 +55,7 @@ Scope {
             Rectangle {
                 id: frame
                 anchors.fill: parent; anchors.margins: 8
-                radius: Look.sq ? 0 : 14
+                radius: Look.sq ? 0 : Look.rk * 14
                 color: "transparent"
                 border.width: hov.hovered ? 2 : 1
                 border.color: hov.hovered ? Look.accentHi : Qt.rgba(1, 1, 1, 0.18)
@@ -88,7 +88,7 @@ Scope {
                     Repeater {
                         model: [{ i: "content_copy", k: "copy" }, { i: "opacity", k: "alpha" }, { i: "close", k: "close" }]
                         delegate: Rectangle {
-                            width: 32; height: 32; radius: Look.sq ? 0 : 16
+                            width: 32; height: 32; radius: Look.sq ? 0 : Look.rk * 16
                             color: bm.containsMouse ? Qt.rgba(0, 0, 0, 0.8) : Qt.rgba(0, 0, 0, 0.55)
                             MIcon { anchors.centerIn: parent; size: 16; name: modelData.i; glyph: ""; color: "white" }
                             MouseArea {

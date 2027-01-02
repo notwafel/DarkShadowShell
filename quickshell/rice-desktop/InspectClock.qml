@@ -27,7 +27,7 @@ Item {
         property string name: ""
         default property alias inside: box.data
         signal hit()
-        width: 148; height: 104; radius: Look.sq ? 0 : (on ? 28 : 18); color: on ? ic.pal.container : (tm.containsMouse ? ic.pal.cardHi : ic.pal.card)
+        width: 148; height: 104; radius: Look.sq ? 0 : Look.rk * (on ? 28 : 18); color: on ? ic.pal.container : (tm.containsMouse ? ic.pal.cardHi : ic.pal.card)
         border.width: on ? 2 : 0; border.color: ic.pal.primary
         Behavior on radius { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.6 } } Behavior on color { ColorAnimation { duration: 160 } }
         scale: tm.pressed ? 0.95 : 1; Behavior on scale { NumberAnimation { duration: 120 } }
@@ -43,7 +43,7 @@ Item {
         spacing: 6
         Repeater { model: pk.options
             delegate: Rectangle { required property var modelData; readonly property bool on: pk.cur === modelData[0]
-                width: (ic.width - 6 * (pk.options.length - 1)) / pk.options.length; height: 42; radius: Look.sq ? 0 : (on ? 21 : 13); color: on ? ic.pal.primary : (pm.containsMouse ? ic.pal.cardHi : ic.pal.card)
+                width: (ic.width - 6 * (pk.options.length - 1)) / pk.options.length; height: 42; radius: Look.sq ? 0 : Look.rk * (on ? 21 : 13); color: on ? ic.pal.primary : (pm.containsMouse ? ic.pal.cardHi : ic.pal.card)
                 Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 Text { anchors.centerIn: parent; text: modelData[1]; color: parent.on ? ic.pal.inkPrimary : ic.pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); pk.chosen(modelData[0]) } } } }
@@ -55,12 +55,12 @@ Item {
         property bool on: false
         property bool can: true
         signal hit()
-        width: ic.width; height: 62; radius: Look.sq ? 0 : 20; color: ic.pal.card; opacity: can ? 1 : 0.5
+        width: ic.width; height: 62; radius: Look.sq ? 0 : Look.rk * 20; color: ic.pal.card; opacity: can ? 1 : 0.5
         Column { x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 92; spacing: 1
             Text { width: parent.width; elide: Text.ElideRight; text: sw.name; color: ic.pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
             Text { width: parent.width; elide: Text.ElideRight; text: sw.sub; color: ic.pal.dim; font.family: Fonts.main; font.pixelSize: 11 } }
-        Rectangle { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 32; radius: Look.sq ? 0 : 16; color: sw.on ? ic.pal.primary : ic.pal.cardHi; Behavior on color { ColorAnimation { duration: 180 } }
-            Rectangle { width: sw.on ? 24 : 16; height: width; radius: Look.sq ? 0 : width / 2; anchors.verticalCenter: parent.verticalCenter; x: sw.on ? 24 : 8; color: sw.on ? ic.pal.inkPrimary : ic.pal.dim
+        Rectangle { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 32; radius: Look.sq ? 0 : Look.rk * 16; color: sw.on ? ic.pal.primary : ic.pal.cardHi; Behavior on color { ColorAnimation { duration: 180 } }
+            Rectangle { width: sw.on ? 24 : 16; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; anchors.verticalCenter: parent.verticalCenter; x: sw.on ? 24 : 8; color: sw.on ? ic.pal.inkPrimary : ic.pal.dim
                 Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on width { NumberAnimation { duration: 200 } } } }
         MouseArea { anchors.fill: parent; enabled: sw.can; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); sw.hit() } }
     }
@@ -77,8 +77,8 @@ Item {
         onVChanged: if (!sm.pressed) live = v
         Text { x: 4; y: 2; text: sl.name; color: ic.pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
         Text { anchors.right: parent.right; anchors.rightMargin: 4; y: 2; text: sl.show(sl.live); color: ic.pal.dim; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }
-        Rectangle { y: 26; width: parent.width; height: 34; radius: Look.sq ? 0 : 17; color: ic.pal.card; clip: true
-            Rectangle { height: parent.height; radius: Look.sq ? 0 : (sm.pressed ? 11 : 17); color: ic.pal.primary; width: 34 + (parent.width - 34) * Math.max(0, Math.min(1, (sl.live - sl.lo) / (sl.hi - sl.lo))); Behavior on radius { NumberAnimation { duration: 180 } }
+        Rectangle { y: 26; width: parent.width; height: 34; radius: Look.sq ? 0 : Look.rk * 17; color: ic.pal.card; clip: true
+            Rectangle { height: parent.height; radius: Look.sq ? 0 : Look.rk * (sm.pressed ? 11 : 17); color: ic.pal.primary; width: 34 + (parent.width - 34) * Math.max(0, Math.min(1, (sl.live - sl.lo) / (sl.hi - sl.lo))); Behavior on radius { NumberAnimation { duration: 180 } }
                 Rectangle { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 14; radius: 2; color: ic.pal.inkPrimary; opacity: 0.6 } }
             MouseArea { id: sm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                 function at(x) { return sl.lo + (sl.hi - sl.lo) * Math.max(0, Math.min(1, (x - 17) / (width - 34))) }
@@ -125,7 +125,7 @@ Item {
         Head { text: Tr.t("Color of the digits") }
         Repeater { model: [["accent", Tr.t("Hours in your color")], ["full", Tr.t("All in your color")], ["white", Tr.t("White")]]
             delegate: Rectangle { required property var modelData; readonly property bool on: ic.g("tint", "accent") === modelData[0]
-                width: ic.width; height: 64; radius: Look.sq ? 0 : (on ? 32 : 20); color: on ? ic.pal.container : (cm.containsMouse ? ic.pal.cardHi : ic.pal.card); border.width: on ? 2 : 0; border.color: ic.pal.primary; opacity: ic.isDrawn ? 1 : 0.5
+                width: ic.width; height: 64; radius: Look.sq ? 0 : Look.rk * (on ? 32 : 20); color: on ? ic.pal.container : (cm.containsMouse ? ic.pal.cardHi : ic.pal.card); border.width: on ? 2 : 0; border.color: ic.pal.primary; opacity: ic.isDrawn ? 1 : 0.5
                 Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 Digits { x: 20; anchors.verticalCenter: parent.verticalCenter; live: false; text: ic.hh + ic.mm; look: ic.sty === "glass" ? "bubble" : ic.isDrawn && ic.sty !== "pen" ? ic.sty : "line"; size: 32; tall: 1.6; points: 30; colA: modelData[0] === "white" ? ic.pal.fg : ic.pal.primary; colB: modelData[0] === "full" ? ic.pal.primary : ic.pal.fg }
                 Text { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; color: on ? ic.pal.inkContainer : ic.pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
@@ -145,7 +145,7 @@ Item {
         Slide { name: Tr.t("Size"); lo: ic.lock ? 0.1 : 0.4; hi: ic.lock ? 0.8 : 3; v: Number(ic.g("size", ic.lock ? 0.32 : 1)); onMoved: function(x, l) { ic.set("size", Math.round(x * 1000) / 1000, l) } }
         Slide { visible: ic.isDrawn; name: ic.lock ? Tr.t("Stretch") : Tr.t("Height"); lo: 0.9; hi: ic.lock ? 3.6 : 6; v: Number(ic.g("tall", 2)); show: function(x) { return x.toFixed(1) + "×" } onMoved: function(x, l) { ic.set("tall", Math.round(x * 100) / 100, l) } }
         Slide { visible: !ic.lock && ["expressive", "stacked", "digital", "line", "pixel"].indexOf(ic.sty) >= 0; name: Tr.t("Height"); lo: 1; hi: 3; v: Number(ic.g("lift", 1)); show: function(x) { return x.toFixed(1) + "×" } onMoved: function(x, l) { ic.set("lift", Math.round(x * 100) / 100, l) } }
-        Rectangle { visible: ic.lock || (ic.isDrawn && Depth.on); width: parent.width; height: 48; radius: Look.sq ? 0 : 24; color: am.containsMouse ? ic.pal.cardHi : ic.pal.card
+        Rectangle { visible: ic.lock || (ic.isDrawn && Depth.on); width: parent.width; height: 48; radius: Look.sq ? 0 : Look.rk * 24; color: am.containsMouse ? ic.pal.cardHi : ic.pal.card
             Row { anchors.centerIn: parent; spacing: 8
                 MIcon { anchors.verticalCenter: parent.verticalCenter; size: 18; name: "auto_awesome"; glyph: ""; color: ic.pal.primary }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Find a good place by itself"); color: ic.pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold } }

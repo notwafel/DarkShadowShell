@@ -25,7 +25,7 @@ Item {
         Rectangle {
             id: hero
             readonly property bool big: WifiSvc.radio && !!wi.now
-            width: parent.width; height: 84; radius: Look.sq ? 0 : 30; color: big || wi.wire ? wi.bp.cont : wi.bp.chip; Behavior on color { ColorAnimation { duration: 220 } }
+            width: parent.width; height: 84; radius: Look.sq ? 0 : Look.rk * 30; color: big || wi.wire ? wi.bp.cont : wi.bp.chip; Behavior on color { ColorAnimation { duration: 220 } }
             Item { id: hi; x: 14; anchors.verticalCenter: parent.verticalCenter; width: 58; height: 58
                 WavyArc { visible: hero.big; anchors.fill: parent; anchors.margins: -5; value: wi.now ? wi.now.signal / 100 : 0; moving: wi.bp.open && nets.on; thick: 3.5; color: wi.bp.acc; track: Look.veil(0.12) }
                 Blob { anchors.centerIn: parent; width: hero.big ? 44 : 54; height: width; kind: hero.big || wi.wire ? Look.shape : "circle"; color: hero.big || wi.wire ? wi.bp.acc : wi.bp.cont }
@@ -45,7 +45,7 @@ Item {
         Item {
             parent: wi.wire ? radioRow : hero
             anchors.fill: parent
-            Rectangle { id: rs; visible: WifiSvc.radio; anchors.right: sw.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: Look.sq ? 0 : 19; color: rsm.containsMouse ? Look.veil(0.1) : "transparent"
+            Rectangle { id: rs; visible: WifiSvc.radio; anchors.right: sw.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: Look.sq ? 0 : Look.rk * 19; color: rsm.containsMouse ? Look.veil(0.1) : "transparent"
                 MIcon { anchors.centerIn: parent; size: 19; name: "refresh"; glyph: ""; color: wi.bp.dim; RotationAnimation on rotation { id: spin; running: false; from: 0; to: 360; duration: 900; easing.type: Easing.OutCubic } }
                 MouseArea { id: rsm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { spin.restart(); WifiSvc.rescan() } } }
             CardSwitch { id: sw; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; bp: wi.bp; on: WifiSvc.radio; onFlipped: WifiSvc.power(!WifiSvc.radio) }
@@ -62,7 +62,7 @@ Item {
                     acts: (modelData.known ? [["delete", "drop", true]] : []).concat(modelData.secure && !modelData.known ? [["lock", "pick", false, true]] : [])
                     extra: asking ? 54 : 0
                     onHit: WifiSvc.pick(modelData); onAct: function(k) { if (k === "drop") WifiSvc.leave(modelData); else WifiSvc.pick(modelData) }
-                    Rectangle { x: 8; width: parent.width - 16; height: 44; radius: Look.sq ? 0 : 22; color: Qt.rgba(0, 0, 0, 0.25); border.width: pf.activeFocus ? 2 : 0; border.color: wi.bp.acc
+                    Rectangle { x: 8; width: parent.width - 16; height: 44; radius: Look.sq ? 0 : Look.rk * 22; color: Qt.rgba(0, 0, 0, 0.25); border.width: pf.activeFocus ? 2 : 0; border.color: wi.bp.acc
                         TextInput { id: pf; property bool see: false; x: 18; width: parent.width - 108; anchors.verticalCenter: parent.verticalCenter; echoMode: see ? TextInput.Normal : TextInput.Password; passwordCharacter: "•"; color: wi.bp.fg; font.family: Fonts.main; font.pixelSize: 14; clip: true; selectByMouse: true
                             text: WifiSvc.pw; onTextChanged: if (nr.asking && text !== WifiSvc.pw) WifiSvc.pw = text
                             readonly property bool want: nr.asking; onWantChanged: if (want) { WifiSvc.pw = ""; forceActiveFocus() } else if (activeFocus) wi.bp.grab()
@@ -73,7 +73,7 @@ Item {
                             Text { visible: pf.text === ""; text: Tr.t("Password"); color: wi.bp.dim; font: pf.font } }
                         MIcon { anchors.right: go.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; size: 18; name: pf.see ? "visibility_off" : "visibility"; glyph: ""; color: wi.bp.dim
                             MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: pf.see = !pf.see } }
-                        Rectangle { id: go; anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: Look.sq ? 0 : 17; color: pf.text.length >= 8 ? wi.bp.acc : wi.bp.cont; Behavior on color { ColorAnimation { duration: 160 } }
+                        Rectangle { id: go; anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: Look.sq ? 0 : Look.rk * 17; color: pf.text.length >= 8 ? wi.bp.acc : wi.bp.cont; Behavior on color { ColorAnimation { duration: 160 } }
                             MIcon { anchors.centerIn: parent; size: 18; name: "arrow_forward"; glyph: ""; color: pf.text.length >= 8 ? wi.bp.ink : wi.bp.dim }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (pf.text.length >= 8) WifiSvc.connect(nr.modelData, pf.text) } } }
                 } }
@@ -100,14 +100,14 @@ Item {
         function sp(b) { b = b || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : Math.round(b / 1024) + " kB/s" }
         Row { spacing: 8
             Repeater { model: 2
-                delegate: Rectangle { required property int index; readonly property real b: index === 0 ? (Stats.st.rx || 0) : (Stats.st.tx || 0); width: (det.width - 8) / 2; height: 118; radius: Look.sq ? 0 : 28; color: index === 0 ? wi.bp.cont : wi.bp.chip; clip: true
+                delegate: Rectangle { required property int index; readonly property real b: index === 0 ? (Stats.st.rx || 0) : (Stats.st.tx || 0); width: (det.width - 8) / 2; height: 118; radius: Look.sq ? 0 : Look.rk * 28; color: index === 0 ? wi.bp.cont : wi.bp.chip; clip: true
                     Sparkline { anchors.fill: parent; anchors.topMargin: 56; values: Stats.hist[index === 0 ? "rx" : "tx"] || []; peak: Math.max(65536, Math.max.apply(null, (Stats.hist[index === 0 ? "rx" : "tx"] || [0]).concat([0]))); color: wi.bp.acc }
                     MIcon { x: 16; y: 16; size: 18; name: index === 0 ? "south" : "north"; glyph: ""; color: wi.bp.acc }
                     Text { x: 40; y: 15; text: index === 0 ? Tr.t("Down") : Tr.t("Up"); color: wi.bp.dim; font.family: Fonts.main; font.pixelSize: 12 }
                     Text { x: 16; y: 36; text: det.sp(b); color: wi.bp.fg; font.family: Fonts.numbers; font.pixelSize: 19; font.weight: Font.Bold } } } }
         Grid { y: 126; columns: 2; spacing: 8
             Repeater { model: det.facts
-                delegate: Rectangle { required property var modelData; width: (det.width - 8) / 2; height: 58; radius: Look.sq ? 0 : 20; color: wi.bp.chip
+                delegate: Rectangle { required property var modelData; width: (det.width - 8) / 2; height: 58; radius: Look.sq ? 0 : Look.rk * 20; color: wi.bp.chip
                     MIcon { x: 13; y: 11; size: 15; name: modelData[0]; glyph: ""; color: wi.bp.acc }
                     Text { x: 34; y: 10; text: modelData[1]; color: wi.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
                     Text { x: 13; y: 31; width: parent.width - 22; elide: Text.ElideRight; text: modelData[2]; color: wi.bp.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold } } } }

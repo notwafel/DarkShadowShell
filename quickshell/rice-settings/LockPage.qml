@@ -179,7 +179,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, 720); height: Math.round(width * 9 / 16); opacity: big.fade; scale: 0.97 + 0.03 * big.fade
             layer.enabled: true; layer.smooth: true
-            layer.effect: ShaderEffect { fragmentShader: Qt.resolvedUrl("round.frag.qsb"); property real r: M3.sq ? 0 : 32; property size size: Qt.size(width, height); property point sc: Qt.point(1, 1) }
+            layer.effect: ShaderEffect { fragmentShader: Qt.resolvedUrl("round.frag.qsb"); property real r: M3.sq ? 0 : M3.rk * 32; property size size: Qt.size(width, height); property point sc: Qt.point(1, 1) }
             readonly property real k: height / 1000
             Loader { anchors.fill: parent; active: big.shown.scene !== false
                 sourceComponent: Component { LockScene { id: ls0; page: page_; style: big.shown.k; mode: big.twoSides ? "lock" : "away"; t: big.t0; q: big.q; typed: big.letters; live: Prefs.shown && Prefs.moves; wall: page_.url(page_.wall); pics: page_.few
@@ -188,7 +188,7 @@ Item {
                         x: parent.width * parent.loginX; y: parent.height * 0.42; opacity: big.q; visible: opacity > 0
                         Blob { x: -66 * frame.k; y: -66 * frame.k; width: 132 * frame.k; height: width; kind: Prefs.accentShape; color: M3.primaryContainer
                             Icon { anchors.centerIn: parent; name: "person"; glyph: "\uf007"; size: 50 * frame.k; color: M3.inkPrimaryC } }
-                        Rectangle { x: -200 * frame.k; y: 150 * frame.k; width: 400 * frame.k; height: 64 * frame.k; radius: M3.sq ? 0 : height / 2; color: Qt.rgba(0, 0, 0, 0.45)
+                        Rectangle { x: -200 * frame.k; y: 150 * frame.k; width: 400 * frame.k; height: 64 * frame.k; radius: M3.sq ? 0 : M3.rk * height / 2; color: Qt.rgba(0, 0, 0, 0.45)
                             Row { anchors.centerIn: parent; spacing: 8 * frame.k; Repeater { model: 8; Blob { required property int index; scale: index < big.letters ? 1 : 0; opacity: scale; Behavior on scale { NumberAnimation { duration: M3.d(300); easing.type: M3.springy; easing.overshoot: 2 * Prefs.bounce } } width: 20 * frame.k; height: width; kind: ["cookie6", "clover", "verysunny", "pentagon", "heart", "flower"][index % 6]; color: index % 3 === 1 ? "white" : M3.primary } } } }
                     } } } }
             Loader { anchors.fill: parent; active: big.shown.old === "lock"; sourceComponent: Component { LockMini { page: page_; style: big.shown.k } } }
@@ -274,7 +274,7 @@ Item {
                             readonly property bool here: page.hasFam(modelData.f)
                             width: (cfGrid.width - 30) / 4
                             height: 92
-                            radius: M3.sq ? 0 : (14)
+                            radius: M3.sq ? 0 : M3.rk * (14)
                             color: fm.containsMouse ? M3.surfaceHigh : M3.surfaceC
                             border.width: on ? 2 : 1
                             border.color: on ? M3.primary : M3.outlineVariant

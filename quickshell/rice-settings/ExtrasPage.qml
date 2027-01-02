@@ -63,7 +63,7 @@ Item {
                 desc: modelData.key ? I18n.t("Your key is saved on this computer") : (modelData.id === "pexels" ? "pexels.com/api" : "unsplash.com/developers")
                 Row {
                     anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                    Rectangle { visible: kr.edit; width: 270; height: 40; radius: M3.sq ? 0 : 20; color: M3.surfaceHighest; border.width: ki.activeFocus ? 2 : 0; border.color: M3.primary
+                    Rectangle { visible: kr.edit; width: 270; height: 40; radius: M3.sq ? 0 : M3.rk * 20; color: M3.surfaceHighest; border.width: ki.activeFocus ? 2 : 0; border.color: M3.primary
                         TextInput { id: ki; anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; verticalAlignment: TextInput.AlignVCenter; clip: true; color: M3.ink; font.family: Fonts.main; font.pixelSize: 13; echoMode: TextInput.Password; onAccepted: kr.keep() } }
                     Btn { text: kr.edit ? I18n.t("Save") : (kr.modelData.key ? I18n.t("Forget") : I18n.t("Add the key")); primary: kr.edit
                         onClicked: { if (kr.edit) kr.keep(); else if (kr.modelData.key) { page.sh([page.bin + "rice-wallnet", "key", kr.modelData.id, ""]); again.restart() } else { kr.edit = true; ki.forceActiveFocus() } } }

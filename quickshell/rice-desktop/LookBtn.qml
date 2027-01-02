@@ -10,7 +10,7 @@ Rectangle {
     property color tint: main ? of.acc : of.chip
     property color paint: main ? of.ink : of.fg
     signal hit()
-    width: 40; height: 40; radius: Look.sq ? 0 : bm.pressed ? height * 0.3 : height / 2; color: tint; opacity: can ? 1 : 0.35
+    width: 40; height: 40; radius: Look.sq ? 0 : Look.rk * (bm.pressed ? height * 0.3 : height / 2); color: tint; opacity: can ? 1 : 0.35
     Behavior on radius { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
     scale: bm.pressed ? 0.92 : 1
     Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }

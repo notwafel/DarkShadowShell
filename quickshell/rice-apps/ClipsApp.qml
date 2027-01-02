@@ -100,7 +100,7 @@ Item {
             Rectangle {
                 id: hero
                 width: parent.width; height: 172
-                radius: Theme.sq ? 0 : Theme.rXL
+                radius: Theme.sq ? 0 : Theme.rk * Theme.rXL
                 color: Theme.surfaceC
                 clip: true
                 Floats { anchors.fill: parent; on: flick.visible && flick.contentY < 200 }
@@ -126,7 +126,7 @@ Item {
                     anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
                     visible: hero.width > 760
                     width: 372; height: 132
-                    radius: Theme.sq ? 0 : Theme.rL
+                    radius: Theme.sq ? 0 : Theme.rk * Theme.rL
                     color: Theme.alpha(Theme.surfaceHighest, 0.86)
                     Row {
                         x: 16; y: 14; spacing: 10
@@ -164,7 +164,7 @@ Item {
                 }
                 Rectangle {
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(260, parent.width - 300); height: 40; radius: Theme.sq ? 0 : 20
+                    width: Math.min(260, parent.width - 300); height: 40; radius: Theme.sq ? 0 : Theme.rk * 20
                     color: Theme.surfaceC
                     border.width: find.activeFocus ? 2 : 0; border.color: Theme.primary
                     Ic { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 20; color: Theme.inkVar }
@@ -190,13 +190,13 @@ Item {
                         required property int index
                         readonly property bool hot: cm.containsMouse || more.hov || st.hov
                         width: grid.cw; height: width * 9 / 16 + 62
-                        radius: Theme.sq ? 0 : Theme.rL
+                        radius: Theme.sq ? 0 : Theme.rk * Theme.rL
                         color: hot ? Theme.surfaceHigh : Theme.surfaceC
                         border.width: app.mark === modelData.path ? 2 : 0; border.color: Theme.primary
                         Behavior on color { ColorAnimation { duration: 160 } }
                         scale: cm.pressed ? 0.98 : 1
                         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                        Rectangle { x: 6; y: 6; width: parent.width - 12; height: width * 9 / 16 - 4; radius: Theme.sq ? 0 : Theme.rM; color: Theme.surfaceHighest
+                        Rectangle { x: 6; y: 6; width: parent.width - 12; height: width * 9 / 16 - 4; radius: Theme.sq ? 0 : Theme.rk * Theme.rM; color: Theme.surfaceHighest
                             Ic { anchors.centerIn: parent; name: "movie"; size: 34; color: Theme.outline }
                             Pic { anchors.fill: parent; radius: parent.radius; res: 480; source: Theme.url(card.modelData.thumb) }
                             Shape { anchors.centerIn: parent; width: 58; height: 58; kind: "cookie"; color: Theme.primary; visible: opacity > 0.01
@@ -206,7 +206,7 @@ Item {
                                 Behavior on rotation { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
                                 Ic { anchors.centerIn: parent; rotation: -parent.rotation; name: card.modelData.gif ? "play_arrow" : "content_cut"; size: 26; color: Theme.inkPrimary } }
                             Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8; height: 24; width: len.implicitWidth + 16
-                                radius: Theme.sq ? 0 : 12; color: Qt.rgba(0, 0, 0, 0.62)
+                                radius: Theme.sq ? 0 : Theme.rk * 12; color: Qt.rgba(0, 0, 0, 0.62)
                                 T { id: len; anchors.centerIn: parent; role: "small"; color: "white"; text: card.modelData.gif ? "GIF" : Theme.clock(Math.round(card.modelData.sec)) } }
                         }
                         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor

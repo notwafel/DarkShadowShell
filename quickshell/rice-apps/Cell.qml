@@ -39,7 +39,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 4
-        radius: Theme.sq ? 0 : (Theme.rL)
+        radius: Theme.sq ? 0 : Theme.rk * (Theme.rL)
         color: c.selected ? Theme.secondaryContainer : (c.dropOn ? Theme.alpha(Theme.primary, 0.16) : "transparent")
         border.width: c.dropOn ? 2 : 0
         border.color: Theme.primary

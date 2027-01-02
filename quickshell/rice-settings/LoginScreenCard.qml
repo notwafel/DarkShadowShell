@@ -43,22 +43,22 @@ Column {
     Rectangle {
         width: parent.width
         height: Math.max(150, info.implicitHeight + 36)
-        radius: M3.sq ? 0 : (M3.rXL)
+        radius: M3.sq ? 0 : M3.rk * (M3.rXL)
         clip: true
         color: M3.card
         // a little drawing of it: a big clock, a card in the middle
         Rectangle {
             id: mini
             x: 16; anchors.verticalCenter: parent.verticalCenter
-            width: 192; height: 118; radius: M3.sq ? 0 : (16); clip: true
+            width: 192; height: 118; radius: M3.sq ? 0 : M3.rk * (16); clip: true
             gradient: Gradient { GradientStop { position: 0; color: M3.primaryContainer } GradientStop { position: 1; color: M3.surfaceHigh } }
             T { x: 12; y: 10; text: Qt.formatTime(new Date(), "HH:mm"); font.pixelSize: 15; font.weight: Font.DemiBold; color: M3.inkPrimaryC }
             Rectangle {
                 anchors.centerIn: parent; anchors.verticalCenterOffset: 10
-                width: 84; height: 64; radius: M3.sq ? 0 : (14); color: M3.alpha(M3.surface, 0.85)
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 22; height: 22; radius: M3.sq ? 0 : (11); color: M3.primary }
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 38; width: 64; height: 14; radius: M3.sq ? 0 : (7); color: M3.surfaceHighest
-                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: M3.sq ? 0 : (5); color: M3.primary } }
+                width: 84; height: 64; radius: M3.sq ? 0 : M3.rk * (14); color: M3.alpha(M3.surface, 0.85)
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 22; height: 22; radius: M3.sq ? 0 : M3.rk * (11); color: M3.primary }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 38; width: 64; height: 14; radius: M3.sq ? 0 : M3.rk * (7); color: M3.surfaceHighest
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: M3.sq ? 0 : M3.rk * (5); color: M3.primary } }
             }
         }
         Column {

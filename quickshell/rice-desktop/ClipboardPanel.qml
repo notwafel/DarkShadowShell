@@ -189,7 +189,7 @@ PanelWindow {
         x: Math.round((cb.width - width) / 2)
         // it rises from the bottom edge with a soft landing
         y: cb.height - height - cb.bottomGap + (1 - cb.et) * 16
-        radius: Look.sq ? 0 : (30)
+        radius: Look.sq ? 0 : Look.rk * (30)
         color: pal.surface
         border.width: 1; border.color: pal.line
         Fog { under: parent }
@@ -220,7 +220,7 @@ PanelWindow {
             }
             Rectangle {
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                height: 36; radius: Look.sq ? 0 : (18); width: binRow.implicitWidth + 24
+                height: 36; radius: Look.sq ? 0 : Look.rk * (18); width: binRow.implicitWidth + 24
                 color: cb.armed ? "#e06c75" : (binM.containsMouse ? pal.cardHi : pal.card)
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
@@ -234,7 +234,7 @@ PanelWindow {
         // ---- the search
         Rectangle {
             id: search
-            x: 16; y: head.y + head.height + 14; width: card.lw; height: 46; radius: Look.sq ? 0 : (23)
+            x: 16; y: head.y + head.height + 14; width: card.lw; height: 46; radius: Look.sq ? 0 : Look.rk * (23)
             color: pal.card
             border.width: field.activeFocus ? 2 : 0; border.color: cb.acc
             MIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 19; name: "search"; glyph: String.fromCodePoint(0xF0349); color: cb.dim }
@@ -277,7 +277,7 @@ PanelWindow {
                 model: cb.filters
                 delegate: Rectangle {
                     readonly property bool on: cb.filter === modelData.k
-                    height: 32; radius: Look.sq ? 0 : (on ? 12 : 16); width: chR.implicitWidth + 24
+                    height: 32; radius: Look.sq ? 0 : Look.rk * (on ? 12 : 16); width: chR.implicitWidth + 24
                     clip: true
                     Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                     color: on ? cb.acc : (chM.containsMouse ? pal.cardHi : pal.card)
@@ -324,7 +324,7 @@ PanelWindow {
                 transform: Translate { y: (1 - row.k) * 24; x: row.go * (list.width + 30) }
                 Rectangle {
                     anchors.fill: parent
-                    radius: Look.sq ? 0 : (row.sel ? 22 : 18)
+                    radius: Look.sq ? 0 : Look.rk * (row.sel ? 22 : 18)
                     color: row.sel ? Qt.rgba(cb.acc.r, cb.acc.g, cb.acc.b, 0.16) : (rm.containsMouse ? pal.cardHi : pal.card)
                     border.width: row.sel ? 2 : 0; border.color: cb.acc
                     Behavior on radius { NumberAnimation { duration: 200 } }
@@ -335,7 +335,7 @@ PanelWindow {
                 // what kind it is
                 Rectangle {
                     x: 12; y: (row.height - height) / 2
-                    width: 30; height: 30; radius: Look.sq ? 0 : (row.modelData.kind === "pin" ? 10 : 15)
+                    width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * (row.modelData.kind === "pin" ? 10 : 15)
                     color: row.w === "color" ? row.modelData.text.trim() : (row.modelData.kind === "pin" ? cb.acc : pal.container)
                     border.width: row.w === "color" ? 1 : 0; border.color: pal.line
                     MIcon { anchors.centerIn: parent; size: 15; visible: row.w !== "color"
@@ -389,7 +389,7 @@ PanelWindow {
             id: big
             visible: cb.two
             x: card.lw + 32; y: search.y; width: parent.width - x - 16; height: parent.height - y - 16
-            radius: Look.sq ? 0 : 24
+            radius: Look.sq ? 0 : Look.rk * 24
             color: pal.card
             clip: true
             opacity: Math.max(0, Math.min(1, (card.ap - 0.15) / 0.5))
@@ -421,7 +421,7 @@ PanelWindow {
             // a color
             Rectangle {
                 visible: cb.nowWhat === "color"
-                anchors.centerIn: parent; width: 190; height: 190; radius: Look.sq ? 0 : 60
+                anchors.centerIn: parent; width: 190; height: 190; radius: Look.sq ? 0 : Look.rk * 60
                 color: visible ? cb.now.text.trim() : "transparent"
                 border.width: 1; border.color: pal.line
                 Text { anchors.centerIn: parent; text: cb.now ? cb.now.text.trim().substring(0, 9) : ""; font.family: Fonts.main; font.pixelSize: 20; font.weight: Font.Bold
@@ -461,7 +461,7 @@ PanelWindow {
         property bool main: false
         signal hit()
         width: dr.implicitWidth + (label !== "" ? 28 : 22); height: 40
-        radius: Look.sq ? 0 : (dm.pressed ? 12 : 20)
+        radius: Look.sq ? 0 : Look.rk * (dm.pressed ? 12 : 20)
         color: main ? (dm.containsMouse ? Qt.lighter(pal.primary, 1.08) : pal.primary) : (dm.containsMouse ? pal.cardHi : Look.veil(0.08))
         Behavior on radius { NumberAnimation { duration: 180 } }
         Behavior on color { ColorAnimation { duration: 150 } }
@@ -482,7 +482,7 @@ PanelWindow {
         property string icon: ""
         property int g: 0
         signal hit()
-        width: 34; height: 34; radius: Look.sq ? 0 : (am.pressed ? 10 : 17)
+        width: 34; height: 34; radius: Look.sq ? 0 : Look.rk * (am.pressed ? 10 : 17)
         color: am.containsMouse ? pal.cardHi : Look.veil(0.06)
         Behavior on radius { NumberAnimation { duration: 160 } }
         MIcon { anchors.centerIn: parent; size: 16; name: a.icon; glyph: String.fromCodePoint(a.g); color: cb.fg }

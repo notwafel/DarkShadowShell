@@ -427,25 +427,25 @@ PanelWindow {
                     readW: card.w && card.w.net ? 1400 : 640; readH: card.w && card.w.net ? 900 : 400
                     file: card.w && card.w.thumb ? "file://" + wp.enc(card.w.thumb) : ""
                     base: pal.card
-                    rad: Look.sq ? 0 : card.rad
+                    rad: Look.sq ? 0 : Look.rk * card.rad
                     dim: (wp.stage ? 0.24 : 0.38) * wp.clamp01(Math.abs(card.d) - 0.6)
                 }
                 // the big one, sharp: the wallpaper itself (a picture), once you stay on it
                 Loader {
                     anchors.fill: parent
                     active: card.focus0 && wp.still && !wp.stage && card.w !== null && card.w.live !== true && !card.w.net
-                    sourceComponent: WallCardPic { readW: 1400; readH: 900; file: "file://" + wp.enc(card.w ? card.w.path : ""); rad: Look.sq ? 0 : card.rad; opacity: show }
+                    sourceComponent: WallCardPic { readW: 1400; readH: 900; file: "file://" + wp.enc(card.w ? card.w.path : ""); rad: Look.sq ? 0 : Look.rk * card.rad; opacity: show }
                 }
                 // picking it: a flash of your key color
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (card.rad); color: pal.primary; opacity: card.focus0 ? flashS.v : 0 }
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (card.rad); color: pal.primary; opacity: card.focus0 ? flashS.v : 0 }
                 // a soft light while the pointer is on a card that is not in focus
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (card.rad); color: "white"; opacity: cm.containsMouse && !card.focus0 ? 0.1 : 0
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (card.rad); color: "white"; opacity: cm.containsMouse && !card.focus0 ? 0.1 : 0
                     Behavior on opacity { NumberAnimation { duration: 150 } } }
                 // the one you have: your key color around it
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (card.rad); color: "transparent"; border.width: 3; border.color: pal.primary
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (card.rad); color: "transparent"; border.width: 3; border.color: pal.primary
                     opacity: card.cur && !wp.stage ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } }
                 // the stage: a ring a little away from the one you look at
-                Rectangle { visible: wp.stage; anchors.fill: parent; anchors.margins: -6; radius: Look.sq ? 0 : card.rad + 6; color: "transparent"; border.width: 3; border.color: pal.primary
+                Rectangle { visible: wp.stage; anchors.fill: parent; anchors.margins: -6; radius: Look.sq ? 0 : Look.rk * (card.rad + 6); color: "transparent"; border.width: 3; border.color: pal.primary
                     opacity: 1 - wp.clamp01(Math.abs(card.d) * 2.2) }
                 // a video without its preview yet
                 MIcon { anchors.centerIn: parent; visible: card.w !== null && card.w.live === true && !card.w.thumb && card.width > 60
@@ -456,8 +456,8 @@ PanelWindow {
                     visible: card.width > 110
                     anchors.left: parent.left; anchors.top: parent.top; anchors.margins: 14
                     sourceComponent: Rectangle {
-                    width: lvT.implicitWidth + 30; height: 26; radius: Look.sq ? 0 : (13); color: Qt.rgba(0, 0, 0, 0.58)
-                    Rectangle { x: 11; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: Look.sq ? 0 : (3.5); color: "#ff5a5a"
+                    width: lvT.implicitWidth + 30; height: 26; radius: Look.sq ? 0 : Look.rk * (13); color: Qt.rgba(0, 0, 0, 0.58)
+                    Rectangle { x: 11; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: Look.sq ? 0 : Look.rk * (3.5); color: "#ff5a5a"
                         SequentialAnimation on opacity { running: wp.open && card.focus0; loops: Animation.Infinite
                             NumberAnimation { to: 0.25; duration: 700 } NumberAnimation { to: 1; duration: 700 } } }
                     Text { id: lvT; x: 23; anchors.verticalCenter: parent.verticalCenter; text: "LIVE"; color: "white"
@@ -480,7 +480,7 @@ PanelWindow {
                     readonly property bool fav: card.w !== null && wp.isFav(card.w.path)
                     visible: !wp.stage && card.width > 90 && (card.focus0 || fav) && !(card.w && card.w.net)
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 14
-                    width: 40; height: 40; radius: Look.sq ? 0 : (stM.containsMouse ? 14 : 20)
+                    width: 40; height: 40; radius: Look.sq ? 0 : Look.rk * (stM.containsMouse ? 14 : 20)
                     color: fav ? pal.primary : Qt.rgba(0, 0, 0, 0.5)
                     Behavior on radius { NumberAnimation { duration: 200 } }
                     Behavior on color { ColorAnimation { duration: 200 } }
@@ -492,7 +492,7 @@ PanelWindow {
                 // the name, on the big one
                 Rectangle {
                     anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 14
-                    width: Math.min(parent.width - 28, nmT.implicitWidth + 26); height: 30; radius: Look.sq ? 0 : (15)
+                    width: Math.min(parent.width - 28, nmT.implicitWidth + 26); height: 30; radius: Look.sq ? 0 : Look.rk * (15)
                     color: Qt.rgba(0, 0, 0, 0.5)
                     opacity: !wp.stage && card.focus0 && Math.abs(card.d) < 0.3 ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -511,7 +511,7 @@ PanelWindow {
         }
     }
     // nothing to show (on the stage: on a card of its own, the picture behind it can be bright)
-    Rectangle { anchors.fill: none_; anchors.margins: -26; visible: none_.visible && wp.stage; opacity: wp.et; radius: Look.sq ? 0 : 32; color: Qt.rgba(pal.surface.r, pal.surface.g, pal.surface.b, 0.94) }
+    Rectangle { anchors.fill: none_; anchors.margins: -26; visible: none_.visible && wp.stage; opacity: wp.et; radius: Look.sq ? 0 : Look.rk * 32; color: Qt.rgba(pal.surface.r, pal.surface.g, pal.surface.b, 0.94) }
     Column {
         id: none_
         anchors.centerIn: parent; anchors.horizontalCenterOffset: wp.side / 2 + wp.tx
@@ -529,7 +529,7 @@ PanelWindow {
     Rectangle {
         visible: none_.visible && wp.shop && wp.query === ""
         anchors.horizontalCenter: none_.horizontalCenter; y: none_.y + none_.height + 20; opacity: wp.et * wp.tk
-        width: stT.implicitWidth + 44; height: 46; radius: Look.sq ? 0 : stM.pressed ? 14 : 23; color: pal.primary
+        width: stT.implicitWidth + 44; height: 46; radius: Look.sq ? 0 : Look.rk * (stM.pressed ? 14 : 23); color: pal.primary
         Behavior on radius { NumberAnimation { duration: 180 } }
         Text { id: stT; anchors.centerIn: parent; text: wp.shopFind || !wp.shopHave.steam || !wp.shopHave.engine ? Tr.t("Open the Workshop") : Tr.t("Find some"); color: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
         MouseArea { id: stM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (wp.shopFind || !wp.shopHave.steam || !wp.shopHave.engine) wp.steam(""); else wp.shopFind = true }
@@ -559,7 +559,7 @@ PanelWindow {
         visible: (!wp.loaded && slow) || (wp.net && wp.shown.length === 0 && netP.running) || (wp.shop && wp.shopFind && wp.shown.length === 0 && shopP.running)
         Repeater { model: [0.36, 1, 0.36]
             Rectangle { width: wp.heroW * modelData; height: wp.carH * (modelData === 1 ? 1 : 0.9); anchors.verticalCenter: parent.verticalCenter
-                radius: Look.sq ? 0 : (26); color: pal.card
+                radius: Look.sq ? 0 : Look.rk * (26); color: pal.card
                 SequentialAnimation on opacity { running: (!wp.loaded || (wp.net && netP.running) || (wp.shop && shopP.running)) && wp.open; loops: Animation.Infinite
                     NumberAnimation { to: 0.45; duration: 650 } NumberAnimation { to: 1; duration: 650 } } } }
     }
@@ -587,7 +587,7 @@ PanelWindow {
         id: bar
         Frame { }      // V4.98 Minimal mode
         width: barRow.implicitWidth + 16; height: 60
-        radius: Look.sq ? 0 : (30)
+        radius: Look.sq ? 0 : Look.rk * (30)
         anchors.horizontalCenter: parent.horizontalCenter
         y: (wp.stage || wp.grid || wp.gallery ? 28 : car.y - height - 34) - (1 - wp.et) * 40
         scale: Math.min(1, (parent.width - 24) / width)
@@ -601,7 +601,7 @@ PanelWindow {
             spacing: 8
             // search
             Rectangle {
-                width: 260; height: 44; radius: Look.sq ? 0 : (22); color: pal.card
+                width: 260; height: 44; radius: Look.sq ? 0 : Look.rk * (22); color: pal.card
                 border.width: search.activeFocus && search.text !== "" ? 2 : 0; border.color: pal.primary
                 MIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 18; name: "search"; glyph: ""; color: pal.dim }
                 TextInput {
@@ -636,7 +636,7 @@ PanelWindow {
             Rectangle {
                 id: chips
                 anchors.verticalCenter: parent.verticalCenter
-                width: chipsR.width; height: 44; radius: Look.sq ? 0 : 22; color: pal.card
+                width: chipsR.width; height: 44; radius: Look.sq ? 0 : Look.rk * 22; color: pal.card
                 property Item cur: null
                 property real x0: 0
                 property real x1: 0
@@ -652,7 +652,7 @@ PanelWindow {
                 onGoBChanged: Qt.callLater(run, false)
                 NumberAnimation { id: pA; target: chips; property: "x0"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial }
                 NumberAnimation { id: pB; target: chips; property: "x1"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial }
-                Rectangle { x: chips.x0; width: Math.max(20, chips.x1 - chips.x0); height: 44; radius: Look.sq ? 0 : 22; color: pal.primary }
+                Rectangle { x: chips.x0; width: Math.max(20, chips.x1 - chips.x0); height: 44; radius: Look.sq ? 0 : Look.rk * 22; color: pal.primary }
                 Row { id: chipsR
                 Repeater {
                     model: [{ k: "all", n: Tr.t("All"), i: "apps" }, { k: "pics", n: Tr.t("Pictures"), i: "image" }, { k: "live", n: Tr.t("Live"), i: "play_circle" }, { k: "favs", n: Tr.t("Favourites"), i: "star" }, { k: "net", n: Tr.t("Internet"), i: "travel_explore" }, { k: "shop", n: Tr.t("Workshop"), i: "storefront" }]
@@ -662,7 +662,7 @@ PanelWindow {
                         onOnChanged: if (on) chips.cur = ch
                         Component.onCompleted: if (on) chips.cur = ch
                         width: chRow.implicitWidth + 28; height: 44
-                        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 22; color: pal.fg; opacity: chM.containsMouse && !ch.on ? 0.08 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
+                        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 22; color: pal.fg; opacity: chM.containsMouse && !ch.on ? 0.08 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
                         Row {
                             id: chRow
                             anchors.centerIn: parent
@@ -679,7 +679,7 @@ PanelWindow {
                 }
             }
             // where to look (a click: the next one)
-            Rectangle { visible: wp.net; anchors.verticalCenter: parent.verticalCenter; width: srcT.implicitWidth + 32; height: 44; radius: Look.sq ? 0 : (srcM.pressed ? 12 : 22); color: srcM.containsMouse ? pal.cardHi : pal.card
+            Rectangle { visible: wp.net; anchors.verticalCenter: parent.verticalCenter; width: srcT.implicitWidth + 32; height: 44; radius: Look.sq ? 0 : Look.rk * (srcM.pressed ? 12 : 22); color: srcM.containsMouse ? pal.cardHi : pal.card
                 Behavior on radius { NumberAnimation { duration: 180 } }
                 Text { id: srcT; anchors.centerIn: parent; text: { for (const s of wp.netSrcs) if (s.id === wp.netSrc) return s.name; return wp.netSrc } color: pal.primary; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Bold }
                 MouseArea { id: srcM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); const l = wp.netSrcs; let i = 0; for (let k = 0; k < l.length; k++) if (l[k].id === wp.netSrc) i = k; wp.netSrc = l[(i + 1) % l.length].id } } }
@@ -689,7 +689,7 @@ PanelWindow {
             Row { visible: wp.dots; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                 Repeater { model: wp.dots ? wp.hues.filter(function(h) { return (wp.hueHave[h] || 0) > 0 }) : []
                     delegate: Item { id: dt; readonly property bool on: wp.hue === modelData; width: 28; height: 44
-                        Rectangle { anchors.centerIn: parent; width: dt.on ? 28 : 21; height: width; radius: Look.sq ? 0 : dt.on ? 10 : width / 2; color: wp.hueColor[modelData]; scale: dtM.containsMouse && !dt.on ? 1.15 : 1
+                        Rectangle { anchors.centerIn: parent; width: dt.on ? 28 : 21; height: width; radius: Look.sq ? 0 : Look.rk * (dt.on ? 10 : width / 2); color: wp.hueColor[modelData]; scale: dtM.containsMouse && !dt.on ? 1.15 : 1
                             Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on radius { NumberAnimation { duration: 240 } } Behavior on scale { NumberAnimation { duration: 140 } } }
                         MIcon { anchors.centerIn: parent; visible: dt.on; size: 16; name: "check"; glyph: ""; color: "#16171a" }
                         MouseArea { id: dtM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); wp.setHue(modelData) } } } } }
@@ -720,7 +720,7 @@ PanelWindow {
         y: bar.y + bar.height + 10 - (1 - o) * 26
         z: 4
         opacity: o * bar.opacity
-        radius: Look.sq ? 0 : 28
+        radius: Look.sq ? 0 : Look.rk * 28
         color: Qt.rgba(pal.surface.r, pal.surface.g, pal.surface.b, Math.max(0.94, pal.surface.a))
         Frame { }
         MouseArea { anchors.fill: parent }
@@ -734,7 +734,7 @@ PanelWindow {
                     id: hu
                     readonly property bool on: wp.hue === modelData
                     width: 40; height: 40
-                    Rectangle { anchors.centerIn: parent; width: hu.on ? 40 : 30; height: width; radius: Look.sq ? 0 : hu.on ? 13 : width / 2; color: wp.hueColor[modelData]
+                    Rectangle { anchors.centerIn: parent; width: hu.on ? 40 : 30; height: width; radius: Look.sq ? 0 : Look.rk * (hu.on ? 13 : width / 2); color: wp.hueColor[modelData]
                         scale: huM.pressed ? 0.9 : huM.containsMouse && !hu.on ? 1.12 : 1
                         Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         Behavior on radius { NumberAnimation { duration: 260 } }
@@ -755,7 +755,7 @@ PanelWindow {
                     id: si
                     required property var modelData
                     readonly property bool on: wp.target === modelData.name
-                    width: siR.implicitWidth + 28; height: 40; radius: Look.sq ? 0 : on ? 20 : 12
+                    width: siR.implicitWidth + 28; height: 40; radius: Look.sq ? 0 : Look.rk * (on ? 20 : 12)
                     color: on ? pal.primary : siM.containsMouse ? pal.cardHi : pal.card
                     Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -775,7 +775,7 @@ PanelWindow {
                 delegate: Rectangle {
                     id: vi
                     readonly property bool on: wp.view === modelData
-                    width: viR.implicitWidth + 28; height: 40; radius: Look.sq ? 0 : on ? 20 : 12
+                    width: viR.implicitWidth + 28; height: 40; radius: Look.sq ? 0 : Look.rk * (on ? 20 : 12)
                     color: on ? pal.primary : viM.containsMouse ? pal.cardHi : pal.card
                     Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -818,7 +818,7 @@ PanelWindow {
                     property alias text: fT.text
                     property string icon: ""
                     visible: text !== ""
-                    width: fT.implicitWidth + 24 + (icon !== "" ? 22 : 0); height: 28; radius: Look.sq ? 0 : 14; color: Qt.rgba(1, 1, 1, 0.14)
+                    width: fT.implicitWidth + 24 + (icon !== "" ? 22 : 0); height: 28; radius: Look.sq ? 0 : Look.rk * 14; color: Qt.rgba(1, 1, 1, 0.14)
                     MIcon { visible: parent.icon !== ""; x: 10; anchors.verticalCenter: parent.verticalCenter; size: 15; filled: true; name: parent.icon; glyph: ""; color: "white" }
                     Text { id: fT; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; color: "white"; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
                 }
@@ -849,7 +849,7 @@ PanelWindow {
                 opacity: about.k
                 Repeater {
                     model: about.it && about.it.cols ? about.it.cols : []
-                    Rectangle { width: 36; height: 36; radius: Look.sq ? 0 : 18; color: modelData; border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.85); z: index
+                    Rectangle { width: 36; height: 36; radius: Look.sq ? 0 : Look.rk * 18; color: modelData; border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.85); z: index
                         scale: wp.clamp01(about.k * 2.2 - index * 0.24) }
                 }
             }
@@ -857,7 +857,7 @@ PanelWindow {
                 id: starC
                 readonly property bool fav: foot.w !== null && wp.isFav(foot.w.path)
                 visible: !wp.net
-                width: 52; height: 52; radius: Look.sq ? 0 : (scM.pressed ? 14 : 26)
+                width: 52; height: 52; radius: Look.sq ? 0 : Look.rk * (scM.pressed ? 14 : 26)
                 color: fav ? pal.primary : scM.containsMouse ? Qt.rgba(1, 1, 1, 0.26) : Qt.rgba(1, 1, 1, 0.16)
                 Behavior on radius { NumberAnimation { duration: 200 } }
                 Behavior on color { ColorAnimation { duration: 180 } }
@@ -874,7 +874,7 @@ PanelWindow {
             readonly property bool inUse: wp.shown[wp.sel] !== undefined && wp.isNow(wp.shown[wp.sel])
             anchors.right: parent.right; y: wp.stage ? parent.height - height : (parent.height - height) / 2
             width: setRow.implicitWidth + 40; height: 52
-            radius: Look.sq ? 0 : (setM.pressed ? 14 : 26)
+            radius: Look.sq ? 0 : Look.rk * (setM.pressed ? 14 : 26)
             color: inUse ? pal.container : pal.primary
             Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
             Behavior on color { ColorAnimation { duration: 220 } }
@@ -901,7 +901,7 @@ PanelWindow {
         signal hit()
         width: 44; height: 44
         Rectangle { visible: ib.dot !== ""; z: 1; x: 30; y: 2; width: 12; height: 12; radius: 6; color: ib.dot !== "" ? ib.dot : "transparent"; border.width: 2; border.color: pal.card }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (ibm.pressed || ib.on ? 14 : 22); color: ib.on ? pal.container : ibm.containsMouse ? pal.cardHi : pal.card
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (ibm.pressed || ib.on ? 14 : 22); color: ib.on ? pal.container : ibm.containsMouse ? pal.cardHi : pal.card
             Behavior on radius { NumberAnimation { duration: 200 } } }
         MIcon { anchors.centerIn: parent; size: 20; filled: true; name: ib.icon; glyph: ""; color: pal.fg }
         MouseArea { id: ibm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.hit() }

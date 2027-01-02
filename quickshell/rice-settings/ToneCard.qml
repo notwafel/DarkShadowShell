@@ -13,7 +13,7 @@ Rectangle {
     property bool running: true
     signal picked()
     height: 214
-    radius: M3.sq ? 0 : M3.rL
+    radius: M3.sq ? 0 : M3.rk * M3.rL
     color: on ? M3.secondaryContainer : (tm.containsMouse ? M3.cardHi : M3.card)
     border.width: on ? 2 : 0; border.color: M3.primary
     Behavior on color { ColorAnimation { duration: 160 } }
@@ -28,7 +28,7 @@ Rectangle {
     Rectangle {
         id: sky
         x: 10; y: 10; width: parent.width - 20; height: 132
-        radius: M3.sq ? 0 : 16
+        radius: M3.sq ? 0 : M3.rk * 16
         clip: true
         gradient: Gradient {
             GradientStop { position: 0; color: tc.c(0.9, 0.11, 1.1, 0.78) }
@@ -63,16 +63,16 @@ Rectangle {
             Rectangle { width: 74; height: 74; radius: 37; x: sky.width * 0.62; y: 34; color: Qt.rgba(1, 0.9 - 0.3 * (1 - tc.day), 0.72 + 0.2 * (1 - tc.day), 0.55 + 0.35 * tc.day) }
         }
         // the bar and a window
-        Rectangle { x: 8; y: 8; width: parent.width - 16; height: 14; radius: M3.sq ? 0 : 7; color: tc.c(0.4, 0.09, 0.8, 0.975)
+        Rectangle { x: 8; y: 8; width: parent.width - 16; height: 14; radius: M3.sq ? 0 : M3.rk * 7; color: tc.c(0.4, 0.09, 0.8, 0.975)
             Rectangle { x: 5; y: 4; width: 16; height: 6; radius: 3; color: tc.c(1, 0.78, 1, 0.4) }
             Rectangle { anchors.centerIn: parent; width: 22; height: 4; radius: 2; color: tc.c(0.3, 0.8, 0.3, 0.25) } }
-        Rectangle { x: 16; y: 34; width: Math.min(120, parent.width * 0.5); height: 74; radius: M3.sq ? 0 : 11; color: tc.c(0.4, 0.09, 0.8, 0.975)
+        Rectangle { x: 16; y: 34; width: Math.min(120, parent.width * 0.5); height: 74; radius: M3.sq ? 0 : M3.rk * 11; color: tc.c(0.4, 0.09, 0.8, 0.975)
             Column { x: 11; y: 11; spacing: 6
                 Rectangle { width: 46; height: 7; radius: 3.5; color: tc.c(0.3, 0.9, 0.3, 0.15) }
                 Rectangle { width: 72; height: 5; radius: 2.5; color: tc.c(0.2, 0.5, 0.2, 0.62) }
                 Rectangle { width: 58; height: 5; radius: 2.5; color: tc.c(0.2, 0.5, 0.2, 0.62) }
-                Rectangle { width: 40; height: 14; radius: M3.sq ? 0 : 7; color: tc.c(1, 0.78, 1, 0.4) } } }
-        Rectangle { visible: tc.on; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8; width: 24; height: 24; radius: M3.sq ? 0 : 12; color: M3.primary
+                Rectangle { width: 40; height: 14; radius: M3.sq ? 0 : M3.rk * 7; color: tc.c(1, 0.78, 1, 0.4) } } }
+        Rectangle { visible: tc.on; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8; width: 24; height: 24; radius: M3.sq ? 0 : M3.rk * 12; color: M3.primary
             Icon { anchors.centerIn: parent; name: "check"; glyph: "\uf00c"; size: 14; color: M3.inkPrimary } }
     }
     T { x: 16; y: 152; width: parent.width - 32; elide: Text.ElideRight; text: tc.name; font.pixelSize: 15; font.weight: Font.DemiBold }

@@ -66,7 +66,7 @@ PanelWindow {
         property string label: ""
         property bool filled: false
         signal clicked()
-        height: 36; radius: Look.sq ? 0 : (18)
+        height: 36; radius: Look.sq ? 0 : Look.rk * (18)
         width: bt.implicitWidth + 28
         color: filled ? (bm.containsMouse ? Qt.lighter(pal.primary, 1.06) : pal.primary) : (bm.containsMouse ? pal.cardHi : pal.card)
         Behavior on color { ColorAnimation { duration: 140 } }
@@ -82,7 +82,7 @@ PanelWindow {
         x: 20; width: 420
         y: 20 + (1 - sr.t) * 24
         height: col.height + 32
-        radius: Look.sq ? 0 : (28)
+        radius: Look.sq ? 0 : Look.rk * (28)
         color: pal.surface
         Fog { under: card; r: card.radius }
         border.width: 1; border.color: pal.line
@@ -98,7 +98,7 @@ PanelWindow {
                 width: parent.width; height: 36
                 Rectangle {
                     id: badge
-                    width: 36; height: 36; radius: Look.sq ? 0 : (sr.kind === "color" ? 18 : 12)
+                    width: 36; height: 36; radius: Look.sq ? 0 : Look.rk * (sr.kind === "color" ? 18 : 12)
                     color: sr.kind === "color" ? sr.body : pal.container
                     border.width: sr.kind === "color" ? 2 : 0; border.color: pal.line
                     MIcon { visible: sr.kind !== "color"; anchors.centerIn: parent; size: 19; color: pal.inkContainer
@@ -114,7 +114,7 @@ PanelWindow {
                 }
                 Rectangle {
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    width: 32; height: 32; radius: Look.sq ? 0 : (16); color: xm.containsMouse ? pal.cardHi : "transparent"
+                    width: 32; height: 32; radius: Look.sq ? 0 : Look.rk * (16); color: xm.containsMouse ? pal.cardHi : "transparent"
                     MIcon { anchors.centerIn: parent; size: 17; name: "close"; glyph: String.fromCodePoint(0xF0156); color: pal.dim }
                     MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sr.open = false }
                 }
@@ -124,7 +124,7 @@ PanelWindow {
                 visible: sr.kind !== "color"
                 width: parent.width
                 height: Math.min(220, txt.implicitHeight + 24)
-                radius: Look.sq ? 0 : (16); color: pal.card; clip: true
+                radius: Look.sq ? 0 : Look.rk * (16); color: pal.card; clip: true
                 Flickable {
                     SmoothWheel { flick: fl }
                     id: fl

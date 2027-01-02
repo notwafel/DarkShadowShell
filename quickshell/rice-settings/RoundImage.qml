@@ -24,7 +24,7 @@ Item {
         visible: ri.ok
         fragmentShader: Qt.resolvedUrl("round.frag.qsb")
         property var source: img
-        property real r: M3.sq ? 0 : Math.min(ri.cornerRadius, width / 2, height / 2)
+        property real r: M3.sq ? 0 : M3.rk * Math.min(ri.cornerRadius, width / 2, height / 2)
         property size size: Qt.size(width, height)
         readonly property real pa: img.implicitHeight > 0 ? img.implicitWidth / img.implicitHeight : 1
         readonly property real wa: height > 0 ? width / height : 1
@@ -32,7 +32,7 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        radius: M3.sq ? 0 : (ri.cornerRadius)
+        radius: M3.sq ? 0 : M3.rk * (ri.cornerRadius)
         color: M3.outlineVariant
         visible: img.status !== Image.Ready
         T { scaled: false; anchors.centerIn: parent; text: ri.fallback; font.pixelSize: parent.width * 0.42; color: M3.inkDim }

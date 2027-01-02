@@ -72,12 +72,12 @@ Item {
             Btn { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Allow"); sym: "lock_open"; primary: true; enabled: !allow.running; opacity: enabled ? 1 : 0.5; onClicked: allow.running = true } }
 
         Rectangle {
-            width: parent.width; height: pv.height * pv.scale + 56; radius: M3.sq ? 0 : M3.rXL; clip: true
+            width: parent.width; height: pv.height * pv.scale + 56; radius: M3.sq ? 0 : M3.rk * M3.rXL; clip: true
             Behavior on height { NumberAnimation { duration: M3.d(280); easing.type: Easing.OutCubic } }
             gradient: Gradient { GradientStop { position: 0; color: M3.mix(M3.primaryContainer, M3.primary, 0.35) } GradientStop { position: 1; color: M3.surfaceLow } }
             Blob { width: 260; height: 260; x: parent.width - 200; y: -70; kind: "flower"; color: M3.alpha(M3.inkPrimaryC, 0.07) }
             HudKeys { id: pv; anchors.centerIn: parent; keys: page.c.keys || []; count: page.c.count !== false; stats: page.c.stats || []; trail: page.c.trail !== false; size: page.c.size || 1; back: page.c.back
-                accent: M3.primary; inkOn: M3.inkPrimary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; pickable: true
+                accent: M3.primary; inkOn: M3.inkPrimary; font: Fonts.main; numFont: Fonts.numbers; sharp: M3.sq; rk: M3.rk; pickable: true
                 scale: Math.min(1, (parent.width - 60) / Math.max(1, width))
                 onClicked: function(code) { page.put("keys", page.c.keys.filter(function(k) { return k.c !== code })) } }
             T { anchors.right: parent.right; anchors.rightMargin: 18; y: 14; text: I18n.t("Click a key to take it off"); font.pixelSize: 11; color: M3.alpha(M3.inkPrimaryC, 0.8) }
@@ -97,12 +97,12 @@ Item {
 
         SectionTitle { text: I18n.t("What it counts") }
         Rectangle {
-            width: parent.width; height: 68; radius: M3.sq ? 0 : M3.rL; color: M3.card
+            width: parent.width; height: 68; radius: M3.sq ? 0 : M3.rk * M3.rL; color: M3.card
             Row { x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 Repeater { model: [["kps", "Keys a second"], ["avg", "Average"], ["max", "Most"], ["total", "All of them"], ["bpm", "BPM"]]
                     Rectangle { id: sc; required property var modelData
                         readonly property bool on: (page.c.stats || []).indexOf(modelData[0]) >= 0
-                        width: sct.implicitWidth + 30; height: 38; radius: M3.sq ? 0 : (on ? 13 : 19); color: on ? M3.primary : "transparent"; border.width: on ? 0 : 1; border.color: M3.outlineVariant
+                        width: sct.implicitWidth + 30; height: 38; radius: M3.sq ? 0 : M3.rk * (on ? 13 : 19); color: on ? M3.primary : "transparent"; border.width: on ? 0 : 1; border.color: M3.outlineVariant
                         Behavior on radius { NumberAnimation { duration: M3.d(240) } }
                         Behavior on color { ColorAnimation { duration: M3.d(200) } }
                         T { id: sct; anchors.centerIn: parent; text: I18n.t(sc.modelData[1]); font.pixelSize: 13; color: sc.on ? M3.inkPrimary : M3.ink }

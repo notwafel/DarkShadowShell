@@ -2914,5 +2914,12 @@
  "The tools come up where you marked it: pen, arrow, text, numbers, blur. Off: it is saved at once": "Инструменты появляются у выделения: ручка, стрелка, текст, цифры, размытие. Выключено: сохраняется сразу",
  "Copy it too": "Также копировать",
  "Every saved screenshot is on the clipboard as well": "Каждый сохранённый снимок попадает и в буфер",
- "Soft glass in the colors of your wallpaper, light or dark with it": "Мягкое стекло в цветах обоев, светлое или тёмное, как они"
+ "Soft glass in the colors of your wallpaper, light or dark with it": "Мягкое стекло в цветах обоев, светлое или тёмное, как они",
+ "Roundness": "Скругление",
+ "0 is square, 100 is round: the bar and everything else in the shell": "0: прямые углы, 100: круглые: панель и всё остальное в оболочке",
+ "Square now: Minimal mode or the style you picked has square corners": "Сейчас прямые: у режима Minimal или выбранного стиля прямые углы",
+ "Keep the mode I picked": "Сохранять выбранный режим",
+ "Some laptops and programs put it back to Balanced by themselves. The shell then turns yours on again, and tells you when it cannot": "Некоторые ноутбуки и программы сами возвращают сбалансированный режим. Оболочка снова включит ваш и скажет, если не получается",
+ "Your tasks. Click to write, tick them off": "Ваши задачи. Нажмите, пишите и отмечайте",
+ "Write on the desktop. The same notes as in the Tools": "Пишите на рабочем столе. Те же заметки, что в Инструментах"
 }

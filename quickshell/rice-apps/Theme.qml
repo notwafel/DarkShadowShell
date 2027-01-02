@@ -13,7 +13,11 @@ Singleton {
     property string dyn: ""
     // V4.98 Minimal mode (Settings > Look & Feel; rice-minimal): every corner square
     property bool sqOn: false
-    readonly property bool sq: sqOn || Skins.square(skin)
+    // V10.02: how round everything is (Settings > Bar > Roundness): 100 as it was drawn, 0 square; rk: every corner times this
+    property real round: 100
+    readonly property real rk: Math.max(0, Math.min(1, round / 100))
+    readonly property bool boxed: sqOn || Skins.square(skin)
+    readonly property bool sq: boxed || rk < 0.01
     // V10: the style of the shell (Settings > Appearance > Styles): its colors, or null: then from the wallpaper
     property string skin: "material"
     property bool skinWall: false
@@ -41,7 +45,7 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { const j = JSON.parse(text()); t.sqOn = j.on === true; t.frame = j.frame || "double" } catch (e) { t.sqOn = false } }
+        onLoaded: { try { const j = JSON.parse(text()); t.sqOn = j.on === true; t.round = typeof j.round === "number" ? j.round : 100; t.frame = j.frame || "double" } catch (e) { t.sqOn = false } }
         onLoadFailed: t.sqOn = false
     }
     readonly property string home: Quickshell.env("HOME")

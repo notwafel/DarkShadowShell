@@ -1264,5 +1264,21 @@
  "Move and resize": "Przesuń i zmień rozmiar",
  "Start after the bar": "Zaczynaj za paskiem",
  "Take it a few seconds later": "Zrób kilka sekund później",
- "Now playing": "Teraz gra"
+ "Now playing": "Teraz gra",
+ "Next one": "Następne",
+ "Sheet": "Kartka",
+ "Pile": "Stosik",
+ "Water the plants": "Podlać kwiaty",
+ "Call grandma": "Zadzwonić do babci",
+ "Buy milk": "Kupić mleko",
+ "Nothing to do": "Nic do zrobienia",
+ "All done": "Wszystko zrobione",
+ "%1 to do": "Zostało: %1",
+ "Enter adds it, ! in front: important": "Enter dodaje, ! na początku: ważne",
+ "The day is yours. Write down what should not be forgotten.": "Dzień jest Twój. Zapisz, o czym nie chcesz zapomnieć.",
+ "Add a task": "Dodaj zadanie",
+ "Next, and %1 more": "Następne, a potem jeszcze %1",
+ "The last one": "Ostatnie",
+ "The day is yours": "Dzień jest Twój",
+ "Ideas, a shopping list, the Wi-Fi password of a friend. Click and write.": "Pomysły, lista zakupów, hasło do Wi-Fi znajomego. Kliknij i pisz."
 }

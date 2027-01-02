@@ -62,7 +62,7 @@ Column {
             Rectangle { visible: en.e.isSeparator; anchors.centerIn: parent; width: parent.width - 24; height: 1; color: tmu.pal ? tmu.pal.line : "#333" }
             Rectangle {
                 visible: !en.e.isSeparator
-                anchors.fill: parent; radius: Look.sq ? 0 : (14)
+                anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (14)
                 color: tmu.pal ? tmu.pal.fg : "white"
                 opacity: em.containsMouse && en.e.enabled ? 0.08 : 0
                 Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -109,7 +109,7 @@ Column {
     Item {
         id: quitRow
         width: parent.width; height: 44
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (14); color: Look.bad; opacity: qm.containsMouse ? 0.16 : 0
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (14); color: Look.bad; opacity: qm.containsMouse ? 0.16 : 0
             Behavior on opacity { NumberAnimation { duration: 140 } } }
         Row { x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 10
             MIcon { anchors.verticalCenter: parent.verticalCenter; size: 18; name: "close"; glyph: ""; color: Look.bad }

@@ -27,7 +27,7 @@ Item {
         id: cut
         width: pp.width * pp.k; height: pp.height * pp.k; visible: false; layer.enabled: true
         Loader { anchors.fill: parent; active: !pp.whole; sourceComponent: Blob { kind: pp.kind; color: "white" } }
-        Rectangle { visible: pp.whole; anchors.centerIn: parent; width: im.paintedWidth * pp.k; height: im.paintedHeight * pp.k; radius: Look.sq ? 0 : 26 * pp.k; color: "white"; antialiasing: true }
+        Rectangle { visible: pp.whole; anchors.centerIn: parent; width: im.paintedWidth * pp.k; height: im.paintedHeight * pp.k; radius: Look.sq ? 0 : Look.rk * 26 * pp.k; color: "white"; antialiasing: true }
     }
     MultiEffect { anchors.fill: parent; visible: pp.ready; source: im; maskEnabled: true; maskSource: cut; maskThresholdMin: 0.5; maskSpreadAtMin: 0.9 }
 }

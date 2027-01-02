@@ -55,7 +55,7 @@ Item {
                     readonly property bool on: page.cs.theme === modelData.id
                     width: (grid.width - 20) / 3
                     height: 92
-                    radius: M3.sq ? 0 : (14)
+                    radius: M3.sq ? 0 : M3.rk * (14)
                     color: tm.containsMouse ? M3.cardHi : M3.card
                     border.width: on ? 2 : 1
                     border.color: on ? M3.primary : (tm.containsMouse ? M3.outline : M3.surfaceHighest)
@@ -71,7 +71,7 @@ Item {
                         visible: modelData.kind === "hyprcursor" || modelData.kind === "both"
                         anchors.right: parent.right; anchors.rightMargin: on ? 34 : 10
                         y: 10
-                        width: hb.implicitWidth + 12; height: 18; radius: M3.sq ? 0 : (9)
+                        width: hb.implicitWidth + 12; height: 18; radius: M3.sq ? 0 : M3.rk * (9)
                         color: M3.veil(0.08)
                         T { id: hb; anchors.centerIn: parent; text: I18n.t("Hyprcursor"); font.pixelSize: 9; color: M3.inkDim }
                     }
@@ -88,7 +88,7 @@ Item {
                     Rectangle {
                         visible: on
                         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                        width: 18; height: 18; radius: M3.sq ? 0 : (9)
+                        width: 18; height: 18; radius: M3.sq ? 0 : M3.rk * (9)
                         color: M3.primary
                         T { anchors.centerIn: parent; text: "✓"; font.pixelSize: 11; font.bold: true; color: M3.inkPrimary }
                     }

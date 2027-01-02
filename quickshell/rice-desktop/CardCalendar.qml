@@ -54,7 +54,7 @@ Item {
                     readonly property var h: mine ? ca.holOn(d, ca.here) : null
                     width: month.width / 7; height: 34
                     Blob { visible: dc.today; anchors.centerIn: parent; width: 34; height: 34; kind: Look.shape; color: ca.bp.acc }
-                    Rectangle { visible: !dc.today && dcm.containsMouse && dc.mine; anchors.centerIn: parent; width: 30; height: 30; radius: Look.sq ? 0 : 15; color: ca.bp.chip }
+                    Rectangle { visible: !dc.today && dcm.containsMouse && dc.mine; anchors.centerIn: parent; width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * 15; color: ca.bp.chip }
                     Text { anchors.centerIn: parent; text: dc.d.getDate(); color: dc.today ? ca.bp.ink : (dc.h && dc.h[2] ? Look.bad : (dc.index % 7 === 6 ? ca.bp.acc : ca.bp.fg)); opacity: dc.mine || dc.today ? 1 : 0.28
                         font.family: Fonts.numbers; font.pixelSize: 13; font.weight: dc.today ? Font.Bold : Font.Medium }
                     Rectangle { visible: !!dc.h && !dc.today; anchors.horizontalCenter: parent.horizontalCenter; y: 28; width: 4; height: 4; radius: 2; color: dc.h && dc.h[2] ? Look.bad : ca.bp.acc }
@@ -79,8 +79,8 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property int away: Math.round((modelData[0] - new Date(ca.now.getFullYear(), ca.now.getMonth(), ca.now.getDate())) / 86400000)
-                    width: parent.width; height: 44; radius: Look.sq ? 0 : 22; color: index === 0 ? ca.bp.cont : ca.bp.chip
-                    Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: Look.sq ? 0 : 16; color: modelData[2] ? ca.bp.acc : "transparent"; border.width: modelData[2] ? 0 : 1.5; border.color: ca.bp.acc
+                    width: parent.width; height: 44; radius: Look.sq ? 0 : Look.rk * 22; color: index === 0 ? ca.bp.cont : ca.bp.chip
+                    Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: Look.sq ? 0 : Look.rk * 16; color: modelData[2] ? ca.bp.acc : "transparent"; border.width: modelData[2] ? 0 : 1.5; border.color: ca.bp.acc
                         Text { anchors.centerIn: parent; text: modelData[0].getDate(); color: modelData[2] ? ca.bp.ink : ca.bp.acc; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.Bold } }
                     Column { x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 140
                         Text { width: parent.width; elide: Text.ElideRight; text: modelData[1]; color: ca.bp.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
@@ -106,7 +106,7 @@ Item {
                     id: mo
                     required property int index
                     readonly property bool now: ca.yoff === 0 && index === ca.now.getMonth()
-                    width: (year.width - 16) / 3; height: 70; radius: Look.sq ? 0 : 18; color: mm.containsMouse ? ca.bp.cont : (now ? ca.bp.cont : ca.bp.chip)
+                    width: (year.width - 16) / 3; height: 70; radius: Look.sq ? 0 : Look.rk * 18; color: mm.containsMouse ? ca.bp.cont : (now ? ca.bp.cont : ca.bp.chip)
                     Behavior on color { ColorAnimation { duration: 160 } }
                     Text { x: 10; y: 5; text: Tr.month(mo.index); color: mo.now ? ca.bp.acc : ca.bp.fg; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.DemiBold }
                     // the days as dots; one canvas a month
@@ -137,7 +137,7 @@ Item {
         id: ar
         property string name: ""
         signal hit()
-        width: 34; height: 34; radius: Look.sq ? 0 : (am.pressed ? 10 : 17); color: am.containsMouse ? ca.bp.cont : ca.bp.chip
+        width: 34; height: 34; radius: Look.sq ? 0 : Look.rk * (am.pressed ? 10 : 17); color: am.containsMouse ? ca.bp.cont : ca.bp.chip
         Behavior on radius { NumberAnimation { duration: 180 } }
         MIcon { anchors.centerIn: parent; size: 18; name: ar.name; glyph: ""; color: ca.bp.fg }
         MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ar.hit() }

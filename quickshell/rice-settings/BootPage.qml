@@ -68,7 +68,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, 720); height: Math.round(width * 9 / 16)
                 layer.enabled: true; layer.smooth: true
-                layer.effect: ShaderEffect { fragmentShader: Qt.resolvedUrl("round.frag.qsb"); property real r: M3.sq ? 0 : 32; property size size: Qt.size(width, height); property point sc: Qt.point(1, 1) }
+                layer.effect: ShaderEffect { fragmentShader: Qt.resolvedUrl("round.frag.qsb"); property real r: M3.sq ? 0 : M3.rk * 32; property size size: Qt.size(width, height); property point sc: Qt.point(1, 1) }
                 BootMini { anchors.fill: parent; style: page.shape; st: page.st; stamp: page.stamp; live: Prefs.shown && Prefs.moves; asks: page.typing; typed: page.typing ? page.letters : 0 }
             }
             Seg { visible: page.shape !== "other"; anchors.horizontalCenter: parent.horizontalCenter; y: big.height + 12; options: [{ label: I18n.t("Starting"), value: "a" }, { label: I18n.t("Password of the disk"), value: "b" }]; current: page.typing ? "b" : "a"
@@ -77,7 +77,7 @@ Item {
 
         // ---------- in or not, and what happens ----------
         Rectangle {
-            width: parent.width; height: Math.max(96, inf.implicitHeight + 36); radius: M3.sq ? 0 : M3.rXL; color: M3.card
+            width: parent.width; height: Math.max(96, inf.implicitHeight + 36); radius: M3.sq ? 0 : M3.rk * M3.rXL; color: M3.card
             Blob { id: sig; x: 20; anchors.verticalCenter: parent.verticalCenter; width: 58; height: 58; kind: page.busy ? "flower" : page.st.on ? Prefs.accentShape : "circle"; color: page.st.on || page.busy ? M3.primary : M3.surfaceHighest
                 RotationAnimation on rotation { running: page.busy; from: 0; to: 360; duration: 2600; loops: Animation.Infinite; onRunningChanged: if (!running) sig.rotation = 0 }
                 Icon { anchors.centerIn: parent; name: page.busy ? "progress_activity" : page.st.on ? "check" : "power_settings_new"; glyph: "\uf011"; size: 26; color: page.st.on || page.busy ? M3.inkPrimary : M3.inkDim } }
@@ -113,11 +113,11 @@ Item {
             SectionTitle { sym: "folder_open"; text: I18n.t("Your own"); sub: I18n.t("A GIF, a video of a few seconds, a picture, or a folder with a Plymouth theme. Click one, drop it here, or write where it is") }
             DropArea { width: parent.width; height: fl.height
                 onDropped: function(d) { if (d.hasUrls && d.urls.length) page.own(decodeURIComponent(String(d.urls[0]))) }
-                Rectangle { anchors.fill: parent; anchors.margins: -6; radius: M3.sq ? 0 : 24; color: "transparent"; border.width: 2; border.color: M3.primary; visible: parent.containsDrag }
+                Rectangle { anchors.fill: parent; anchors.margins: -6; radius: M3.sq ? 0 : M3.rk * 24; color: "transparent"; border.width: 2; border.color: M3.primary; visible: parent.containsDrag }
                 Flow { id: fl; width: parent.width; spacing: 10
                     Repeater { model: page.found
                         Rectangle { id: fi; required property var modelData; readonly property bool on: page.st.file === modelData.path
-                            width: 132; height: 104; radius: M3.sq ? 0 : (on ? 28 : 16); color: "#101114"; clip: true; border.width: on ? 3 : 0; border.color: M3.primary
+                            width: 132; height: 104; radius: M3.sq ? 0 : M3.rk * (on ? 28 : 16); color: "#101114"; clip: true; border.width: on ? 3 : 0; border.color: M3.primary
                             Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                             Image { visible: fi.modelData.kind === "picture" || fi.modelData.kind === "gif"; anchors.fill: parent; anchors.margins: 6; anchors.bottomMargin: 26; fillMode: Image.PreserveAspectFit; asynchronous: true; sourceSize: Qt.size(240, 160); source: visible ? "file://" + fi.modelData.path.split("/").map(encodeURIComponent).join("/") : "" }
                             Icon { visible: fi.modelData.kind === "video" || fi.modelData.kind === "theme"; anchors.centerIn: parent; anchors.verticalCenterOffset: -10; name: fi.modelData.kind === "video" ? "movie" : "folder_special"; glyph: "\uf03d"; size: 34; color: "#cfd3da" }
@@ -134,14 +134,14 @@ Item {
         Flow { visible: (page.st.themes || []).length > 0; width: parent.width; spacing: 8
             Repeater { model: page.st.themes || []
                 Rectangle { id: th; required property string modelData; readonly property bool on: page.style === "theme:" + modelData || page.style === "folder:" + modelData
-                    width: tht.implicitWidth + 32; height: 38; radius: M3.sq ? 0 : (on ? 12 : 19); color: on ? M3.primary : (thm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
+                    width: tht.implicitWidth + 32; height: 38; radius: M3.sq ? 0 : M3.rk * (on ? 12 : 19); color: on ? M3.primary : (thm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                     Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                     T { id: tht; anchors.centerIn: parent; text: th.modelData; font.pixelSize: 13; color: th.on ? M3.inkPrimary : M3.ink }
                     MouseArea { id: thm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); page.style = "theme:" + th.modelData } } } } }
 
         // ---------- what it changes ----------
         SectionTitle { visible: page.known && page.st.why === ""; sym: "verified_user"; text: I18n.t("What it changes"); sub: I18n.t("It is tried out in a temporary place first. When that fails, nothing on your boot partition was touched") }
-        Rectangle { visible: page.known && page.st.why === ""; width: parent.width; height: pl.implicitHeight + 32; radius: M3.sq ? 0 : M3.rL; color: M3.card
+        Rectangle { visible: page.known && page.st.why === ""; width: parent.width; height: pl.implicitHeight + 32; radius: M3.sq ? 0 : M3.rk * M3.rL; color: M3.card
             Column { id: pl; x: 18; y: 16; width: parent.width - 36; spacing: 8
                 Repeater { model: page.st.plan || []
                     Row { id: pr; required property string modelData; required property int index; width: pl.width; spacing: 12

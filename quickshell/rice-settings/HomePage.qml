@@ -230,7 +230,7 @@ Item {
                     // a full disk, a hot processor, an empty battery: the warm color
                     readonly property bool warn: g.good ? g.v <= 15 : g.v >= 90
                     width: (gRow.width - 36) / 4; height: 116
-                    radius: M3.sq ? 0 : (M3.rL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rL)
                     color: gM.containsMouse ? M3.cardHi : M3.card
                     Behavior on color { ColorAnimation { duration: 140 } }
                     Ring {
@@ -247,7 +247,7 @@ Item {
                     Rectangle {
                         visible: !gc0.ring
                         x: 20; anchors.verticalCenter: parent.verticalCenter
-                        width: 64; height: 64; radius: M3.sq ? 0 : 32; color: M3.tones[7].box
+                        width: 64; height: 64; radius: M3.sq ? 0 : M3.rk * 32; color: M3.tones[7].box
                         Icon { anchors.centerIn: parent; name: "swap_vert"; glyph: "\uf07d"; size: 28; color: M3.tones[7].inkBox }
                     }
                     Column {
@@ -272,7 +272,7 @@ Item {
             Rectangle {
                 id: mus
                 width: Math.round((mwRow.width - 12) * 0.56); height: 172
-                radius: M3.sq ? 0 : (M3.rL)
+                radius: M3.sq ? 0 : M3.rk * (M3.rL)
                 color: M3.card
                 clip: true
                 RoundImage {
@@ -284,7 +284,7 @@ Item {
                 }
                 Rectangle {
                     visible: !cov.visible
-                    x: 18; y: 18; width: 136; height: 136; radius: M3.sq ? 0 : 20; color: M3.secondaryContainer
+                    x: 18; y: 18; width: 136; height: 136; radius: M3.sq ? 0 : M3.rk * 20; color: M3.secondaryContainer
                     Icon { anchors.centerIn: parent; name: "music_note"; glyph: "\uf001"; size: 44; color: M3.inkSecondaryC }
                 }
                 Column {
@@ -299,8 +299,8 @@ Item {
                     visible: page.pl !== null && page.len > 0
                     anchors.left: parent.left; anchors.leftMargin: 176; anchors.right: parent.right; anchors.rightMargin: 20
                     y: 76; height: 22
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: M3.sq ? 0 : 3; color: M3.surfaceHighest
-                        Rectangle { width: parent.width * Math.max(0, Math.min(1, page.pos / Math.max(1, page.len))); height: 6; radius: M3.sq ? 0 : 3; color: M3.primary } }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: M3.sq ? 0 : M3.rk * 3; color: M3.surfaceHighest
+                        Rectangle { width: parent.width * Math.max(0, Math.min(1, page.pos / Math.max(1, page.len))); height: 6; radius: M3.sq ? 0 : M3.rk * 3; color: M3.primary } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: function(m) { if (page.pl && page.pl.canSeek) { page.pl.position = page.len * m.x / width; page.pos = page.pl.position } } }
                 }
@@ -313,7 +313,7 @@ Item {
                         property string g: ""
                         property bool big: false
                         signal hit()
-                        width: big ? 62 : 44; height: 44; radius: M3.sq ? 0 : (btM.pressed ? 12 : 22)
+                        width: big ? 62 : 44; height: 44; radius: M3.sq ? 0 : M3.rk * (btM.pressed ? 12 : 22)
                         color: big ? M3.primary : (btM.containsMouse ? M3.surfaceHighest : M3.secondaryContainer)
                         opacity: enabled ? 1 : 0.4
                         Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
@@ -329,7 +329,7 @@ Item {
             Rectangle {
                 id: wxc
                 width: mwRow.width - mus.width - 12; height: 172
-                radius: M3.sq ? 0 : (M3.rL)
+                radius: M3.sq ? 0 : M3.rk * (M3.rL)
                 color: M3.card
                 clip: true
                 // no weather: why, and where to turn it on
@@ -343,7 +343,7 @@ Item {
                 }
                 Rectangle {
                     visible: page.wx !== null
-                    x: 18; y: 18; width: 60; height: 60; radius: M3.sq ? 0 : 30; color: M3.primaryContainer
+                    x: 18; y: 18; width: 60; height: 60; radius: M3.sq ? 0 : M3.rk * 30; color: M3.primaryContainer
                     Icon { anchors.centerIn: parent; name: page.wx ? page.wxIcon(page.wx.cond, page.night) : ""; glyph: "\uf0c2"; size: 30; color: M3.inkPrimaryC }
                 }
                 T { visible: page.wx !== null; x: 92; y: 14; text: page.wx ? page.wx.temp + "°" : ""; font.pixelSize: 38; font.weight: Font.Medium }
@@ -385,7 +385,7 @@ Item {
                     required property int index
                     readonly property var m: page.tiles[index] || ({ n: "", s: "", o: "", on: false, k: "" })
                     width: (tg.width - (tg.columns - 1) * tg.spacing) / tg.columns; height: 64
-                    radius: M3.sq ? 0 : (tl.m.on ? 20 : 32)
+                    radius: M3.sq ? 0 : M3.rk * (tl.m.on ? 20 : 32)
                     color: tl.m.on ? M3.primary : (tlM.containsMouse ? M3.cardHi : M3.card)
                     scale: tlM.pressed ? 0.97 : 1
                     Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }

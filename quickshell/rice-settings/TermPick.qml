@@ -21,7 +21,7 @@ Column {
         property bool own: false
         property bool have: true
         readonly property bool on: tp.cmd === c
-        width: pt.implicitWidth + (own ? 56 : 32); height: 38; radius: M3.sq ? 0 : (on ? 12 : 19); color: on ? M3.primary : (pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh); opacity: have ? 1 : 0.45
+        width: pt.implicitWidth + (own ? 56 : 32); height: 38; radius: M3.sq ? 0 : M3.rk * (on ? 12 : 19); color: on ? M3.primary : (pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh); opacity: have ? 1 : 0.45
         Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
         T { id: pt; x: 16; anchors.verticalCenter: parent.verticalCenter; text: pk.label; font.pixelSize: 13; color: pk.on ? M3.inkPrimary : M3.ink }
         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

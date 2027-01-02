@@ -56,13 +56,13 @@ Scope {
     component PerfBox: HudPerf {
         d: hud.d; frames: hud.frames; now: hud.clock
         items: hud.c.perf.items || []; inRow: hud.c.perf.row === true; size: hud.c.perf.size || 1; back: hud.c.perf.back
-        accent: Look.accent; font: Fonts.main; numFont: Fonts.numbers; sharp: Look.sq
+        accent: Look.accent; font: Fonts.main; numFont: Fonts.numbers; sharp: Look.sq; rk: Look.rk
     }
     component KeysBox: HudKeys {
         id: ks
         keys: hud.c.keys.keys || []; count: hud.c.keys.count !== false; stats: hud.c.keys.stats || []; trail: hud.c.keys.trail !== false
         size: hud.c.keys.size || 1; back: hud.c.keys.back; asleep: !hud.ready
-        accent: Look.accent; inkOn: hud.inkOn; font: Fonts.main; numFont: Fonts.numbers; sharp: Look.sq
+        accent: Look.accent; inkOn: hud.inkOn; font: Fonts.main; numFont: Fonts.numbers; sharp: Look.sq; rk: Look.rk
         Connections { target: hud; function onKey(code, on) { ks.feed(code, on) } }
     }
     // where it stands: x and y are how far along the free room it is (0 left / top, 1 right / bottom), so it fits any screen
@@ -115,7 +115,7 @@ Scope {
                 width: what ? what.implicitWidth : 1; height: what ? what.implicitHeight : 1
                 x: (ed.width - width) * (hud.c[g].x || 0); y: (ed.height - height) * (hud.c[g].y || 0)
                 Item { id: hold; anchors.fill: parent }
-                Rectangle { anchors.fill: parent; anchors.margins: -7; color: "transparent"; radius: Look.sq ? 0 : 18; border.width: 2; border.color: ma.pressed ? Look.accent : Qt.rgba(1, 1, 1, 0.55)
+                Rectangle { anchors.fill: parent; anchors.margins: -7; color: "transparent"; radius: Look.sq ? 0 : Look.rk * 18; border.width: 2; border.color: ma.pressed ? Look.accent : Qt.rgba(1, 1, 1, 0.55)
                     Behavior on border.color { ColorAnimation { duration: 150 } } }
                 MouseArea {
                     id: ma; anchors.fill: parent; anchors.margins: -7; cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -136,10 +136,10 @@ Scope {
             Drag { g: "keys"; what: k2; KeysBox { id: k2 } }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.44
-                width: tip.implicitWidth + 40; height: 60; radius: Look.sq ? 0 : 30; color: Qt.rgba(0.06, 0.07, 0.08, 0.94)
+                width: tip.implicitWidth + 40; height: 60; radius: Look.sq ? 0 : Look.rk * 30; color: Qt.rgba(0.06, 0.07, 0.08, 0.94)
                 Row { id: tip; anchors.centerIn: parent; spacing: 16
                     Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Drag it where you want it"); color: "#F3F5F6"; font.family: Fonts.main; font.pixelSize: 15; font.weight: Font.Medium }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: dt.implicitWidth + 36; height: 38; radius: Look.sq ? 0 : (dm.pressed ? 12 : 19); color: Look.accent
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: dt.implicitWidth + 36; height: 38; radius: Look.sq ? 0 : Look.rk * (dm.pressed ? 12 : 19); color: Look.accent
                         Behavior on radius { NumberAnimation { duration: 200 } }
                         Text { id: dt; anchors.centerIn: parent; text: Tr.t("Done"); color: hud.inkOn; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                         MouseArea { id: dm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ed.done() } }

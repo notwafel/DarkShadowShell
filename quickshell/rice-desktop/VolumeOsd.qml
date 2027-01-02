@@ -71,7 +71,7 @@ PanelWindow {
         Frame { }      // V4.98 Minimal mode
         width: Math.max(56, 320 * osd.kw); height: 56
         x: (parent.width - width) / 2; y: 12 + (1 - osd.kh) * 26
-        radius: Look.sq ? 0 : (height / 2)
+        radius: Look.sq ? 0 : Look.rk * (height / 2)
         color: sqPal.surface
         border.width: 1; border.color: sqPal.line
         opacity: Math.min(1, osd.t * 5)

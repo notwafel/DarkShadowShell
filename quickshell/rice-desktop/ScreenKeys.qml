@@ -60,7 +60,7 @@ PanelWindow {
         property real ox: 0
         property real oy: 0
         x: Math.max(0, Math.min(parent.width - width, (parent.width - width) / 2 + ox)); y: Math.max(0, parent.height - height - 20 + oy) + (1 - ok.t) * 320
-        radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        radius: Look.sq ? 0 : Look.rk * 30; color: pal.surface; border.width: 1; border.color: pal.line
         Fog { under: parent }
         Skin { r: parent.radius }
         Frame { }
@@ -75,7 +75,7 @@ PanelWindow {
                         delegate: Rectangle { id: k; required property var modelData
                             readonly property bool on: ok.held(modelData)
                             readonly property bool soft: modelData.length > 1 && modelData !== "space"
-                            width: (kb.unit - 6) * (ok.wide[modelData] || 1); height: kb.unit * 0.82; radius: Look.sq ? 0 : km.pressed || on ? 12 : 18
+                            width: (kb.unit - 6) * (ok.wide[modelData] || 1); height: kb.unit * 0.82; radius: Look.sq ? 0 : Look.rk * (km.pressed || on ? 12 : 18)
                             color: on || modelData === "Return" ? pal.primary : km.pressed ? pal.container : soft ? pal.cardHi : pal.card
                             Behavior on radius { NumberAnimation { duration: 140 } }
                             scale: km.pressed ? 0.94 : 1
@@ -89,8 +89,8 @@ PanelWindow {
                                 onCanceled: rep.stop()
                                 Timer { id: rep; interval: 60; repeat: true; onTriggered: if (k.modelData === "BackSpace" || ok.signOf[k.modelData] === "arrow_back" || ok.signOf[k.modelData] === "arrow_forward") ok.press(k.modelData) } } } } } }
         }
-        Rectangle { id: sis; property string of: ""; property real cx: 0; property real cy: 0; visible: of !== ""; x: Math.max(8, Math.min(kb.width - width - 8, cx - width / 2)); y: cy - 58; width: sr.implicitWidth + 12; height: 52; radius: Look.sq ? 0 : 20; color: pal.container
-            Row { id: sr; x: 6; y: 4; Repeater { model: ok.sisters[sis.of] || []; Rectangle { required property var modelData; width: 44; height: 44; radius: Look.sq ? 0 : 16; color: sm.containsMouse ? pal.primary : "transparent"; Text { anchors.centerIn: parent; text: ok.big ? parent.modelData.toUpperCase() : parent.modelData; color: sm.containsMouse ? pal.inkPrimary : pal.inkContainer; font.family: Fonts.main; font.pixelSize: 20 } MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: { ok.press(parent.modelData); sis.of = "" } } } } }
+        Rectangle { id: sis; property string of: ""; property real cx: 0; property real cy: 0; visible: of !== ""; x: Math.max(8, Math.min(kb.width - width - 8, cx - width / 2)); y: cy - 58; width: sr.implicitWidth + 12; height: 52; radius: Look.sq ? 0 : Look.rk * 20; color: pal.container
+            Row { id: sr; x: 6; y: 4; Repeater { model: ok.sisters[sis.of] || []; Rectangle { required property var modelData; width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * 16; color: sm.containsMouse ? pal.primary : "transparent"; Text { anchors.centerIn: parent; text: ok.big ? parent.modelData.toUpperCase() : parent.modelData; color: sm.containsMouse ? pal.inkPrimary : pal.inkContainer; font.family: Fonts.main; font.pixelSize: 20 } MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: { ok.press(parent.modelData); sis.of = "" } } } } }
             Timer { interval: 4000; running: sis.of !== ""; onTriggered: sis.of = "" } }
     }
 }

@@ -50,7 +50,7 @@ Item {
                     id: ti
                     required property int index
                     readonly property var md: sy.tiles[index]
-                    width: parent.cw; height: 75; radius: Look.sq ? 0 : 22; color: sy.bp.chip
+                    width: parent.cw; height: 75; radius: Look.sq ? 0 : Look.rk * 22; color: sy.bp.chip
                     property real use: Math.max(0, Math.min(100, md.v)) / 100
                     Behavior on use { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
                     Item { x: 9; y: 9; width: 34; height: 34
@@ -68,7 +68,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     readonly property var md: [["schedule", Tr.t("Up for"), sy.upText(sy.st.up)], ["south", Tr.t("Down"), sy.speed(sy.st.rx)], ["north", Tr.t("Up"), sy.speed(sy.st.tx)]][index]
-                    width: (now.width - 16) / 3; height: 58; radius: Look.sq ? 0 : 20; color: sy.bp.chip
+                    width: (now.width - 16) / 3; height: 58; radius: Look.sq ? 0 : Look.rk * 20; color: sy.bp.chip
                     MIcon { x: 11; y: 11; size: 15; name: md[0]; glyph: ""; color: sy.bp.acc }
                     Text { x: 31; y: 10; text: md[1]; color: sy.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
                     Text { x: 11; y: 31; width: parent.width - 18; elide: Text.ElideRight; text: md[2]; color: sy.bp.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
@@ -87,7 +87,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     readonly property var md: graphs.list[index]
-                    width: parent.width; height: 84; radius: Look.sq ? 0 : 22; color: sy.bp.chip
+                    width: parent.width; height: 84; radius: Look.sq ? 0 : Look.rk * 22; color: sy.bp.chip
                     clip: true
                     Text { x: 16; y: 11; text: md[0]; color: sy.bp.dim; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
                     Text { x: 16; y: 29; text: (sy.st[md[1]] || 0) + md[2]; color: sy.bp.fg; font.family: Fonts.numbers; font.pixelSize: 25; font.weight: Font.Bold }
@@ -120,14 +120,14 @@ Item {
                 required property int index
                 readonly property var md: procs.list[index] || null
                 visible: md !== null
-                y: index * 46; width: procs.width; height: 40; radius: Look.sq ? 0 : 20; color: sy.bp.chip; clip: true
+                y: index * 46; width: procs.width; height: 40; radius: Look.sq ? 0 : Look.rk * 20; color: sy.bp.chip; clip: true
                 // how much of the processor, as the row filling up
                 Rectangle { height: parent.height; radius: parent.radius; color: sy.bp.acc; opacity: 0.2; width: Math.max(parent.height, parent.width * Math.min(1, (pr.md ? pr.md.cpu : 0) / 100)); Behavior on width { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } } }
                 Text { x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 190; elide: Text.ElideRight; text: pr.md ? pr.md.n : ""; color: sy.bp.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
                 Text { anchors.right: cpuT.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: pr.md ? (pr.md.mb >= 1024 ? (pr.md.mb / 1024).toFixed(1) + " GB" : Math.round(pr.md.mb) + " MB") : ""; color: sy.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
                 Text { id: cpuT; anchors.right: kill.left; anchors.rightMargin: 8; width: 44; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: pr.md ? (pr.md.cpu >= 10 ? Math.round(pr.md.cpu) : pr.md.cpu.toFixed(1)) + "%" : ""; color: sy.bp.fg; font.family: Fonts.numbers; font.pixelSize: 12; font.weight: Font.DemiBold }
                 Rectangle { id: kill; readonly property bool hot: pr.md && procs.sure === pr.md.pid
-                    anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: Look.sq ? 0 : 14
+                    anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: Look.sq ? 0 : Look.rk * 14
                     color: hot ? Look.bad : (km.containsMouse ? sy.bp.cont : "transparent")
                     MIcon { anchors.centerIn: parent; size: 15; name: kill.hot ? "check" : "close"; glyph: ""; color: kill.hot ? "#3b0a0a" : sy.bp.dim }
                     MouseArea { id: km; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

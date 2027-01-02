@@ -47,9 +47,9 @@ Item {
         id: face
         width: parent.width
         height: row.cardHeight
-        topLeftRadius: M3.sq ? 0 : (row.joinPrev ? M3.rRowIn : M3.rRowOut)
+        topLeftRadius: M3.sq ? 0 : M3.rk * (row.joinPrev ? M3.rRowIn : M3.rRowOut)
         topRightRadius: M3.sq ? 0 : (topLeftRadius)
-        bottomLeftRadius: M3.sq ? 0 : (row.joinNext ? M3.rRowIn : M3.rRowOut)
+        bottomLeftRadius: M3.sq ? 0 : M3.rk * (row.joinNext ? M3.rRowIn : M3.rRowOut)
         bottomRightRadius: M3.sq ? 0 : (bottomLeftRadius)
         Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -63,7 +63,7 @@ Item {
             x: 16
             anchors.verticalCenter: parent.verticalCenter
             width: 40; height: 40
-            radius: M3.sq ? 0 : (row.lit ? 20 : 12 * M3.shapeK)
+            radius: M3.sq ? 0 : M3.rk * (row.lit ? 20 : 12 * M3.shapeK)
             color: row.lit ? M3.tone.c : M3.tone.box
             Behavior on radius { NumberAnimation { duration: M3.d(320); easing.type: M3.springy; easing.overshoot: 1.6 * Prefs.bounce } }
             Behavior on color { ColorAnimation { duration: 200 } }
@@ -90,7 +90,7 @@ Item {
             visible: opacity > 0.01
             opacity: row.changed ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
-            width: 34; height: 34; radius: M3.sq ? 0 : (rstM.containsMouse ? 12 : 17)
+            width: 34; height: 34; radius: M3.sq ? 0 : M3.rk * (rstM.containsMouse ? 12 : 17)
             Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             anchors.verticalCenter: parent.verticalCenter
             x: parent.width - row.reserved - width + 8

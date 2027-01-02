@@ -138,7 +138,7 @@ Item {
         Rectangle {
             width: parent.width
             height: 128
-            radius: M3.sq ? 0 : (M3.rL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rL)
             border.width: 0
             border.color: M3.outlineVariant
             gradient: Gradient {
@@ -150,7 +150,7 @@ Item {
                 x: 10; y: 12
                 width: parent.width - 20
                 height: 70
-                radius: M3.sq ? 0 : (14)
+                radius: M3.sq ? 0 : M3.rk * (14)
                 color: Qt.rgba(0.04, 0.04, 0.05, 0.92)
                 border.width: 1
                 border.color: M3.veil(0.07)
@@ -239,7 +239,7 @@ Item {
         z: 100
         height: 36
         width: grow.implicitWidth + 26
-        radius: M3.sq ? 0 : (11)
+        radius: M3.sq ? 0 : M3.rk * (11)
         color: M3.inverseSurface
         scale: 1.06
         Row {

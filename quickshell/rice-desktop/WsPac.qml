@@ -17,6 +17,7 @@ Item {
     property color dim: "gray"
     property color cont: Qt.rgba(1, 1, 1, 0.13)
     property bool sq: false
+    property real rk: 1          // how round its corners are (1: as drawn)
     property string family: "sans-serif"
     property int dur: 260
     property int ease: Easing.OutBack
@@ -25,7 +26,7 @@ Item {
     width: n * cw + 2 * pad; height: u
     readonly property var hues: ["#FF8A80", "#F8A5D0", "#80DEEA", "#FFCC80"]
     // the corridor
-    Rectangle { anchors.fill: parent; radius: wp.sq ? 0 : height / 2; color: Qt.rgba(wp.acc.r, wp.acc.g, wp.acc.b, 0.07); border.width: Math.max(1, wp.u * 0.055); border.color: Qt.rgba(wp.acc.r, wp.acc.g, wp.acc.b, 0.38) }
+    Rectangle { anchors.fill: parent; radius: wp.sq ? 0 : wp.rk * height / 2; color: Qt.rgba(wp.acc.r, wp.acc.g, wp.acc.b, 0.07); border.width: Math.max(1, wp.u * 0.055); border.color: Qt.rgba(wp.acc.r, wp.acc.g, wp.acc.b, 0.38) }
 
     Repeater {
         model: wp.n
@@ -40,7 +41,7 @@ Item {
             x: cx - width / 2; width: wp.cw; height: wp.height
             // a dot
             Rectangle {
-                anchors.centerIn: parent; width: Math.max(2, wp.u * 0.2); height: width; radius: wp.sq ? 0 : width / 2; color: wp.hover === ce.index ? wp.fg : wp.dim
+                anchors.centerIn: parent; width: Math.max(2, wp.u * 0.2); height: width; radius: wp.sq ? 0 : wp.rk * width / 2; color: wp.hover === ce.index ? wp.fg : wp.dim
                 visible: !ce.full; scale: ce.under || (ce.eaten && run.running) ? 0 : (wp.hover === ce.index ? 1.5 : 1)
                 Behavior on scale { NumberAnimation { duration: ce.under ? 90 : 320; easing.type: Easing.OutBack } }
             }
@@ -74,8 +75,8 @@ Item {
                 }
                 // the eyes follow him
                 Repeater { model: 2
-                    delegate: Rectangle { required property int index; width: gh.width * 0.3; height: gh.width * 0.36; radius: wp.sq ? 0 : width / 2; color: "white"; x: gh.width * (index ? 0.56 : 0.14) + look.v * gh.width * 0.03; y: gh.height * 0.26
-                        Rectangle { width: parent.width * 0.55; height: width; radius: wp.sq ? 0 : width / 2; color: "#1b2340"; anchors.verticalCenter: parent.verticalCenter; x: (parent.width - width) * (0.5 + 0.5 * look.v) } } }
+                    delegate: Rectangle { required property int index; width: gh.width * 0.3; height: gh.width * 0.36; radius: wp.sq ? 0 : wp.rk * width / 2; color: "white"; x: gh.width * (index ? 0.56 : 0.14) + look.v * gh.width * 0.03; y: gh.height * 0.26
+                        Rectangle { width: parent.width * 0.55; height: width; radius: wp.sq ? 0 : wp.rk * width / 2; color: "#1b2340"; anchors.verticalCenter: parent.verticalCenter; x: (parent.width - width) * (0.5 + 0.5 * look.v) } } }
                 QtObject { id: look; property real v: ce.d < 0 ? -1 : 1; Behavior on v { NumberAnimation { duration: 200 } } }
             }
         }

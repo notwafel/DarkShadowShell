@@ -56,7 +56,7 @@ Item {
             Row { spacing: 8
                 Repeater { model: 2
                     delegate: Rectangle { id: qb; required property int index; readonly property bool mic: index === 1; readonly property bool off: mic ? so.micMuted : so.muted; visible: !mic || so.mic
-                        width: 56; height: 44; radius: Look.sq ? 0 : (qm.pressed ? 11 : (off ? 15 : 22)); color: off ? so.bp.acc : (qm.containsMouse ? so.bp.cont : so.bp.chip)
+                        width: 56; height: 44; radius: Look.sq ? 0 : Look.rk * (qm.pressed ? 11 : (off ? 15 : 22)); color: off ? so.bp.acc : (qm.containsMouse ? so.bp.cont : so.bp.chip)
                         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                         MIcon { anchors.centerIn: parent; size: 20; name: qb.mic ? (qb.off ? "mic_off" : "mic") : (qb.off ? "volume_off" : "volume_up"); glyph: ""; color: qb.off ? so.bp.ink : so.bp.fg }
                         MouseArea { id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); so.flip(qb.mic ? so.source : so.sink) } } } } }

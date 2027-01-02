@@ -151,7 +151,7 @@ Scope {
                 anchors.fill: parent; anchors.margins: 1
                 visible: opacity > 0.01; opacity: Wm.niri && Wm.overview ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                radius: Look.sq ? 0 : 30; color: Qt.rgba(1, 1, 1, 0.13); border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.24)
+                radius: Look.sq ? 0 : Look.rk * 30; color: Qt.rgba(1, 1, 1, 0.13); border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.24)
             }
             // how bright the wallpaper is in each part of the screen, so every widget can pick dark or light text. V9.2.1: it had a
             // window of 2 x 2 pixels for itself, and every window costs a drawing thread and a graphics context of its own
@@ -201,7 +201,7 @@ Scope {
                 property bool on: false
                 visible: opacity > 0.01; opacity: on ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: band.on ? 60 : 200; easing.type: Easing.OutCubic } }
-                radius: Look.sq ? 0 : Math.min(7, width / 2, height / 2)
+                radius: Look.sq ? 0 : Look.rk * Math.min(7, width / 2, height / 2)
                 color: Qt.rgba(0.2, 0.56, 0.95, 0.27); border.width: 1; border.color: Qt.rgba(0.42, 0.74, 1, 0.95)
             }
         }
@@ -254,7 +254,7 @@ Scope {
             x: win.pad
             y: up ? win.pad + fullH - height : win.pad
             clip: true
-            radius: Look.sq ? 0 : (26)
+            radius: Look.sq ? 0 : Look.rk * (26)
             color: pal.surface
             border.width: 1
             border.color: pal.line
@@ -273,7 +273,7 @@ Scope {
                 Rectangle {
                     id: hl
                     property int at: 0
-                    width: parent.width; height: dm.rowH; radius: Look.sq ? 0 : (hm.pressed ? 12 : 20); color: pal.primary
+                    width: parent.width; height: dm.rowH; radius: Look.sq ? 0 : Look.rk * (hm.pressed ? 12 : 20); color: pal.primary
                     y: dm.rowY(at)
                     opacity: dm.hot >= 0 && dm.open ? 1 : 0
                     Behavior on y { enabled: hl.opacity > 0.2; NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }

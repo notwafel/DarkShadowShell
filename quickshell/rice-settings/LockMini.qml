@@ -49,11 +49,11 @@ Rectangle {
             x: spot.x * frame.width - width / 2; y: spot.y * frame.height - height / 2
         }
         Image { anchors.fill: parent; visible: parent.cut; source: visible ? "file://" + page.dep.cut : ""; fillMode: Image.PreserveAspectCrop; sourceSize.width: 900; asynchronous: true }
-        Rectangle { x: page.v("d_side", "left") === "right" ? parent.width - width - 36 * frame.s : 36 * frame.s; y: parent.height - height - 36 * frame.s; width: 372 * frame.s; height: 138 * frame.s; radius: M3.sq ? 0 : 30 * frame.s; color: M3.alpha(M3.surface, 0.9); visible: page.v("media", true) === true
-            Rectangle { x: 14 * frame.s; y: 14 * frame.s; width: 110 * frame.s; height: width; radius: M3.sq ? 0 : 20 * frame.s; color: M3.primaryContainer }
+        Rectangle { x: page.v("d_side", "left") === "right" ? parent.width - width - 36 * frame.s : 36 * frame.s; y: parent.height - height - 36 * frame.s; width: 372 * frame.s; height: 138 * frame.s; radius: M3.sq ? 0 : M3.rk * 30 * frame.s; color: M3.alpha(M3.surface, 0.9); visible: page.v("media", true) === true
+            Rectangle { x: 14 * frame.s; y: 14 * frame.s; width: 110 * frame.s; height: width; radius: M3.sq ? 0 : M3.rk * 20 * frame.s; color: M3.primaryContainer }
             Rectangle { x: 142 * frame.s; y: 26 * frame.s; width: 130 * frame.s; height: 14 * frame.s; radius: height / 2; color: M3.ink }
             Rectangle { x: 142 * frame.s; y: 54 * frame.s; width: 190 * frame.s; height: 6 * frame.s; radius: height / 2; color: frame.acc } }
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 40 * frame.s; width: 190 * frame.s; height: 58 * frame.s; radius: M3.sq ? 0 : height / 2; color: M3.alpha(M3.surface, 0.86)
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 40 * frame.s; width: 190 * frame.s; height: 58 * frame.s; radius: M3.sq ? 0 : M3.rk * height / 2; color: M3.alpha(M3.surface, 0.86)
             Blob { x: 8 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 42 * frame.s; height: width; kind: Prefs.accentShape; color: M3.primaryContainer }
             Rectangle { x: 64 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 66 * frame.s; height: 13 * frame.s; radius: height / 2; color: M3.ink } }
     }
@@ -66,7 +66,7 @@ Rectangle {
         spacing: 19 * frame.s
         // the month
         Rectangle {
-            width: 270 * frame.s; height: 540 * frame.s; radius: M3.sq ? 0 : (32 * frame.s); clip: true
+            width: 270 * frame.s; height: 540 * frame.s; radius: M3.sq ? 0 : M3.rk * (32 * frame.s); clip: true
             gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(frame.acc.r * 0.45, frame.acc.g * 0.45, frame.acc.b * 0.45, 0.85) } GradientStop { position: 1; color: Qt.rgba(0.06, 0.06, 0.07, 0.8) } }
             Text { x: 24 * frame.s; y: 10 * frame.s; text: page.now.toLocaleDateString(I18n.loc, "MMM").replace(".", "").toUpperCase(); color: frame.acc
                 font.family: page.clockFam(); font.pixelSize: 104 * frame.s; font.weight: Font.Black }
@@ -79,12 +79,12 @@ Rectangle {
                     delegate: Item { width: (270 - 36) / 7 * frame.s; height: 18 * frame.s
                         readonly property bool today: index === page.now.getDate() + 2
                         Blob { anchors.centerIn: parent; visible: parent.today; width: 24 * frame.s; height: width; kind: "cookie"; color: frame.acc }
-                        Rectangle { anchors.centerIn: parent; visible: !parent.today && index > 2 && index < 33; width: 8 * frame.s; height: 3 * frame.s; radius: M3.sq ? 0 : (height / 2); color: "#F6F5F4"; opacity: 0.5 } } }
+                        Rectangle { anchors.centerIn: parent; visible: !parent.today && index > 2 && index < 33; width: 8 * frame.s; height: 3 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: "#F6F5F4"; opacity: 0.5 } } }
             }
         }
         // the time
         Rectangle {
-            width: 270 * frame.s; height: 540 * frame.s; radius: M3.sq ? 0 : (32 * frame.s); clip: true
+            width: 270 * frame.s; height: 540 * frame.s; radius: M3.sq ? 0 : M3.rk * (32 * frame.s); clip: true
             gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(frame.acc.r * 0.45, frame.acc.g * 0.45, frame.acc.b * 0.45, 0.85) } GradientStop { position: 1; color: Qt.rgba(0.06, 0.06, 0.07, 0.8) } }
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 40 * frame.s; spacing: -66 * frame.s
@@ -99,14 +99,14 @@ Rectangle {
         // the music
         Rectangle {
             visible: page.v("media", true) === true
-            width: 270 * frame.s; height: 540 * frame.s; radius: M3.sq ? 0 : (32 * frame.s); clip: true
+            width: 270 * frame.s; height: 540 * frame.s; radius: M3.sq ? 0 : M3.rk * (32 * frame.s); clip: true
             gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(frame.acc.r * 0.45, frame.acc.g * 0.45, frame.acc.b * 0.45, 0.85) } GradientStop { position: 1; color: Qt.rgba(0.06, 0.06, 0.07, 0.8) } }
             Text { x: 24 * frame.s; y: 18 * frame.s; text: I18n.t("Song"); color: "#F6F5F4"; font.family: Fonts.family("main"); font.pixelSize: 32 * frame.s; font.weight: Font.Black }
-            Rectangle { x: 22 * frame.s; y: 150 * frame.s; width: 110 * frame.s; height: 28 * frame.s; radius: M3.sq ? 0 : (height / 2); color: frame.acc }
-            Rectangle { x: 11 * frame.s; y: 195 * frame.s; width: parent.width - 22 * frame.s; height: parent.height - 195 * frame.s - 90 * frame.s; radius: M3.sq ? 0 : (20 * frame.s); color: Qt.rgba(1, 1, 1, 0.08) }
+            Rectangle { x: 22 * frame.s; y: 150 * frame.s; width: 110 * frame.s; height: 28 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: frame.acc }
+            Rectangle { x: 11 * frame.s; y: 195 * frame.s; width: parent.width - 22 * frame.s; height: parent.height - 195 * frame.s - 90 * frame.s; radius: M3.sq ? 0 : M3.rk * (20 * frame.s); color: Qt.rgba(1, 1, 1, 0.08) }
             Row { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 16 * frame.s; spacing: 9 * frame.s
                 Repeater { model: [58, 76, 58]
-                    delegate: Rectangle { width: modelData * frame.s; height: 50 * frame.s; radius: M3.sq ? 0 : (height / 2); color: index === 1 ? frame.acc : Qt.rgba(frame.acc.r, frame.acc.g, frame.acc.b, 0.28) } } }
+                    delegate: Rectangle { width: modelData * frame.s; height: 50 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: index === 1 ? frame.acc : Qt.rgba(frame.acc.r, frame.acc.g, frame.acc.b, 0.28) } } }
         }
     }
     Row {
@@ -114,11 +114,11 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 36 * frame.s
         spacing: 11 * frame.s
-        Rectangle { width: 120 * frame.s; height: 56 * frame.s; radius: M3.sq ? 0 : (height / 2); color: M3.surfaceC }
-        Rectangle { width: 430 * frame.s; height: 56 * frame.s; radius: M3.sq ? 0 : (height / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc
+        Rectangle { width: 120 * frame.s; height: 56 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: M3.surfaceC }
+        Rectangle { width: 430 * frame.s; height: 56 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc
             Blob { x: 8 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 40 * frame.s; height: width; kind: Prefs.accentShape; color: frame.acc } }
-        Rectangle { visible: page.v("power", true) === true; width: 150 * frame.s; height: 56 * frame.s; radius: M3.sq ? 0 : (height / 2); color: M3.surfaceC
-            Rectangle { anchors.right: parent.right; anchors.rightMargin: 9 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 40 * frame.s; height: width; radius: M3.sq ? 0 : (width / 2); color: Qt.rgba(1, 0.42, 0.42, 0.3) } }
+        Rectangle { visible: page.v("power", true) === true; width: 150 * frame.s; height: 56 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: M3.surfaceC
+            Rectangle { anchors.right: parent.right; anchors.rightMargin: 9 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 40 * frame.s; height: width; radius: M3.sq ? 0 : M3.rk * (width / 2); color: Qt.rgba(1, 0.42, 0.42, 0.3) } }
     }
 
     // ---- Glance: the big clock on the left in your shape, the music and the week on the right
@@ -139,23 +139,23 @@ Rectangle {
         Column {
             x: frame.width * 0.92 - width; y: frame.height * 0.24
             width: 440 * frame.s; spacing: 14 * frame.s
-            Rectangle { visible: page.v("media", true) === true; width: parent.width; height: 170 * frame.s; radius: M3.sq ? 0 : (32 * frame.s); color: M3.surfaceC
+            Rectangle { visible: page.v("media", true) === true; width: parent.width; height: 170 * frame.s; radius: M3.sq ? 0 : M3.rk * (32 * frame.s); color: M3.surfaceC
                 Blob { x: 18 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 134 * frame.s; height: width; kind: Prefs.accentShape; color: M3.primaryContainer }
-                Rectangle { x: 172 * frame.s; y: 40 * frame.s; width: 150 * frame.s; height: 16 * frame.s; radius: M3.sq ? 0 : (8 * frame.s); color: "#F6F5F4"; opacity: 0.8 }
-                Rectangle { x: 172 * frame.s; y: 108 * frame.s; width: 64 * frame.s; height: 40 * frame.s; radius: M3.sq ? 0 : (14 * frame.s); color: frame.acc } }
-            Rectangle { width: parent.width; height: 110 * frame.s; radius: M3.sq ? 0 : (28 * frame.s); color: M3.surfaceC
+                Rectangle { x: 172 * frame.s; y: 40 * frame.s; width: 150 * frame.s; height: 16 * frame.s; radius: M3.sq ? 0 : M3.rk * (8 * frame.s); color: "#F6F5F4"; opacity: 0.8 }
+                Rectangle { x: 172 * frame.s; y: 108 * frame.s; width: 64 * frame.s; height: 40 * frame.s; radius: M3.sq ? 0 : M3.rk * (14 * frame.s); color: frame.acc } }
+            Rectangle { width: parent.width; height: 110 * frame.s; radius: M3.sq ? 0 : M3.rk * (28 * frame.s); color: M3.surfaceC
                 Row { anchors.centerIn: parent; spacing: 22 * frame.s
                     Repeater { model: 7; delegate: Item { width: 36 * frame.s; height: width
                         Blob { anchors.fill: parent; visible: index === (page.now.getDay() + 6) % 7; kind: Prefs.accentShape; color: frame.acc }
-                        Rectangle { anchors.centerIn: parent; visible: index !== (page.now.getDay() + 6) % 7; width: 12 * frame.s; height: 4 * frame.s; radius: M3.sq ? 0 : (2 * frame.s); color: "#F6F5F4"; opacity: 0.6 } } } } }
+                        Rectangle { anchors.centerIn: parent; visible: index !== (page.now.getDay() + 6) % 7; width: 12 * frame.s; height: 4 * frame.s; radius: M3.sq ? 0 : M3.rk * (2 * frame.s); color: "#F6F5F4"; opacity: 0.6 } } } } }
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom; anchors.bottomMargin: 64 * frame.s
             spacing: 10 * frame.s
-            Rectangle { width: 420 * frame.s; height: 58 * frame.s; radius: M3.sq ? 0 : (height / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc
+            Rectangle { width: 420 * frame.s; height: 58 * frame.s; radius: M3.sq ? 0 : M3.rk * (height / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc
                 Blob { x: 9 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 40 * frame.s; height: width; kind: Prefs.accentShape; color: frame.acc } }
-            Rectangle { visible: page.v("fingerprint", false) === true; width: 58 * frame.s; height: width; radius: M3.sq ? 0 : (width / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc }
+            Rectangle { visible: page.v("fingerprint", false) === true; width: 58 * frame.s; height: width; radius: M3.sq ? 0 : M3.rk * (width / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc }
         }
     }
     // ---- Dynamic: the song in its ring, the big clock, one row along the bottom
@@ -216,7 +216,7 @@ Rectangle {
         width: 380 * frame.s; height: 56 * frame.s
         x: isLeft ? frame.width * 0.08 : (frame.width - width) / 2
         y: frame.height * 0.66
-        radius: M3.sq ? 0 : (kind === "pill" ? height / 2 : (kind === "box" ? 18 * frame.s : 0))
+        radius: M3.sq ? 0 : M3.rk * (kind === "pill" ? height / 2 : (kind === "box" ? 18 * frame.s : 0))
         color: kind === "line" ? "transparent" : M3.surfaceHigh
         border.width: kind === "line" ? 0 : 2; border.color: frame.acc
         Rectangle { visible: parent.kind === "line"; anchors.bottom: parent.bottom; width: parent.width; height: 2; color: frame.acc }

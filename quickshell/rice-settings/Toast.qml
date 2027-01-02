@@ -31,7 +31,7 @@ Item {
     transform: Translate { y: (1 - to.p) * 70 }
     Rectangle {
         id: card
-        width: row.width + 26; height: 58; radius: M3.sq ? 0 : 29
+        width: row.width + 26; height: 58; radius: M3.sq ? 0 : M3.rk * 29
         Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         color: M3.surfaceHighest; border.width: 1; border.color: M3.alpha(M3.primary, 0.35)
         HoverHandler { id: hov }

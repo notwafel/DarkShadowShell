@@ -15,6 +15,7 @@ Rectangle {
     property string font: "Inter"
     property string numFont: "Inter"
     property bool sharp: false            // no round corners (Minimal mode)
+    property real rk: 1                   // how round its corners are
     property string now: ""
     readonly property color ink: "#F3F5F6"
     readonly property color soft: Qt.rgba(1, 1, 1, 0.62)
@@ -61,7 +62,7 @@ Rectangle {
     readonly property real u: 13 * size
     implicitWidth: body.implicitWidth + u * 1.7; implicitHeight: body.implicitHeight + u * 1.2
     width: implicitWidth; height: implicitHeight
-    radius: sharp ? 0 : Math.min(height / 2, u * 1.15)
+    radius: sharp ? 0 : rk * Math.min(height / 2, u * 1.15)
     color: Qt.rgba(0.045, 0.05, 0.06, back)
 
     component Part: Row {

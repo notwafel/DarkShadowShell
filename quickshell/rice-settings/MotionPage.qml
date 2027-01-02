@@ -69,7 +69,7 @@ Item {
                     readonly property bool wide: width > 620
                     readonly property var st: page.cur()
                     height: wide ? 292 : scene.height + words.implicitHeight + 66
-                    radius: M3.sq ? 0 : M3.rXL
+                    radius: M3.sq ? 0 : M3.rk * M3.rXL
                     color: M3.card
                     Column {
                         id: words
@@ -91,7 +91,7 @@ Item {
                                     required property var modelData
                                     required property int index
                                     readonly property bool on: scene.act === index
-                                    width: at.implicitWidth + 26; height: 32; radius: M3.sq ? 0 : (on ? 16 : 10)
+                                    width: at.implicitWidth + 26; height: 32; radius: M3.sq ? 0 : M3.rk * (on ? 16 : 10)
                                     color: on ? M3.primary : M3.alpha(M3.ink, am.containsMouse ? 0.18 : 0.1)
                                     Behavior on radius { NumberAnimation { duration: M3.d(220) } }
                                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -106,7 +106,7 @@ Item {
                         x: stage.wide ? parent.width - width - 20 : 20; y: 20
                         width: scene.width + 12; height: scene.height + 12
                         color: M3.surfaceLowest
-                        radius: M3.sq ? 0 : 20
+                        radius: M3.sq ? 0 : M3.rk * 20
                         MotionScene {
                             id: scene
                             x: 6; y: 6
@@ -137,7 +137,7 @@ Item {
                             readonly property bool on: page.style === modelData.k
                             width: (grid.width - (grid.columns - 1) * 10) / grid.columns
                             height: tsc.height + 96
-                            radius: M3.sq ? 0 : (tm.pressed ? M3.rM : M3.rL)
+                            radius: M3.sq ? 0 : M3.rk * (tm.pressed ? M3.rM : M3.rL)
                             color: on ? M3.secondaryContainer : (tm.containsMouse ? M3.surfaceHigh : M3.surfaceC)
                             border.width: on ? 2 : 0; border.color: M3.primary
                             Behavior on color { ColorAnimation { duration: 160 } }
@@ -148,7 +148,7 @@ Item {
                                 style: tile.modelData.k; wall: page.wall; pose: tile.modelData.pose; pct: scene.pct
                                 playing: tm.containsMouse && page.moves
                             }
-                            Rectangle { x: 6; y: 6; width: tsc.width + 12; height: tsc.height + 12; radius: M3.sq ? 0 : 18; color: "transparent"; border.width: 6; border.color: tile.color }
+                            Rectangle { x: 6; y: 6; width: tsc.width + 12; height: tsc.height + 12; radius: M3.sq ? 0 : M3.rk * 18; color: "transparent"; border.width: 6; border.color: tile.color }
                             Icon { x: 16; y: tsc.height + 22; name: tile.on ? "check_circle" : tile.modelData.sym; glyph: ""; size: 20; color: tile.on ? M3.primary : M3.inkDim; filled: tile.on }
                             T { x: 44; y: tsc.height + 24; text: I18n.t(tile.modelData.n); font.pixelSize: 15; font.weight: Font.DemiBold }
                             T { x: 16; y: tsc.height + 48; width: parent.width - 32; text: I18n.t(tile.modelData.d); wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 12; color: M3.inkDim }
@@ -228,7 +228,7 @@ Item {
                             property bool go: false
                             width: (tryGrid.width - (tryGrid.columns - 1) * 10) / tryGrid.columns
                             height: 120
-                            radius: M3.sq ? 0 : (M3.rL)
+                            radius: M3.sq ? 0 : M3.rk * (M3.rL)
                             color: tcm.containsMouse ? M3.cardHi : M3.card
                             T { x: 16; y: 14; text: I18n.t(modelData.n); font.pixelSize: 14; font.weight: Font.Medium }
                             T { x: 16; y: 34; text: I18n.t(modelData.d); font.pixelSize: 11; color: M3.inkDim }
@@ -236,7 +236,7 @@ Item {
                                 readonly property bool b: M3.bouncy
                                 width: index === 1 ? (tc.go ? 70 : 30) : 30
                                 height: index === 1 ? (tc.go ? 40 : 30) : 30
-                                radius: M3.sq ? 0 : (index === 2 ? (tc.go ? 6 : 15) : 15)
+                                radius: M3.sq ? 0 : M3.rk * (index === 2 ? (tc.go ? 6 : 15) : 15)
                                 x: index === 0 ? (tc.go ? tc.width - width - 18 : 18) : (tc.width - width) / 2
                                 y: 66 + (index === 1 ? (40 - height) / 2 : 5)
                                 color: M3.primary
@@ -298,7 +298,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: dFlow.implicitHeight + 74
-                    radius: M3.sq ? 0 : (M3.rL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rL)
                     color: M3.card
                     Flow {
                         id: dFlow
@@ -308,7 +308,7 @@ Item {
                             model: page.durations
                             delegate: Rectangle {
                                 readonly property bool on: page.durSel === index
-                                width: 76; height: 46; radius: M3.sq ? 0 : (on ? 23 : 12)
+                                width: 76; height: 46; radius: M3.sq ? 0 : M3.rk * (on ? 23 : 12)
                                 color: on ? M3.primary : (dm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                                 Behavior on radius { NumberAnimation { duration: M3.d(200) } }
                                 Behavior on color { ColorAnimation { duration: 140 } }
@@ -326,9 +326,9 @@ Item {
                         id: durBar
                         property real p: 0
                         x: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 20
-                        width: parent.width - 32; height: 10; radius: M3.sq ? 0 : (5)
+                        width: parent.width - 32; height: 10; radius: M3.sq ? 0 : M3.rk * (5)
                         color: M3.surfaceHighest
-                        Rectangle { width: Math.max(10, parent.width * durBar.p); height: parent.height; radius: M3.sq ? 0 : (5); color: M3.primary }
+                        Rectangle { width: Math.max(10, parent.width * durBar.p); height: parent.height; radius: M3.sq ? 0 : M3.rk * (5); color: M3.primary }
                         NumberAnimation { id: durRun; target: durBar; property: "p"; from: 0; to: 1; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
                     }
                 }
@@ -340,11 +340,11 @@ Item {
                     id: pad
                     width: parent.width
                     height: 230
-                    radius: M3.sq ? 0 : (M3.rXL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rXL)
                     color: M3.stageTop
                     clip: true
                     // home
-                    Rectangle { anchors.centerIn: parent; width: 84; height: 84; radius: M3.sq ? 0 : (42); color: "transparent"; border.width: 2; border.color: M3.alpha(M3.primary, 0.35) }
+                    Rectangle { anchors.centerIn: parent; width: 84; height: 84; radius: M3.sq ? 0 : M3.rk * (42); color: "transparent"; border.width: 2; border.color: M3.alpha(M3.primary, 0.35) }
                     T { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; text: I18n.t("Drag and let go"); font.pixelSize: 12; color: M3.inkDim }
                     Item {
                         id: blob
@@ -371,7 +371,7 @@ Item {
                             anchors.centerIn: parent
                             rotation: blob.lean
                             width: 72 * (1 + blob.sp * 0.35); height: 72 * (1 - blob.sp * 0.22)
-                            radius: M3.sq ? 0 : (blob.held ? 22 : height / 2)
+                            radius: M3.sq ? 0 : M3.rk * (blob.held ? 22 : height / 2)
                             color: M3.primary
                             Behavior on radius { NumberAnimation { duration: M3.d(260); easing.type: Easing.OutBack; easing.overshoot: 2 * Prefs.bounce } }
                             Icon { anchors.centerIn: parent; rotation: -blob.lean; name: "pan_tool"; glyph: ""; size: 24; color: M3.inkPrimary; filled: blob.held }

@@ -30,7 +30,7 @@ QtObject {
     // the surface and the cards on it
     // V5.02 Minimal mode: the shell theme takes the bar's surface (menus, the control center and pop-ups were near
     // black next to a tinted bar); a theme you picked (graphite, black ...) stays as it is
-    readonly property color surface: clear ? (light ? Qt.rgba(1, 1, 1, 0.66) : Qt.rgba(0.05, 0.055, 0.07, 0.36)) : sk ? Qt.alpha(sk.surface, Look.flat || Ease.contrast ? 1 : sk.glass ? Math.max(0.3, Math.min(1, a * 0.8)) : Math.max(sk.a, a)) : (theme === "shell" && Look.sq ? minSurface : baseSurface)
+    readonly property color surface: clear ? (light ? Qt.rgba(1, 1, 1, 0.66) : Qt.rgba(0.05, 0.055, 0.07, 0.36)) : sk ? Qt.alpha(sk.surface, Look.flat || Ease.contrast ? 1 : sk.glass ? Math.max(0.3, Math.min(1, a * 0.8)) : Math.max(sk.a, a)) : (theme === "shell" && Look.boxed ? minSurface : baseSurface)
     readonly property color baseSurface: {
         if (light) switch (theme) {
         case "black": return Qt.rgba(1, 1, 1, a)

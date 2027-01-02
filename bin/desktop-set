@@ -19,7 +19,7 @@ WIDGETS = ["media", "resources", "visualizer", "battery", "focus", "date", "sky"
            "forecast", "music", "datepill", "week", "month", "count", "photo", "world", "net", "words",
            "solar", "cradle", "term", "term2", "term3",
            # V10 (quickshell/rice-desktop/Looks.js; tests/looks.py compares the two)
-           "hello", "day", "year", "timer", "sun", "moon", "meteo", "dials", "switches", "apps", "art", "pet",
+           "hello", "day", "year", "timer", "sun", "moon", "meteo", "dials", "switches", "apps", "art", "pet", "todo", "note",
            "own", "own2", "own3", "own4"]          # widgets of your own (OwnMaker.qml)
 # widgets that are gone since REIMAGINED, and the one that does their job now ("migrate" swaps one that was on)
 MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "player", "lyrics": "player"}
@@ -56,6 +56,8 @@ STYLES = {"visualizer": ["rounded", "bars", "pills", "blocks", "peaks", "echo", 
           "dials": ["bars", "knobs", "tall"],
           "switches": ["tiles", "round", "column"],
           "apps": ["grid", "row", "shape"],
+          "todo": ["card", "next", "ring", "plain"],
+          "note": ["sheet", "stack", "card", "plain"],
           "art": ["bloom", "mosaic", "bubbles", "life"],
           "pet": ["cat", "dog", "bunny", "panda", "penguin", "ghost", "fish"]}
 CITIES = ["warsaw", "london", "berlin", "paris", "kyiv", "istanbul", "dubai", "delhi", "singapore", "beijing", "seoul", "tokyo", "sydney",

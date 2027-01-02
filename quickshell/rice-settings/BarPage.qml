@@ -30,6 +30,9 @@ Item {
             try { const w = JSON.parse(l[1]); page.wall = w.still || w.current || "" } catch (e) { }
         } }
     }
+    property real rnd: 100
+    Component.onCompleted: rnd = M3.round
+    function setRound(x) { M3.round = Math.round(x); rnd = M3.round; Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-minimal", "round", String(M3.round)]) }
     Timer { id: refresh; interval: 900; onTriggered: stateP.running = true }
     onVisibleChanged: if (visible && !stateP.running) stateP.running = true
 
@@ -121,7 +124,7 @@ Item {
             readonly property real k: Math.max(0, Math.min(1, (wm.rx - wm.lx - wm.mw) / wm.cw))
             x: wm.lx; width: Math.max(1, wm.rx - wm.lx); height: wm.mh * (1 - 0.22 * k)
             anchors.verticalCenter: parent.verticalCenter
-            radius: M3.sq ? 0 : (wm.st === "squares" ? height * 0.28 : Math.min(width, height) / 2)
+            radius: M3.sq ? 0 : M3.rk * (wm.st === "squares" ? height * 0.28 : Math.min(width, height) / 2)
             color: wm.acc
         }
         Row {
@@ -145,7 +148,7 @@ Item {
                         width: wm.stretchy ? parent.width : (wm.st === "lines" ? cl.s * 0.16 : (wm.st === "bubbles" ? cl.s * 0.88 : cl.s * 0.5))
                         height: wm.st === "dots" ? (cl.on ? cl.s * 0.62 : cl.s * 0.42) : (wm.st === "lines" ? (cl.busy ? cl.s * 0.7 : cl.s * 0.5)
                               : (wm.st === "bubbles" || wm.st === "numpills" ? cl.s * 0.88 : width))
-                        radius: M3.sq ? 0 : (wm.st === "squares" ? width * 0.28 : Math.min(width, height) / 2)
+                        radius: M3.sq ? 0 : M3.rk * (wm.st === "squares" ? width * 0.28 : Math.min(width, height) / 2)
                         color: cl.on && wm.stretchy ? wm.acc
                              : (wm.st === "rings" ? "transparent" : (wm.st === "squares" ? (cl.busy ? Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.55) : "transparent")
                              : (wm.st === "bubbles" || wm.st === "numpills" ? Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, cl.busy ? 0.16 : (wm.st === "bubbles" ? 0.06 : 0))
@@ -169,9 +172,9 @@ Item {
         }
         // V8.30: numbers, letters and Pac-Man: the bar's own files
         readonly property bool special: st === "numbers" || st === "letters" || st === "pacman"
-        Component { id: cNum; WsNumbers { n: 4; act: wm.act; occ: [true, false, true, true]; u: wm.u; acc: wm.acc; ink: M3.inkPrimary; fg: wm.ink; dim: Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.6); cont: M3.surfaceHighest; sq: M3.sq; shape: Prefs.accentShape; family: Fonts.main; dur: page.dur; ease: page.ease } }
-        Component { id: cLet; WsLetters { n: 4; act: wm.act; occ: [true, false, true, true]; u: wm.u; acc: wm.acc; ink: M3.inkPrimary; fg: wm.ink; dim: Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.6); cont: M3.surfaceHighest; sq: M3.sq; family: Fonts.main; dur: page.dur; ease: page.ease } }
-        Component { id: cPac; WsPac { n: 4; act: wm.act; occ: [true, false, true, true]; u: wm.u; acc: wm.acc; ink: M3.inkPrimary; fg: wm.ink; dim: Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.6); sq: M3.sq; dur: page.dur; ease: page.ease } }
+        Component { id: cNum; WsNumbers { n: 4; act: wm.act; occ: [true, false, true, true]; u: wm.u; acc: wm.acc; ink: M3.inkPrimary; fg: wm.ink; dim: Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.6); cont: M3.surfaceHighest; sq: M3.sq; rk: M3.rk; shape: Prefs.accentShape; family: Fonts.main; dur: page.dur; ease: page.ease } }
+        Component { id: cLet; WsLetters { n: 4; act: wm.act; occ: [true, false, true, true]; u: wm.u; acc: wm.acc; ink: M3.inkPrimary; fg: wm.ink; dim: Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.6); cont: M3.surfaceHighest; sq: M3.sq; rk: M3.rk; family: Fonts.main; dur: page.dur; ease: page.ease } }
+        Component { id: cPac; WsPac { n: 4; act: wm.act; occ: [true, false, true, true]; u: wm.u; acc: wm.acc; ink: M3.inkPrimary; fg: wm.ink; dim: Qt.rgba(wm.ink.r, wm.ink.g, wm.ink.b, 0.6); sq: M3.sq; rk: M3.rk; dur: page.dur; ease: page.ease } }
         Loader { id: own; active: wm.special; sourceComponent: wm.st === "numbers" ? cNum : (wm.st === "letters" ? cLet : cPac) }
     }
 
@@ -183,7 +186,7 @@ Item {
         property real pw: 10
         x: px; width: pw; height: ms.u
         anchors.verticalCenter: parent.verticalCenter
-        radius: M3.sq ? 0 : height / 2
+        radius: M3.sq ? 0 : M3.rk * height / 2
         color: ms.st === "islands" || ms.st === "dynamic" ? ms.barC : "transparent"
     }
     // a card that pours out of a part of the little bar (l, w: that part)
@@ -196,12 +199,12 @@ Item {
         readonly property real k: page.tick % 2 === 0 ? 1 : 0
         property real kA: k
         Behavior on kA { NumberAnimation { duration: 620; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
-        readonly property real e: M3.sq ? 0 : ms.u * 0.4 * kA
+        readonly property real e: M3.sq ? 0 : M3.rk * ms.u * 0.4 * kA
         visible: kA > 0.02
         // a pill: a short neck; the others: straight out of the bar
         readonly property real nk: ms.roots ? 0 : ms.u * 0.26 * kA
         width: cw * (0.4 + 0.6 * kA); height: ms.height * 0.36 * kA; x: l + (w - width) / 2; y: ms.u + nk - 0.5
-        Rectangle { anchors.fill: parent; color: ms.barC; radius: M3.sq ? 0 : Math.min(height / 2, ms.u * 0.6)
+        Rectangle { anchors.fill: parent; color: ms.barC; radius: M3.sq ? 0 : M3.rk * Math.min(height / 2, ms.u * 0.6)
             topLeftRadius: ms.roots ? 0 : Math.min(radius, Math.max(0, (dp.width - dp.w) / 2 - dp.nk)); topRightRadius: topLeftRadius }
         Rectangle { visible: !ms.roots; x: Math.max(0, (dp.width - dp.w) / 2); y: -dp.nk; width: Math.min(dp.width, dp.w); height: dp.nk + 0.5; color: ms.barC }
         Ear { visible: ms.flow || ms.st === "floating"; r: dp.e; fill: ms.barC; turn: 1; x: -r; y: 0 }
@@ -224,7 +227,7 @@ Item {
         readonly property real g: flow || (notch && st !== "capsule") ? 0 : u * 0.28
         readonly property bool tonal: st !== "islands"
         readonly property color barC: tonal ? M3.surface : Qt.rgba(0.1, 0.1, 0.11, 0.94)
-        radius: M3.sq ? 0 : 4
+        radius: M3.sq ? 0 : M3.rk * 4
         color: M3.surfaceLowest
         clip: true
         Image {
@@ -241,7 +244,7 @@ Item {
         Rectangle {
             x: ms.width * 0.12; y: ms.u + ms.g * 2 + ms.height * 0.1
             width: ms.width * 0.55; height: ms.height - y - ms.height * 0.12
-            radius: M3.sq ? 0 : ms.u * 0.4
+            radius: M3.sq ? 0 : M3.rk * ms.u * 0.4
             color: Qt.rgba(M3.surfaceC.r, M3.surfaceC.g, M3.surfaceC.b, 0.92)
             border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.06)
             Column { x: parent.width * 0.08; y: parent.height * 0.14; spacing: ms.u * 0.22
@@ -258,12 +261,12 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 visible: ms.flow || ms.st === "floating"
-                radius: M3.sq ? 0 : (ms.st === "floating" ? ms.u * 0.45 : 0)
+                radius: M3.sq ? 0 : M3.rk * (ms.st === "floating" ? ms.u * 0.45 : 0)
                 color: ms.barC
             }
             // round corners under the ends (flow, notch)
-            Ear { visible: ms.flow || ms.st === "notch" || ms.st === "wings"; r: ms.u * 0.55; fill: ms.barC; x: 0; y: ms.u }
-            Ear { visible: ms.flow || ms.st === "notch" || ms.st === "wings"; r: ms.u * 0.55; fill: ms.barC; turn: 1; x: parent.width - r; y: ms.u }
+            Ear { visible: ms.flow || ms.st === "notch" || ms.st === "wings"; r: M3.rk * ms.u * 0.55; fill: ms.barC; x: 0; y: ms.u }
+            Ear { visible: ms.flow || ms.st === "notch" || ms.st === "wings"; r: M3.rk * ms.u * 0.55; fill: ms.barC; turn: 1; x: parent.width - r; y: ms.u }
             // the notches: the middle one opens for its card
             Repeater {
                 model: !ms.notch ? [] : ms.single ? [1] : ms.st === "wings" ? [0, 2] : [0, 1, 2]
@@ -279,12 +282,12 @@ Item {
                     readonly property real grow: mid && drip.visible ? Math.max(0, drip.width - (b - a)) / 2 : 0
                     x: a - grow; width: b - a + 2 * grow
                     height: ms.u; color: ms.barC
-                    readonly property real rr: M3.sq ? 0 : ms.u * 0.5 * (mid && !ms.single ? 1 - Math.min(1, drip.kA) : 1)
+                    readonly property real rr: M3.sq ? 0 : M3.rk * ms.u * 0.5 * (mid && !ms.single ? 1 - Math.min(1, drip.kA) : 1)
                     readonly property real tr: ms.st === "capsule" ? rr : 0
                     topLeftRadius: tr; topRightRadius: tr
                     bottomLeftRadius: modelData === 0 && !lone ? 0 : rr; bottomRightRadius: modelData === 2 && !lone ? 0 : rr
-                    Ear { visible: ms.st !== "capsule" && (nt.lone || nt.modelData > 0); r: ms.u * (nt.sl ? 0.5 : 0.36); fill: ms.barC; turn: 1; x: -r; transform: Scale { origin.x: ms.u * 0.5; xScale: nt.sl ? 1.7 : 1 } }
-                    Ear { visible: ms.st !== "capsule" && (nt.lone || nt.modelData < 2); r: ms.u * (nt.sl ? 0.5 : 0.36); fill: ms.barC; x: parent.width; transform: Scale { xScale: nt.sl ? 1.7 : 1 } }
+                    Ear { visible: ms.st !== "capsule" && (nt.lone || nt.modelData > 0); r: M3.rk * ms.u * (nt.sl ? 0.5 : 0.36); fill: ms.barC; turn: 1; x: -r; transform: Scale { origin.x: ms.u * 0.5; xScale: nt.sl ? 1.7 : 1 } }
+                    Ear { visible: ms.st !== "capsule" && (nt.lone || nt.modelData < 2); r: M3.rk * ms.u * (nt.sl ? 0.5 : 0.36); fill: ms.barC; x: parent.width; transform: Scale { xScale: nt.sl ? 1.7 : 1 } }
                 }
             }
             readonly property real solo: (width - pl.pw - pc.pw - pr.pw - ms.u * 0.8) / 2
@@ -294,12 +297,12 @@ Item {
             Drip { id: drip; ms: ms; l: pc.px; w: pc.pw }
             // what sits on the parts: the launcher, the workspaces, the clock, three icons
             Rectangle { x: pl.px + barArea.p; anchors.verticalCenter: parent.verticalCenter
-                width: ms.u * 0.56; height: width; radius: M3.sq ? 0 : width / 2; color: ms.tonal ? M3.primary : M3.ink }
+                width: ms.u * 0.56; height: width; radius: M3.sq ? 0 : M3.rk * width / 2; color: ms.tonal ? M3.primary : M3.ink }
             WsMini { id: wsL; x: pl.px + barArea.p + ms.u * 0.85; anchors.verticalCenter: parent.verticalCenter
                 st: ms.ws; u: ms.u * 0.6; ink: M3.ink; acc: ms.tonal ? M3.primary : M3.ink }
             Rectangle { anchors.centerIn: pc; width: pc.width * 0.55; height: ms.u * 0.26; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.7) }
             Row { x: pr.px + (pr.pw - width) / 2; anchors.verticalCenter: parent.verticalCenter; spacing: ms.u * 0.22
-                Repeater { model: 3; Rectangle { width: ms.u * 0.3; height: width; radius: M3.sq ? 0 : width / 2; color: Qt.rgba(1, 1, 1, 0.65) } } }
+                Repeater { model: 3; Rectangle { width: ms.u * 0.3; height: width; radius: M3.sq ? 0 : M3.rk * width / 2; color: Qt.rgba(1, 1, 1, 0.65) } } }
         }
     }
 
@@ -314,7 +317,7 @@ Item {
         // ---------- the hero: your bar as it looks now ----------
         Rectangle {
             width: parent.width; height: 300
-            radius: M3.sq ? 0 : M3.rL
+            radius: M3.sq ? 0 : M3.rk * M3.rL
             gradient: Gradient { GradientStop { position: 0; color: M3.stageTop } GradientStop { position: 1; color: M3.stageBottom } }
             Mini {
                 id: hero
@@ -341,7 +344,7 @@ Item {
                         delegate: Rectangle {
                             id: jp
                             required property var modelData
-                            width: jr.implicitWidth + 26; height: 34; radius: M3.sq ? 0 : (jm.pressed ? 10 : 17)
+                            width: jr.implicitWidth + 26; height: 34; radius: M3.sq ? 0 : M3.rk * (jm.pressed ? 10 : 17)
                             color: jm.containsMouse ? M3.surfaceHighest : M3.secondaryContainer
                             Behavior on color { ColorAnimation { duration: 120 } }
                             Behavior on radius { NumberAnimation { duration: 160 } }
@@ -356,6 +359,18 @@ Item {
         }
 
         // ---------- the styles ----------
+        // V10.02: from square to round, for everything in the shell. It turns while you drag (Settings at once, the rest a breath later)
+        SliderRow {
+            id: rndR
+            label: I18n.t("Roundness")
+            desc: M3.boxed ? I18n.t("Square now: Minimal mode or the style you picked has square corners") : I18n.t("0 is square, 100 is round: the bar and everything else in the shell")
+            enabled: !M3.boxed; opacity: enabled ? 1 : 0.5
+            from: 0; to: 100; step: 1; decimals: 0; unit: " %"
+            dflt: 100; value: page.rnd
+            onShownChanged: if (dragging) { M3.round = shown; rndT.start() }
+            onCommitted: function(x) { rndT.stop(); page.setRound(x); Sfx.play("toggle") }
+            Timer { id: rndT; interval: 140; onTriggered: page.setRound(M3.round) }
+        }
         SectionTitle { id: secStyle; text: I18n.t("Bar style"); sub: I18n.t("Your wallpaper, a window and the bar on it: click one to put it on.") }
         Flow {
             id: grid
@@ -369,7 +384,7 @@ Item {
                     required property var modelData
                     readonly property bool on: page.sty === modelData.k
                     width: Math.floor((grid.width - (grid.cols - 1) * grid.spacing) / grid.cols); height: (width - 20) * 0.5 + 76
-                    radius: M3.sq ? 0 : M3.rL
+                    radius: M3.sq ? 0 : M3.rk * M3.rL
                     color: on ? M3.secondaryContainer : (scM.containsMouse ? M3.cardHi : M3.card)
                     border.width: on ? 2 : 0; border.color: M3.primary
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -386,7 +401,7 @@ Item {
                     // the check of the one on
                     Rectangle {
                         anchors.right: parent.right; anchors.rightMargin: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 18
-                        width: 26; height: 26; radius: M3.sq ? 0 : 13; color: M3.primary
+                        width: 26; height: 26; radius: M3.sq ? 0 : M3.rk * 13; color: M3.primary
                         scale: sc.on ? 1 : 0; opacity: sc.on ? 1 : 0
                         Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 2 } }
                         Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -422,7 +437,7 @@ Item {
                     required property var modelData
                     readonly property bool on: page.wst === modelData.k
                     width: Math.floor((wgrid.width - (wgrid.cols - 1) * wgrid.spacing) / wgrid.cols); height: 104
-                    radius: M3.sq ? 0 : M3.rM
+                    radius: M3.sq ? 0 : M3.rk * M3.rM
                     color: on ? M3.secondaryContainer : (wcM.containsMouse ? M3.cardHi : M3.card)
                     border.width: on ? 2 : 0; border.color: M3.primary
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -431,7 +446,7 @@ Item {
                     // a little bar with the workspaces on it
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter; y: 16
-                        width: Math.min(parent.width - 16, wsl.width + 28); height: 42; radius: M3.sq ? 0 : 21
+                        width: Math.min(parent.width - 16, wsl.width + 28); height: 42; radius: M3.sq ? 0 : M3.rk * 21
                         color: Qt.darker(M3.surface, 1.25)
                         WsMini { id: wsl; anchors.centerIn: parent; st: wc.modelData.k; u: 26; act: (page.tick + wc.index) % 4 }
                     }
@@ -474,14 +489,14 @@ Item {
                     required property var modelData
                     readonly property bool on: page.v("batt_style", "pixel") === modelData.k
                     width: (bg.width - (bg.columns - 1) * 10) / bg.columns; height: 116
-                    radius: M3.sq ? 0 : (btm.pressed ? M3.rM : M3.rL)
+                    radius: M3.sq ? 0 : M3.rk * (btm.pressed ? M3.rM : M3.rL)
                     color: on ? M3.secondaryContainer : (btm.containsMouse ? M3.cardHi : M3.card)
                     border.width: on ? 2 : 0; border.color: M3.primary
                     Behavior on color { ColorAnimation { duration: 160 } }
                     Behavior on radius { NumberAnimation { duration: M3.d(200) } }
                     // on the bar: as it is now, and while it charges
                     Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter; y: 16; width: bi1.width + bi2.width + 46; height: 42; radius: M3.sq ? 0 : 21; color: "#101314"
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 16; width: bi1.width + bi2.width + 46; height: 42; radius: M3.sq ? 0 : M3.rk * 21; color: "#101314"
                         BattIcon { id: bi1; x: 15; anchors.verticalCenter: parent.verticalCenter; s: 19; kind: bt.modelData.k; pct: page.battPct; accent: page.battAccent; signs: page.v("batt_tint", "theme") === "signs" }
                         BattIcon { id: bi2; x: bi1.width + 31; anchors.verticalCenter: parent.verticalCenter; s: 19; kind: bt.modelData.k; pct: 45; charging: true; accent: page.battAccent; signs: page.v("batt_tint", "theme") === "signs" }
                     }
@@ -563,7 +578,7 @@ Item {
                 model: page.logos
                 delegate: Rectangle {
                     readonly property bool sel: page.v("logo", "auto") === modelData[0]
-                    width: 78; height: 72; radius: M3.sq ? 0 : (14)
+                    width: 78; height: 72; radius: M3.sq ? 0 : M3.rk * (14)
                     color: sel ? M3.primary : (lgm.containsMouse ? M3.cardHi : M3.card)
                     border.width: 1; border.color: sel ? M3.primary : M3.outlineVariant
                     scale: lgm.pressed ? 0.94 : 1
@@ -600,10 +615,10 @@ Item {
                             ["theme", "Theme", M3.primary, M3.primaryContainer]]
                     delegate: Rectangle {
                         readonly property bool sel: page.v("logo_color", "default") === modelData[0]
-                        width: lc.implicitWidth + 48; height: 36; radius: M3.sq ? 0 : (18)
+                        width: lc.implicitWidth + 48; height: 36; radius: M3.sq ? 0 : M3.rk * (18)
                         color: sel ? M3.primary : (lcm.containsMouse ? M3.cardHi : M3.card)
                         border.width: 1; border.color: sel ? M3.primary : M3.outlineVariant
-                        Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; radius: M3.sq ? 0 : (9)
+                        Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; radius: M3.sq ? 0 : M3.rk * (9)
                             gradient: Gradient { GradientStop { position: 0; color: modelData[2] } GradientStop { position: 1; color: modelData[3] } } }
                         T { id: lc; x: 36; anchors.verticalCenter: parent.verticalCenter; text: I18n.t(modelData[1]); font.pixelSize: 12
                             color: parent.sel ? M3.inkPrimary : M3.ink }

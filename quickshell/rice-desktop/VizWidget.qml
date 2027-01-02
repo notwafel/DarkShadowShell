@@ -153,10 +153,10 @@ Item {
                 }
                 if (one) c.fill()
             }
-            function box(x, y, w2, h2, r) { if (h2 <= 0) return; r = Look.sq ? 0 : Math.min(r, w2 / 2, h2 / 2); if (r > 0.5) c.roundedRect(x, y, w2, h2, r, r); else c.rect(x, y, w2, h2) }
+            function box(x, y, w2, h2, r) { if (h2 <= 0) return; r = Look.sq ? 0 : Look.rk * Math.min(r, w2 / 2, h2 / 2); if (r > 0.5) c.roundedRect(x, y, w2, h2, r, r); else c.rect(x, y, w2, h2) }
             // round only at the end that points into the screen
             function dome(x, h) {
-                const r = Look.sq ? 0 : Math.min(w / 2, 16, h)
+                const r = Look.sq ? 0 : Look.rk * Math.min(w / 2, 16, h)
                 if (up) { c.moveTo(x, H); c.lineTo(x, H - h + r); c.arcTo(x, H - h, x + r, H - h, r); c.lineTo(x + w - r, H - h); c.arcTo(x + w, H - h, x + w, H - h + r, r); c.lineTo(x + w, H) }
                 else { c.moveTo(x, 0); c.lineTo(x, h - r); c.arcTo(x, h, x + r, h, r); c.lineTo(x + w - r, h); c.arcTo(x + w, h, x + w, h - r, r); c.lineTo(x + w, 0) }
                 c.closePath()
@@ -203,7 +203,7 @@ Item {
                 if (one) {
                     c.fillStyle = cols[0] || "#fff"; c.beginPath(); c.moveTo(0, base); c.lineTo(0, y(0))
                     for (let i = 0; i < n; i++) {
-                        const xe = i === n - 1 ? W : (i + 1) * p, a = y(i), z = i === n - 1 ? base : y(i + 1), r = Look.sq ? 0 : Math.min(p / 2, 12, Math.abs(z - a) / 2), s = z > a ? 1 : -1
+                        const xe = i === n - 1 ? W : (i + 1) * p, a = y(i), z = i === n - 1 ? base : y(i + 1), r = Look.sq ? 0 : Look.rk * Math.min(p / 2, 12, Math.abs(z - a) / 2), s = z > a ? 1 : -1
                         if (r < 0.5) { c.lineTo(xe, a); c.lineTo(xe, z) }
                         else { c.lineTo(xe - r, a); c.quadraticCurveTo(xe, a, xe, a + s * r); c.lineTo(xe, z - s * r); if (i < n - 1) c.quadraticCurveTo(xe, z, xe + r, z); else c.lineTo(xe, z) }
                     }

@@ -27,7 +27,7 @@ Item {
         if (args[0] === "on" || args[0] === "off") m.on = args[0] === "on"
         else if (args[0] === "set") m[args[1]] = args[1] === "width" ? Number(args[2]) : (args[1] === "frame" ? args[2] : args[2] === "on")
         mn = m
-        if (args[0] === "on" || args[0] === "off") { M3.sq = m.on }      // Settings turns square at once
+        if (args[0] === "on" || args[0] === "off") { M3.sqOn = m.on }      // Settings turns square at once
         minSet.command = ["bash", "-c", "\"$HOME/.local/bin/rice-minimal\" \"$@\" 2>&1 | tail -1", "_"].concat(args.map(a => String(a)))
         minSet.running = true
     }
@@ -95,7 +95,7 @@ Item {
         signal install()
         width: (parent.width - 2 * 10) / 3
         height: 132
-        radius: M3.sq ? 0 : (on ? 28 * M3.shapeK : 18 * M3.shapeK)
+        radius: M3.sq ? 0 : M3.rk * (on ? 28 * M3.shapeK : 18 * M3.shapeK)
         Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         color: on ? M3.primaryContainer : (tm.containsMouse ? M3.cardHi : M3.card)
         Behavior on color { ColorAnimation { duration: 160 } }
@@ -116,7 +116,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 visible: !im.visible
-                radius: M3.sq ? 0 : (12 * M3.shapeK)
+                radius: M3.sq ? 0 : M3.rk * (12 * M3.shapeK)
                 color: tl.on ? M3.primary : M3.surfaceHighest
                 T { anchors.centerIn: parent; text: tl.glyph !== "" ? tl.glyph : tl.name.charAt(0).toUpperCase()
                     font.family: tl.glyph !== "" ? Fonts.icons : Fonts.title; font.pixelSize: 20; font.weight: Font.Bold
@@ -126,7 +126,7 @@ Item {
         // in use / install
         Rectangle {
             anchors.right: parent.right; anchors.rightMargin: 12; y: 18
-            height: 26; radius: M3.sq ? 0 : (13)
+            height: 26; radius: M3.sq ? 0 : M3.rk * (13)
             width: chip.implicitWidth + 20
             visible: tl.on || !tl.installed
             color: tl.on ? M3.primary : (im2.containsMouse ? M3.surfaceBright : M3.surfaceHighest)
@@ -157,7 +157,7 @@ Item {
             id: hero
             width: parent.width
             height: Math.max(240, Math.min(470, out.contentHeight + 96))
-            radius: M3.sq ? 0 : (M3.rXL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rXL)
             color: M3.card
             clip: true
             Blob { width: 260; height: 260; x: parent.width - 190; y: -70; kind: "cookie"; color: M3.alpha(M3.ink, 0.06) }
@@ -173,13 +173,13 @@ Item {
                 id: twin
                 x: 18; y: 50
                 width: parent.width - 36; height: parent.height - 68
-                radius: M3.sq ? 0 : (14)
+                radius: M3.sq ? 0 : M3.rk * (14)
                 color: page.pv.bg || "#101014"
                 border.width: 1; border.color: M3.alpha("#ffffff", 0.08)
                 clip: true
                 Row {
                     x: 14; y: 11; spacing: 7
-                    Repeater { model: ["#ff5f57", "#febc2e", "#28c840"]; Rectangle { width: 11; height: 11; radius: M3.sq ? 0 : (6); color: modelData; opacity: 0.85 } }
+                    Repeater { model: ["#ff5f57", "#febc2e", "#28c840"]; Rectangle { width: 11; height: 11; radius: M3.sq ? 0 : M3.rk * (6); color: modelData; opacity: 0.85 } }
                 }
                 T { anchors.horizontalCenter: parent.horizontalCenter; y: 8; font.pixelSize: 12; color: M3.alpha(page.pv.fg || "#e5e3e3", 0.6)
                     text: (page.termInfo ? page.termInfo.name : page.termNow) + "  ·  " + page.shellNow }
@@ -197,7 +197,7 @@ Item {
                     spacing: 18
                     Rectangle {
                         visible: !!page.pv.logo
-                        width: visible ? 150 : 0; height: 150; radius: M3.sq ? 0 : (16); clip: true; color: "transparent"
+                        width: visible ? 150 : 0; height: 150; radius: M3.sq ? 0 : M3.rk * (16); clip: true; color: "transparent"
                         Image { anchors.fill: parent; source: page.pv.logo ? "file://" + page.pv.logo : ""; cache: false
                             fillMode: Image.PreserveAspectCrop; sourceSize.width: 300 }
                     }
@@ -269,7 +269,7 @@ Item {
         SectionTitle { text: I18n.t("Fastfetch"); sub: I18n.t("The logo and the facts about your computer that a terminal shows.") }
         Rectangle {
             visible: page.ff.installed === false
-            width: parent.width; height: 60; radius: M3.sq ? 0 : (M3.rL)
+            width: parent.width; height: 60; radius: M3.sq ? 0 : M3.rk * (M3.rL)
             color: M3.card
             T { x: 18; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("fastfetch is not installed"); font.pixelSize: 14 }
             Btn { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
@@ -277,7 +277,7 @@ Item {
         }
         Rectangle {
             visible: page.ff.own === true
-            width: parent.width; height: 68; radius: M3.sq ? 0 : (M3.rL)
+            width: parent.width; height: 68; radius: M3.sq ? 0 : M3.rk * (M3.rL)
             color: M3.tertiaryContainer
             T { x: 18; width: parent.width - 220; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap
                 text: I18n.t("You use your own fastfetch config: the choices below are saved but not used.")

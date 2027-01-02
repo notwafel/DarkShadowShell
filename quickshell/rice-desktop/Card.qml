@@ -9,7 +9,7 @@ Rectangle {
     property real k: 1     // 0 = no background, 1 = normal
     property var pal: null
     readonly property bool glass: Look.blur && !Look.flat
-    radius: Look.sq ? 0 : (pal ? pal.radius : 26)
+    radius: Look.sq ? 0 : Look.rk * (pal ? pal.radius : 26)
     // tell the widget's window about this card (niri blurs behind the cards only)
     property var holderItem: null
     Component.onCompleted: {

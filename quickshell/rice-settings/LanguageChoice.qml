@@ -102,7 +102,7 @@ FocusScope {
         anchors.centerIn: parent
         width: Math.min(540, parent.width - 40)
         height: content.implicitHeight + 44
-        radius: M3.sq ? 0 : 24
+        radius: M3.sq ? 0 : M3.rk * 24
         color: M3.surfaceC
         Column {
             id: content

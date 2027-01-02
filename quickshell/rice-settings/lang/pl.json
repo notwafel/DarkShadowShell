@@ -3234,5 +3234,12 @@
  "The tools come up where you marked it: pen, arrow, text, numbers, blur. Off: it is saved at once": "Narzędzia pojawiają się przy zaznaczeniu: pisak, strzałka, tekst, liczby, rozmycie. Wyłączone: zapisuje od razu",
  "Copy it too": "Kopiuj też do schowka",
  "Every saved screenshot is on the clipboard as well": "Każdy zapisany zrzut trafia też do schowka",
- "Soft glass in the colors of your wallpaper, light or dark with it": "Miękkie szkło w kolorach tapety, jasne albo ciemne jak ona"
+ "Soft glass in the colors of your wallpaper, light or dark with it": "Miękkie szkło w kolorach tapety, jasne albo ciemne jak ona",
+ "Roundness": "Zaokrąglenie",
+ "0 is square, 100 is round: the bar and everything else in the shell": "0 to kwadratowe rogi, 100 okrągłe: pasek i wszystko inne w powłoce",
+ "Square now: Minimal mode or the style you picked has square corners": "Teraz kwadratowe: tryb Minimal albo wybrany styl ma proste rogi",
+ "Keep the mode I picked": "Pilnuj trybu, który wybrałem",
+ "Some laptops and programs put it back to Balanced by themselves. The shell then turns yours on again, and tells you when it cannot": "Niektóre laptopy i programy same wracają do trybu zrównoważonego. Powłoka włącza wtedy Twój z powrotem i mówi, gdy się nie da",
+ "Your tasks. Click to write, tick them off": "Twoje zadania. Kliknij, pisz i odhaczaj",
+ "Write on the desktop. The same notes as in the Tools": "Pisz na pulpicie. Te same notatki co w Narzędziach"
 }

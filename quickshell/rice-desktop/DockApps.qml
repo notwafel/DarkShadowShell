@@ -147,7 +147,7 @@ PanelWindow {
         Frame { }      // V4.98 Minimal mode
         x: am.mix(am.sx, am.px); y: am.mix(am.sy, am.py)
         width: Math.max(4, am.mix(am.bs, am.pw)); height: Math.max(4, am.mix(am.bs, am.ph))
-        radius: Look.sq ? 0 : Math.min(width / 2, height / 2, 34)
+        radius: Look.sq ? 0 : Look.rk * Math.min(width / 2, height / 2, 34)
         color: pal.surface
         border.width: 1; border.color: pal.line
         Fog { under: parent }
@@ -167,7 +167,7 @@ PanelWindow {
             // ---------- search ----------
             Rectangle {
                 id: sbox
-                x: 18; y: 18; width: parent.width - 36 - 62; height: 52; radius: Look.sq ? 0 : (search.text !== "" ? 20 : 26)
+                x: 18; y: 18; width: parent.width - 36 - 62; height: 52; radius: Look.sq ? 0 : Look.rk * (search.text !== "" ? 20 : 26)
                 color: pal.card; border.width: 2; border.color: search.text !== "" ? pal.primary : "transparent"
                 Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on border.color { ColorAnimation { duration: 180 } }
                 MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 21; name: am.sum !== "" ? "calculate" : "search"; glyph: String.fromCodePoint(0xF0349); color: am.sum !== "" ? pal.primary : pal.dim }
@@ -191,7 +191,7 @@ PanelWindow {
                     MouseArea { anchors.fill: parent; anchors.margins: -10; cursorShape: Qt.PointingHandCursor; onClicked: search.text = "" } }
             }
             Rectangle {
-                anchors.right: parent.right; anchors.rightMargin: 18; y: 18; width: 52; height: 52; radius: Look.sq ? 0 : (am.rows ? 18 : 26); color: am.rows ? pal.primary : gm.containsMouse ? pal.cardHi : pal.card
+                anchors.right: parent.right; anchors.rightMargin: 18; y: 18; width: 52; height: 52; radius: Look.sq ? 0 : Look.rk * (am.rows ? 18 : 26); color: am.rows ? pal.primary : gm.containsMouse ? pal.cardHi : pal.card
                 Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
                 MIcon { anchors.centerIn: parent; size: 21; name: am.rows ? "view_list" : "grid_view"; glyph: ""; color: am.rows ? pal.inkPrimary : pal.fg }
                 MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); am.rows = !am.rows; am.cur = -1; keep.setText(JSON.stringify({ list: am.rows }) + "\n") } }
@@ -203,7 +203,7 @@ PanelWindow {
                 Behavior on k { NumberAnimation { duration: Look.ms(260); easing.type: Easing.OutCubic } }
                 property string said: ""
                 Connections { target: am; function onSumChanged() { if (am.sum !== "") res.said = am.sum } }
-                x: 18; y: 78; width: parent.width - 36; height: 64 * k; visible: k > 0.01; opacity: k; radius: Look.sq ? 0 : 22; color: pal.container; clip: true
+                x: 18; y: 78; width: parent.width - 36; height: 64 * k; visible: k > 0.01; opacity: k; radius: Look.sq ? 0 : Look.rk * 22; color: pal.container; clip: true
                 Text { x: 20; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 180; elide: Text.ElideRight; text: "= " + res.said; color: pal.inkContainer; font.family: Fonts.numbers; font.pixelSize: 26; font.weight: Font.Bold }
                 Row { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 7
                     MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: "content_copy"; glyph: ""; color: pal.inkContainer }
@@ -243,7 +243,7 @@ PanelWindow {
                                 readonly property bool hot: cm.containsMouse || pm.containsMouse
                                 width: line ? list.width : Math.floor(list.width / am.cols); height: rw.height
                                 Rectangle {
-                                    anchors.fill: parent; anchors.margins: 3; radius: Look.sq ? 0 : (cm.pressed ? 14 : it.line ? 18 : 24)
+                                    anchors.fill: parent; anchors.margins: 3; radius: Look.sq ? 0 : Look.rk * (cm.pressed ? 14 : it.line ? 18 : 24)
                                     color: it.sel ? pal.container : it.hot ? pal.card : "transparent"
                                     Behavior on color { ColorAnimation { duration: 120 } } Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                 }
@@ -263,7 +263,7 @@ PanelWindow {
                                 // the pin
                                 Rectangle {
                                     x: it.line ? it.width - 46 : it.width - 31; y: it.line ? (it.height - height) / 2 : 9
-                                    width: 24; height: 24; radius: Look.sq ? 0 : (12)
+                                    width: 24; height: 24; radius: Look.sq ? 0 : Look.rk * (12)
                                     visible: it.hot
                                     color: it.a.pin ? pal.primary : (pm.containsMouse ? pal.cardHi : pal.card)
                                     MIcon { anchors.centerIn: parent; size: 14; name: "keep"; glyph: "\uf08d"; color: it.a.pin ? pal.inkPrimary : pal.fg }
@@ -293,7 +293,7 @@ PanelWindow {
                             id: eb
                             required property var modelData
                             readonly property bool hot: am.armed === modelData[0]
-                            width: hot ? et.implicitWidth + 54 : 42; height: 42; radius: Look.sq ? 0 : (hot || em.pressed ? 14 : 21); color: hot ? Look.bad : em.containsMouse ? pal.cardHi : pal.card; clip: true
+                            width: hot ? et.implicitWidth + 54 : 42; height: 42; radius: Look.sq ? 0 : Look.rk * (hot || em.pressed ? 14 : 21); color: hot ? Look.bad : em.containsMouse ? pal.cardHi : pal.card; clip: true
                             Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 140 } }
                             MIcon { x: 11; anchors.verticalCenter: parent.verticalCenter; size: 20; name: eb.modelData[1]; glyph: ""; color: eb.hot ? "#1b1b1b" : eb.modelData[0] === "poweroff" ? Look.bad : pal.fg }
                             Text { id: et; visible: eb.hot; x: 38; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(eb.modelData[4]) + "?"; color: "#1b1b1b"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }

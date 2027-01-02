@@ -76,8 +76,8 @@ Item {
         Item {
             id: big
             width: parent.width; height: 126
-            Rectangle { id: shell; width: parent.width - 12; height: parent.height; radius: Look.sq ? 0 : 34; color: ba.bp.chip }
-            Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 40; topRightRadius: Look.sq ? 0 : 7; bottomRightRadius: topRightRadius; color: ba.pct >= 99 ? ba.tone : ba.bp.chip }
+            Rectangle { id: shell; width: parent.width - 12; height: parent.height; radius: Look.sq ? 0 : Look.rk * 34; color: ba.bp.chip }
+            Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 40; topRightRadius: Look.sq ? 0 : Look.rk * 7; bottomRightRadius: topRightRadius; color: ba.pct >= 99 ? ba.tone : ba.bp.chip }
             // the charge: it fills up when the card opens and its edge moves like water, faster while it charges
             readonly property real fillW: ba.has ? Math.max(28, shell.width * ba.pct / 100 * Math.min(1, ba.bp.t * 1.05)) : 0
             property real phase: 0
@@ -127,7 +127,7 @@ Item {
                 model: ba.facts
                 delegate: Rectangle {
                     required property var modelData
-                    width: (now.width - (ba.facts.length - 1) * 8) / ba.facts.length; height: 72; radius: Look.sq ? 0 : 24; color: ba.bp.chip
+                    width: (now.width - (ba.facts.length - 1) * 8) / ba.facts.length; height: 72; radius: Look.sq ? 0 : Look.rk * 24; color: ba.bp.chip
                     MIcon { x: 14; y: 13; size: 17; name: parent.modelData[0]; glyph: ""; color: ba.bp.acc }
                     Text { x: 37; y: 11; text: parent.modelData[2]; color: ba.bp.fg; font.family: Fonts.numbers; font.pixelSize: 17; font.weight: Font.Bold }
                     Text { x: 15; y: 43; width: parent.width - 24; elide: Text.ElideRight; text: parent.modelData[1]; color: ba.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
@@ -154,7 +154,7 @@ Item {
                         readonly property int n: ba.modesHere.length
                         // the chosen one takes more room and says what it does
                         width: { const all = mr.width - (n - 1) * 6, big = n > 1 ? Math.round(all * (n === 3 ? 0.46 : 0.6)) : all; return on ? big : (all - (ba.modesHere.some(function(m) { return m[0] === ba.pp.active }) ? big : 0)) / (ba.modesHere.some(function(m) { return m[0] === ba.pp.active }) ? n - 1 : n) }
-                        height: 104; radius: Look.sq ? 0 : (on ? 34 : (mm.pressed ? 14 : 22)); clip: true
+                        height: 104; radius: Look.sq ? 0 : Look.rk * (on ? 34 : (mm.pressed ? 14 : 22)); clip: true
                         color: on ? ba.bp.acc : (mm.containsMouse ? ba.bp.cont : ba.bp.chip)
                         Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -170,12 +170,12 @@ Item {
             // no power modes: why, and the way to get them
             Rectangle {
                 visible: ba.modesHere.length === 0
-                width: parent.width; height: 64; radius: Look.sq ? 0 : 26; color: ba.bp.chip
+                width: parent.width; height: 64; radius: Look.sq ? 0 : Look.rk * 26; color: ba.bp.chip
                 readonly property bool can: ba.pp.installed === true && ["tlp", "auto-cpufreq", "tuned"].indexOf(ba.pp.why) < 0
                 Text { x: 18; anchors.verticalCenter: parent.verticalCenter; width: parent.width - (parent.can ? 140 : 36); wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: ba.bp.dim; font.family: Fonts.main; font.pixelSize: 12
                     text: parent.can ? Tr.t("Power modes are installed, but turned off") : (ba.pp.installed ? Tr.t("%1 looks after the power on this computer").replace("%1", ba.pp.why) : Tr.t("Install power-profiles-daemon to switch the mode here")) }
                 Rectangle {
-                    visible: parent.can; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: 104; height: 38; radius: Look.sq ? 0 : 19; color: ba.bp.acc
+                    visible: parent.can; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: 104; height: 38; radius: Look.sq ? 0 : Look.rk * 19; color: ba.bp.acc
                     Text { anchors.centerIn: parent; text: ba.ppWait ? Tr.t("Turning on…") : Tr.t("Turn on"); color: ba.bp.ink; font.family: Fonts.main; font.weight: Font.DemiBold; font.pixelSize: 12 }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (!ppStart.running) { ba.ppWait = true; ppStart.running = true } }
                 }
@@ -196,7 +196,7 @@ Item {
                 model: dev.list
                 delegate: Rectangle {
                     required property var modelData
-                    width: parent.width; height: 64; radius: Look.sq ? 0 : 28; color: ba.bp.chip
+                    width: parent.width; height: 64; radius: Look.sq ? 0 : Look.rk * 28; color: ba.bp.chip
                     Item { x: 9; y: 9; width: 46; height: 46
                         WavyArc { anchors.fill: parent; value: modelData.pct / 100; moving: ba.bp.open && dev.on; thick: 3; waves: 10; color: modelData.pct <= 15 ? Look.bad : ba.bp.acc; track: Look.veil(0.12) }
                         MIcon { anchors.centerIn: parent; size: 19; color: ba.bp.fg; glyph: ""

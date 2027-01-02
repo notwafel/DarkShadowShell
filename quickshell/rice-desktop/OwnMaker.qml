@@ -73,14 +73,14 @@ FocusScope {
     component Say: Text { color: mk.pal.fg; font.family: Fonts.main; font.pixelSize: 14; textFormat: Text.PlainText }
     component Head: Say { color: mk.pal.dim; font.pixelSize: 12; font.weight: Font.DemiBold }
     component Btn_: Rectangle { id: bb; property string sym: ""; property string text: ""; property bool on: false; property bool main: false; property bool can: true; property string tip: ""; signal hit()
-        height: 44; width: text === "" ? 44 : br.implicitWidth + 34; radius: Look.sq ? 0 : (bm.pressed || on ? 14 : 22); opacity: can ? 1 : 0.4
+        height: 44; width: text === "" ? 44 : br.implicitWidth + 34; radius: Look.sq ? 0 : Look.rk * (bm.pressed || on ? 14 : 22); opacity: can ? 1 : 0.4
         color: main || on ? mk.pal.primary : bm.containsMouse && can ? mk.pal.cardHi : mk.pal.card
         Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
         Row { id: br; anchors.centerIn: parent; spacing: 8; MIcon { visible: bb.sym !== ""; anchors.verticalCenter: parent.verticalCenter; name: bb.sym; glyph: ""; size: 19; color: bb.main || bb.on ? mk.pal.inkPrimary : mk.pal.fg } Say { visible: bb.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: bb.text; font.weight: Font.DemiBold; color: bb.main || bb.on ? mk.pal.inkPrimary : mk.pal.fg } }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (bb.can) { Sfx.play("click"); bb.hit() } }
-        Rectangle { visible: bb.tip !== "" && bm.containsMouse; z: 9; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height + 6; width: bt.implicitWidth + 16; height: 26; radius: Look.sq ? 0 : 9; color: mk.pal.fg; Say { id: bt; anchors.centerIn: parent; text: bb.tip; font.pixelSize: 12; font.weight: Font.DemiBold; color: mk.pal.surface } } }
+        Rectangle { visible: bb.tip !== "" && bm.containsMouse; z: 9; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height + 6; width: bt.implicitWidth + 16; height: 26; radius: Look.sq ? 0 : Look.rk * 9; color: mk.pal.fg; Say { id: bt; anchors.centerIn: parent; text: bb.tip; font.pixelSize: 12; font.weight: Font.DemiBold; color: mk.pal.surface } } }
     component Chips: Flow { id: ch; property var of: []; property string cur: ""; property var say: function(x) { return x }; property var sym: null; signal chosen(string v); width: parent ? parent.width : 300; spacing: 6
-        Repeater { model: ch.of; Rectangle { id: cp; required property string modelData; readonly property bool on: ch.cur === modelData; width: ch.sym ? 38 : ct.implicitWidth + 22; height: ch.sym ? 38 : 32; radius: Look.sq ? 0 : (on ? height / 2 : 10); color: on ? mk.pal.primary : cm.containsMouse ? mk.pal.cardHi : mk.pal.card
+        Repeater { model: ch.of; Rectangle { id: cp; required property string modelData; readonly property bool on: ch.cur === modelData; width: ch.sym ? 38 : ct.implicitWidth + 22; height: ch.sym ? 38 : 32; radius: Look.sq ? 0 : Look.rk * (on ? height / 2 : 10); color: on ? mk.pal.primary : cm.containsMouse ? mk.pal.cardHi : mk.pal.card
             Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
             Say { id: ct; visible: !ch.sym; anchors.centerIn: parent; text: ch.say(cp.modelData); font.pixelSize: 13; font.weight: Font.DemiBold; color: cp.on ? mk.pal.inkPrimary : mk.pal.fg }
             Loader { anchors.centerIn: parent; active: !!ch.sym; property string of: cp.modelData; property color ink: cp.on ? mk.pal.inkPrimary : mk.pal.fg; sourceComponent: ch.sym }
@@ -89,12 +89,12 @@ FocusScope {
         onValueChanged: if (!sm.pressed) shown = value
         Head { text: sl.label } Say { anchors.right: parent.right; text: Math.round(sl.shown) + sl.unit; font.pixelSize: 13; font.weight: Font.Bold }
         Item { id: tr; y: 24; width: parent.width; height: 26; readonly property real f: Math.max(0, Math.min(1, (sl.shown - sl.lo) / (sl.hi - sl.lo)))
-            Rectangle { y: 7; width: Math.max(6, tr.f * tr.width - 6); height: 12; radius: Look.sq ? 0 : 6; color: mk.pal.primary } Rectangle { y: 7; x: tr.f * tr.width + 6; width: Math.max(0, tr.width - x); height: 12; radius: Look.sq ? 0 : 6; color: mk.pal.cardHi }
-            Rectangle { x: tr.f * (tr.width - 5); width: 5; height: 26; radius: Look.sq ? 0 : 2.5; color: mk.pal.primary }
+            Rectangle { y: 7; width: Math.max(6, tr.f * tr.width - 6); height: 12; radius: Look.sq ? 0 : Look.rk * 6; color: mk.pal.primary } Rectangle { y: 7; x: tr.f * tr.width + 6; width: Math.max(0, tr.width - x); height: 12; radius: Look.sq ? 0 : Look.rk * 6; color: mk.pal.cardHi }
+            Rectangle { x: tr.f * (tr.width - 5); width: 5; height: 26; radius: Look.sq ? 0 : Look.rk * 2.5; color: mk.pal.primary }
             MouseArea { id: sm; anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; preventStealing: true
                 function to(x) { let v = sl.lo + (sl.hi - sl.lo) * Math.max(0, Math.min(1, (x - 4) / tr.width)); for (const h of sl.holds) if (Math.abs(v - h) < (sl.hi - sl.lo) * 0.018) v = h; sl.shown = Math.round(v); sl.moved(sl.shown) }
                 onPressed: function(m) { sl.begun(); to(m.x) } onPositionChanged: function(m) { if (pressed) to(m.x) } } } }
-    component Field: Rectangle { id: fd; property string value: ""; property string hint: ""; signal typed(string v); width: parent ? parent.width : 300; height: 44; radius: Look.sq ? 0 : (fi.activeFocus ? 22 : 14); color: fi.activeFocus ? mk.pal.cardHi : mk.pal.card; border.width: fi.activeFocus ? 2 : 0; border.color: mk.pal.primary
+    component Field: Rectangle { id: fd; property string value: ""; property string hint: ""; signal typed(string v); width: parent ? parent.width : 300; height: 44; radius: Look.sq ? 0 : Look.rk * (fi.activeFocus ? 22 : 14); color: fi.activeFocus ? mk.pal.cardHi : mk.pal.card; border.width: fi.activeFocus ? 2 : 0; border.color: mk.pal.primary
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
         onValueChanged: if (fi.text !== value) fi.text = value
         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: fi.forceActiveFocus() }
@@ -111,16 +111,16 @@ FocusScope {
 
     // ---------- left: what you can lay on it ----------
     readonly property real sideW: Math.min(310, width * 0.2)
-    Rectangle { id: lp; x: 24; y: 96; width: mk.sideW; height: parent.height - 120; radius: Look.sq ? 0 : 30; color: mk.pal.surface; border.width: 1; border.color: mk.pal.line
+    Rectangle { id: lp; x: 24; y: 96; width: mk.sideW; height: parent.height - 120; radius: Look.sq ? 0 : Look.rk * 30; color: mk.pal.surface; border.width: 1; border.color: mk.pal.line
         Flickable { id: lf; anchors.fill: parent; anchors.margins: 16; contentHeight: lc.height; clip: true; boundsBehavior: Flickable.StopAtBounds; SmoothWheel { flick: lf }
             Column { id: lc; width: parent.width; spacing: 10
                 Head { text: Tr.t("Add") }
                 Grid { id: ng; columns: 2; spacing: 8; width: parent.width
-                    Repeater { model: mk.news; Rectangle { id: nw; required property var modelData; width: (ng.width - 8) / 2; height: 62; radius: Look.sq ? 0 : (nm.containsMouse ? 26 : 18); color: nm.containsMouse ? mk.pal.cardHi : mk.pal.card; Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                    Repeater { model: mk.news; Rectangle { id: nw; required property var modelData; width: (ng.width - 8) / 2; height: 62; radius: Look.sq ? 0 : Look.rk * (nm.containsMouse ? 26 : 18); color: nm.containsMouse ? mk.pal.cardHi : mk.pal.card; Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                         MIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: nw.modelData[1]; glyph: ""; size: 23; color: mk.pal.primary } Say { x: 44; width: parent.width - 50; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(nw.modelData[2]); font.pixelSize: 13; font.weight: Font.DemiBold }
                         MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { mk.add(Object.assign({ t: nw.modelData[0] }, nw.modelData[3])); mk.forceActiveFocus() } } } } }
                 Head { text: Tr.t("Start from"); topPadding: 8 }
-                Repeater { model: Own.TEMPLATES; Rectangle { id: tp; required property var modelData; width: lc.width; height: 104; radius: Look.sq ? 0 : 20; color: tm.containsMouse ? mk.pal.cardHi : mk.pal.card; clip: true
+                Repeater { model: Own.TEMPLATES; Rectangle { id: tp; required property var modelData; width: lc.width; height: 104; radius: Look.sq ? 0 : Look.rk * 20; color: tm.containsMouse ? mk.pal.cardHi : mk.pal.card; clip: true
                     Item { x: 8; y: 8; width: 130; height: 88; OwnWidget { id: ot; make: tp.modelData[1]; pal: wp; running: mk.t > 0.5; width: natW; height: natH; anchors.centerIn: parent; scale: Math.min(130 / natW, 88 / natH) } }
                     Say { x: 150; width: parent.width - 156; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: Tr.t(tp.modelData[0]); font.weight: Font.DemiBold }
                     MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); mk.keep(); mk.at = -1; mk.d = mk.copy(tp.modelData[1]) } } } } } } }
@@ -156,14 +156,14 @@ FocusScope {
                 Binding { target: fm; property: "hw"; value: fm.of ? fm.of.width / 2 + 5 / mid.k : 40 } Binding { target: fm; property: "hh"; value: fm.of ? fm.of.height / 2 + 5 / mid.k : 20 }
                 Rectangle { x: -fm.hw; y: -fm.hh; width: 2 * fm.hw; height: 2 * fm.hh; color: "transparent"; border.width: 2 / mid.k; border.color: mk.pal.primary; radius: 8 / mid.k }
                 Rectangle { y: -fm.hh - 22 / mid.k; x: -1 / mid.k; width: 2 / mid.k; height: 22 / mid.k; color: mk.pal.primary }
-                component Knob: Rectangle { width: 18 / mid.k; height: width; radius: Look.sq ? 0 : width / 2; color: mk.pal.fg; border.width: 2.5 / mid.k; border.color: mk.pal.primary }
+                component Knob: Rectangle { width: 18 / mid.k; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: mk.pal.fg; border.width: 2.5 / mid.k; border.color: mk.pal.primary }
                 Knob { id: kr; x: -width / 2; y: -fm.hh - 22 / mid.k - height; MouseArea { anchors.fill: parent; anchors.margins: -8 / mid.k; cursorShape: Qt.PointingHandCursor; preventStealing: true; onPressed: mk.keep()
                     onPositionChanged: function(m) { if (!pressed) return; const q = mapToItem(sh, m.x, m.y); let a = Math.atan2(q.x - mk.e.x, -(q.y - mk.e.y)) * 180 / Math.PI; for (const h of [-180, -90, 0, 90, 180]) if (Math.abs(a - h) < 5) a = h; mk.put({ r: Math.round(a) }, true) } } }
                 Knob { x: fm.hw - width / 2; y: fm.hh - height / 2; MouseArea { anchors.fill: parent; anchors.margins: -8 / mid.k; cursorShape: Qt.SizeFDiagCursor; preventStealing: true; property real d0: 1; property real s0: 1
                     function far(m) { const q = mapToItem(sh, m.x, m.y); return Math.max(4, Math.hypot(q.x - mk.e.x, q.y - mk.e.y)) } onPressed: function(m) { mk.keep(); d0 = far(m); s0 = mk.e.s }
                     onPositionChanged: function(m) { if (pressed) mk.put({ s: Math.round(Math.max(6, Math.min(600, s0 * far(m) / d0))) }, true) } } } }
             // the sheet's own corner
-            Rectangle { visible: mk.paper; x: sh.width - width / 2; y: sh.height - height / 2; width: 20 / mid.k; height: width; radius: Look.sq ? 0 : width / 2; color: mk.pal.primary; border.width: 3 / mid.k; border.color: mk.pal.fg
+            Rectangle { visible: mk.paper; x: sh.width - width / 2; y: sh.height - height / 2; width: 20 / mid.k; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: mk.pal.primary; border.width: 3 / mid.k; border.color: mk.pal.fg
                 MouseArea { anchors.fill: parent; anchors.margins: -8 / mid.k; cursorShape: Qt.SizeFDiagCursor; preventStealing: true; property real gx0; property real gy0; property real w0; property real h0; property real k0
                     onPressed: function(m) { mk.keep(); const q = mapToItem(mid, m.x, m.y); gx0 = q.x; gy0 = q.y; w0 = mk.d.w; h0 = mk.d.h; k0 = mid.k }
                     onPositionChanged: function(m) { if (!pressed) return; const q = mapToItem(mid, m.x, m.y); mk.sheet({ w: Math.round(Math.max(60, Math.min(900, w0 + 2 * (q.x - gx0) / k0))), h: Math.round(Math.max(40, Math.min(700, h0 + 2 * (q.y - gy0) / k0))) }, true) } } } }
@@ -173,23 +173,23 @@ FocusScope {
     Component { id: cSym; MIcon { name: parent ? parent.of : ""; glyph: ""; size: 20; color: parent ? parent.ink : "#fff" } }
     Component { id: cEmo; Text { text: parent ? parent.of : ""; font.family: "Noto Color Emoji"; font.pixelSize: 21 } }
     Component { id: cBlob; Blob { width: 24; height: 24; keepShape: true; kind: parent ? parent.of : "circle"; color: parent ? parent.ink : "#fff" } }
-    Component { id: cCol; Rectangle { width: 24; height: 24; radius: Look.sq ? 0 : 12; border.width: 1; border.color: Qt.alpha(mk.pal.fg, 0.3); color: parent && parent.of === "" ? "transparent" : Own.shade(parent ? parent.of : "fg", wp); MIcon { visible: parent.parent !== null && parent.parent.of === ""; anchors.centerIn: parent; name: "block"; glyph: ""; size: 18; color: mk.pal.fg } } }
+    Component { id: cCol; Rectangle { width: 24; height: 24; radius: Look.sq ? 0 : Look.rk * 12; border.width: 1; border.color: Qt.alpha(mk.pal.fg, 0.3); color: parent && parent.of === "" ? "transparent" : Own.shade(parent ? parent.of : "fg", wp); MIcon { visible: parent.parent !== null && parent.parent.of === ""; anchors.centerIn: parent; name: "block"; glyph: ""; size: 18; color: mk.pal.fg } } }
     // your newest pictures (a window to choose a file would open behind Edit mode)
     property var pics: []
     Process { id: pick; running: (mk.d.bg === "photo" || mk.e !== null && mk.e.t === "photo") && mk.pics.length === 0
         command: ["bash", "-c", "p=$(xdg-user-dir PICTURES 2>/dev/null); [ -d \"$p\" ] && [ \"$p\" != \"$HOME\" ] || p=$HOME/Pictures; find -L \"$p\" \"$HOME/Downloads\" -maxdepth 3 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) -size -30M -printf '%T@\\t%p\\n' 2>/dev/null | sort -rn | head -36 | cut -f2-"]
         stdout: StdioCollector { onStreamFinished: mk.pics = text.trim().split("\n").filter(function(l) { return l !== "" }) } }
     component Pics: Grid { id: pg; property string cur: ""; property int most: 36; signal chosen(string v); columns: 4; spacing: 6; width: parent ? parent.width : 300; Repeater { model: pg.visible ? mk.pics.slice(0, pg.most) : []; RoundImage { required property string modelData; width: (pg.width - 18) / 4; height: width; cornerRadius: Look.sq ? 0 : 12; source: Own.file(modelData)
-        Rectangle { visible: pg.cur === parent.modelData; anchors.fill: parent; radius: Look.sq ? 0 : 12; color: "transparent"; border.width: 3; border.color: mk.pal.primary }
+        Rectangle { visible: pg.cur === parent.modelData; anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 12; color: "transparent"; border.width: 3; border.color: mk.pal.primary }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); pg.chosen(parent.modelData) } } } } }
     component Inks: Column { id: ik; property string cur: ""; property bool none: false; signal chosen(string v); width: parent ? parent.width : 300; spacing: 8
         Chips { of: (ik.none ? [""] : []).concat(["acc", "acc2", "soft", "fg"], Own.FREE); cur: ik.cur; sym: cCol; onChosen: function(v) { ik.chosen(v) } }
         Field { value: ik.cur.charAt(0) === "#" ? ik.cur : ""; hint: "#ff8800"; onTyped: function(v) { if (/^#[0-9a-fA-F]{6}$/.test(v)) ik.chosen(v) } } }
-    Rectangle { id: rp; anchors.right: parent.right; anchors.rightMargin: 24; y: 96; width: Math.min(360, parent.width * 0.235); height: parent.height - 120; radius: Look.sq ? 0 : 30; color: mk.pal.surface; border.width: 1; border.color: mk.pal.line
+    Rectangle { id: rp; anchors.right: parent.right; anchors.rightMargin: 24; y: 96; width: Math.min(360, parent.width * 0.235); height: parent.height - 120; radius: Look.sq ? 0 : Look.rk * 30; color: mk.pal.surface; border.width: 1; border.color: mk.pal.line
         MouseArea { anchors.fill: parent }
         // the widget itself (its background, its size) | the piece you hold: always both there
-        Rectangle { id: sd; x: 14; y: 14; width: parent.width - 28; height: 48; radius: Look.sq ? 0 : 24; color: mk.pal.card
-            Rectangle { x: mk.paper ? 4 : sd.width / 2; y: 4; width: sd.width / 2 - 4; height: 40; radius: Look.sq ? 0 : 20; color: mk.pal.primary; Behavior on x { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+        Rectangle { id: sd; x: 14; y: 14; width: parent.width - 28; height: 48; radius: Look.sq ? 0 : Look.rk * 24; color: mk.pal.card
+            Rectangle { x: mk.paper ? 4 : sd.width / 2; y: 4; width: sd.width / 2 - 4; height: 40; radius: Look.sq ? 0 : Look.rk * 20; color: mk.pal.primary; Behavior on x { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
             Repeater { model: [["widgets", "Widget"], ["interests", "Piece"]]; Item { id: sg; required property var modelData; required property int index; readonly property bool on: mk.paper === (index === 0); x: index * sd.width / 2; width: sd.width / 2; height: 48; opacity: index === 0 || mk.d.el.length ? 1 : 0.4
                 Row { anchors.centerIn: parent; spacing: 8; MIcon { anchors.verticalCenter: parent.verticalCenter; name: sg.modelData[0]; glyph: ""; size: 18; color: sg.on ? mk.pal.inkPrimary : mk.pal.fg } Say { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(sg.modelData[1]); font.weight: Font.DemiBold; color: sg.on ? mk.pal.inkPrimary : mk.pal.fg } }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (sg.index === 1 && !mk.d.el.length) return; Sfx.play("click"); if (sg.index === 1 && mk.at < 0) mk.at = mk.d.el.length - 1; mk.paper = sg.index === 0 } } } } }

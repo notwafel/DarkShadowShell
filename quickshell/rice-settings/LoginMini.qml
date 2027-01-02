@@ -15,9 +15,9 @@ Item {
     Column { visible: l.style === "stacked"; x: 90 * l.k; anchors.verticalCenter: parent.verticalCenter; spacing: -90 * l.k
         W { text: l.hh; font.pixelSize: 330 * l.k; font.weight: Font.Black } W { text: l.mm; font.pixelSize: 330 * l.k; font.weight: Font.Black; color: M3.primary } }
     W { visible: l.style === "center"; anchors.centerIn: parent; text: l.hh + ":" + l.mm; font.pixelSize: 300 * l.k; font.weight: Font.Light }
-    Rectangle { visible: l.style === "pill"; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 110 * l.k; width: 620 * l.k; height: 210 * l.k; radius: M3.sq ? 0 : height / 2; color: M3.primaryContainer
+    Rectangle { visible: l.style === "pill"; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 110 * l.k; width: 620 * l.k; height: 210 * l.k; radius: M3.sq ? 0 : M3.rk * height / 2; color: M3.primaryContainer
         W { anchors.centerIn: parent; text: l.hh + ":" + l.mm; font.pixelSize: 130 * l.k; color: M3.inkPrimaryC } }
     Row { visible: l.style === "shapes"; anchors.centerIn: parent; spacing: 40 * l.k
-        Rectangle { width: 330 * l.k; height: width; radius: M3.sq ? 0 : 90 * l.k; color: M3.primaryContainer; W { anchors.centerIn: parent; text: l.hh; font.pixelSize: 170 * l.k; color: M3.inkPrimaryC } }
+        Rectangle { width: 330 * l.k; height: width; radius: M3.sq ? 0 : M3.rk * 90 * l.k; color: M3.primaryContainer; W { anchors.centerIn: parent; text: l.hh; font.pixelSize: 170 * l.k; color: M3.inkPrimaryC } }
         Blob { width: 330 * l.k; height: width; kind: "cookie"; color: M3.primary; W { anchors.centerIn: parent; text: l.mm; font.pixelSize: 170 * l.k; color: M3.inkPrimary } } }
 }

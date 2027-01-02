@@ -46,7 +46,7 @@ PanelWindow {
         NumberAnimation { id: beatA; target: num; property: "beat"; from: 1; to: 0; duration: 820; easing.type: Easing.OutCubic }
         NumberAnimation { id: turnA; target: num; property: "turn"; duration: 760; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
         // a wave that leaves it every second
-        Rectangle { id: ring; property real k: 1; anchors.centerIn: parent; width: parent.width * (0.8 + 1.5 * k); height: width; radius: Look.sq ? 0 : width / 2; color: "transparent"
+        Rectangle { id: ring; property real k: 1; anchors.centerIn: parent; width: parent.width * (0.8 + 1.5 * k); height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: "transparent"
             border.width: Math.max(1, 26 * ny.u * (1 - k)); border.color: Look.accentHi; opacity: 0.55 * (1 - k)
             NumberAnimation { id: ringA; target: ring; property: "k"; from: 0; to: 1; duration: 980; easing.type: Easing.OutCubic } }
         WavyArc { anchors.fill: parent; anchors.margins: -34 * ny.u; thick: 9 * ny.u; waves: 24; value: num.n / 10; moving: true; color: pal.primary; track: Qt.rgba(1, 1, 1, 0.16)

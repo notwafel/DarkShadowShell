@@ -13,7 +13,7 @@ Rectangle {
     readonly property bool live: win.visible && Prefs.shown
     height: isHome ? 184 : (bare ? 78 : 104)
     Behavior on height { NumberAnimation { duration: M3.d(M3.bouncy ? 520 : 380); easing.type: M3.bouncy ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.7 * Prefs.bounce } }
-    radius: M3.sq ? 0 : M3.rXL
+    radius: M3.sq ? 0 : M3.rk * M3.rXL
     // V9.2.7: soft: a hint of your color, the blur is seen through it; color: filled, as in 9.2.2; plain: only the words
     readonly property string look: Prefs.hero
     readonly property bool plain: bare || look === "plain"
@@ -103,7 +103,7 @@ Rectangle {
                         required property var modelData
                         height: 30
                         width: chip.implicitWidth + 24
-                        radius: M3.sq ? 0 : 15
+                        radius: M3.sq ? 0 : M3.rk * 15
                         color: M3.alpha(ph.words, chM.containsMouse && modelData.p >= 0 ? 0.2 : 0.12)
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Row {

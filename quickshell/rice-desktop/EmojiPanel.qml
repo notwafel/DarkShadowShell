@@ -133,7 +133,7 @@ PanelWindow {
         width: ep.cols * cell + 40; height: Math.min(ep.height - 80, 600)
         anchors.centerIn: parent
         anchors.verticalCenterOffset: (1 - ep.t) * 34
-        radius: Look.sq ? 0 : (30)
+        radius: Look.sq ? 0 : Look.rk * (30)
         color: pal.surface; border.width: 1; border.color: pal.line
         Fog { under: parent }
         Skin { r: parent.radius }
@@ -144,7 +144,7 @@ PanelWindow {
         // ---------- search ----------
         Rectangle {
             id: box
-            x: 20; y: 20; width: parent.width - 40; height: 48; radius: Look.sq ? 0 : (find.text !== "" ? 16 : 24)
+            x: 20; y: 20; width: parent.width - 40; height: 48; radius: Look.sq ? 0 : Look.rk * (find.text !== "" ? 16 : 24)
             Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
             color: pal.card; border.width: 2; border.color: find.text !== "" ? pal.primary : "transparent"
             Behavior on border.color { ColorAnimation { duration: 180 } }
@@ -181,7 +181,7 @@ PanelWindow {
             readonly property int at: { for (let i = 0; i < ep.kinds.length; i++) if (ep.kinds[i].k === ep.kind) return i; return -1 }
             Rectangle {
                 visible: opacity > 0.01; opacity: tabs.at >= 0 ? 1 : 0
-                x: Math.max(0, tabs.at) * tabs.tw + (tabs.tw - width) / 2; width: 42; height: 34; y: 3; radius: Look.sq ? 0 : 17; color: pal.container
+                x: Math.max(0, tabs.at) * tabs.tw + (tabs.tw - width) / 2; width: 42; height: 34; y: 3; radius: Look.sq ? 0 : Look.rk * 17; color: pal.container
                 Behavior on x { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                 Behavior on opacity { NumberAnimation { duration: 160 } }
             }
@@ -224,7 +224,7 @@ PanelWindow {
                         required property int index
                         readonly property bool on: row.modelData.at + index === ep.sel
                         x: index * card.cell; width: card.cell; height: card.cell
-                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : (cell.on ? 15 : 23); color: pal.container; border.width: cell.on ? 2 : 0; border.color: pal.primary
+                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : Look.rk * (cell.on ? 15 : 23); color: pal.container; border.width: cell.on ? 2 : 0; border.color: pal.primary
                             visible: opacity > 0.01; opacity: cell.on ? 1 : 0; scale: cell.on ? 1 : 0.7
                             Behavior on opacity { NumberAnimation { duration: 130 } }
                             Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
@@ -263,7 +263,7 @@ PanelWindow {
                 Repeater {
                     model: ["#FFCC22", "#F7DECE", "#F3D2A2", "#D5AB88", "#AF7E57", "#7C533E"]
                     Item { id: tn; required property string modelData; required property int index; width: 24; height: 30
-                        Rectangle { anchors.centerIn: parent; width: ep.tone === tn.index ? 20 : 14; height: width; radius: Look.sq ? 0 : (ep.tone === tn.index ? 7 : 7); color: tn.modelData
+                        Rectangle { anchors.centerIn: parent; width: ep.tone === tn.index ? 20 : 14; height: width; radius: Look.sq ? 0 : Look.rk * (ep.tone === tn.index ? 7 : 7); color: tn.modelData
                             border.width: ep.tone === tn.index ? 2 : 0; border.color: pal.fg
                             Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { ep.tone = tn.index; ep.keep() } } }

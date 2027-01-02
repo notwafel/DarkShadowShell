@@ -17,7 +17,7 @@ Item {
     Process { command: [Quickshell.env("HOME") + "/.local/bin/rice-hud", "state"]; running: true; stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); page.canKeys = j.keys_ok !== false } catch (e) { } } } }
     readonly property var acts: [["", "Nothing"], ["launcher", "Launcher"], ["cc", "Control center"], ["taskview", "Task view"], ["tools", "Tools"], ["board", "Draw on the screen"], ["shot", "Screenshot"], ["clipboard", "Clipboard"], ["terminal", "Terminal"], ["close", "Close the window"], ["zoom", "Magnifier"], ["clicker", "Auto clicker"]]
     component Pick: Rectangle { id: pk; property string text: ""; property bool on: false; signal clicked()
-        width: pt.implicitWidth + 26; height: 34; radius: M3.sq ? 0 : on ? 12 : 17; color: on ? M3.primary : pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh; Behavior on radius { NumberAnimation { duration: 180 } }
+        width: pt.implicitWidth + 26; height: 34; radius: M3.sq ? 0 : M3.rk * (on ? 12 : 17); color: on ? M3.primary : pm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh; Behavior on radius { NumberAnimation { duration: 180 } }
         T { id: pt; anchors.centerIn: parent; text: pk.text; font.pixelSize: 13; color: pk.on ? M3.inkPrimary : M3.ink } MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pk.clicked() } }
     PageScroll {
         anchors.fill: parent
@@ -35,13 +35,13 @@ Item {
         SettingRow { visible: page.c.keysound !== "off" && !page.canKeys; sym: "lock_open"; label: I18n.t("Your account may not read the keys yet"); desc: I18n.t("One click and your password; it only looks that a key went down, never which one"); reserved: 130
             Btn { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Allow"); primary: true; onClicked: { Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-hud", "allow"]); page.canKeys = true } } }
         Repeater { model: page.c.hypr ? [["4", "Side button of the mouse, back"], ["5", "Side button of the mouse, forward"]] : []
-            delegate: Rectangle { id: mb; required property var modelData; width: parent.width; height: mc.implicitHeight + 32; radius: M3.sq ? 0 : M3.rRowOut; color: M3.card
+            delegate: Rectangle { id: mb; required property var modelData; width: parent.width; height: mc.implicitHeight + 32; radius: M3.sq ? 0 : M3.rk * M3.rRowOut; color: M3.card
                 Column { id: mc; x: 18; y: 16; width: parent.width - 36; spacing: 10
                     T { text: I18n.t(mb.modelData[1]); font.pixelSize: 14; font.weight: Font.Medium }
                     Flow { width: parent.width; spacing: 6; Repeater { model: page.acts; Pick { required property var modelData; text: I18n.t(modelData[1]); on: page.c["mouse" + mb.modelData[0]] === modelData[0]; onClicked: { const n = Object.assign({}, page.c); n["mouse" + mb.modelData[0]] = modelData[0]; page.c = n; page.run(["mouse", mb.modelData[0], modelData[0]]) } } } } } } }
         SectionTitle { text: I18n.t("Being left alone") }
         ToggleRow { sym: "co_present"; label: I18n.t("Presenting"); desc: I18n.t("Pop-ups say which app it is, not what it says"); checked: page.c.present; onToggled: function(v) { page.put("present", v) } }
-        Rectangle { width: parent.width; height: mu.implicitHeight + 32; radius: M3.sq ? 0 : M3.rRowOut; color: M3.card
+        Rectangle { width: parent.width; height: mu.implicitHeight + 32; radius: M3.sq ? 0 : M3.rk * M3.rRowOut; color: M3.card
             Column { id: mu; x: 18; y: 16; width: parent.width - 36; spacing: 10
                 T { text: I18n.t("Apps that may not pop up"); font.pixelSize: 14; font.weight: Font.Medium }
                 T { kind: "reading"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkDim; text: I18n.t("They only write into the control center; what is urgent still comes") }

@@ -20,7 +20,7 @@ Item {
         readonly property real big: width - 6 * (small + 6)
         Repeater { model: 7
             delegate: Rectangle { id: dy; required property int index; readonly property bool cur: index === wk.today; readonly property date d: wk.dayAt(index); readonly property var hol: Holi.on(d)
-                width: cur ? rw.big : rw.small; height: 66; radius: Look.sq ? 0 : (cur ? 26 : 21); color: cur ? (wk.pal ? wk.pal.primary : "white") : (wk.pal ? wk.pal.chip : "#333"); opacity: index < wk.today ? 0.6 : 1
+                width: cur ? rw.big : rw.small; height: 66; radius: Look.sq ? 0 : Look.rk * (cur ? 26 : 21); color: cur ? (wk.pal ? wk.pal.primary : "white") : (wk.pal ? wk.pal.chip : "#333"); opacity: index < wk.today ? 0.6 : 1
                 Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 300 } }
                 readonly property color ink: cur ? (wk.pal ? wk.pal.inkOn : "black") : (index > 4 || hol ? (wk.pal ? wk.pal.primary : "white") : (wk.pal ? wk.pal.fg : "white"))
                 Column { visible: !dy.cur; anchors.centerIn: parent; spacing: 0
@@ -31,7 +31,7 @@ Item {
                     Column { anchors.verticalCenter: parent.verticalCenter; spacing: -1
                         T { text: Tr.day(dy.d.getDay()); font.pixelSize: 13; font.weight: Font.Bold; color: dy.ink }
                         T { text: Tr.month(dy.d.getMonth()); font.pixelSize: 11; color: dy.ink; opacity: 0.75 } } }
-                Rectangle { visible: !!dy.hol && !dy.cur; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 9; width: 5; height: 5; radius: Look.sq ? 0 : 2.5; color: wk.pal ? wk.pal.tertiary : "white" } } } }
+                Rectangle { visible: !!dy.hol && !dy.cur; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 9; width: 5; height: 5; radius: Look.sq ? 0 : Look.rk * 2.5; color: wk.pal ? wk.pal.tertiary : "white" } } } }
     Row { x: 20; y: 91; spacing: 7
         MIcon { anchors.verticalCenter: parent.verticalCenter; size: 15; name: "celebration"; glyph: String.fromCodePoint(0xF1056); color: wk.pal ? wk.pal.tertiary : "white" }
         T { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, wk.width - 60); elide: Text.ElideRight; font.pixelSize: 12; font.weight: Font.Medium; color: wk.pal ? wk.pal.fg2 : "white"

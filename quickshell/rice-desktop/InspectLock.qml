@@ -22,9 +22,9 @@ Column {
         property string icon: ""
         property bool on: false
         signal hit()
-        width: il.width; height: 64; radius: Look.sq ? 0 : 22; color: swm.containsMouse ? il.pal.cardHi : il.pal.card
+        width: il.width; height: 64; radius: Look.sq ? 0 : Look.rk * 22; color: swm.containsMouse ? il.pal.cardHi : il.pal.card
         Behavior on color { ColorAnimation { duration: 160 } }
-        Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: Look.sq ? 0 : (sw.on ? 14 : 20); color: sw.on ? il.pal.primary : il.pal.container; Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 180 } }
+        Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: Look.sq ? 0 : Look.rk * (sw.on ? 14 : 20); color: sw.on ? il.pal.primary : il.pal.container; Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 180 } }
             MIcon { anchors.centerIn: parent; size: 19; name: sw.icon; glyph: ""; color: sw.on ? il.pal.inkPrimary : il.pal.inkContainer } }
         Column { x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 80; spacing: 1
             Text { width: parent.width; elide: Text.ElideRight; text: sw.name; color: il.pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -40,7 +40,7 @@ Column {
     Row { visible: il.part === "side"; spacing: 8
         Repeater { model: [["left", Tr.t("On the left")], ["right", Tr.t("On the right")]]
             delegate: Rectangle { required property var modelData; readonly property bool on: il.g("d_side", "left") === modelData[0]
-                width: (il.width - 8) / 2; height: 96; radius: Look.sq ? 0 : (on ? 28 : 18); color: on ? il.pal.container : il.pal.card; border.width: on ? 2 : 0; border.color: il.pal.primary
+                width: (il.width - 8) / 2; height: 96; radius: Look.sq ? 0 : Look.rk * (on ? 28 : 18); color: on ? il.pal.container : il.pal.card; border.width: on ? 2 : 0; border.color: il.pal.primary
                 Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } }
                 Rectangle { x: 16; y: 12; width: parent.width - 32; height: 48; radius: 10; color: Qt.rgba(0, 0, 0, 0.3)
                     Column { x: modelData[0] === "left" ? 6 : parent.width - 40; y: 16; spacing: 3
@@ -60,7 +60,7 @@ Column {
     Sw { visible: il.part === "back"; icon: "calendar_today"; name: Tr.t("Day and weather"); on: il.g("date", true) === true; sub: il.onOff("date", true); onHit: il.flip("date", true) }
     Item { visible: il.part === "back"; width: il.width; height: 66
         Text { x: 4; y: 2; text: Tr.t("Darker"); color: il.pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
-        Rectangle { y: 26; width: parent.width; height: 34; radius: Look.sq ? 0 : 17; color: il.pal.card
+        Rectangle { y: 26; width: parent.width; height: 34; radius: Look.sq ? 0 : Look.rk * 17; color: il.pal.card
             property real v: Number(il.g("d_dim", 0.08))
             Rectangle { height: parent.height; radius: parent.radius; color: il.pal.primary; width: 34 + (parent.width - 34) * Math.min(1, parent.v / 0.6) }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true

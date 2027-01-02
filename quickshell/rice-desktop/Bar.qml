@@ -87,7 +87,7 @@ PanelWindow {
     readonly property bool card: sty === "floating"
     // flow: the colors and the state layers of the Dynamic style on one solid bar without pills
     readonly property bool flow: sty === "flow"
-    readonly property real flowR: (flow || notch) && !Look.sq ? 20 : 0
+    readonly property real flowR: (flow || notch) && !Look.sq ? 20 * Look.rk : 0
     readonly property color flowFill: liftSurface(gp.surface)
     readonly property bool goo: sty !== "islands"     // the Material 3 look of the Dynamic style
     // the launcher and the game hub pour out of these too (Pour.qml, Launcher.qml)
@@ -197,7 +197,7 @@ PanelWindow {
     readonly property color dim: goo ? gp.dim : Look.mist(0.66)
     readonly property color line: goo ? "transparent" : Look.veil(0.09)
     readonly property real alpha: Look.flat ? 1 : Look.firm(bc.opacity !== undefined ? bc.opacity : 0.72)
-    readonly property color bg: liftSurface(Look.sq || goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
+    readonly property color bg: liftSurface(Look.boxed || goo ? gp.surface : (Look.light ? Qt.rgba(0.965, 0.965, 0.97, alpha) : Qt.rgba(0.05, 0.05, 0.05, alpha)))
     function liftSurface(c) {
         const lift = Look.light ? 0.22 : 0.045
         return Qt.rgba(c.r + (1 - c.r) * lift, c.g + (1 - c.g) * lift, c.b + (1 - c.b) * lift, c.a)
@@ -554,7 +554,7 @@ PanelWindow {
     Component { id: mLauncher
         Item { property bool shown: true; width: bar.goo ? bar.barH - 8 : (bar.logoKey === "atom" ? 34 : bar.logoKey === "moon" ? 28 : 22); height: bar.barH
             // Google: the launcher sits in a circle of your key color
-            Rectangle { visible: bar.goo; anchors.centerIn: parent; width: parent.width; height: width; radius: Look.sq ? 0 : (lm.pressed ? width * 0.3 : width / 2)
+            Rectangle { visible: bar.goo; anchors.centerIn: parent; width: parent.width; height: width; radius: Look.sq ? 0 : Look.rk * (lm.pressed ? width * 0.3 : width / 2)
                 // grey colors (a black or white wallpaper): a dark circle with a light icon, it fits the bar
                 color: gp.mono ? gp.container : gp.primary; scale: lm.containsMouse ? 1.06 : 1
                 Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
@@ -646,7 +646,7 @@ PanelWindow {
             Row { id: gRow; visible: bar.goo; anchors.centerIn: parent; spacing: 8
                 Text { anchors.verticalCenter: parent.verticalCenter; text: bar.timeText; color: gp.inkContainer
                     font.family: Fonts.main; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 4; radius: Look.sq ? 0 : (2); color: gp.inkContainer; opacity: 0.5 }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 4; radius: Look.sq ? 0 : Look.rk * (2); color: gp.inkContainer; opacity: 0.5 }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: bar.dateText; color: gp.inkContainer; opacity: 0.8
                     font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium } }
             Text { id: ct; visible: !bar.goo; anchors.centerIn: parent; text: bar.timeText; color: bar.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.Medium
@@ -755,7 +755,7 @@ PanelWindow {
                 id: qp
                 readonly property bool up: barPop.open && barPop.kind === "quick"
                 anchors.centerIn: parent; height: Math.min(30, bar.barH - 8); width: qr.implicitWidth + (up || qm.containsMouse ? 30 : 24)
-                radius: Look.sq ? 0 : (qm.pressed || up ? 10 : height / 2); color: up || qm.containsMouse ? gp.primary : gp.container
+                radius: Look.sq ? 0 : Look.rk * (qm.pressed || up ? 10 : height / 2); color: up || qm.containsMouse ? gp.primary : gp.container
                 Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 readonly property color ink: up || qm.containsMouse ? gp.inkPrimary : gp.inkContainer
                 Row { id: qr; anchors.centerIn: parent; spacing: 8
@@ -918,7 +918,7 @@ PanelWindow {
         return h ? h.hx + h.hw / 2 : NaN
     }
     property var slots: []                       // the modules
-    QtObject { id: whole; readonly property real hx: 0; readonly property real hw: body.width; readonly property real hr: bar.card ? 18 : 0 }
+    QtObject { id: whole; readonly property real hx: 0; readonly property real hw: body.width; readonly property real hr: bar.card ? 18 * Look.rk : 0 }
     readonly property var pourHost: !roots ? null : (notch ? nc : whole)
     readonly property var gameHost: takesCards && shownBar ? (hasIsland ? islHost : pourHost) : null
     function hostAt(x) {
@@ -1104,7 +1104,7 @@ PanelWindow {
                 // nothing plays: just the note, as narrow as the other icons; a song: a pill with the bars
                 // Flow: the song's name runs by in it
                 readonly property bool wide: bar.flow && playing && bar.track !== ""
-                width: wide ? 190 : (playing ? 46 : 24); height: bar.barH - 12; clip: wide; radius: Look.sq ? 0 : (height / 2)
+                width: wide ? 190 : (playing ? 46 : 24); height: bar.barH - 12; clip: wide; radius: Look.sq ? 0 : Look.rk * (height / 2)
                 Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutBack } }
                 color: playing ? (wide ? (mum.containsMouse ? gp.cardHi : gp.container) : bar.goo ? gp.primary : Look.veil(mum.containsMouse ? 0.16 : 0.08))
                                : (mum.containsMouse ? Look.veil(0.1) : "transparent")
@@ -1129,7 +1129,7 @@ PanelWindow {
                     MIcon { visible: !mu.wide; anchors.verticalCenter: parent.verticalCenter; size: 16; name: "music_note"; glyph: String.fromCodePoint(0xF075A); color: mu.ic }
                     Row { visible: mu.playing; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 12
                         Repeater { model: [7, 12, 9]
-                            Rectangle { required property int modelData; width: 3; radius: Look.sq ? 0 : 1.5; anchors.bottom: parent.bottom; color: mu.ic
+                            Rectangle { required property int modelData; width: 3; radius: Look.sq ? 0 : Look.rk * 1.5; anchors.bottom: parent.bottom; color: mu.ic
                                 height: modelData } } }
                 }
             }
@@ -1145,7 +1145,7 @@ PanelWindow {
                     MIcon { anchors.centerIn: parent; visible: Player.art === ""; size: 16; name: "music_note"; glyph: ""; color: bar.fg } }
                 Text { id: st; anchors.verticalCenter: parent.verticalCenter; width: Math.min(190, implicitWidth); elide: Text.ElideRight; text: Player.title + (Player.artist !== "" ? " - " + Player.artist : ""); color: bar.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 32; height: bar.barH - 14; z: 2
-                    radius: Look.sq ? 0 : Player.playing ? 9 : height / 2; color: gp.primary; scale: pm_.pressed ? 0.9 : 1
+                    radius: Look.sq ? 0 : Look.rk * (Player.playing ? 9 : height / 2); color: gp.primary; scale: pm_.pressed ? 0.9 : 1
                     Behavior on radius { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
                     Behavior on scale { NumberAnimation { duration: 140 } }
                     MIcon { anchors.centerIn: parent; size: 16; name: Player.playing ? "pause" : "play_arrow"; glyph: ""; color: gp.inkPrimary }
@@ -1197,14 +1197,14 @@ PanelWindow {
         // a card comes out of it (hostAt)
         readonly property real hx: x
         readonly property real hw: width
-        readonly property real hr: Look.sq ? 0 : height / 2
+        readonly property real hr: Look.sq ? 0 : Look.rk * height / 2
         readonly property real oL: soft ? bar.outOf(zone, false) : radius
         readonly property real oR: soft ? bar.outOf(zone, true) : radius
         topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
         bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
         width: Math.max(0, row.width - sp) + (soft && any && !onlyIsland ? (bar.goo ? 12 : 28) : 0)
         height: bar.barH
-        radius: Look.sq ? 0 : (height / 2)
+        radius: Look.sq ? 0 : Look.rk * (height / 2)
         readonly property bool blurThrough: bar.hostPainted(zone)
         color: soft && !onlyIsland && !parts && !blurThrough ? pillFill : "transparent"
         Fog { under: zone; r: zone.radius; on: zone.soft && !zone.onlyIsland && !zone.parts && !zone.blurThrough }
@@ -1223,7 +1223,7 @@ PanelWindow {
                 // (as a host for the cards: see hostAt)
                 readonly property real hx: zone.x + x0
                 readonly property real hw: Math.max(0, x1 - x0)
-                readonly property real hr: Look.sq ? 0 : height / 2
+                readonly property real hr: Look.sq ? 0 : Look.rk * height / 2
                 readonly property color pillFill: bar.bg
                 readonly property bool through: bar.hostPainted(pill)
                 readonly property real oL: bar.outOf(pill, false)
@@ -1232,7 +1232,7 @@ PanelWindow {
                 Component.onDestruction: if (bar) bar.pills = bar.pills.filter(function(p) { return p && p !== pill })
                 visible: any && zone.soft
                 x: x0; width: Math.max(hw, 0); height: bar.barH
-                radius: Look.sq ? 0 : height / 2
+                radius: Look.sq ? 0 : Look.rk * height / 2
                 topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
                 bottomLeftRadius: bar.atBottom ? radius : oL; bottomRightRadius: bar.atBottom ? radius : oR
                 color: through ? "transparent" : pillFill
@@ -1259,7 +1259,7 @@ PanelWindow {
                     // where it is in the bar, for a card that comes out of it
                     readonly property real hw: full
                     readonly property real hx: zone.x + row.x + x + lead * k + (width - lead * k - full) / 2
-                    readonly property real hr: Look.sq ? 0 : height / 2
+                    readonly property real hr: Look.sq ? 0 : Look.rk * height / 2
                     Component.onCompleted: bar.slots = bar.slots.concat([slot])
                     Component.onDestruction: if (bar) bar.slots = bar.slots.filter(function(s) { return s && s !== slot })
                     // Google: every module has room around it and a soft state layer when you point at it
@@ -1284,7 +1284,7 @@ PanelWindow {
                     readonly property bool lit: lay && barPop.open && Math.abs(barPop.ax - hx - hw / 2) < Math.max(6, hw / 2)
                     Rectangle { visible: slot.lay; anchors.centerIn: parent; anchors.horizontalCenterOffset: slot.lead * slot.k / 2; height: bar.barH - 8
                         width: slot.full - (sh.hovered || slot.lit ? 0 : Math.min(slot.full * 0.35, 18))
-                        radius: Look.sq ? 0 : slot.lit ? Math.min(9, height / 2) : height / 2
+                        radius: Look.sq ? 0 : Look.rk * (slot.lit ? Math.min(9, height / 2) : height / 2)
                         color: slot.lit ? gp.primary : bar.fg; opacity: slot.lit ? 0.26 : sh.hovered ? 0.1 : 0
                         Behavior on width { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
                         Behavior on radius { NumberAnimation { duration: Look.ms(400); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
@@ -1306,10 +1306,10 @@ PanelWindow {
         property bool there: false
         property real hx: 0
         property real hw: 0
-        readonly property real hr: Look.sq ? 0 : bar.sloped || bar.lifted ? Math.min(24, bar.barH / 2) : 20
+        readonly property real hr: Look.sq ? 0 : Look.rk * (bar.sloped || bar.lifted ? Math.min(24, bar.barH / 2) : 20)
         // its slopes: as tall as what its round corners leave free, and longer than that, so the side is one soft S
-        readonly property real er: bar.sloped ? Math.max(12, bar.barH - hr) : 14
-        readonly property real ex: bar.sloped ? er * 1.7 : 14
+        readonly property real er: Look.rk * (bar.sloped ? Math.max(12, bar.barH - hr) : 14)
+        readonly property real ex: bar.sloped ? er * 1.7 : er
         readonly property real lx: side < 0 ? 0 : bar.wideOf(nt, false)
         readonly property real rx: side > 0 ? body.width : bar.wideOf(nt, true)
         readonly property real oL: side < 0 ? 0 : bar.outOf(nt, false)
@@ -1355,7 +1355,7 @@ PanelWindow {
                 outline: true
                 opacity: bar.barK
                 x: modelData === body ? 0 : bar.split ? modelData.hx : modelData.x; width: modelData.width; height: bar.barH
-                radius: bar.card ? 18 : bar.flow ? bar.flowR : bar.barH / 2
+                radius: bar.card ? 18 * Look.rk : bar.flow ? bar.flowR : bar.barH / 2 * Look.rk
                 offsetY: 0
                 glass: modelData === body ? bodyBg : modelData
                 cutouts: bar.shadowCutsAt(x, y, width, height, extent)
@@ -1371,7 +1371,7 @@ PanelWindow {
             anchors.fill: parent
             visible: (bar.flow || bar.card) && bar.barK > 0.01
             opacity: bar.barK
-            radius: bar.card && !Look.sq ? 18 : 0
+            radius: bar.card && !Look.sq ? 18 * Look.rk : 0
             readonly property real oL: bar.card && !Look.sq ? bar.outOf(whole, false) : 0
             readonly property real oR: bar.card && !Look.sq ? bar.outOf(whole, true) : 0
             topLeftRadius: bar.atBottom ? oL : radius; topRightRadius: bar.atBottom ? oR : radius
@@ -1427,7 +1427,7 @@ PanelWindow {
             ghost: !bar.on || !(bar.hasIsland && bar.islSlot !== null)
             readonly property real hx: x
             readonly property real hw: width
-            readonly property real hr: Look.sq ? 0 : height / 2
+            readonly property real hr: Look.sq ? 0 : Look.rk * height / 2
             onPinnedChanged: if (pinned) barPop.close()
             bar: bar
             pal: gp
@@ -1523,7 +1523,7 @@ PanelWindow {
             transformOrigin: bar.atBottom ? Item.Bottom : Item.Top
             Behavior on opacity { NumberAnimation { duration: 220 } }
             Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (height / 2); color: bar.skin }
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (height / 2); color: bar.skin }
             Row {
                 id: recRow
                 anchors.centerIn: parent
@@ -1531,7 +1531,7 @@ PanelWindow {
                 // the red dot breathes while it records
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 14; height: 14; radius: Look.sq ? 0 : (7); color: "#ff4d4d"
+                    width: 14; height: 14; radius: Look.sq ? 0 : Look.rk * (7); color: "#ff4d4d"
                     SequentialAnimation on opacity { running: recIsland.on; loops: Animation.Infinite
                         NumberAnimation { to: 0.35; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
                 }
@@ -1547,7 +1547,7 @@ PanelWindow {
                 }
                 Item {
                     width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter
-                    Rectangle { anchors.centerIn: parent; width: 15; height: 15; radius: Look.sq ? 0 : (4); color: "transparent"; border.width: 2; border.color: Look.bad }
+                    Rectangle { anchors.centerIn: parent; width: 15; height: 15; radius: Look.sq ? 0 : Look.rk * (4); color: "transparent"; border.width: 2; border.color: Look.bad }
                     MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor
                         onClicked: { BarSvc.recOn = false; bar.run("\"$HOME/.local/bin/rice-hotcorner\" record stop") } }
                 }

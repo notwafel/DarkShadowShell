@@ -107,7 +107,7 @@ Item {
         anchors.fill: parent
         visible: !t.slider && t.k !== "media"
         // on: the corners close in; pressed: more
-        radius: Look.sq ? 0 : (ma.pressed ? 16 : (t.on ? 24 : Math.min(35, Math.min(width, height) / 2)))
+        radius: Look.sq ? 0 : Look.rk * ((ma.pressed ? 16 : (t.on ? 24 : Math.min(35, Math.min(width, height) / 2))))
         color: t.on ? t.cc.primary : (ma.containsMouse ? t.cc.cardHi : t.cc.card)
         scale: ma.pressed ? 0.96 : 1
         Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.8 } }
@@ -125,7 +125,7 @@ Item {
         Item {
             visible: t.w > 1 && t.h === 1
             anchors.fill: parent
-            Rectangle { id: ic; x: 13; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : (t.on ? 15 : 22); color: t.on ? Qt.rgba(t.cc.inkPrimary.r, t.cc.inkPrimary.g, t.cc.inkPrimary.b, 0.14) : t.cc.container
+            Rectangle { id: ic; x: 13; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * (t.on ? 15 : 22); color: t.on ? Qt.rgba(t.cc.inkPrimary.r, t.cc.inkPrimary.g, t.cc.inkPrimary.b, 0.14) : t.cc.container
                 Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } }
                 MIcon { anchors.centerIn: parent; size: 21; name: t.icon; glyph: ""; color: t.on ? t.cc.inkPrimary : t.cc.inkContainer } }
             Column { x: 69; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - (t.more ? 34 : 12)
@@ -155,7 +155,7 @@ Item {
         id: sl
         visible: t.slider
         anchors.fill: parent; clip: true
-        radius: Look.sq ? 0 : (sm.pressed ? 22 : Math.min(35, Math.min(width, height) / 2))
+        radius: Look.sq ? 0 : Look.rk * ((sm.pressed ? 22 : Math.min(35, Math.min(width, height) / 2)))
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
         color: sm.containsMouse ? t.cc.cardHi : t.cc.card
         Behavior on color { ColorAnimation { duration: 160 } }
@@ -198,7 +198,7 @@ Item {
     Rectangle {
         id: md
         visible: t.k === "media"
-        anchors.fill: parent; radius: Look.sq ? 0 : 30; color: t.cc.card; clip: true
+        anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 30; color: t.cc.card; clip: true
         readonly property bool tall: t.h > 1
         readonly property real cs: tall ? height - 24 : 48
         Instantiator { model: md.visible && t.cc.open ? 1 : 0; delegate: QtObject { Component.onCompleted: Player.hold(); Component.onDestruction: Player.release() } }
@@ -221,7 +221,7 @@ Item {
                     delegate: Rectangle {
                         required property var modelData
                         readonly property bool big: modelData[1] === 1
-                        width: big ? 72 : 44; height: 38; radius: Look.sq ? 0 : (pm.pressed ? 11 : (big && Player.playing ? 14 : 19)); color: big ? t.cc.primary : (pm.containsMouse ? t.cc.cardHi : Look.veil(0.06))
+                        width: big ? 72 : 44; height: 38; radius: Look.sq ? 0 : Look.rk * (pm.pressed ? 11 : (big && Player.playing ? 14 : 19)); color: big ? t.cc.primary : (pm.containsMouse ? t.cc.cardHi : Look.veil(0.06))
                         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         MIcon { anchors.centerIn: parent; size: parent.big ? 22 : 18; name: parent.big ? (Player.playing ? "pause" : "play_arrow") : modelData[0]; glyph: ""; color: parent.big ? t.cc.inkPrimary : t.cc.fg }
                         MouseArea { id: pm; anchors.fill: parent; enabled: t.live; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (modelData[1] === 1) Player.toggle(); else if (modelData[1] === 0) Player.prev(); else Player.next() } }
@@ -229,7 +229,7 @@ Item {
                 }
             }
         }
-        Rectangle { visible: !md.tall; anchors.right: parent.right; anchors.rightMargin: 13; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : (Player.playing ? 15 : 22); color: t.cc.primary
+        Rectangle { visible: !md.tall; anchors.right: parent.right; anchors.rightMargin: 13; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * (Player.playing ? 15 : 22); color: t.cc.primary
             Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
             MIcon { anchors.centerIn: parent; size: 21; name: Player.playing ? "pause" : "play_arrow"; glyph: ""; color: t.cc.inkPrimary }
             MouseArea { anchors.fill: parent; enabled: t.live; cursorShape: Qt.PointingHandCursor; onClicked: Player.toggle() } }

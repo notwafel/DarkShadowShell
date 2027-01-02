@@ -64,7 +64,7 @@ Item {
             y: bv.vertical ? index * bv.step : (bv.thick - len) / 2
             width: bv.vertical ? len : bv.pw
             height: bv.vertical ? bv.pw : len
-            radius: Look.sq ? 0 : bv.pw / 2
+            radius: Look.sq ? 0 : Look.rk * bv.pw / 2
             color: bv.color
             opacity: bv.levels.length ? 0.7 + 0.3 * v : 0.45
         }

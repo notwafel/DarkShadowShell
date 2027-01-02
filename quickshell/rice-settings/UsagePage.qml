@@ -57,7 +57,7 @@ Item {
         // ---------- the week: a column a day, and the hours of the one you pick ----------
         Rectangle {
             visible: page.st.on || page.used > 0
-            width: parent.width; height: 332; radius: M3.sq ? 0 : M3.rL; color: M3.card
+            width: parent.width; height: 332; radius: M3.sq ? 0 : M3.rk * M3.rL; color: M3.card
             Column {
                 x: 24; y: 20; spacing: 2
                 T { kind: "title"; text: page.dur(page.day.total); font.pixelSize: 34; font.weight: Font.Bold; color: M3.primary }
@@ -80,10 +80,10 @@ Item {
                         readonly property var d: page.days[index]
                         readonly property bool here: page.sel === index
                         width: week.cw; height: 134
-                        Rectangle { width: parent.width; height: 108; radius: M3.sq ? 0 : (dc.here ? 18 : 26); color: dm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh; Behavior on radius { NumberAnimation { duration: 260 } } Behavior on color { ColorAnimation { duration: 160 } } }
+                        Rectangle { width: parent.width; height: 108; radius: M3.sq ? 0 : M3.rk * (dc.here ? 18 : 26); color: dm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh; Behavior on radius { NumberAnimation { duration: 260 } } Behavior on color { ColorAnimation { duration: 160 } } }
                         Rectangle {
                             y: 108 - height; width: parent.width; visible: dc.d.total > 0
-                            height: Math.max(20, 108 * dc.d.total / page.most); radius: M3.sq ? 0 : Math.min(height / 2, dc.here ? 18 : 26)
+                            height: Math.max(20, 108 * dc.d.total / page.most); radius: M3.sq ? 0 : M3.rk * Math.min(height / 2, dc.here ? 18 : 26)
                             color: dc.here ? M3.primary : M3.secondaryContainer
                             Behavior on height { NumberAnimation { duration: M3.d(480); easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 200 } } Behavior on radius { NumberAnimation { duration: 260 } }
@@ -102,8 +102,8 @@ Item {
                         required property int index
                         readonly property real v: Math.min(1, ((page.day.hours || [])[index] || 0) / 3600)
                         x: index * hrs.width / 24; width: hrs.width / 24; height: 50
-                        Rectangle { x: 3; width: parent.width - 6; height: 50; radius: M3.sq ? 0 : Math.min(9, width / 2); color: M3.surfaceHigh }
-                        Rectangle { x: 3; width: parent.width - 6; y: 50 - height; height: 50 * parent.v; visible: parent.v > 0.02; radius: M3.sq ? 0 : Math.min(9, height / 2); color: M3.primary; opacity: 0.8; Behavior on height { NumberAnimation { duration: M3.d(420); easing.type: Easing.OutCubic } } }
+                        Rectangle { x: 3; width: parent.width - 6; height: 50; radius: M3.sq ? 0 : M3.rk * Math.min(9, width / 2); color: M3.surfaceHigh }
+                        Rectangle { x: 3; width: parent.width - 6; y: 50 - height; height: 50 * parent.v; visible: parent.v > 0.02; radius: M3.sq ? 0 : M3.rk * Math.min(9, height / 2); color: M3.primary; opacity: 0.8; Behavior on height { NumberAnimation { duration: M3.d(420); easing.type: Easing.OutCubic } } }
                     }
                 }
                 Repeater { model: [0, 6, 12, 18]; T { required property int modelData; x: modelData * hrs.width / 24 + 3; y: 54; text: modelData + ":00"; font.pixelSize: 11; color: M3.inkDim } }
@@ -121,7 +121,7 @@ Item {
                 readonly property string app: modelData[0]
                 readonly property int lim: Number(page.st.limits[app] || 0)
                 readonly property bool over: lim > 0 && modelData[1] >= lim * 60
-                width: parent.width; height: 66; radius: M3.sq ? 0 : M3.rM; color: M3.card
+                width: parent.width; height: 66; radius: M3.sq ? 0 : M3.rk * M3.rM; color: M3.card
                 Image { id: ic; x: 18; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; sourceSize.width: 64; sourceSize.height: 64; asynchronous: true
                     source: { const p = Icons.get(page.iconOf(ar.app), true); return p !== "" ? p : Icons.get("application-x-executable", true) } }
                 T { x: 66; y: 13; width: parent.width - x - 330; elide: Text.ElideRight; text: page.nameOf(ar.app); font.pixelSize: 14; font.weight: Font.Medium }
@@ -133,7 +133,7 @@ Item {
                 Rectangle {
                     id: lb
                     anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                    width: 172; height: 38; radius: M3.sq ? 0 : 19; color: ar.lim > 0 ? M3.secondaryContainer : M3.surfaceHigh
+                    width: 172; height: 38; radius: M3.sq ? 0 : M3.rk * 19; color: ar.lim > 0 ? M3.secondaryContainer : M3.surfaceHigh
                     Behavior on color { ColorAnimation { duration: 180 } }
                     T { anchors.centerIn: parent; text: ar.lim > 0 ? page.dur(ar.lim * 60) : I18n.t("No limit"); font.pixelSize: 12; font.weight: Font.Medium; color: ar.lim > 0 ? M3.inkSecondaryC : M3.inkDim }
                     Step { up: false; enabled: ar.lim > 0; opacity: ar.lim > 0 ? 1 : 0.3; onHit: page.limit(ar.app, false) }
@@ -157,7 +157,7 @@ Item {
         id: sb
         property bool up: true
         signal hit()
-        width: 38; height: 38; radius: M3.sq ? 0 : (sm.pressed ? 11 : 19); color: sm.containsMouse ? M3.surfaceHighest : "transparent"
+        width: 38; height: 38; radius: M3.sq ? 0 : M3.rk * (sm.pressed ? 11 : 19); color: sm.containsMouse ? M3.surfaceHighest : "transparent"
         Behavior on radius { NumberAnimation { duration: 160 } }
         Icon { anchors.centerIn: parent; name: sb.up ? "add" : "remove"; glyph: sb.up ? "\uf067" : "\uf068"; size: 17; color: M3.ink }
         MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sb.hit() } }

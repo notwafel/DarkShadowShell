@@ -1,5 +1,12 @@
 # Changelog
 
+## V10.02: To-do and Note are back, one slider for every corner, and a power mode that stays
+- **To-do and Note are back on the desktop,** made anew (Edit mode, or Settings > Desktop > Widgets). To-do: a card, only the next one, a ring that closes as you go, or right on the wallpaper. Click and write, Enter adds, `!` in front makes it important, tick it off, click a task to change it, and undo what you threw away. Note: a folded sheet, a pile you can leaf through, a card, or big on the wallpaper; as many notes as you like, and they are the same ones as in the Tools. A list or a note from the widgets before V8.50 is taken over.
+- **Roundness, from 0 to 100** (Settings > Bar): square, round, or anything between. It is for everything in the shell at once: the bar in every style, its cards, notifications, the panels, the dock, the launcher, the widgets, the tools, Settings, the apps and the lock screen. It turns while you drag. The corners of your windows have their own setting, as before.
+- **The power mode you picked stays.** On some computers it went back to Balanced a few seconds after you turned on Performance: the firmware, or another program, had changed it, and `powerprofilesctl get` said so too. The shell now turns yours on again. It leaves it alone while a game holds a mode of its own and when you plug the charger in or out, and when it loses again and again it stops and tells you who it may be. Settings > Gaming > Keep the mode I picked.
+- **In Rust you can write in the notes** of the Tools and on the sketch (it was only possible in a single line), with the arrows, marking, copy, paste and undo; and a tool that opens takes the keyboard at once, without a click.
+- **sway and DriftWM: the cards of the bar styles Dynamic and Islands** were washed out, with text you could hardly read. They have the color of the bar again. And the open Tools have round corners there.
+
 ## V10.01: the shell in Rust, smooth
 For everyone who has "Switch to Rust" on (Settings > Home), and some of it for Quickshell too. Measured on two slow processor cores, 1920x1080.
 - **Less work for every picture.** What did not change is no longer worked out again; round corners, shadows and blur need no copies of the whole screen; the work is shared between threads that stand ready. A picture of the Atom lock screen takes 14 ms instead of 29, the widget gallery 4 instead of 9 while you turn it, Settings at rest 1.3 instead of 4, and the desktop at rest takes about 40 % less processor.

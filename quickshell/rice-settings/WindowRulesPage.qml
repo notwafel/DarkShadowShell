@@ -97,7 +97,7 @@ Item {
         property string text: ""
         property bool on: false
         signal toggled(bool v)
-        height: 36; width: ot.implicitWidth + (o.on ? 50 : 32); radius: M3.sq ? 0 : (o.on ? 12 * M3.shapeK : 18 * M3.shapeK)
+        height: 36; width: ot.implicitWidth + (o.on ? 50 : 32); radius: M3.sq ? 0 : M3.rk * (o.on ? 12 * M3.shapeK : 18 * M3.shapeK)
         color: o.on ? M3.secondaryContainer : (om.containsMouse ? M3.surfaceHighest : "transparent")
         border.width: o.on ? 0 : 1; border.color: M3.outlineVariant
         Behavior on radius { NumberAnimation { duration: 180 } }
@@ -115,16 +115,16 @@ Item {
 
         // ---------- hero ----------
         Rectangle {
-            width: parent.width; height: 132; radius: M3.sq ? 0 : (M3.rXL); clip: true
+            width: parent.width; height: 132; radius: M3.sq ? 0 : M3.rk * (M3.rXL); clip: true
             gradient: Gradient { GradientStop { position: 0; color: M3.stageTop } GradientStop { position: 1; color: M3.stageBottom } }
             // three little windows: one floating, two tiled, in your colors
             Item {
                 anchors.right: parent.right; anchors.rightMargin: 26; anchors.verticalCenter: parent.verticalCenter
                 width: 170; height: 92
-                Rectangle { x: 0; y: 0; width: 80; height: 92; radius: M3.sq ? 0 : (10); color: M3.surfaceHigh; border.width: 2; border.color: M3.outlineVariant }
-                Rectangle { x: 86; y: 0; width: 84; height: 92; radius: M3.sq ? 0 : (10); color: M3.surfaceHigh; border.width: 2; border.color: M3.outlineVariant }
+                Rectangle { x: 0; y: 0; width: 80; height: 92; radius: M3.sq ? 0 : M3.rk * (10); color: M3.surfaceHigh; border.width: 2; border.color: M3.outlineVariant }
+                Rectangle { x: 86; y: 0; width: 84; height: 92; radius: M3.sq ? 0 : M3.rk * (10); color: M3.surfaceHigh; border.width: 2; border.color: M3.outlineVariant }
                 Rectangle {
-                    id: fl; x: 44; y: 18; width: 86; height: 56; radius: M3.sq ? 0 : (12); color: M3.primaryContainer; border.width: 2; border.color: M3.primary
+                    id: fl; x: 44; y: 18; width: 86; height: 56; radius: M3.sq ? 0 : M3.rk * (12); color: M3.primaryContainer; border.width: 2; border.color: M3.primary
                     Icon { anchors.centerIn: parent; name: "picture_in_picture"; glyph: ""; size: 20; color: M3.inkPrimaryC }
                     SequentialAnimation on y {
                         running: page.visible; loops: 3
@@ -189,7 +189,7 @@ Item {
                     readonly property string ws: String(index + 1)
                     readonly property string lay: page.spaces[ws] || ""
                     width: Math.floor((spF.width - 32) / 5); height: 128
-                    radius: M3.sq ? 0 : (spm.pressed ? 18 : M3.rL); color: lay !== "" ? M3.secondaryContainer : spm.containsMouse ? M3.cardHi : M3.card
+                    radius: M3.sq ? 0 : M3.rk * (spm.pressed ? 18 : M3.rL); color: lay !== "" ? M3.secondaryContainer : spm.containsMouse ? M3.cardHi : M3.card
                     Behavior on color { ColorAnimation { duration: 160 } } Behavior on radius { NumberAnimation { duration: 160 } }
                     // three little windows that glide into the layout; the numbers are x, y, width, height in parts
                     Item {
@@ -199,7 +199,7 @@ Item {
                             scrolling: [[-0.3, 0, 0.55, 1], [0.25, 0, 0.55, 1], [0.8, 0, 0.55, 1]], monocle: [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 1, 1]] })[sp.lay || "dwindle"]
                         Repeater { model: 3
                             delegate: Rectangle { required property int index; readonly property var p: mini.pos[index]
-                                x: p[0] * mini.width + 2; y: p[1] * mini.height + 2; width: p[2] * mini.width - 4; height: p[3] * mini.height - 4; radius: M3.sq ? 0 : 7
+                                x: p[0] * mini.width + 2; y: p[1] * mini.height + 2; width: p[2] * mini.width - 4; height: p[3] * mini.height - 4; radius: M3.sq ? 0 : M3.rk * 7
                                 color: index === 0 ? M3.primary : M3.mix(M3.primary, M3.surfaceHighest, 0.45 + 0.2 * index); opacity: sp.lay === "" ? 0.35 : 1
                                 Behavior on x { NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 0.8 } } Behavior on y { NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
                                 Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } } Behavior on height { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } } } }
@@ -219,12 +219,12 @@ Item {
         Repeater {
             model: page.rules
             delegate: Rectangle {
-                width: parent ? parent.width : 400; height: 72; radius: M3.sq ? 0 : (M3.rL)
+                width: parent ? parent.width : 400; height: 72; radius: M3.sq ? 0 : M3.rk * (M3.rL)
                 color: rh.hovered ? M3.cardHi : M3.card
                 opacity: modelData.on ? 1 : 0.6
                 HoverHandler { id: rh }
                 Rectangle {
-                    x: 16; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: M3.sq ? 0 : (14)
+                    x: 16; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: M3.sq ? 0 : M3.rk * (14)
                     color: modelData.on ? M3.primaryContainer : M3.surfaceHighest
                     Icon { anchors.centerIn: parent; name: modelData.by === "title" ? "title" : "apps"; glyph: ""; size: 18
                            color: modelData.on ? M3.inkPrimaryC : M3.inkDim }
@@ -261,7 +261,7 @@ Item {
         // ---------- the editor ----------
         Rectangle {
             visible: page.editIdx !== -2
-            width: parent.width; radius: M3.sq ? 0 : (M3.rXL); color: M3.card
+            width: parent.width; radius: M3.sq ? 0 : M3.rk * (M3.rXL); color: M3.card
             border.width: 2; border.color: M3.alpha(M3.primary, 0.5)
             height: ed.implicitHeight + 40
             Column {
@@ -354,7 +354,7 @@ Item {
 
         // ---------- the rest ----------
         Rectangle {
-            width: parent.width; height: hint.implicitHeight + 32; radius: M3.sq ? 0 : (M3.rL); color: M3.alpha(M3.tertiary, 0.12)
+            width: parent.width; height: hint.implicitHeight + 32; radius: M3.sq ? 0 : M3.rk * (M3.rL); color: M3.alpha(M3.tertiary, 0.12)
             T {
                 id: hint
                 x: 18; y: 16; width: parent.width - 36; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.ink

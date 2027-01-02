@@ -74,11 +74,11 @@ PanelWindow {
             width: seen + bleed; height: (railH + (Math.max(railH, sheetH) - railH) * w.o) * (0.5 + 0.5 * w.t)
             x: tp.left ? -bleed : all.width - seen
             y: Math.round((all.height - height) / 2)
-            readonly property real rr: Look.sq ? 0 : 30
+            readonly property real rr: Look.sq ? 0 : Look.rk * 30
             topLeftRadius: tp.left ? 0 : rr; bottomLeftRadius: tp.left ? 0 : rr; topRightRadius: tp.left ? rr : 0; bottomRightRadius: tp.left ? rr : 0
             color: pal.surface
-            Fog { under: parent }
-            Skin { r: parent.radius; edge: false; live: true }
+            Fog { under: shell; r: shell.rr; flatL: tp.left; flatR: !tp.left }
+            Skin { r: shell.rr; edge: false; live: true }
             visible: seen > 0.5
             clip: true
             Frame { }
@@ -98,7 +98,7 @@ PanelWindow {
                 onAtChanged: if (at >= 0) { const down = at >= was, first = w.o < 0.1; mA.stop(); mB.stop(); mA.to = at * 48; mB.to = at * 48 + 44; mA.duration = first ? 1 : Look.ms(down ? 460 : 280); mB.duration = first ? 1 : Look.ms(down ? 280 : 460); mA.start(); mB.start(); was = at }
                 NumberAnimation { id: mA; target: rail; property: "y0"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial }
                 NumberAnimation { id: mB; target: rail; property: "y1"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial }
-                Rectangle { x: 8 + (1 - k) * 12; width: 44 - (1 - k) * 24; y: 10 + rail.y0 + (1 - k) * 12; height: Math.max(8, rail.y1 - rail.y0 - (1 - k) * 24); radius: Look.sq ? 0 : 15; color: pal.primary
+                Rectangle { x: 8 + (1 - k) * 12; width: 44 - (1 - k) * 24; y: 10 + rail.y0 + (1 - k) * 12; height: Math.max(8, rail.y1 - rail.y0 - (1 - k) * 24); radius: Look.sq ? 0 : Look.rk * 15; color: pal.primary
                     property real k: tp.tool !== "" ? 1 : 0; opacity: Math.min(1, k * 1.6); visible: k > 0.01
                     Behavior on k { NumberAnimation { duration: Look.ms(340); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
                 Column {
@@ -122,7 +122,7 @@ PanelWindow {
                                 transform: Translate { x: (tp.left ? -1 : 1) * (1 - rb.k) * 26 }
                                 // under the pointer: a round layer that turns into a square one while you press
                                 Rectangle { anchors.centerIn: parent; width: 44; height: 44; color: rb.on ? pal.inkPrimary : pal.fg
-                                    opacity: rm.pressed ? 0.16 : rm.containsMouse ? 0.1 : 0; scale: rm.containsMouse ? 1 : 0.6; radius: Look.sq ? 0 : rb.on || rm.pressed ? 14 : 22
+                                    opacity: rm.pressed ? 0.16 : rm.containsMouse ? 0.1 : 0; scale: rm.containsMouse ? 1 : 0.6; radius: Look.sq ? 0 : Look.rk * (rb.on || rm.pressed ? 14 : 22)
                                     Behavior on opacity { NumberAnimation { duration: Look.ms(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.effects } }
                                     Behavior on scale { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
                                     Behavior on radius { NumberAnimation { duration: Look.ms(350); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
@@ -152,7 +152,7 @@ PanelWindow {
                 opacity: k; visible: w.o > 0.01
                 Item { id: head; x: 22; y: 16; width: parent.width - 38; height: 38
                     Text { anchors.verticalCenter: parent.verticalCenter; opacity: ld.opacity; text: ld.now !== "" ? Tr.t(tp.defs[ld.now][1]) : ""; color: pal.fg; font.family: Fonts.title; font.pixelSize: 20; font.weight: Font.Bold }
-                    Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: Look.sq ? 0 : xm.pressed ? 11 : 18; color: xm.containsMouse ? pal.cardHi : pal.card
+                    Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: Look.sq ? 0 : Look.rk * (xm.pressed ? 11 : 18); color: xm.containsMouse ? pal.cardHi : pal.card
                         Behavior on radius { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 160 } }
                         MIcon { anchors.centerIn: parent; size: 18; name: "close"; glyph: ""; color: pal.fg; rotation: xm.containsMouse ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Look.ms(400); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
                         MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); tp.hide() } } } }
@@ -186,8 +186,8 @@ PanelWindow {
             }
         }
         // the soft corners where it leaves the edge
-        Ear { id: earA; r: Look.sq ? 0 : 24 * w.t1; turn: tp.left ? 3 : 2; fill: pal.surface; x: tp.left ? 0 : all.width - width; y: shell.y - height }
-        Ear { id: earB; r: Look.sq ? 0 : 24 * w.t1; turn: tp.left ? 0 : 1; fill: pal.surface; x: tp.left ? 0 : all.width - width; y: shell.y + shell.height }
+        Ear { id: earA; r: Look.sq ? 0 : Look.rk * 24 * w.t1; turn: tp.left ? 3 : 2; fill: pal.surface; x: tp.left ? 0 : all.width - width; y: shell.y - height }
+        Ear { id: earB; r: Look.sq ? 0 : Look.rk * 24 * w.t1; turn: tp.left ? 0 : 1; fill: pal.surface; x: tp.left ? 0 : all.width - width; y: shell.y + shell.height }
 
         // the name of the sign under the pointer: one label that glides along
         Rectangle {
@@ -197,7 +197,7 @@ PanelWindow {
             property real k: on ? 1 : 0
             Behavior on k { NumberAnimation { duration: Look.ms(tip.on ? 320 : 160); easing.type: Easing.BezierSpline; easing.bezierCurve: tip.on ? Look.spatial : Look.accel } }
             readonly property string say: rc.list[at] === "board" ? Tr.t("Draw on the screen") : tp.defs[rc.list[at]] ? Tr.t(tp.defs[rc.list[at]][1]) : ""
-            width: nm.implicitWidth + 26; height: 34; radius: Look.sq ? 0 : 17; color: pal.surface
+            width: nm.implicitWidth + 26; height: 34; radius: Look.sq ? 0 : Look.rk * 17; color: pal.surface
             Behavior on width { enabled: tip.k > 0.5; NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
             y: shell.y + rail.y + 10 + at * 48 + 5
             Behavior on y { enabled: tip.k > 0.5; NumberAnimation { duration: Look.ms(340); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
@@ -216,7 +216,7 @@ PanelWindow {
         property bool soft: false
         property real px: 19
         signal hit()
-        height: 52; radius: Look.sq ? 0 : km.pressed ? 13 : Math.min(26, height / 2); color: main ? pal.primary : soft ? pal.container : km.containsMouse ? pal.cardHi : pal.card
+        height: 52; radius: Look.sq ? 0 : Look.rk * (km.pressed ? 13 : Math.min(26, height / 2)); color: main ? pal.primary : soft ? pal.container : km.containsMouse ? pal.cardHi : pal.card
         Behavior on radius { NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 140 } }
         scale: km.pressed ? 0.95 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
         Text { visible: ky.icon === ""; anchors.centerIn: parent; text: ky.text; color: ky.main ? pal.inkPrimary : ky.soft ? pal.inkContainer : pal.fg; font.family: Fonts.numbers; font.pixelSize: ky.px; font.weight: Font.Medium }
@@ -228,7 +228,7 @@ PanelWindow {
         property string text: ""
         property bool on: false
         signal hit()
-        width: ct.implicitWidth + 24; height: 32; radius: Look.sq ? 0 : on ? 11 : 16; color: on ? pal.primary : cm.containsMouse ? pal.cardHi : pal.card
+        width: ct.implicitWidth + 24; height: 32; radius: Look.sq ? 0 : Look.rk * (on ? 11 : 16); color: on ? pal.primary : cm.containsMouse ? pal.cardHi : pal.card
         Behavior on radius { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: 160 } }
         scale: cm.pressed ? 0.93 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
         Text { id: ct; anchors.centerIn: parent; text: ch.text; color: ch.on ? pal.inkPrimary : pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium }
@@ -240,7 +240,7 @@ PanelWindow {
         property string hint: ""
         property alias input: li
         signal enter()
-        height: 44; radius: Look.sq ? 0 : 16; color: pal.card; border.width: li.activeFocus ? 2 : 0; border.color: pal.primary
+        height: 44; radius: Look.sq ? 0 : Look.rk * 16; color: pal.card; border.width: li.activeFocus ? 2 : 0; border.color: pal.primary
         TextInput { id: li; x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter; clip: true; color: pal.fg; selectionColor: pal.primary; selectedTextColor: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 15; onAccepted: ln.enter()
             Text { visible: li.text === ""; text: ln.hint; color: pal.dim; font: li.font } }
     }
@@ -257,7 +257,7 @@ PanelWindow {
         function add(s) { ci.insert(ci.cursorPosition, s); ci.forceActiveFocus() }
         function eq() { if (res === null) return; const r = Calc.show(res); past = [[ci.text, r]].concat(past).slice(0, 20); ans = res; ci.text = r }
         Column { id: cc; width: parent.width; spacing: 8
-            Rectangle { width: parent.width; height: 118; radius: Look.sq ? 0 : 22; color: pal.card
+            Rectangle { width: parent.width; height: 118; radius: Look.sq ? 0 : Look.rk * 22; color: pal.card
                 ListView { x: 16; y: 8; width: parent.width - 32; height: 24; clip: true; orientation: ListView.Horizontal; layoutDirection: Qt.RightToLeft; spacing: 14; model: ca.past
                     delegate: Text { required property var modelData; text: modelData[0] + " = " + modelData[1]; color: pal.dim; font.family: Fonts.numbers; font.pixelSize: 12; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ca.add(parent.modelData[1]) } } }
                 TextInput { id: ci; focus: true; x: 16; y: 34; width: parent.width - 32; horizontalAlignment: Text.AlignRight; clip: true; color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 26; selectionColor: pal.primary; selectedTextColor: pal.inkPrimary
@@ -292,7 +292,7 @@ PanelWindow {
             Line { id: vl; property alias t: vl.input; width: parent.width; text: "1"; hint: Tr.t("How much"); Component.onCompleted: { input.focus = true; input.selectAll() } }
             Flow { width: parent.width; spacing: 5; Repeater { model: cv.us; Chip { required property var modelData; text: modelData; on: cv.a === modelData; onHit: cv.a = modelData } } }
             Item { width: parent.width; height: 96
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 24; color: pal.container
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 24; color: pal.container
                     Text { anchors.centerIn: parent; width: parent.width - 110; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; text: cv.num === null ? "–" : Calc.show(Calc.convert(cv.kind, cv.num, cv.a, cv.b)) + " " + cv.b; color: pal.inkContainer; font.family: Fonts.numbers; font.pixelSize: 30; font.weight: Font.Bold }
                     MIcon { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "content_copy"; glyph: ""; color: pal.inkContainer; MouseArea { anchors.fill: parent; anchors.margins: -10; cursorShape: Qt.PointingHandCursor; onClicked: if (cv.num !== null) { Sfx.play("select"); Quickshell.execDetached(["wl-copy", Calc.show(Calc.convert(cv.kind, cv.num, cv.a, cv.b))]) } } }
                     MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 22; name: "swap_vert"; glyph: ""; color: pal.inkContainer; MouseArea { anchors.fill: parent; anchors.margins: -10; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); const q = cv.a; cv.a = cv.b; cv.b = q } } } } }
@@ -305,28 +305,25 @@ PanelWindow {
     Component { id: cNotes; FocusScope {
         id: no
         implicitHeight: 460
-        property var notes: []
+        readonly property var notes: NoteSvc.notes
         property int at: 0
-        FileView { id: nf; path: Quickshell.env("HOME") + "/.config/rice/notes.json"; printErrors: false; atomicWrites: true
-            onLoaded: { try { const j = JSON.parse(text()); if (Array.isArray(j)) no.notes = j.filter(function(x) { return typeof x === "string" }) } catch (e) { } no.open(0) } onLoadFailed: no.open(0) }
         property bool filling: false
-        function open(i) { if (!notes.length) notes = [""]; at = Math.max(0, Math.min(notes.length - 1, i)); filling = true; ta.text = notes[at]; filling = false; ta.forceActiveFocus(); ta.cursorPosition = ta.text.length }
-        function save() { saveT.stop(); nf.setText(JSON.stringify(notes.filter(function(x, i) { return x.trim() !== "" })) + "\n") }
-        Timer { id: saveT; interval: 600; onTriggered: no.save() }
-        Component.onDestruction: if (saveT.running) save()
+        function open(i) { at = Math.max(0, Math.min(notes.length - 1, i)); filling = true; ta.text = notes[at] || ""; filling = false; ta.forceActiveFocus(); ta.cursorPosition = ta.text.length }
+        Component.onCompleted: open(0)
+        Connections { target: NoteSvc; function onNotesChanged() { if (no.at >= no.notes.length) no.open(0); else if (ta.text !== no.notes[no.at]) { no.filling = true; ta.text = no.notes[no.at]; no.filling = false } } }
         Flickable { id: nr; width: parent.width; height: 34; contentWidth: nrw.width; clip: true; boundsBehavior: Flickable.StopAtBounds
             Row { id: nrw; spacing: 6
-                Chip { text: "+"; onHit: { no.notes = [""].concat(no.notes.filter(function(x) { return x.trim() !== "" })); no.open(0) } }
+                Chip { text: "+"; onHit: { NoteSvc.add(); no.open(NoteSvc.at) } }
                 Repeater { model: no.notes; Chip { required property var modelData; required property int index; text: (modelData.trim().split("\n")[0] || Tr.t("New note")).slice(0, 16); on: no.at === index; onHit: no.open(index) } } } }
-        Rectangle { y: 44; width: parent.width; height: parent.height - 44 - 46; radius: Look.sq ? 0 : 22; color: pal.card
+        Rectangle { y: 44; width: parent.width; height: parent.height - 44 - 46; radius: Look.sq ? 0 : Look.rk * 22; color: pal.card
             Flickable { id: tf; anchors.fill: parent; anchors.margins: 16; clip: true; contentHeight: ta.implicitHeight; boundsBehavior: Flickable.StopAtBounds
                 TextEdit { id: ta; focus: true; width: tf.width; height: Math.max(tf.height, implicitHeight); wrapMode: TextEdit.Wrap; color: pal.fg; font.family: Fonts.reading; font.pixelSize: 15; selectByMouse: true; selectionColor: pal.primary; selectedTextColor: pal.inkPrimary
                     onCursorRectangleChanged: if (cursorRectangle.y < tf.contentY) tf.contentY = cursorRectangle.y; else if (cursorRectangle.y + 20 > tf.contentY + tf.height) tf.contentY = cursorRectangle.y + 20 - tf.height
-                    onTextChanged: { if (no.filling || no.notes[no.at] === text) return; const l = no.notes.slice(); l[no.at] = text; no.notes = l; saveT.restart() }
+                    onTextChanged: { if (!no.filling) NoteSvc.set(no.at, text) }
                     Text { visible: ta.text === ""; text: Tr.t("Write something. It is kept by itself."); color: pal.dim; font: ta.font } } } }
         Row { anchors.bottom: parent.bottom; spacing: 6
             Chip { text: Tr.t("Copy"); onHit: Quickshell.execDetached(["wl-copy", "--", ta.text]) }
-            Chip { text: Tr.t("Delete"); onHit: { no.notes = no.notes.filter(function(x, i) { return i !== no.at }); no.save(); no.open(no.at) } } }
+            Chip { text: Tr.t("Delete"); onHit: { NoteSvc.remove(no.at); no.open(NoteSvc.at) } } }
     } }
 
     // ================= timer and stopwatch =================
@@ -370,12 +367,12 @@ PanelWindow {
         readonly property var s: Stats.st
         Column { id: sc; width: parent.width; spacing: 12
             Row { spacing: 8; Repeater { model: [["CPU", sy.s.cpu, "%"], ["RAM", sy.s.ram, "%"], ["GPU", sy.s.gpu, "%"], ["CPU", sy.s.temp, "°"]]
-                Rectangle { id: rg; required property var modelData; width: (sc.width - 24) / 4; height: 112; radius: Look.sq ? 0 : 22; color: pal.card
+                Rectangle { id: rg; required property var modelData; width: (sc.width - 24) / 4; height: 112; radius: Look.sq ? 0 : Look.rk * 22; color: pal.card
                     Canvas { x: (parent.width - 62) / 2; y: 12; width: 62; height: 62; property real p: Math.min(1, (rg.modelData[1] || 0) / 100); property color c1: pal.primary; Behavior on p { NumberAnimation { duration: 500 } } onPChanged: requestPaint()
                         onPaint: { const c = getContext("2d"); c.reset(); c.lineWidth = 6; c.lineCap = "round"; c.strokeStyle = pal.track; c.beginPath(); c.arc(31, 31, 27, 0, 7); c.stroke(); if (p > 0.005) { c.strokeStyle = c1; c.beginPath(); c.arc(31, 31, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); c.stroke() } } }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; y: 34; text: Math.round(rg.modelData[1] || 0) + rg.modelData[2]; color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 14; font.weight: Font.Bold }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; y: 84; text: rg.modelData[0]; color: pal.dim; font.family: Fonts.main; font.pixelSize: 11 } } } }
-            Rectangle { width: parent.width; height: 130; radius: Look.sq ? 0 : 22; color: pal.card
+            Rectangle { width: parent.width; height: 130; radius: Look.sq ? 0 : Look.rk * 22; color: pal.card
                 Text { x: 16; y: 10; text: Tr.t("Processor, the last minutes"); color: pal.dim; font.family: Fonts.main; font.pixelSize: 11 }
                 Sparkline { x: 12; y: 32; width: parent.width - 24; height: 86; values: Stats.hist.cpu; color: pal.primary } }
             Column { width: parent.width; spacing: 7; Repeater { model: [[Tr.t("Memory"), (sy.s.ramu || 0).toFixed(1) + " / " + (sy.s.ramt || 0).toFixed(1) + " GB"], [Tr.t("Disk"), Math.round(sy.s.disku || 0) + " / " + Math.round(sy.s.diskt || 0) + " GB"], [Tr.t("Speed"), sy.s.freq ? Number(sy.s.freq).toFixed(2) + " GHz" : ""], [Tr.t("Download"), sy.net(sy.s.rx)], [Tr.t("Upload"), sy.net(sy.s.tx)]].filter(function(x) { return x[1] !== "" })

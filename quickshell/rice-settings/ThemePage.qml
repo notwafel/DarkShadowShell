@@ -64,7 +64,7 @@ Item {
             readonly property color txt: side[2]
             readonly property color onAcc: (0.299 * acc.r + 0.587 * acc.g + 0.114 * acc.b) > 0.55 ? "#141416" : "#F6F5F4"
             ClippingRectangle {
-                anchors.fill: parent; radius: M3.sq ? 0 : 32 * M3.shapeK; color: big.surf
+                anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 32 * M3.shapeK; color: big.surf
                 // two pictures that take turns, so one melts into the next
                 property bool first: true
                 property string want: page.pic(page.shown.key || "auto")
@@ -83,16 +83,16 @@ Item {
                 T { kind: "title"; width: parent.width; elide: Text.ElideRight; text: page.shown.name; font.pixelSize: 38; font.weight: Font.Bold; color: M3.light ? "#16171a" : "white" }
                 // how a button, a switch, a slider and a card look in it
                 Row { spacing: 10; topPadding: 4
-                    Rectangle { width: bt.implicitWidth + 34; height: 38; radius: M3.sq ? 0 : 19; color: big.acc; Behavior on color { ColorAnimation { duration: 260 } }
+                    Rectangle { width: bt.implicitWidth + 34; height: 38; radius: M3.sq ? 0 : M3.rk * 19; color: big.acc; Behavior on color { ColorAnimation { duration: 260 } }
                         T { id: bt; anchors.centerIn: parent; text: I18n.t("Button"); font.pixelSize: 13; font.weight: Font.DemiBold; color: big.onAcc } }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 52; height: 32; radius: M3.sq ? 0 : 16; color: big.acc; Behavior on color { ColorAnimation { duration: 260 } }
-                        Rectangle { x: 24; y: 4; width: 24; height: 24; radius: M3.sq ? 0 : 12; color: big.onAcc } }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 52; height: 32; radius: M3.sq ? 0 : M3.rk * 16; color: big.acc; Behavior on color { ColorAnimation { duration: 260 } }
+                        Rectangle { x: 24; y: 4; width: 24; height: 24; radius: M3.sq ? 0 : M3.rk * 12; color: big.onAcc } }
                     Blob { width: 38; height: 38; kind: Prefs.accentShape; color: big.acc; Icon { anchors.centerIn: parent; name: "music_note"; glyph: "\uf001"; size: 19; color: big.onAcc } }
                 }
                 Item { width: Math.min(parent.width, 300); height: 18
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.62 - 5; height: 14; radius: M3.sq ? 0 : 7; color: big.acc; Behavior on color { ColorAnimation { duration: 260 } } }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.62 - 5; height: 14; radius: M3.sq ? 0 : M3.rk * 7; color: big.acc; Behavior on color { ColorAnimation { duration: 260 } } }
                     Rectangle { x: parent.width * 0.62; width: 4; height: 18; radius: 2; color: big.acc }
-                    Rectangle { x: parent.width * 0.62 + 9; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; height: 14; radius: M3.sq ? 0 : 7; color: Qt.rgba(big.acc.r, big.acc.g, big.acc.b, 0.3) } }
+                    Rectangle { x: parent.width * 0.62 + 9; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; height: 14; radius: M3.sq ? 0 : M3.rk * 7; color: Qt.rgba(big.acc.r, big.acc.g, big.acc.b, 0.3) } }
             }
         }
 

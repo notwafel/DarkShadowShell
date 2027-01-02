@@ -43,7 +43,7 @@ Item {
             y: low ? 54 + 104 : 54
             width: low ? (index === 3 ? wide : po.width - 8 - wide) : (po.width - 16) / 3; height: low ? 72 : 96
             readonly property color tone: red ? Look.bad : po.bp.acc
-            radius: Look.sq ? 0 : (hot ? 20 : (pm.pressed ? 16 : (pm.containsMouse ? 40 : 28))); clip: true
+            radius: Look.sq ? 0 : Look.rk * ((hot ? 20 : (pm.pressed ? 16 : (pm.containsMouse ? 40 : 28)))); clip: true
             color: hot ? Qt.rgba(tone.r * 0.62, tone.g * 0.62, tone.b * 0.62, 1) : (pm.containsMouse ? (red ? (Look.light ? "#ffd9d4" : "#5c2b28") : po.bp.cont) : po.bp.chip)
             Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
             // they come in one after another

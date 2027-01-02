@@ -16,7 +16,7 @@ Item {
         // not there yet
         Rectangle {
             visible: page.s !== null && !page.s.kdeconnect
-            width: parent.width; height: nc.implicitHeight + 48; radius: M3.sq ? 0 : M3.rXL; color: M3.primaryContainer
+            width: parent.width; height: nc.implicitHeight + 48; radius: M3.sq ? 0 : M3.rk * M3.rXL; color: M3.primaryContainer
             Column { id: nc; x: 26; y: 24; width: parent.width - 52; spacing: 12
                 T { kind: "title"; text: I18n.t("Your phone, right here"); font.pixelSize: 24; font.weight: Font.Bold; color: M3.inkPrimaryC }
                 T { kind: "reading"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: M3.inkPrimaryC; text: I18n.t("Its notifications, its battery, files both ways and its clipboard. It needs KDE Connect here and the app of the same name on the phone, both in the same Wi-Fi.") }
@@ -28,7 +28,7 @@ Item {
             delegate: Rectangle {
                 id: ph
                 required property var modelData
-                width: parent.width; height: pc.implicitHeight + 44; radius: M3.sq ? 0 : M3.rXL; color: M3.card
+                width: parent.width; height: pc.implicitHeight + 44; radius: M3.sq ? 0 : M3.rk * M3.rXL; color: M3.card
                 Column { id: pc; x: 22; y: 22; width: parent.width - 44; spacing: 16
                     Item { width: parent.width; height: 64
                         Item { width: 64; height: 64; Blob { anchors.fill: parent; kind: Prefs.accentShape; color: ph.modelData.here ? M3.primary : M3.surfaceHighest } Icon { anchors.centerIn: parent; name: "smartphone"; glyph: "\uf10b"; size: 28; color: ph.modelData.here ? M3.inkPrimary : M3.inkDim } }

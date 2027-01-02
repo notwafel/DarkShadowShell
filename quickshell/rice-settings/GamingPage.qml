@@ -35,9 +35,12 @@ Item {
     // ---------- power mode (power-profiles-daemon) ----------
     property string profile: ""
     property bool havePP: false
+    property bool keepPP: true
+    FileView { path: Quickshell.env("HOME") + "/.config/rice/power.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: { try { page.keepPP = JSON.parse(text()).keep !== false } catch (e) { } } }
     Process {
         id: ppProc
-        command: ["bash", "-c", "command -v powerprofilesctl >/dev/null && powerprofilesctl get 2>/dev/null"]
+        command: ["bash", "-c", "\"$HOME/.local/bin/rice-services\" profile get"]
         running: true
         stdout: StdioCollector { onStreamFinished: { const t = text.trim(); page.havePP = t.length > 0; page.profile = t } }
     }
@@ -87,13 +90,13 @@ Item {
             id: hero
             width: parent.width
             height: 156
-            radius: M3.sq ? 0 : (M3.rXL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rXL)
             color: page.fx.gaming ? M3.primaryContainer : M3.card
             Behavior on color { ColorAnimation { duration: M3.d(600) } }
             clip: true
             // a soft shape in the corner that turns when gaming mode switches
             Rectangle {
-                width: 200; height: 200; radius: M3.sq ? 0 : (64)
+                width: 200; height: 200; radius: M3.sq ? 0 : M3.rk * (64)
                 x: parent.width - 270; y: -70
                 rotation: page.fx.gaming ? 45 : 20
                 color: page.fx.gaming ? M3.alpha(M3.primary, 0.22) : M3.alpha(M3.ink, 0.04)
@@ -102,7 +105,7 @@ Item {
             }
             Rectangle {
                 x: 24; anchors.verticalCenter: parent.verticalCenter
-                width: 72; height: 72; radius: M3.sq ? 0 : (page.fx.gaming ? 24 : 36)
+                width: 72; height: 72; radius: M3.sq ? 0 : M3.rk * (page.fx.gaming ? 24 : 36)
                 color: page.fx.gaming ? M3.primary : M3.surfaceHighest
                 Behavior on radius { NumberAnimation { duration: M3.d(700); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
                 Behavior on color { ColorAnimation { duration: M3.d(500) } }
@@ -124,8 +127,8 @@ Item {
 
         // the game bar
         Rectangle {
-            width: parent.width; height: 84; radius: M3.sq ? 0 : (M3.rL); color: M3.card
-            Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; radius: M3.sq ? 0 : (16); color: M3.secondaryContainer
+            width: parent.width; height: 84; radius: M3.sq ? 0 : M3.rk * (M3.rL); color: M3.card
+            Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; radius: M3.sq ? 0 : M3.rk * (16); color: M3.secondaryContainer
                 Icon { anchors.centerIn: parent; name: "space_dashboard"; glyph: "\uf009"; size: 22; color: M3.inkSecondaryC } }
             Column {
                 x: 80; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 80 - 170; spacing: 3
@@ -148,10 +151,10 @@ Item {
                     id: hc
                     required property var modelData
                     readonly property bool on: !!(page.hud[modelData.g] && page.hud[modelData.g].on)
-                    width: (parent.width - 10) / 2; height: 96; radius: M3.sq ? 0 : (M3.rL); color: hm.containsMouse ? M3.cardHi : M3.card
+                    width: (parent.width - 10) / 2; height: 96; radius: M3.sq ? 0 : M3.rk * (M3.rL); color: hm.containsMouse ? M3.cardHi : M3.card
                     Behavior on color { ColorAnimation { duration: 160 } }
                     MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.ctl.page = hc.modelData.p }
-                    Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; radius: M3.sq ? 0 : (hc.on ? 24 : 16); color: hc.on ? M3.primary : M3.secondaryContainer
+                    Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; radius: M3.sq ? 0 : M3.rk * (hc.on ? 24 : 16); color: hc.on ? M3.primary : M3.secondaryContainer
                         Behavior on radius { NumberAnimation { duration: M3.d(320); easing.type: Easing.OutBack } }
                         Icon { anchors.centerIn: parent; name: hc.modelData.s; glyph: "\uf11c"; size: 22; color: hc.on ? M3.inkPrimary : M3.inkSecondaryC } }
                     Column { x: 80; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 80 - 90; spacing: 3
@@ -165,8 +168,8 @@ Item {
 
         // the gaming workspace (it lives with the window rules)
         Rectangle {
-            width: parent.width; height: 84; radius: M3.sq ? 0 : (M3.rL); color: M3.card
-            Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; radius: M3.sq ? 0 : (16); color: M3.tertiaryContainer
+            width: parent.width; height: 84; radius: M3.sq ? 0 : M3.rk * (M3.rL); color: M3.card
+            Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; radius: M3.sq ? 0 : M3.rk * (16); color: M3.tertiaryContainer
                 Icon { anchors.centerIn: parent; name: "view_carousel"; glyph: "\uf2d2"; size: 22; color: M3.inkTertiaryC } }
             Column {
                 x: 80; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 80 - 170; spacing: 3
@@ -210,6 +213,13 @@ Item {
             current: page.profile
             onChosen: function(x) { page.setProfile(x) }
         }
+        ToggleRow {
+            visible: page.havePP
+            label: I18n.t("Keep the mode I picked")
+            desc: I18n.t("Some laptops and programs put it back to Balanced by themselves. The shell then turns yours on again, and tells you when it cannot")
+            dflt: true; checked: page.keepPP
+            onToggled: function(v) { page.keepPP = v; Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-services", "profile-keep", v ? "on" : "off"]) }
+        }
 
         SectionTitle { text: I18n.t("Your launchers"); sub: page.found.length ? I18n.t("Open them from here.") : I18n.t("No game launcher found (Steam, Heroic, Lutris, Prism, Bottles ...).") }
         Flow {
@@ -218,7 +228,7 @@ Item {
             Repeater {
                 model: page.found
                 delegate: Rectangle {
-                    width: 128; height: 112; radius: M3.sq ? 0 : (M3.rL)
+                    width: 128; height: 112; radius: M3.sq ? 0 : M3.rk * (M3.rL)
                     color: lm.containsMouse ? M3.cardHi : M3.card
                     scale: lm.pressed ? 0.95 : 1
                     Behavior on color { ColorAnimation { duration: M3.d(220) } }
@@ -252,7 +262,7 @@ Item {
                 ]
                 delegate: Rectangle {
                     readonly property bool ok: page.tools[modelData.k] === true
-                    width: tr.implicitWidth + 30; height: 40; radius: M3.sq ? 0 : (20)
+                    width: tr.implicitWidth + 30; height: 40; radius: M3.sq ? 0 : M3.rk * (20)
                     color: ok ? M3.secondaryContainer : "transparent"
                     border.width: ok ? 0 : 1
                     border.color: M3.outlineVariant

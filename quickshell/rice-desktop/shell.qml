@@ -80,7 +80,7 @@ ShellRoot {
     readonly property var allWidgets: ownWidgets.map(function(w) {
         const m = Looks.more(w.id)
         return m.length ? Object.assign({}, w, { styles: (w.styles || [["card", w.id === "week" ? "Pills" : "Card"]]).concat(m) }) : w
-    }).concat(Looks.NEW.map(function(w) { return { id: w.id, name: w.name, icon: w.icon, card: true, styles: w.looks, acts: ["dials", "switches", "apps"].indexOf(w.id) >= 0 } }))
+    }).concat(Looks.NEW.map(function(w) { return { id: w.id, name: w.name, icon: w.icon, card: true, styles: w.looks, acts: ["dials", "switches", "apps", "todo", "note"].indexOf(w.id) >= 0 } }))
     // V4.93: widgets that were nearly the same are one widget with styles now (its style is which of them shows):
     // [style, widget, name]. A widget of a family that was on stays on; changing the style swaps it in place.
     readonly property var families: ({
@@ -251,6 +251,7 @@ ShellRoot {
         } catch (e) { }
     }
     Follow { id: follow }
+    PowerKeep { }
     // Christmas (Fest.qml): lighter on battery, quiet in gaming mode; once an hour: is the season over? (rice-season)
     Binding { target: Fest; property: "battery"; value: Look.eco }
     Binding { target: Fest; property: "quiet"; value: Look.flat }
@@ -703,12 +704,12 @@ ShellRoot {
             LazyLoader { active: root.on(fv.modelData) && root.fresh(fv.modelData)
                 WidgetWindow {
                     id: freshWin
-                    wid: fv.modelData; wc: root.wc(wid); active: root.on(wid); editing: root.editingWidget(wid)
+                    wid: fv.modelData; wc: root.wc(wid); active: root.on(wid); editing: root.editingWidget(wid); keys: wid === "todo" || wid === "note"
                     screen: root.widgetScreen(wid); cw: Math.ceil(freshW.wantW); ch: Math.ceil(freshW.wantH); defX: 80 + 60 * (fv.nth % 9); defY: 90 + 40 * (fv.nth % 7)
                     onMoved: function(id, x, y) { root.savePos(id, x, y) }
                     Component.onCompleted: root.reg(wid, freshWin)
                     Component.onDestruction: root.unreg(wid, freshWin)
-                    WidgetLook { id: freshW; anchors.fill: parent; wid: freshWin.wid; look: freshWin.sty !== "" ? freshWin.sty : (root.wc(wid).style || ""); pal: freshWin.pal; bg: freshWin.bgv; running: freshWin.contentActive; conf: root.wc(wid) }
+                    WidgetLook { id: freshW; anchors.fill: parent; wid: freshWin.wid; look: freshWin.sty !== "" ? freshWin.sty : (root.wc(wid).style || ""); pal: freshWin.pal; bg: freshWin.bgv; running: freshWin.contentActive; conf: root.wc(wid); win: freshWin }
                 }
             }
         }

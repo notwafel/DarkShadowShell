@@ -17,6 +17,7 @@ Item {
     property color dim: "gray"
     property color cont: Qt.rgba(1, 1, 1, 0.13)
     property bool sq: false
+    property real rk: 1          // how round its corners are (1: as drawn)
     property string family: "sans-serif"
     property int dur: 260
     property int ease: Easing.OutBack
@@ -42,7 +43,7 @@ Item {
         clip: true
         Rectangle {
             width: parent.width; height: wl.u; y: hf.up ? 0 : -Math.round(wl.u / 2)
-            radius: wl.sq ? 0 : wl.u * 0.3
+            radius: wl.sq ? 0 : wl.rk * wl.u * 0.3
             color: hf.lit ? wl.acc : (hf.full || hf.hot ? wl.solid : wl.low)
             Text { anchors.centerIn: parent; text: hf.ch; font.family: wl.family; font.pixelSize: Math.max(5, Math.round(wl.u * 0.6)); font.weight: Font.Bold
                 color: hf.lit ? wl.ink : (hf.full || hf.hot ? wl.fg : wl.dim) }

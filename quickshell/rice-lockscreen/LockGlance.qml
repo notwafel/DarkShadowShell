@@ -27,7 +27,7 @@ Item {
     readonly property var now: lv ? lv.now : new Date()
     readonly property var pl: lv ? lv.player : null
     readonly property bool music: !!lv && lv.v("media", true) !== false && first && !!pl && pl.has
-    readonly property real r: LockCtx.sq ? 0 : 1          // Minimal mode: every corner square
+    readonly property real r: LockCtx.sq ? 0 : LockCtx.rk * 1          // Minimal mode: every corner square
 
     // ---------- the clock, on the left ----------
     readonly property real clockPx: Math.round((wide ? 230 : 190) * k)

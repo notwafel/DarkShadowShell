@@ -14,7 +14,7 @@ Rectangle {
 
     height: 36
     width: compact ? 38 : row.implicitWidth + 26
-    radius: M3.sq ? 0 : (11)
+    radius: M3.sq ? 0 : M3.rk * (11)
     color: m.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
     border.width: 1
     border.color: m.containsMouse ? M3.outline : M3.surfaceHighest
@@ -37,7 +37,7 @@ Rectangle {
         z: 50
         width: tip.implicitWidth + 16
         height: 24
-        radius: M3.sq ? 0 : (8)
+        radius: M3.sq ? 0 : M3.rk * (8)
         color: M3.inverseSurface
         T { id: tip; anchors.centerIn: parent; text: c.label; font.pixelSize: 11; font.bold: true; color: M3.surface }
     }

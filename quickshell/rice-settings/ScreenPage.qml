@@ -127,7 +127,7 @@ Item {
         Rectangle {
             width: parent.width
             height: 150
-            radius: M3.sq ? 0 : (M3.rXL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rXL)
             color: M3.card
             clip: true
             Blob { width: 220; height: 220; x: parent.width - 170; y: -40; kind: "puffy"; color: M3.alpha(M3.ink, 0.07)
@@ -161,7 +161,7 @@ Item {
             visible: page.mons.length > 1
             width: parent.width
             height: 260
-            radius: M3.sq ? 0 : (M3.rL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rL)
             color: M3.surfaceLow
             clip: true
             // all screens in one box: the space they take, scaled to fit with a margin
@@ -187,7 +187,7 @@ Item {
                     readonly property bool isMain: page.mainNow === modelData.name
                     x: desk.ox + r.x * desk.k; y: desk.oy + r.y * desk.k
                     width: Math.max(40, r.w * desk.k); height: Math.max(30, r.h * desk.k)
-                    radius: M3.sq ? 0 : (M3.rS)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rS)
                     opacity: modelData.disabled ? 0.45 : 1
                     color: chosen ? M3.primaryContainer : M3.surfaceHigh
                     border.width: chosen ? 2 : 1
@@ -205,7 +205,7 @@ Item {
                     Rectangle {
                         visible: scr.isMain && !scr.modelData.disabled
                         anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter; anchors.topMargin: 5
-                        width: Math.min(parent.width * 0.5, 54); height: 5; radius: M3.sq ? 0 : (2.5); color: M3.primary
+                        width: Math.min(parent.width * 0.5, 54); height: 5; radius: M3.sq ? 0 : M3.rk * (2.5); color: M3.primary
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -238,7 +238,7 @@ Item {
             visible: page.m !== null
             width: parent.width
             height: one.implicitHeight + 24
-            radius: M3.sq ? 0 : (M3.rL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rL)
             color: M3.card
             Column {
                 id: one
@@ -342,7 +342,7 @@ Item {
                 model: page.m ? page.m.modes : []
                 delegate: Rectangle {
                     readonly property bool on: modelData.res === page.curRes
-                    width: rt.implicitWidth + 32; height: 40; radius: M3.sq ? 0 : (on ? 12 * M3.shapeK : 20 * M3.shapeK)
+                    width: rt.implicitWidth + 32; height: 40; radius: M3.sq ? 0 : M3.rk * (on ? 12 * M3.shapeK : 20 * M3.shapeK)
                     Behavior on radius { NumberAnimation { duration: 200 } }
                     color: on ? M3.primary : (rm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                     T { id: rt; anchors.centerIn: parent; text: modelData.res.replace("x", " × "); font.pixelSize: 13; color: parent.on ? M3.inkPrimary : M3.ink }
@@ -361,7 +361,7 @@ Item {
                 model: page.ratesFor(page.curRes)
                 delegate: Rectangle {
                     readonly property bool on: page.m && Math.abs(Number(modelData) - Number(page.m.rate)) < 0.5
-                    width: ft.implicitWidth + 32; height: 40; radius: M3.sq ? 0 : (on ? 12 * M3.shapeK : 20 * M3.shapeK)
+                    width: ft.implicitWidth + 32; height: 40; radius: M3.sq ? 0 : M3.rk * (on ? 12 * M3.shapeK : 20 * M3.shapeK)
                     Behavior on radius { NumberAnimation { duration: 200 } }
                     color: on ? M3.primary : (fm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                     T { id: ft; anchors.centerIn: parent; text: Math.round(Number(modelData)) + I18n.t(" Hz"); font.pixelSize: 13; color: parent.on ? M3.inkPrimary : M3.ink }
@@ -393,7 +393,7 @@ Item {
         visible: opacity > 0.01
         Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
         Behavior on opacity { NumberAnimation { duration: 200 } }
-        radius: M3.sq ? 0 : 28
+        radius: M3.sq ? 0 : M3.rk * 28
         color: M3.surfaceHighest
         border.width: 1; border.color: M3.outlineVariant
         z: 50

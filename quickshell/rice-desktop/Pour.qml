@@ -126,7 +126,7 @@ PanelWindow {
             id: bg
             anchors.fill: parent
             visible: !pw.hug
-            radius: Look.sq ? 0 : Math.min(height / 2, width / 2, 32)
+            radius: Look.sq ? 0 : Look.rk * Math.min(height / 2, width / 2, 32)
             color: pw.fill
             border.width: 1
             border.color: pw.pal ? pw.pal.line : Qt.rgba(1, 1, 1, 0.06)

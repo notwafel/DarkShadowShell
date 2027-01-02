@@ -258,7 +258,7 @@ Item {
             id: bg
             anchors.fill: parent
             visible: !pop.hug
-            radius: Look.sq ? 0 : Math.min(height / 2, width / 2, 28)
+            radius: Look.sq ? 0 : Look.rk * Math.min(height / 2, width / 2, 28)
             color: pop.hugFill
             border.width: 1; border.color: pop.edge
             Fog { under: parent }
@@ -272,8 +272,8 @@ Item {
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
             revealRounding: pop.joinSpan > 0 ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
-        Fog { under: shape; on: pop.hug; r: Look.sq ? 0 : Math.min(28, height / 2); flatT: pop.down && jt.tl < 6 && jt.tr < 6; flatB: !pop.down && jt.tl < 6 && jt.tr < 6 }
-        Skin { k: pop.hug ? Math.min(1, pop.t * 3) : 0; r: Look.sq ? 0 : Math.min(28, height / 2); edge: false; live: pop.t > 0.99 }
+        Fog { under: shape; on: pop.hug && !jt.merged; r: Look.sq ? 0 : Look.rk * Math.min(28, height / 2); flatT: pop.down && jt.tl < 6 && jt.tr < 6; flatB: !pop.down && jt.tl < 6 && jt.tr < 6 }
+        Skin { k: pop.hug ? Math.min(1, pop.t * 3) : 0; r: Look.sq ? 0 : Look.rk * Math.min(28, height / 2); edge: false; live: pop.t > 0.99 }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {
             id: reveal

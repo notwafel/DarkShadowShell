@@ -89,7 +89,7 @@ Item {
                 delegate: Rectangle {
                     width: tabText.implicitWidth + 24
                     height: 30
-                    radius: M3.sq ? 0 : (9)
+                    radius: M3.sq ? 0 : M3.rk * (9)
                     color: page.tab === index ? M3.primary : (tabMouse.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                     border.width: 1
                     border.color: M3.surfaceHighest
@@ -116,10 +116,10 @@ Item {
         // transparency): said here, so a slider that seems to do nothing is not a mystery
         Rectangle {
             id: minNote
-            visible: M3.sq
+            visible: M3.boxed
             width: parent.width
             height: visible ? minText.implicitHeight + 24 : 0
-            radius: M3.sq ? 0 : 14
+            radius: M3.sq ? 0 : M3.rk * 14
             color: M3.surfaceHigh
             border.width: 1; border.color: M3.primary
             T {
@@ -137,7 +137,7 @@ Item {
                 id: minOff
                 anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                 label: I18n.t("Turn off Minimal mode")
-                onClicked: { M3.sq = false; M3.minSolid = false; minOffP.running = true }
+                onClicked: { M3.sqOn = false; M3.minSolid = false; minOffP.running = true }
             }
             Process { id: minOffP; command: ["bash", "-c", "\"$HOME/.local/bin/rice-minimal\" off"] }
         }

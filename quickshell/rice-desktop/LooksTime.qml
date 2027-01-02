@@ -43,7 +43,7 @@ LookBase {
         readonly property color fill: sk && sk.tile ? sk.tile : w.acc
         readonly property color on: sk && sk.inkTile ? sk.inkTile : w.ink
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : w.pal ? w.pal.radius : 26; opacity: w.bg
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (w.pal ? w.pal.radius : 26); opacity: w.bg
             gradient: Gradient { GradientStop { position: 0; color: w.a(cc.fill, cc.sk && cc.sk.glass ? 0.74 : 1) } GradientStop { position: 1; color: w.a(Qt.darker(cc.fill, 1.1), cc.sk && cc.sk.glass ? 0.82 : 1) } }
             border.width: cc.sk && cc.sk.glass ? 1 : 0; border.color: Qt.rgba(1, 1, 1, 0.16) }
         Slip { anchors.horizontalCenter: parent.horizontalCenter; y: 106; t: w.mm; color: w.a(cc.on, 0.34) }
@@ -55,7 +55,7 @@ LookBase {
         property string s: ""
         property bool upper: true
         width: fo.width; height: fo.height / 2 - 1.5; y: upper ? 0 : fo.height / 2 + 1.5; clip: true
-        Rectangle { y: parent.upper ? 0 : -fo.height / 2 - 1.5; width: fo.width; height: fo.height; radius: Look.sq ? 0 : 34; color: Qt.rgba(w.soft.r, w.soft.g, w.soft.b, Math.max(0.9, w.soft.a)) }
+        Rectangle { y: parent.upper ? 0 : -fo.height / 2 - 1.5; width: fo.width; height: fo.height; radius: Look.sq ? 0 : Look.rk * 34; color: Qt.rgba(w.soft.r, w.soft.g, w.soft.b, Math.max(0.9, w.soft.a)) }
         Num { x: (fo.width - implicitWidth) / 2; y: (parent.upper ? 0 : -fo.height / 2 - 1.5) + (fo.height - implicitHeight) / 2; text: parent.s; font.pixelSize: 158; font.weight: Font.Black; color: w.fg }
     }
     component Fold: Item {
@@ -99,7 +99,7 @@ LookBase {
         Item { x: 155 + 98 * Math.cos(ob.ah) - 37; y: 155 + 98 * Math.sin(ob.ah) - 37; width: 74; height: 74
             Blob { anchors.fill: parent; kind: Look.shape; color: w.acc; SlowSpin { turn: 360; period: 60000; running: w.live } } Num { anchors.centerIn: parent; text: w.hh; font.pixelSize: 34; color: w.ink } }
         Item { x: 155 + 135 * Math.cos(ob.am) - 20; y: 155 + 135 * Math.sin(ob.am) - 20; width: 40; height: 40
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 20; color: w.acc2 } Num { anchors.centerIn: parent; text: w.mm; font.pixelSize: 19; color: w.ink2 } }
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 20; color: w.acc2 } Num { anchors.centerIn: parent; text: w.mm; font.pixelSize: 19; color: w.ink2 } }
         Column { anchors.centerIn: parent; spacing: -3; Num { anchors.horizontalCenter: parent.horizontalCenter; text: w.now.getDate(); font.pixelSize: 44 } T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.month(w.now.getMonth()); font.pixelSize: 14; color: w.fg2 } } } }
     // a tape of time that runs by under a needle
     Component { id: ruler; Item { implicitWidth: 520; implicitHeight: 172
@@ -109,7 +109,7 @@ LookBase {
                     c.globalAlpha = Math.max(0, 1 - Math.pow(Math.abs(i) / 66, 3)); c.strokeStyle = w.rgb(big ? c1 : c2); c.lineWidth = big ? 5 : 3; c.beginPath(); c.moveTo(x, big ? 38 : mid ? 48 : 60); c.lineTo(x, 82); c.stroke()
  } } }
         Repeater { model: 3; Num { required property int index; readonly property int t: (Math.floor(w.nowM / 60) + index + (index === 2 ? -3 : 0)) * 60; readonly property int d: t - w.nowM; x: 260 + d * 4 - width / 2; y: 0; opacity: Math.max(0, 1 - Math.pow(Math.abs(d) / 66, 3)); text: (t / 60 + 24) % 24; font.pixelSize: 23 } }
-        Rectangle { x: 257; y: 32; width: 6; height: 56; radius: Look.sq ? 0 : 3; color: w.acc }
+        Rectangle { x: 257; y: 32; width: 6; height: 56; radius: Look.sq ? 0 : Look.rk * 3; color: w.acc }
         Row { anchors.horizontalCenter: parent.horizontalCenter; y: 92; spacing: 14
             Num { id: rt; text: w.hh + ":" + w.mm; font.pixelSize: 62; font.weight: Font.Black } T { anchors.baseline: rt.baseline; text: w.dateSay; font.pixelSize: 18; font.weight: Font.Medium; color: w.fg2 } } } }
     // small lamps
@@ -134,9 +134,9 @@ LookBase {
 
     // ================= the date =================
     Component { id: leaf; Item { implicitWidth: 196; implicitHeight: 222
-        Rectangle { y: 12; width: 196; height: 210; radius: Look.sq ? 0 : 32; color: w.light ? "#ffffff" : "#f3f0ea" }
-        Rectangle { y: 12; width: 196; height: 62; topLeftRadius: Look.sq ? 0 : 32; topRightRadius: topLeftRadius; color: w.acc; T { anchors.centerIn: parent; text: Tr.month(w.now.getMonth()).toUpperCase(); font.pixelSize: 18; font.weight: Font.Black; font.letterSpacing: 2; color: w.ink } }
-        Repeater { model: 2; Rectangle { required property int index; x: index ? 138 : 46; y: 0; width: 12; height: 34; radius: Look.sq ? 0 : 6; color: w.fg; border.width: 2; border.color: w.acc } }
+        Rectangle { y: 12; width: 196; height: 210; radius: Look.sq ? 0 : Look.rk * 32; color: w.light ? "#ffffff" : "#f3f0ea" }
+        Rectangle { y: 12; width: 196; height: 62; topLeftRadius: Look.sq ? 0 : Look.rk * 32; topRightRadius: topLeftRadius; color: w.acc; T { anchors.centerIn: parent; text: Tr.month(w.now.getMonth()).toUpperCase(); font.pixelSize: 18; font.weight: Font.Black; font.letterSpacing: 2; color: w.ink } }
+        Repeater { model: 2; Rectangle { required property int index; x: index ? 138 : 46; y: 0; width: 12; height: 34; radius: Look.sq ? 0 : Look.rk * 6; color: w.fg; border.width: 2; border.color: w.acc } }
         Num { anchors.horizontalCenter: parent.horizontalCenter; y: 66; text: w.now.getDate(); font.pixelSize: 108; font.weight: Font.Black; color: "#1c1b1a" }
         T { anchors.horizontalCenter: parent.horizontalCenter; y: 184; text: Tr.day(w.now.getDay()); font.pixelSize: 17; font.weight: Font.DemiBold; color: "#5b5852" } } }
     Component { id: dline; Item { implicitWidth: dl.implicitWidth + 8; implicitHeight: 112
@@ -159,12 +159,12 @@ LookBase {
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Row { x: 20; y: 18; spacing: 14
             Repeater { model: 7; Column { id: q; required property int index; readonly property real part: index < w.wd ? 1 : index > w.wd ? 0 : Math.max(0.06, w.nowM / 1440); spacing: 6
-                Rectangle { width: 30; height: 112; radius: Look.sq ? 0 : 15; color: w.track; clip: true
-                    Rectangle { anchors.bottom: parent.bottom; width: 30; height: Math.max(q.part > 0 ? 30 : 0, 112 * q.part); radius: Look.sq ? 0 : 15; color: q.index === w.wd ? w.acc : w.a(w.acc, 0.5) } }
+                Rectangle { width: 30; height: 112; radius: Look.sq ? 0 : Look.rk * 15; color: w.track; clip: true
+                    Rectangle { anchors.bottom: parent.bottom; width: 30; height: Math.max(q.part > 0 ? 30 : 0, 112 * q.part); radius: Look.sq ? 0 : Look.rk * 15; color: q.index === w.wd ? w.acc : w.a(w.acc, 0.5) } }
                 T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.week(false)[q.index]; font.pixelSize: 12; font.weight: q.index === w.wd ? Font.Bold : Font.Medium; color: q.index === w.wd ? w.acc : w.dim } } } } } }
     Component { id: wwide; Item { implicitWidth: 460; implicitHeight: 62; readonly property real part: (w.wd + w.nowM / 1440) / 7
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 31; color: w.soft }
-        Rectangle { x: 6; y: 6; height: 50; width: 50 + (448 - 50) * parent.part; radius: Look.sq ? 0 : 25; color: w.acc
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 31; color: w.soft }
+        Rectangle { x: 6; y: 6; height: 50; width: 50 + (448 - 50) * parent.part; radius: Look.sq ? 0 : Look.rk * 25; color: w.acc
             Num { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: Math.round(parent.parent.part * 100) + "%"; visible: parent.width > 90; font.pixelSize: 18; color: w.ink } }
         Row { x: 6; Repeater { model: 7; T { required property int index; visible: index > w.wd + 0; x: 0; width: 64; height: 62; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; text: Tr.week(false)[index]; font.pixelSize: 13; font.weight: Font.DemiBold; color: w.fg2 } } layoutDirection: Qt.LeftToRight; anchors.right: parent.right; anchors.rightMargin: 6 } } }
 
@@ -177,7 +177,7 @@ LookBase {
     Component { id: mring; Item { implicitWidth: 300; implicitHeight: 300
         Repeater { model: w.dim_; Item { id: q; required property int index; readonly property real an: index / w.dim_ * 2 * Math.PI; readonly property bool cur: index + 1 === w.now.getDate(); readonly property bool past: index + 1 < w.now.getDate()
             x: 150 + 130 * Math.sin(an); y: 150 - 130 * Math.cos(an)
-            Rectangle { anchors.centerIn: parent; width: q.cur ? 38 : 9; height: q.cur ? 38 : 22; radius: Look.sq ? 0 : width / 2; rotation: q.an * 180 / Math.PI; color: q.cur ? w.acc2 : q.past ? w.acc : w.track }
+            Rectangle { anchors.centerIn: parent; width: q.cur ? 38 : 9; height: q.cur ? 38 : 22; radius: Look.sq ? 0 : Look.rk * width / 2; rotation: q.an * 180 / Math.PI; color: q.cur ? w.acc2 : q.past ? w.acc : w.track }
             Num { visible: q.cur; anchors.centerIn: parent; text: q.index + 1; font.pixelSize: 17; color: w.ink2 } } }
         Column { anchors.centerIn: parent; spacing: -6; T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.day(w.now.getDay()); font.pixelSize: 16; color: w.fg2 } T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.month(w.now.getMonth()); font.pixelSize: 32; font.weight: Font.Bold; color: w.fg } Num { anchors.horizontalCenter: parent.horizontalCenter; text: w.now.getFullYear(); font.pixelSize: 18; color: w.dim } } } }
 
@@ -206,8 +206,8 @@ LookBase {
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Column { x: 20; y: 14; Repeater { model: zn.list; Item { id: q; required property string modelData; readonly property int m: zn.at(modelData); width: 360; height: 62
             T { text: zn.all[q.modelData][1]; font.pixelSize: 14; font.weight: Font.DemiBold; color: w.fg } Num { anchors.right: parent.right; text: w.hm(q.m); font.pixelSize: 16 }
-            Rectangle { y: 26; width: 360; height: 18; radius: Look.sq ? 0 : 9; color: w.track; clip: true; Rectangle { x: 360 * 6.5 / 24; width: 360 * 13 / 24; height: 18; radius: Look.sq ? 0 : 9; color: w.a(w.acc, 0.55) } }
-            Rectangle { x: 360 * q.m / 1440 - 4; y: 21; width: 8; height: 28; radius: Look.sq ? 0 : 4; color: w.acc2 } } } } } }
+            Rectangle { y: 26; width: 360; height: 18; radius: Look.sq ? 0 : Look.rk * 9; color: w.track; clip: true; Rectangle { x: 360 * 6.5 / 24; width: 360 * 13 / 24; height: 18; radius: Look.sq ? 0 : Look.rk * 9; color: w.a(w.acc, 0.55) } }
+            Rectangle { x: 360 * q.m / 1440 - 4; y: 21; width: 8; height: 28; radius: Look.sq ? 0 : Look.rk * 4; color: w.acc2 } } } } } }
 
     // ================= Focus =================
     component Engine: FocusWidget { visible: false; width: 1; height: 1; pal: w.pal; guest: Look.editHost !== null; focusMin: w.conf.focus !== undefined ? w.conf.focus : 25 }
@@ -229,25 +229,25 @@ LookBase {
         T { width: 640; horizontalAlignment: parent.middle ? Text.AlignHCenter : Text.AlignLeft; text: w.hello + ","; font.pixelSize: 40; font.weight: Font.Medium; color: w.fg2; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20 }
         T { y: 42; width: 640; horizontalAlignment: parent.middle ? Text.AlignHCenter : Text.AlignLeft; elide: Text.ElideRight; text: w.who; font.family: Fonts.title; font.pixelSize: 76; font.weight: Font.Black; color: w.fg } } }
     Component { id: hpill; Item { implicitWidth: hr.implicitWidth + 40; implicitHeight: 62
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 31; color: w.soft }
-        Row { id: hr; x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 13; Rectangle { width: 42; height: 42; radius: Look.sq ? 0 : 21; color: w.acc; MIcon { anchors.centerIn: parent; size: 23; name: w.night ? "bedtime" : "light_mode"; glyph: ""; color: w.ink } }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 31; color: w.soft }
+        Row { id: hr; x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 13; Rectangle { width: 42; height: 42; radius: Look.sq ? 0 : Look.rk * 21; color: w.acc; MIcon { anchors.centerIn: parent; size: 23; name: w.night ? "bedtime" : "light_mode"; glyph: ""; color: w.ink } }
             T { anchors.verticalCenter: parent.verticalCenter; text: w.hello + ", " + w.who; font.pixelSize: 19; font.weight: Font.DemiBold; color: w.fg } } } }
 
     // ================= the day =================
     readonly property real dayPart: nowM / 1440
     Component { id: dglass; Item { implicitWidth: 176; implicitHeight: 262
-        Rectangle { id: gl; width: 176; height: 262; radius: Look.sq ? 0 : 54; color: w.soft }
+        Rectangle { id: gl; width: 176; height: 262; radius: Look.sq ? 0 : Look.rk * 54; color: w.soft }
         Canvas { id: glassC; anchors.fill: parent; property real ph: 0; property real p: 1 - w.dayPart; property color c1: w.acc; onPhChanged: requestPaint(); onPChanged: requestPaint(); onC1Changed: requestPaint()
             Timer { interval: 60; repeat: true; running: w.live; onTriggered: glassC.ph = (glassC.ph + 0.09) % (2 * Math.PI) }
-            onPaint: { const c = getContext("2d"); c.reset(); const r = Look.sq ? 0 : 46; c.beginPath(); c.roundedRect(8, 8, width - 16, height - 16, r, r); c.clip()
+            onPaint: { const c = getContext("2d"); c.reset(); const r = Look.sq ? 0 : Look.rk * 46; c.beginPath(); c.roundedRect(8, 8, width - 16, height - 16, r, r); c.clip()
                 const y0 = 8 + (height - 16) * (1 - p); for (const l of [[0.4, 1.6, 7], [1, 0, 5]]) { c.globalAlpha = l[0]; c.fillStyle = w.rgb(c1); c.beginPath(); c.moveTo(0, height); for (let x = 0; x <= width; x += 6) c.lineTo(x, y0 + Math.sin(x / 26 + ph + l[1]) * l[2]); c.lineTo(width, height); c.closePath(); c.fill() } } }
         Column { anchors.centerIn: parent; spacing: -4; Num { id: dp; anchors.horizontalCenter: parent.horizontalCenter; text: Math.round((1 - w.dayPart) * 100) + "%"; font.pixelSize: 42; style: Text.Outline; styleColor: w.a(w.soft, 0.55) } T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t("of today left"); font.pixelSize: 13; font.weight: Font.DemiBold; color: w.fg; style: Text.Outline; styleColor: w.a(w.soft, 0.55) } } } }
     Component { id: dayline; Item { implicitWidth: 446; implicitHeight: 104
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
-        Row { x: 19; y: 20; spacing: 5; Repeater { model: 24; Rectangle { id: q; required property int index; readonly property int h: w.now.getHours(); width: 12; height: index === h ? 44 : 36; y: index === h ? 0 : 4; radius: Look.sq ? 0 : 6; color: index < h ? w.acc : index === h ? w.acc2 : w.track } } }
+        Row { x: 19; y: 20; spacing: 5; Repeater { model: 24; Rectangle { id: q; required property int index; readonly property int h: w.now.getHours(); width: 12; height: index === h ? 44 : 36; y: index === h ? 0 : 4; radius: Look.sq ? 0 : Look.rk * 6; color: index < h ? w.acc : index === h ? w.acc2 : w.track } } }
         Row { x: 19; y: 74; width: 408; Repeater { model: [0, 6, 12, 18]; Num { required property int modelData; width: 102; text: w.two(modelData); font.pixelSize: 13; font.weight: Font.Medium; color: w.dim } } } Num { anchors.right: parent.right; anchors.rightMargin: 20; y: 72; text: w.hh + ":" + w.mm; font.pixelSize: 15 } } }
     Component { id: dayring; Item { implicitWidth: 240; implicitHeight: 240
-        Repeater { model: 48; Item { required property int index; readonly property real an: index / 48 * 2 * Math.PI; x: 120 + 104 * Math.sin(an + Math.PI); y: 120 - 104 * Math.cos(an + Math.PI); Rectangle { anchors.centerIn: parent; width: 7; height: index % 12 ? 18 : 26; radius: Look.sq ? 0 : 3.5; rotation: parent.an * 180 / Math.PI; color: index / 48 <= w.dayPart ? (index >= 12 && index < 40 ? w.acc : w.a(w.acc, 0.5)) : w.track } } }
+        Repeater { model: 48; Item { required property int index; readonly property real an: index / 48 * 2 * Math.PI; x: 120 + 104 * Math.sin(an + Math.PI); y: 120 - 104 * Math.cos(an + Math.PI); Rectangle { anchors.centerIn: parent; width: 7; height: index % 12 ? 18 : 26; radius: Look.sq ? 0 : Look.rk * 3.5; rotation: parent.an * 180 / Math.PI; color: index / 48 <= w.dayPart ? (index >= 12 && index < 40 ? w.acc : w.a(w.acc, 0.5)) : w.track } } }
         Column { anchors.centerIn: parent; spacing: 0; MIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 34; name: w.night ? "bedtime" : "light_mode"; glyph: ""; color: w.acc2 } Num { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(w.dayPart * 100) + "%"; font.pixelSize: 36 } T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t("of today"); font.pixelSize: 13; color: w.fg2 } } } }
 
     // ================= the year =================
@@ -259,7 +259,7 @@ LookBase {
     Component { id: ymonths; Item { implicitWidth: 400; implicitHeight: 178
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Row { x: 20; y: 18; spacing: 8; Repeater { model: 12; Column { id: q; required property int index; readonly property int m: w.now.getMonth(); readonly property real part: index < m ? 1 : index > m ? 0 : w.now.getDate() / w.dim_; spacing: 6
-            Rectangle { width: 22; height: 118; radius: Look.sq ? 0 : 11; color: w.track; Rectangle { anchors.bottom: parent.bottom; width: 22; height: q.part > 0 ? Math.max(22, 118 * q.part) : 0; radius: Look.sq ? 0 : 11; color: q.index === q.m ? w.acc2 : w.acc } }
+            Rectangle { width: 22; height: 118; radius: Look.sq ? 0 : Look.rk * 11; color: w.track; Rectangle { anchors.bottom: parent.bottom; width: 22; height: q.part > 0 ? Math.max(22, 118 * q.part) : 0; radius: Look.sq ? 0 : Look.rk * 11; color: q.index === q.m ? w.acc2 : w.acc } }
             T { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.month(q.index).charAt(0).toUpperCase(); font.pixelSize: 11; font.weight: q.index === q.m ? Font.Bold : Font.Medium; color: q.index === q.m ? w.fg : w.dim } } } } } }
     Component { id: yring; Item { implicitWidth: 226; implicitHeight: 226
         WavyArc { anchors.fill: parent; thick: 13; waves: 20; moving: false; value: Math.max(0.01, w.yearPart); color: w.acc; track: w.track }
@@ -279,7 +279,7 @@ LookBase {
         Column { anchors.centerIn: parent; spacing: 8; Num { anchors.horizontalCenter: parent.horizontalCenter; text: w.tSay; font.pixelSize: w.tSay.length > 5 ? 38 : 50 }
             Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 6; Btn { visible: w.tIdle; width: 34; height: 34; sign: "remove"; onHit: w.tMore(-60) } Btn { main: true; width: 46; height: 46; anchors.verticalCenter: parent.verticalCenter; sign: TimerSvc.runs ? "pause" : "play_arrow"; onHit: w.tGo() } Btn { visible: w.tIdle; width: 34; height: 34; anchors.verticalCenter: parent.verticalCenter; sign: "add"; onHit: w.tMore(60) } Btn { visible: !w.tIdle; width: 34; height: 34; anchors.verticalCenter: parent.verticalCenter; sign: "stop"; onHit: TimerSvc.stop() } } } } }
     Component { id: tpill; Item { implicitWidth: 300; implicitHeight: 72
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 36; color: w.soft }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 36; color: w.soft }
         Btn { x: 10; y: 10; width: 52; height: 52; main: true; sign: TimerSvc.runs ? "pause" : "play_arrow"; onHit: w.tGo() }
         Num { x: 78; anchors.verticalCenter: parent.verticalCenter; text: w.tSay; font.pixelSize: 34 }
         Row { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 4; Btn { visible: w.tIdle; width: 34; height: 34; sign: "remove"; onHit: w.tMore(-60) } Btn { visible: w.tIdle; width: 34; height: 34; sign: "add"; onHit: w.tMore(60) } Btn { visible: !w.tIdle; width: 38; height: 38; sign: "stop"; onHit: TimerSvc.stop() } } } }

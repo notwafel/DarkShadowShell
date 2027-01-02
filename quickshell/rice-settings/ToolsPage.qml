@@ -15,7 +15,7 @@ Item {
     PageScroll {
         anchors.fill: parent
         Rectangle {
-            width: parent.width; height: 150; radius: M3.sq ? 0 : M3.rXL; color: M3.primaryContainer; clip: true
+            width: parent.width; height: 150; radius: M3.sq ? 0 : M3.rk * M3.rXL; color: M3.primaryContainer; clip: true
             Row { anchors.right: parent.right; anchors.rightMargin: 26; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 Repeater { model: page.c.order.slice(0, 5)
                     Item { required property var modelData; required property int index; width: 64; height: 64; visible: page.width > 700; Blob { anchors.fill: parent; kind: ["cookie", "sun", "clover", "flower", "circle"][parent.index]; color: M3.primary } Icon { anchors.centerIn: parent; name: page.defs[parent.modelData][0]; glyph: "\uf0ad"; size: 26; color: M3.inkPrimary }
@@ -42,7 +42,7 @@ Item {
                 function shift(d) { const l = page.c.order.slice(), j = at + d; if (j < 0 || j >= l.length) return; const x = l[at]; l[at] = l[j]; l[j] = x; page.put("order", l) }
                 Row { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                     Repeater { model: [["keyboard_arrow_up", -1], ["keyboard_arrow_down", 1]]
-                        Rectangle { required property var modelData; visible: tr.on; width: 36; height: 36; radius: M3.sq ? 0 : 18; color: am.containsMouse ? M3.surfaceHighest : "transparent"; Icon { anchors.centerIn: parent; name: parent.modelData[0]; glyph: "\uf078"; size: 20; color: M3.inkDim } MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tr.shift(parent.modelData[1]) } } }
+                        Rectangle { required property var modelData; visible: tr.on; width: 36; height: 36; radius: M3.sq ? 0 : M3.rk * 18; color: am.containsMouse ? M3.surfaceHighest : "transparent"; Icon { anchors.centerIn: parent; name: parent.modelData[0]; glyph: "\uf078"; size: 20; color: M3.inkDim } MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tr.shift(parent.modelData[1]) } } }
                     Tog { anchors.verticalCenter: parent.verticalCenter; checked: tr.on; onToggled: function(v) { const l = v ? page.c.order.concat([tr.modelData]) : page.c.order.filter(function(x) { return x !== tr.modelData }); if (l.length) page.put("order", l) } } }
             }
         }

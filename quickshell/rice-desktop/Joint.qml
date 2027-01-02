@@ -48,9 +48,9 @@ Item {
     readonly property real corner: hround * (1 - k)
     readonly property real shoulder: shoulderProgress >= 0 ? shoulderProgress
         : roundedJoin ? Math.max(0, Math.min(1, height / 26)) : k
-    readonly property real el: Look.sq ? 0 : ear(sl) * shoulder * (1 - wallL)
-    readonly property real er: Look.sq ? 0 : ear(sr) * shoulder * (1 - wallR)
-    readonly property real bend: Look.sq ? 0 : Math.min(height / 2, width / 2, r)
+    readonly property real el: Look.sq ? 0 : Look.rk * ear(sl) * shoulder * (1 - wallL)
+    readonly property real er: Look.sq ? 0 : Look.rk * ear(sr) * shoulder * (1 - wallR)
+    readonly property real bend: Look.sq ? 0 : Look.rk * Math.min(height / 2, width / 2, r)
     // the card's corners toward the bar, and the ones left to the host
     function mine(s, e) {
         const joinedRadius = s <= 0 ? 0 : Math.max(0, Math.min(bend, s - e))
@@ -112,8 +112,8 @@ Item {
         y: j.down ? (j.sl > 0 ? -r : -j.neck) : j.height + (j.sl > 0 ? 0 : j.neck - r) }
     Shoulder { id: rightEar; stitch: j.stitchShoulders && j.roundedJoin && j.sr > 0 ? (j.down ? 1 : -1) : 0; r: j.er; turn: j.sr > 0 ? (j.down ? 3 : 0) : (j.down ? 0 : 3); x: j.sr > 0 ? j.nr : j.width
         y: j.down ? (j.sr > 0 ? -r : -j.neck) : j.height + (j.sr > 0 ? 0 : j.neck - r) }
-    Shoulder { id: leftWall; r: Look.sq ? 0 : j.wallL * 20; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
-    Shoulder { id: rightWall; r: Look.sq ? 0 : j.wallR * 20; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
+    Shoulder { id: leftWall; r: Look.sq ? 0 : Look.rk * j.wallL * 20; turn: j.down ? 0 : 3; x: 0; y: j.down ? j.height : -r }
+    Shoulder { id: rightWall; r: Look.sq ? 0 : Look.rk * j.wallR * 20; turn: j.down ? 1 : 2; x: j.width - r; y: j.down ? j.height : -r }
 
     function contour(piece) {
         const x = piece.x, y = piece.y, r = x + piece.width, b = y + piece.height
@@ -138,7 +138,7 @@ Item {
 
     function panelCorner(d) { return d > 0 ? Math.min(bend, d / 2) : 0 }
 
-    readonly property real seamRise: 16
+    readonly property real seamRise: 16 * Look.rk
 
     function edge(hostX, panelX, out, farRadius, cardOnly) {
         const d = (panelX - hostX) * out
@@ -186,6 +186,12 @@ Item {
         return path + " Z"
     }
 
+    // V10.02: our own glass (sway, DriftWM) goes under what is painted there, not over it: the cards of Dynamic and Islands were washed out
+    Fog {
+        under: j; on: j.merged && j.visible; parent: j.merged ? j.paintRoot : j; anchors.fill: undefined
+        x: j.merged ? j.at : 0; y: j.merged ? (j.down ? j.hostHeight : -j.height) : 0; width: j.width; height: j.height
+        r: Math.min(j.bend, j.height / 2); flatT: j.down && j.tl < 6 && j.tr < 6; flatB: !j.down && j.tl < 6 && j.tr < 6
+    }
     // Paint the card and its shoulders together, using the same fill as the bar.
     Shape {
         parent: j.merged ? j.paintRoot : j

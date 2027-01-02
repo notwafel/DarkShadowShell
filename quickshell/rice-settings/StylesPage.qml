@@ -74,7 +74,7 @@ Item {
         readonly property color key: pal ? pal.key : M3.hsl(M3.hue, M3.mono ? 0.1 : 0.7, day && !glass ? 0.38 : 0.78)
         readonly property color onKey: pal ? pal.ink : day && !glass ? "#ffffff" : "#15151a"
         readonly property string face: s.font || Fonts.main
-        function rr(n) { return sq ? 0 : n * k * (s.key === "fluid" || glass ? 1.25 : s.key === "luxe" ? 0.6 : 1) }
+        function rr(n) { return sq ? 0 : M3.rk * n * k * (s.key === "fluid" || glass ? 1.25 : s.key === "luxe" ? 0.6 : 1) }
         color: M3.surfaceHighest
         Image { anchors.fill: parent; source: Prefs.wall !== "" ? "file://" + Prefs.wall.split("/").map(encodeURIComponent).join("/") : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 960 }
         Plate { of: sc; x: 12 * sc.k; y: 12 * sc.k; width: parent.width - 2 * x; height: 26 * sc.k; r: sc.rr(13)
@@ -121,8 +121,8 @@ Item {
                     width: (grid.width - (grid.columns - 1) * grid.spacing) / grid.columns
                     height: mock.height + 82
                     scale: cm.pressed ? 0.985 : 1; Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                    Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rXL; color: card.on ? M3.primaryContainer : cm.containsMouse ? M3.cardHi : M3.card; border.width: M3.edge; border.color: M3.edgeLine; Behavior on color { ColorAnimation { duration: 180 } } }
-                    Scene { id: mock; x: 8; y: 8; width: parent.width - 16; height: width * 0.56; radius: M3.sq ? 0 : Math.max(8, M3.rXL - 8); s: card.modelData }
+                    Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * M3.rXL; color: card.on ? M3.primaryContainer : cm.containsMouse ? M3.cardHi : M3.card; border.width: M3.edge; border.color: M3.edgeLine; Behavior on color { ColorAnimation { duration: 180 } } }
+                    Scene { id: mock; x: 8; y: 8; width: parent.width - 16; height: width * 0.56; radius: M3.sq ? 0 : M3.rk * Math.max(8, M3.rXL - 8); s: card.modelData }
                     Rectangle { visible: card.on; x: 8; y: 8; width: mock.width; height: mock.height; radius: mock.radius; color: "transparent"; border.width: 3; border.color: M3.primary }
                     Column {
                         x: 22; y: mock.y + mock.height + 12; width: parent.width - 44 - (card.on ? 46 : 0); spacing: 3
@@ -143,7 +143,7 @@ Item {
         Item {
             width: parent.width; height: 116
             ClippingRectangle {
-                anchors.fill: parent; radius: M3.sq ? 0 : 28 * M3.shapeK; color: "#8c0f1c"
+                anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 28 * M3.shapeK; color: "#8c0f1c"
                 Image { anchors.fill: parent; source: Qt.resolvedUrl("themes/christmas.jpg"); fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1100; horizontalAlignment: Image.AlignRight }
                 Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#e0400810" } GradientStop { position: 0.42; color: "#b05a0c16" } GradientStop { position: 0.75; color: "transparent" } } }
                 Snowfall { anchors.fill: parent; running: page.visible && Prefs.moves; speed: Prefs.flow }

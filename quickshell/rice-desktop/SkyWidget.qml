@@ -39,7 +39,7 @@ Item {
         Rectangle {
             anchors.centerIn: parent
             width: 212 * sk.u; height: 124 * sk.u
-            radius: Look.sq ? 0 : height / 2
+            radius: Look.sq ? 0 : Look.rk * height / 2
             rotation: -30
             color: sk.pal ? (sk.bg > 0.02 ? sk.pal.shapeFill : "transparent") : "#22262a"
             border.width: sk.pal ? sk.pal.edgeWidth : 0; border.color: sk.pal ? sk.pal.edge : "transparent"
@@ -54,7 +54,7 @@ Item {
         id: pl
         property int n: 0
         property real grow: 0
-        height: 44 * sk.u; radius: Look.sq ? 0 : height / 2
+        height: 44 * sk.u; radius: Look.sq ? 0 : Look.rk * height / 2
         color: sk.pill
         border.width: sk.pal ? sk.pal.edgeWidth : 0; border.color: sk.pal ? sk.pal.edge : "transparent"
         opacity: grow

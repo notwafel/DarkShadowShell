@@ -25,7 +25,7 @@ Item {
         id: pic
         width: parent.width; height: Math.round(width * 9 / 16)
         // cut round (round.frag, as the pictures are)
-        readonly property real r: M3.sq ? 0 : tile.on ? 30 : m.containsMouse ? 24 : 18
+        readonly property real r: M3.sq ? 0 : M3.rk * (tile.on ? 30 : m.containsMouse ? 24 : 18)
         property real rr: r
         Behavior on rr { NumberAnimation { duration: M3.d(420); easing.type: M3.springy; easing.overshoot: 1.6 * Prefs.bounce } }
         layer.enabled: true; layer.smooth: true

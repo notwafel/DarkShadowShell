@@ -80,7 +80,7 @@ Item {
         Rectangle {
             id: bg
             anchors.fill: parent
-            readonly property real r: Look.sq ? 0 : Math.min(height / 2, width / 2, 32)
+            readonly property real r: Look.sq ? 0 : Look.rk * Math.min(height / 2, width / 2, 32)
             topLeftRadius: m3.hug && !m3.up ? 0 : r; topRightRadius: topLeftRadius
             bottomLeftRadius: m3.hug && m3.up ? 0 : r; bottomRightRadius: bottomLeftRadius
             color: m3.hug ? ln.hugFill : m3.pal.surface
@@ -89,7 +89,7 @@ Item {
             Skin { r: bg.r; edge: !m3.hug; live: true }
             Frame { }
         }
-        readonly property real er: m3.hug && !(ln.bar && ln.bar.notch) ? Math.min(22, height * 0.5) : 0
+        readonly property real er: m3.hug && !(ln.bar && ln.bar.notch) ? Look.rk * Math.min(22, height * 0.5) : 0
         Ear { id: earL; visible: m3.hug && !Look.sq; r: shape.er; fill: ln.hugFill; turn: m3.up ? 2 : 1; x: -r; y: m3.up ? shape.height - r : 0 }
         Ear { id: earR; visible: m3.hug && !Look.sq; r: shape.er; fill: ln.hugFill; turn: m3.up ? 3 : 0; x: shape.width; y: m3.up ? shape.height - r : 0 }
         // Christmas (Fest.qml): lights along the edge that hangs free, snow on the one on top
@@ -121,9 +121,9 @@ Item {
                 // ---------- the search ----------
                 Rectangle {
                     id: bar
-                    x: 14; y: 14; width: parent.width - 28; height: 58; radius: Look.sq ? 0 : 29
+                    x: 14; y: 14; width: parent.width - 28; height: 58; radius: Look.sq ? 0 : Look.rk * 29
                     color: m3.pal.card
-                    Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : (m3.home ? 22 : 14); color: m3.pal.container
+                    Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * (m3.home ? 22 : 14); color: m3.pal.container
                         Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
                         Loader { z: 2; active: Fest.launcher && Fest.hats; sourceComponent: Hat { size: 44 } }
                         MIcon { anchors.centerIn: parent; size: 21; name: ln.query.indexOf(":") === 0 ? "mood" : ln.query.indexOf("/") === 0 ? "folder" : "search"; glyph: ""; color: m3.pal.inkContainer } }
@@ -163,7 +163,7 @@ Item {
                         SmoothWheel { flick: rail }
                         // the highlight: there once, and it glides
                         Rectangle {
-                            width: 52; height: 46; radius: Look.sq ? 0 : 23; color: m3.pal.primary
+                            width: 52; height: 46; radius: Look.sq ? 0 : Look.rk * 23; color: m3.pal.primary
                             y: Math.max(0, ln.cats.findIndex(function(c) { return c.id === ln.cat })) * 50
                             Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                         }
@@ -177,7 +177,7 @@ Item {
                                     required property var modelData
                                     readonly property bool on: ln.cat === modelData.id
                                     width: 52; height: 46
-                                    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 23; color: chm.containsMouse && !ch.on ? m3.pal.card : "transparent" }
+                                    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 23; color: chm.containsMouse && !ch.on ? m3.pal.card : "transparent" }
                                     MIcon { anchors.centerIn: parent; size: 21; name: ch.modelData.sym || "apps"; glyph: ""; color: ch.on ? m3.pal.inkPrimary : m3.pal.dim
                                         Behavior on color { enabled: m3.t > 0.99; ColorAnimation { duration: 180 } } }
                                     MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -198,7 +198,7 @@ Item {
                             id: freqBox
                             readonly property bool on: ln.cat === "" && ln.freqList.length > 0
                             visible: on
-                            width: parent.width; height: on ? 118 : 0; radius: Look.sq ? 0 : 28; color: m3.pal.card
+                            width: parent.width; height: on ? 118 : 0; radius: Look.sq ? 0 : Look.rk * 28; color: m3.pal.card
                             Row {
                                 anchors.horizontalCenter: parent.horizontalCenter; y: 10
                                 Repeater {
@@ -207,7 +207,7 @@ Item {
                                         id: fq
                                         required property var modelData
                                         width: (apps.width - 16) / m3.cols; height: 98
-                                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : 22; color: m3.pal.cardHi; opacity: fqm.containsMouse ? 1 : 0; Behavior on opacity { enabled: m3.t > 0.99; NumberAnimation { duration: 120 } } }
+                                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Look.sq ? 0 : Look.rk * 22; color: m3.pal.cardHi; opacity: fqm.containsMouse ? 1 : 0; Behavior on opacity { enabled: m3.t > 0.99; NumberAnimation { duration: 120 } } }
                                         AppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 10; size: 54
                                             name: fq.modelData.icon || ""; keys: [fq.modelData.id, fq.modelData.name]; look: ln.iLook; shape: ln.iShape; colors: m3.pal
                                             hover: fqm.containsMouse; pressed: fqm.pressed }
@@ -227,7 +227,7 @@ Item {
                         // the chosen one
                         Rectangle {
                             visible: ln.results.length > 0
-                            width: m3.cellW - 6; height: m3.cellH - 6; radius: Look.sq ? 0 : 26; color: m3.pal.container
+                            width: m3.cellW - 6; height: m3.cellH - 6; radius: Look.sq ? 0 : Look.rk * 26; color: m3.pal.container
                             x: ln.cur % m3.cols * m3.cellW + 3; y: grid.y + Math.floor(ln.cur / m3.cols) * m3.cellH + 3
                             Behavior on x { enabled: m3.t > 0.99; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                             Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -294,7 +294,7 @@ Item {
                     // one highlight for all of them: it goes to the chosen row
                     highlight: Rectangle {
                         readonly property Item it: listV.currentItem
-                        z: 0; width: listV.width; radius: Look.sq ? 0 : 24; color: m3.pal.container
+                        z: 0; width: listV.width; radius: Look.sq ? 0 : Look.rk * 24; color: m3.pal.container
                         y: it ? it.y + it.head + 2 : 0; height: it ? it.height - it.head - 4 : 0
                         Behavior on y { enabled: m3.t > 0.99; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     }
@@ -326,7 +326,7 @@ Item {
                     id: side2
                     visible: m3.panel
                     width: Math.round(parent.width * 0.36); x: parent.width - width - 14; y: m3.headH; height: m3.spot ? Math.min(m3.bodyShown - 4, dc.implicitHeight + 44) : m3.bodyMax
-                    radius: Look.sq ? 0 : 28; color: m3.pal.card; clip: true
+                    radius: Look.sq ? 0 : Look.rk * 28; color: m3.pal.card; clip: true
                     readonly property var r: m3.sel
                     readonly property bool pict: !!r && r.kind === "file" && /\.(png|jpe?g|webp|gif|bmp)$/i.test(r.name)
                     Column {
@@ -350,7 +350,7 @@ Item {
                                     required property var modelData
                                     required property int index
                                     readonly property bool on: ln.act === index
-                                    width: dc.width; height: 40; radius: Look.sq ? 0 : (on ? 14 : 20)
+                                    width: dc.width; height: 40; radius: Look.sq ? 0 : Look.rk * (on ? 14 : 20)
                                     color: on ? m3.pal.primary : (acm.containsMouse ? m3.pal.cardHi : "transparent")
                                     Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                     MIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; size: 17; name: ac.modelData.sym; glyph: ""; color: ac.on ? m3.pal.inkPrimary : m3.pal.primary }
@@ -380,7 +380,7 @@ Item {
                         delegate: Row {
                             required property var modelData
                             spacing: 6
-                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: kt.implicitWidth + 12; height: 20; radius: Look.sq ? 0 : 6; color: m3.pal.card
+                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: kt.implicitWidth + 12; height: 20; radius: Look.sq ? 0 : Look.rk * 6; color: m3.pal.card
                                 Text { id: kt; anchors.centerIn: parent; text: modelData[0]; color: m3.pal.fg; font.family: Fonts.main; font.pixelSize: 10; font.weight: Font.DemiBold } }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData[1]); color: m3.pal.dim; font.family: Fonts.main; font.pixelSize: 11 }
                         }
@@ -422,7 +422,7 @@ Item {
                 name: rs.kind === "app" ? (rs.r.icon || "") : !rs.r ? "" : (rs.r.dir ? "folder" : ln.fileIcon(rs.r))
                 keys: rs.kind === "app" ? [rs.r.id, rs.r.name] : []
                 look: rs.kind === "app" ? ln.iLook : "original"; shape: rs.kind === "app" ? ln.iShape : ""; colors: m3.pal; hover: rs.sel && !rs.big } }
-        Rectangle { visible: rs.kind === "calc" || rs.kind === "web" || rs.kind === "do" || rs.kind === "emoji"; anchors.fill: parent; radius: Look.sq ? 0 : (rs.kind === "do" ? rs.size * 0.34 : rs.size / 2)
+        Rectangle { visible: rs.kind === "calc" || rs.kind === "web" || rs.kind === "do" || rs.kind === "emoji"; anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (rs.kind === "do" ? rs.size * 0.34 : rs.size / 2)
             color: rs.kind === "calc" || rs.sel || rs.big ? m3.pal.primary : m3.pal.card
             Text { visible: rs.kind === "emoji" || rs.kind === "calc"; anchors.centerIn: parent; text: rs.kind === "calc" ? "=" : (rs.r ? rs.r.val || "" : ""); color: m3.pal.inkPrimary; font.pixelSize: rs.size * 0.58; font.weight: Font.Bold
                 font.family: rs.kind === "emoji" ? "Noto Color Emoji" : Fonts.main }
@@ -435,7 +435,7 @@ Item {
         property string sym: ""
         property bool on: false
         signal picked()
-        width: 44; height: 44; radius: Look.sq ? 0 : (on ? 14 : 22)
+        width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * (on ? 14 : 22)
         color: on ? m3.pal.primary : (rbm.containsMouse ? m3.pal.cardHi : "transparent")
         Behavior on radius { enabled: m3.t > 0.99; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
         MIcon { anchors.centerIn: parent; size: 20; name: rb.sym; glyph: ""; color: rb.on ? m3.pal.inkPrimary : m3.pal.dim }

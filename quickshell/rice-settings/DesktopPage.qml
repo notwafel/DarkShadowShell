@@ -30,6 +30,8 @@ Item {
         { key: "words", label: I18n.t("Big words"), icon: "\uf001", desc: I18n.t("The line being sung, big on the wallpaper") },
         { key: "solar", label: I18n.t("Solar system"), icon: "\uf185", desc: I18n.t("The planets where they are today") },
         { key: "cradle", label: I18n.t("Newton's cradle"), icon: "\uf0ec", desc: I18n.t("Five balls that click with the seconds") },
+        { key: "todo", label: I18n.t("To-do"), icon: "\uf0ae", desc: I18n.t("Your tasks. Click to write, tick them off") },
+        { key: "note", label: I18n.t("Note"), icon: "\uf249", desc: I18n.t("Write on the desktop. The same notes as in the Tools") },
         { key: "hello", label: I18n.t("Greeting"), icon: "\uf27a", desc: I18n.t("Good morning, and your name") },
         { key: "day", label: I18n.t("Day"), icon: "\uf252", desc: I18n.t("How much of today is left") },
         { key: "year", label: I18n.t("Year"), icon: "\uf073", desc: I18n.t("Every day of the year, one dot each") },
@@ -93,14 +95,14 @@ Item {
         Rectangle {
             width: parent.width
             height: 72
-            radius: M3.sq ? 0 : (14)
+            radius: M3.sq ? 0 : M3.rk * (14)
             color: edMouse.containsMouse ? M3.cardHi : M3.card
             border.width: 1
             border.color: M3.surfaceHighest
             Behavior on color { ColorAnimation { duration: 140 } }
             Rectangle {
                 x: 16; anchors.verticalCenter: parent.verticalCenter
-                width: 42; height: 42; radius: M3.sq ? 0 : (edMouse.containsMouse ? 21 : 13)
+                width: 42; height: 42; radius: M3.sq ? 0 : M3.rk * (edMouse.containsMouse ? 21 : 13)
                 color: M3.primary
                 Behavior on radius { NumberAnimation { duration: M3.d(260); easing.type: Easing.OutBack } }
                 Icon { anchors.centerIn: parent; name: "edit"; glyph: "\uf044"; size: 20; color: M3.inkPrimary }
@@ -156,7 +158,7 @@ Item {
                         id: card
                         width: 172
                         height: 146
-                        radius: M3.sq ? 0 : (14)
+                        radius: M3.sq ? 0 : M3.rk * (14)
                         readonly property bool on: page.wOn(modelData.key)
                         color: cardMouse.containsMouse ? M3.cardHi : M3.card
                         border.width: 1
@@ -176,7 +178,7 @@ Item {
                             y: 14
                             width: 40
                             height: 40
-                            radius: M3.sq ? 0 : (12)
+                            radius: M3.sq ? 0 : M3.rk * (12)
                             color: card.on ? M3.primary : M3.primaryContainer
                             Behavior on color { ColorAnimation { duration: 200 } }
                             T { anchors.centerIn: parent; text: modelData.icon; font.pixelSize: 18; color: card.on ? M3.inkPrimary : M3.inkPrimaryC }
@@ -307,7 +309,7 @@ Item {
                     id: cy
                     required property var modelData
                     readonly property int nth: cityF.sel.indexOf(modelData[0])
-                    width: cyT.implicitWidth + 32; height: 38; radius: M3.sq ? 0 : (nth >= 0 ? 12 : 19); color: nth >= 0 ? M3.primary : (cyM.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
+                    width: cyT.implicitWidth + 32; height: 38; radius: M3.sq ? 0 : M3.rk * (nth >= 0 ? 12 : 19); color: nth >= 0 ? M3.primary : (cyM.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                     opacity: nth < 0 && cityF.sel.length >= 4 ? 0.45 : 1
                     Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                     T { id: cyT; anchors.centerIn: parent; text: (cy.nth >= 0 ? (cy.nth + 1) + "  " : "") + cy.modelData[1]; font.pixelSize: 13; color: cy.nth >= 0 ? M3.inkPrimary : M3.ink }
@@ -458,7 +460,7 @@ Item {
                         readonly property bool here: page.hasFam(modelData.f)
                         width: (cfGrid.width - 30) / 4
                         height: 92
-                        radius: M3.sq ? 0 : (14)
+                        radius: M3.sq ? 0 : M3.rk * (14)
                         color: fm.containsMouse ? M3.cardHi : M3.card
                         border.width: on ? 2 : 1
                         border.color: on ? M3.primary : M3.outlineVariant

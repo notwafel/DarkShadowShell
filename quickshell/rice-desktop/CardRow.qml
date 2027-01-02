@@ -22,7 +22,7 @@ Item {
     Component.onCompleted: inA.start()
     SequentialAnimation { id: inA; PauseAnimation { duration: Math.min(r.nth, 8) * 35 } NumberAnimation { target: r; property: "p"; to: 1; duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.decel } }
     opacity: p; transform: Translate { y: (1 - r.p) * 18 }
-    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (rm.pressed ? 18 : (r.chosen ? 22 : 28)); color: r.chosen ? r.bp.cont : (rm.containsMouse ? Qt.lighter(r.bp.chip, 1.25) : r.bp.chip); clip: true
+    Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (rm.pressed ? 18 : (r.chosen ? 22 : 28)); color: r.chosen ? r.bp.cont : (rm.containsMouse ? Qt.lighter(r.bp.chip, 1.25) : r.bp.chip); clip: true
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } } }
     MouseArea { id: rm; width: parent.width; height: 56; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); r.hit() } }
     Item { x: 8; y: 8; width: 40; height: 40
@@ -34,7 +34,7 @@ Item {
         Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; text: r.sub; color: r.busy ? r.bp.acc : r.bp.dim; font.family: Fonts.main; font.pixelSize: 11 } }
     Row { id: ar; anchors.right: parent.right; anchors.rightMargin: 8; y: 10; spacing: 4
         Repeater { model: r.acts
-            delegate: Rectangle { required property var modelData; width: 36; height: 36; radius: Look.sq ? 0 : 18; color: am.containsMouse ? (modelData[2] ? Qt.rgba(1, 0.45, 0.42, 0.24) : Look.veil(0.1)) : "transparent"
+            delegate: Rectangle { required property var modelData; width: 36; height: 36; radius: Look.sq ? 0 : Look.rk * 18; color: am.containsMouse ? (modelData[2] ? Qt.rgba(1, 0.45, 0.42, 0.24) : Look.veil(0.1)) : "transparent"
                 visible: rm.containsMouse || am.containsMouse || r.chosen || modelData[3] === true
                 Behavior on color { ColorAnimation { duration: 140 } }
                 MIcon { anchors.centerIn: parent; size: 18; name: modelData[0]; glyph: ""; color: am.containsMouse && modelData[2] ? Look.bad : r.bp.dim }

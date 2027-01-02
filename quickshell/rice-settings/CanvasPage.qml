@@ -47,7 +47,7 @@ Item {
         anchors.fill: parent
 
         Rectangle {
-            width: parent.width; height: Math.max(200, hc.implicitHeight + 48); radius: M3.sq ? 0 : (M3.rXL); clip: true
+            width: parent.width; height: Math.max(200, hc.implicitHeight + 48); radius: M3.sq ? 0 : M3.rk * (M3.rXL); clip: true
             gradient: Gradient { GradientStop { position: 0; color: M3.stageTop } GradientStop { position: 1; color: M3.stageBottom } }
             Item {
                 id: cv
@@ -71,7 +71,7 @@ Item {
                         readonly property bool hot: index === 0
                         opacity: Math.max(0, Math.min(1, x / 46))          // they fade out before the text
                         x: cv.width / 2 + (modelData[0] - cv.vx) * cv.far; y: cv.height / 2 + (modelData[1] - cv.vy) * cv.far
-                        width: modelData[2] * cv.far; height: modelData[3] * cv.far; radius: M3.sq ? 0 : 14 * cv.far
+                        width: modelData[2] * cv.far; height: modelData[3] * cv.far; radius: M3.sq ? 0 : M3.rk * 14 * cv.far
                         color: hot ? M3.primaryContainer : M3.surfaceHigh; border.width: 2; border.color: hot ? M3.primary : M3.outlineVariant
                         Icon { anchors.centerIn: parent; name: modelData[4]; glyph: ""; size: 26; scale: cv.far; color: parent.hot ? M3.inkPrimaryC : M3.inkDim }
                     }
@@ -119,7 +119,7 @@ Item {
             width: parent.width; spacing: 10
             SectionTitle { text: I18n.t("Keys") }
             Rectangle {
-                width: parent.width; height: kl.implicitHeight + 28; radius: M3.sq ? 0 : (M3.rL); color: M3.card
+                width: parent.width; height: kl.implicitHeight + 28; radius: M3.sq ? 0 : M3.rk * (M3.rL); color: M3.card
                 Grid {
                     id: kl
                     x: 18; y: 14; width: parent.width - 36; columns: width > 620 ? 2 : 1; columnSpacing: 20; rowSpacing: 6
@@ -128,7 +128,7 @@ Item {
                         Item {
                             required property var modelData
                             width: (kl.width - (kl.columns - 1) * 20) / kl.columns; height: 36
-                            Rectangle { id: kc; anchors.verticalCenter: parent.verticalCenter; width: kt.implicitWidth + 22; height: 28; radius: M3.sq ? 0 : 10; color: M3.surfaceHighest
+                            Rectangle { id: kc; anchors.verticalCenter: parent.verticalCenter; width: kt.implicitWidth + 22; height: 28; radius: M3.sq ? 0 : M3.rk * 10; color: M3.surfaceHighest
                                 T { id: kt; anchors.centerIn: parent; text: modelData[0]; font.pixelSize: 12; font.weight: Font.DemiBold } }
                             T { x: kc.width + 12; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: modelData[1]; font.pixelSize: 13; color: M3.inkDim }
                         }

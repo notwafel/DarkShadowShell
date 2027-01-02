@@ -10,7 +10,7 @@ pub struct Ext { pub data: Vec<(String, String)>, pub hot: (f64, f64), pub pic: 
 #[derive(Clone, Default)]
 pub struct Drop_ { pub types: Vec<String>, pub uris: Option<String>, pub text: Option<String>, pub acts: i32 }
 #[derive(Default)]
-struct In { x: f64, y: f64, inside: bool, hov: Vec<Id>, over: Vec<Id>, grab: Id, btn: i32, btns: i32, down: (f64, f64), moved: bool, drag0: (f64, f64), dragging: bool, taps: Vec<(Id, f64, f64)>, points: Vec<Id>, flick: Vec<Id>, pan: Id, pan0: (f64, f64), speed: (f64, f64), last: (f64, f64, f64), throws: Vec<(Id, f64, f64, f64)>, foc: Vec<Id>, mods: i32, cursor: i32, select: Id, text: (Id, usize, usize), blink: f64, click: (Id, f64, f64, f64, i32), twice: bool, ext: Option<Ext>, want: bool }
+struct In { x: f64, y: f64, inside: bool, hov: Vec<Id>, over: Vec<Id>, grab: Id, btn: i32, btns: i32, down: (f64, f64), moved: bool, drag0: (f64, f64), dragging: bool, taps: Vec<(Id, f64, f64)>, points: Vec<Id>, flick: Vec<Id>, pan: Id, pan0: (f64, f64), speed: (f64, f64), last: (f64, f64, f64), throws: Vec<(Id, f64, f64, f64)>, foc: Vec<Id>, mods: i32, cursor: i32, select: Id, text: (Id, usize, usize), undo: (Id, Vec<(String, usize)>, bool), blink: f64, click: (Id, f64, f64, f64, i32), twice: bool, ext: Option<Ext>, want: bool }
 thread_local! { static IN: RefCell<In> = RefCell::new(Default::default()); }
 fn st<R>(f: impl FnOnce(&mut In) -> R) -> R { IN.with(|i| f(&mut i.borrow_mut())) }
 pub fn set_mods(m: i32) { st(|s| s.mods = m) }
@@ -60,7 +60,7 @@ pub fn pressed(root: Id, b: i32, x: f64, y: f64, t: f64) {
         if got { if is(ob(i).ty, T::Flickable) { st(|s| s.flick.push(i)) } continue }
         match ob(i).ty { T::MouseArea if num(i, A().buttons) as i32 & b != 0 => { raw(i, A().mouseX, V::F(lx)); raw(i, A().mouseY, V::F(ly)); raw(i, A().pressed, V::B(true)); raw(i, A().cpress, V::B(true)); raw(i, A().contains, V::B(true)); raw(i, at("pressedButtons"), V::F(b as f64)); eng::flush_soon(); let m = mouse(lx, ly, b); emit(i, at("pressed"), &[m.0]); if !alive(i) { return } let two = took(&m) && heard(i, at("doubleClicked")) && { let c = st(|s| s.click); c.0 == i && c.4 == b && t - c.3 < 0.4 && (x - c.1).abs() + (y - c.2).abs() <= 10.0 }; st(|s| { s.twice = two; s.click = if two { (0, 0.0, 0.0, 0.0, 0) } else { (i, x, y, t, b) } }); if two { let m = mouse(lx, ly, b); emit(i, at("doubleClicked"), &[m.0]); if !alive(i) { return } } if !took(&m) { raw(i, A().pressed, V::B(false)); raw(i, A().cpress, V::B(false)); if !yes(i, A().hover) { raw(i, A().contains, V::B(false)) } eng::flush_soon(); continue }
                 let tg = peek(i, A().dtarget).o(); if alive(tg) { let p = (num(tg, A().x), num(tg, A().y)); st(|s| s.drag0 = p) } st(|s| s.grab = i); got = true }
-            T::TextEdit if b == 1 && yes(i, at("selectByMouse")) => { focus(i); let k = text_at(i, lx, ly); let c = st(|s| s.click); if c.0 == i && t - c.3 < 0.4 { let v = chars(i); let w = |c: char| c.is_alphanumeric() || c == '_'; let (mut p, mut q) = (k.min(v.len()), k.min(v.len())); while p > 0 && w(v[p - 1]) { p -= 1 } while q < v.len() && w(v[q]) { q += 1 } choose(i, p, q) } else { choose(i, k, k) } st(|s| { s.click = (i, x, y, t, b); s.select = i }); got = true }
+            T::TextEdit if b == 1 && yes(i, at("selectByMouse")) => { focus(i); let k = text_at(i, lx, ly); let c = st(|s| s.click); if st(|s| s.mods) & 0x02000000 != 0 && yes(i, A().activeFocus) { let a = at_text(i).0; choose(i, a, k) } else if c.0 == i && t - c.3 < 0.4 { let v = chars(i); let w = |c: char| c.is_alphanumeric() || c == '_'; let (mut p, mut q) = (k.min(v.len()), k.min(v.len())); while p > 0 && w(v[p - 1]) { p -= 1 } while q < v.len() && w(v[q]) { q += 1 } choose(i, p, q) } else { choose(i, k, k) } st(|s| { s.click = (i, x, y, t, b); s.select = i }); got = true }
             T::TextInput if b == 1 => { focus(i); let k = letter(i, lx); set_cur(i, k, st(|s| s.mods) & 0x02000000 != 0); st(|s| s.select = i); got = true }
             t if is(t, T::Flickable) => { st(|s| s.flick.push(i)); } _ => {} } } eng::flush_soon()
 }
@@ -130,9 +130,16 @@ pub fn keys_out(w: Id) { if KB.get() == Some(w) { keys_in(0) } }
 fn lit(i: Id) -> bool { KB.get().is_none_or(|w| w != 0 && w == crate::view::window_of(i)) }
 fn active() { let now = holder(); let all = st(|s| s.foc.clone()); for i in all { if alive(i) { let on = (i == now || is_up(i, now)) && lit(i); if yes(i, A().activeFocus) != on { raw(i, A().activeFocus, V::B(on)) } } } eng::flush_soon() }
 fn is_up(p: Id, i: Id) -> bool { let mut x = i; while x != 0 && alive(x) { x = ob(x).up; if x == p { return scope(p) } } false }
-pub fn holder() -> Id { let v = st(|s| s.foc.clone()); let w = KB.get().unwrap_or(0); v.iter().rev().copied().find(|i| alive(*i) && usable(*i) && (w == 0 || !alive(w) || crate::view::window_of(*i) == w)).unwrap_or(0) }
+pub fn holder() -> Id {
+    let v = st(|s| s.foc.clone()); let w = KB.get().unwrap_or(0); let ok = |i: Id| alive(i) && usable(i) && (w == 0 || !alive(w) || crate::view::window_of(i) == w); let h = v.iter().rev().copied().find(|i| ok(*i)).unwrap_or(0);
+    // (a scope passes it on to who has the focus in it, also when that one got it first: a tool that opens with its field ready)
+    if h != 0 && scope(h) { v.iter().rev().copied().find(|i| *i != h && ok(*i) && !scope(*i) && is_up(h, *i)).unwrap_or(h) } else { h }
+}
+/// somebody writes (the cursor blinks). Who has the keyboard is told so here at the latest: a field that took it before its tool was put
+/// into the window was nobody's then
+pub fn writing() -> bool { let h = holder(); if h == 0 { return false } if lit(h) && !yes(h, A().activeFocus) { active() } alive(h) && (ob(h).ty == T::TextInput || writes(h)) }
 fn scope(i: Id) -> bool { matches!(ob(i).ty, T::FocusScope | T::Loader) }
-pub fn focus(i: Id) { let i = if scope(i) { let v = st(|s| s.foc.clone()); v.iter().rev().copied().find(|x| alive(*x) && *x != i && usable(*x) && !scope(*x) && is_up(i, *x)).unwrap_or(i) } else { i }; st(|s| { s.foc.retain(|x| *x != i); s.foc.push(i); if s.foc.len() > 40 { s.foc.remove(0); } s.blink = 0.0 }); if !yes(i, A().focus) { raw(i, A().focus, V::B(true)) } let mut p = ob(i).up; while p != 0 && alive(p) { if scope(p) { st(|s| if !s.foc.contains(&p) { s.foc.insert(0, p) }) } p = ob(p).up } active() }
+pub fn focus(i: Id) { let i = if scope(i) { let v = st(|s| s.foc.clone()); v.iter().rev().copied().find(|x| alive(*x) && *x != i && yes(*x, A().visible) && yes(*x, A().enabled) && !scope(*x) && is_up(i, *x)).unwrap_or(i) } else { i }; st(|s| { s.foc.retain(|x| *x != i); s.foc.push(i); if s.foc.len() > 40 { s.foc.remove(0); } s.blink = 0.0 }); if !yes(i, A().focus) { raw(i, A().focus, V::B(true)) } let mut p = ob(i).up; while p != 0 && alive(p) { if scope(p) { st(|s| if !s.foc.contains(&p) { s.foc.insert(0, p) }) } p = ob(p).up } active() }
 pub fn gone(i: Id) { IN.with(|s| if let Ok(mut s) = s.try_borrow_mut() { s.foc.retain(|x| *x != i); if s.grab == i { s.grab = 0 } if s.pan == i { s.pan = 0 } if s.select == i { s.select = 0 } s.hov.retain(|x| *x != i) }) }
 /// a key goes to who has the focus, then to those around it
 pub fn key(code: i32, text: &str, down: bool, rep: bool) -> bool {
@@ -140,12 +147,41 @@ pub fn key(code: i32, text: &str, down: bool, rep: bool) -> bool {
     let named = match code { 0x01000000 => "escape", 0x01000004 => "return", 0x01000005 => "enter", 0x01000012 => "left", 0x01000013 => "up", 0x01000014 => "right", 0x01000015 => "down", 0x20 => "space", 0x01000001 => "tab", 0x01000003 => "back", 0x01000007 => "delete", _ => "" };
     while i != 0 && alive(i) { let up = ob(i).up;
         if down && !named.is_empty() { let s = at(&format!("Keys.{named}Pressed")); if heard(i, s) { js::set(o.0, "accepted", js::to(&V::B(true))); emit(i, s, &[o.0]); if took(&o) { return true } } } let s = at(if down { "Keys.pressed" } else { "Keys.released" }); if alive(i) && heard(i, s) { js::set(o.0, "accepted", js::to(&V::B(false))); emit(i, s, &[o.0]); if took(&o) { return true } }
-        if down && i == first && alive(i) && ob(i).ty == T::TextInput && typed(i, code, text, m) { return true } if down && i == first && alive(i) && ob(i).ty == T::TextEdit && m & 0x04000000 != 0 && (code == 0x43 || code == 0x41) { text_call(i, if code == 0x43 { "copy" } else { "selectAll" }, &[]); return true } i = up } false
+        if down && i == first && alive(i) && ob(i).ty == T::TextInput && typed(i, code, text, m) { return true } if down && i == first && alive(i) && writes(i) && wrote(i, code, text, m) { return true } if down && i == first && alive(i) && ob(i).ty == T::TextEdit && m & 0x04000000 != 0 && (code == 0x43 || code == 0x41) { text_call(i, if code == 0x43 { "copy" } else { "selectAll" }, &[]); return true } i = up } false
 }
 
 // ---------- a text that can be read and copied ----------
-fn text_at(i: Id, x: f64, y: f64) -> usize { let l = layout::laid(i); let (pl, pt, ..) = layout::pads(i); let y = (y - pt - layout::valign(i, &l)) as f32; let x = (x - pl) as f32; let Some(n) = l.lines.iter().rev().find(|n| n.y <= y).or(l.lines.first()) else { return 0 }; let k = (0..=n.len()).min_by(|a, b| (n.x(*a) - x).abs().total_cmp(&(n.x(*b) - x).abs())).unwrap_or(0); n.from + k }
-fn choose(i: Id, a: usize, b: usize) { st(|s| s.text = (i, a, b)); let v = chars(i); let (p, q) = (a.min(b).min(v.len()), a.max(b).min(v.len())); raw(i, at("selectedText"), V::S(v[p..q].iter().collect::<String>().as_str().into())); eng::e().redraw = true; eng::flush_soon() }
+fn text_at(i: Id, x: f64, y: f64) -> usize { let l = layout::laid(i); let (pl, pt, ..) = layout::pads(i); let y = (y - pt - layout::valign(i, &l)) as f32; let x = (x - pl) as f32; if l.lines.last().is_some_and(|n| y > n.y + l.lh) { return chars(i).len() } let Some(n) = l.lines.iter().rev().find(|n| n.y <= y).or(l.lines.first()) else { return 0 }; let k = (0..=n.len()).min_by(|a, b| (n.x(*a) - x).abs().total_cmp(&(n.x(*b) - x).abs())).unwrap_or(0); n.from + k }
+fn choose(i: Id, a: usize, b: usize) {
+    let v = chars(i); let (a, b) = (a.min(v.len()), b.min(v.len())); st(|s| { s.text = (i, a, b); s.blink = 0.0 }); let (p, q) = (a.min(b), a.max(b)); raw(i, at("selectedText"), V::S(v[p..q].iter().collect::<String>().as_str().into())); raw(i, A().cpos, V::F(b as f64)); eng::e().redraw = true; eng::flush_soon(); if !alive(i) || yes(i, at("readOnly")) { return }
+    let r = caret(i); let o = point(r[0] as f64, r[1] as f64); js::set(o, "width", js::to(&V::F(1.0))); js::set(o, "height", js::to(&V::F(r[3] as f64))); raw(i, at("cursorRectangle"), V::J(Jv(o))); eng::flush_soon()
+}
+/// where the writing goes on in it (QML may have said so: cursorPosition), and where what is chosen began
+fn at_text(i: Id) -> (usize, usize) { let n = chars(i).len(); let k = num(i, A().cpos).max(0.0) as usize; let (o, a, b) = st(|s| s.text); if o == i && b == k { (a.min(n), b.min(n)) } else { (k.min(n), k.min(n)) } }
+fn line_of(l: &crate::text::Laid, k: usize) -> usize { l.lines.iter().rposition(|n| n.from <= k).unwrap_or(0) }
+/// the line between two letters where the next one goes
+pub fn caret(i: Id) -> [f32; 4] { let l = layout::laid(i); let (pl, pt, ..) = layout::pads(i); let k = at_text(i).1; let Some(n) = l.lines.get(line_of(&l, k)) else { return [pl as f32, pt as f32, 1.0, l.lh] }; [pl as f32 + n.x(k - n.from), (pt + layout::valign(i, &l)) as f32 + n.y, 1.0, l.lh] }
+/// it can be written in, and this is where you do
+pub fn writes(i: Id) -> bool { ob(i).ty == T::TextEdit && !yes(i, at("readOnly")) && yes(i, A().activeFocus) && holder() == i }
+fn put_text(i: Id, from: usize, to: usize, new: &str) {
+    let mut c = chars(i); let old: String = c.iter().collect(); let (from, to) = (from.min(c.len()), to.min(c.len())); let new: Vec<char> = new.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').collect(); let k = from + new.len(); let one = new.len() == 1 && from == to && new[0] != '\n'; let b = at_text(i).1;
+    st(|s| { if s.undo.0 != i { s.undo = (i, vec![], false) } if !(one && s.undo.2) { s.undo.1.push((old, b)); if s.undo.1.len() > 200 { s.undo.1.remove(0); } } s.undo.2 = one && new[0] != ' ' }); c.splice(from..to, new); put(i, A().text, V::S(c.into_iter().collect::<String>().into())); if alive(i) { choose(i, k, k) }
+}
+fn wrote(i: Id, code: i32, text: &str, m: i32) -> bool {
+    let c = chars(i); let (mark, cur) = at_text(i); let (a, b) = (cur.min(mark), cur.max(mark)); let (ctrl, shift) = (m & 0x04000000 != 0, m & 0x02000000 != 0); let to = |k: usize| choose(i, if shift { mark } else { k }, k);
+    let gap = |k: char| k == ' ' || k == '\n'; let back = || { let mut k = cur; while k > 0 && gap(c[k - 1]) { k -= 1 } while k > 0 && !gap(c[k - 1]) { k -= 1 } k }; let on = || { let mut k = cur; while k < c.len() && !gap(c[k]) { k += 1 } while k < c.len() && gap(c[k]) { k += 1 } k };
+    let l = layout::laid(i); let row = line_of(&l, cur); let end = |r: usize| { let n = &l.lines[r]; let e = n.from + n.len(); if r + 1 < l.lines.len() && l.lines[r + 1].from == e && e > n.from { e - 1 } else { e } };
+    let over = |r: usize| { let x = l.lines[row].x(cur - l.lines[row].from); let n = &l.lines[r]; let e = end(r) - n.from; n.from + (0..=e).min_by(|p, q| (n.x(*p) - x).abs().total_cmp(&(n.x(*q) - x).abs())).unwrap_or(0) };
+    match code {
+        0x01000012 => to(if ctrl { back() } else if a != b && !shift { a } else { cur.saturating_sub(1) }), 0x01000014 => to(if ctrl { on() } else if a != b && !shift { b } else { cur + 1 }),
+        0x01000013 if !l.lines.is_empty() => to(if row == 0 { 0 } else { over(row - 1) }), 0x01000015 if !l.lines.is_empty() => to(if row + 1 >= l.lines.len() { c.len() } else { over(row + 1) }),
+        0x01000010 if !l.lines.is_empty() => to(if ctrl { 0 } else { l.lines[row].from }), 0x01000011 if !l.lines.is_empty() => to(if ctrl { c.len() } else { end(row) }),
+        0x01000003 => if a != b { put_text(i, a, b, "") } else if cur > 0 { put_text(i, if ctrl { back() } else { cur - 1 }, cur, "") }, 0x01000007 => if a != b { put_text(i, a, b, "") } else if cur < c.len() { put_text(i, cur, if ctrl { on() } else { cur + 1 }, "") },
+        0x01000004 | 0x01000005 => put_text(i, a, b, "\n"), 0x58 if ctrl => if a != b { copy(&c[a..b].iter().collect::<String>()); put_text(i, a, b, "") }, 0x56 if ctrl => if let Some(t) = pasted(true) { put_text(i, a, b, &t) },
+        0x5a if ctrl => if let Some((t, k)) = st(|s| { s.undo.2 = false; if s.undo.0 == i { s.undo.1.pop() } else { None } }) { put(i, A().text, V::S(t.into())); if alive(i) { choose(i, k, k) } },
+        0x43 | 0x41 if ctrl => { text_call(i, if code == 0x43 { "copy" } else { "selectAll" }, &[]); } _ => { if ctrl || m & 0x08000000 != 0 || text.is_empty() || text.chars().any(|c| c.is_control()) { return false } put_text(i, a, b, text) }
+    } true
+}
 /// what is chosen of it, as boxes
 pub fn chosen(i: Id, l: &crate::text::Laid) -> Vec<[f32; 4]> { let (o, a, b) = st(|s| s.text); if o != i || a == b { return vec![] } let (a, b) = (a.min(b), a.max(b)); l.lines.iter().filter(|n| n.from < b && n.from + n.len() >= a).map(|n| { let p = n.x(a.saturating_sub(n.from)); let q = n.x(b - n.from); [p, n.y, q - p, l.lh] }).filter(|r| r[2] > 0.0).collect() }
 pub fn text_call(i: Id, n: &str, a: &[JSValue]) -> JSValue { let c = chars(i).len(); match n { "selectAll" => choose(i, 0, c), "deselect" => choose(i, 0, 0), "select" => choose(i, js::arg(a, 0).num() as usize, js::arg(a, 1).num() as usize), "copy" => { let s = peek(i, at("selectedText")).s(); if !s.is_empty() { copy(&s) } } "getText" => { let v = chars(i); let (p, q) = (js::arg(a, 0).num().max(0.0) as usize, js::arg(a, 1).num().max(0.0) as usize); return js::text(&v[p.min(c)..q.clamp(p.min(c), c)].iter().collect::<String>()) } _ => {} } js::UNDEF }
@@ -173,7 +209,8 @@ fn typed(i: Id, code: i32, text: &str, m: i32) -> bool {
     } true
 }
 fn copy(s: &str) { use std::io::Write; if let Ok(mut p) = std::process::Command::new("wl-copy").stdin(std::process::Stdio::piped()).spawn() { if let Some(mut w) = p.stdin.take() { let _ = w.write_all(s.as_bytes()); } let _ = crate::io::small().spawn(move || { let _ = p.wait(); }); } }
-fn paste() -> Option<String> { let o = std::process::Command::new("timeout").args(["1", "wl-paste", "-n", "-t", "text"]).stderr(std::process::Stdio::null()).output().ok()?; let s = String::from_utf8_lossy(&o.stdout).replace(['\n', '\r', '\t'], " "); if s.is_empty() { None } else { Some(s) } }
+fn paste() -> Option<String> { pasted(false) }
+fn pasted(lines: bool) -> Option<String> { let o = std::process::Command::new("timeout").args(["1", "wl-paste", "-n", "-t", "text"]).stderr(std::process::Stdio::null()).output().ok()?; let s = String::from_utf8_lossy(&o.stdout); let s = if lines { s.replace('\r', "") } else { s.replace(['\n', '\r', '\t'], " ") }; if s.is_empty() { None } else { Some(s) } }
 /// the cursor blinks twice a second
 pub fn blink(t: f64) -> bool { st(|s| { if s.blink == 0.0 { s.blink = t } ((t - s.blink) * 1000.0) as i64 % 1000 < 500 }) }
 pub fn edit_call(i: Id, n: &str, a: &[JSValue]) -> JSValue { let c = chars(i).len(); match n { "selectAll" => { set_cur(i, 0, false); set_cur(i, c, true) } "deselect" => { let k = ed(i).cur; set_cur(i, k, false) } "clear" => { put(i, A().text, V::S("".into())); } "select" => { set_cur(i, js::arg(a, 0).num() as usize, false); set_cur(i, js::arg(a, 1).num() as usize, true) } "insert" => { let k = js::arg(a, 0).num() as usize; change(i, k, k, &js::arg(a, 1).s()) } "paste" => { if let Some(t) = paste() { let e = ed(i).clone(); change(i, e.cur.min(e.mark), e.cur.max(e.mark), &t) } } _ => {} } js::UNDEF }

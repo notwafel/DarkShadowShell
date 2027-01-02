@@ -38,7 +38,7 @@ CardPage {
                 readonly property var s: Pipewire.defaultAudioSink
                 text: !Eq.ok ? Tr.t(Eq.why) : (s ? (s.nickname || s.description || s.name) : Tr.t("No speakers")) } }
         // hold it: how it sounds without
-        Rectangle { visible: Eq.ok; opacity: Eq.on ? 1 : 0.35; anchors.right: sw.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: Look.sq ? 0 : (cmp.pressed ? 11 : 19); color: cmp.pressed ? pg.bp.acc : (cmp.containsMouse ? pg.bp.cont : pg.bp.chip)
+        Rectangle { visible: Eq.ok; opacity: Eq.on ? 1 : 0.35; anchors.right: sw.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: Look.sq ? 0 : Look.rk * (cmp.pressed ? 11 : 19); color: cmp.pressed ? pg.bp.acc : (cmp.containsMouse ? pg.bp.cont : pg.bp.chip)
             Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 140 } }
             MIcon { anchors.centerIn: parent; size: 19; name: "hearing"; glyph: ""; color: cmp.pressed ? pg.bp.ink : pg.bp.fg }
             MouseArea { id: cmp; anchors.fill: parent; hoverEnabled: true; enabled: Eq.on; cursorShape: Qt.PointingHandCursor
@@ -50,7 +50,7 @@ CardPage {
     // ---------- the curve ----------
     Rectangle {
         id: pad
-        y: 58; width: parent.width; height: 170; radius: Look.sq ? 0 : 26; color: pg.bp.chip; clip: true
+        y: 58; width: parent.width; height: 170; radius: Look.sq ? 0 : Look.rk * 26; color: pg.bp.chip; clip: true
         readonly property real x0: 24
         readonly property real step: (width - 2 * x0) / 9
         readonly property real mid: 72
@@ -68,7 +68,7 @@ CardPage {
             }
             function onBandsChanged() { if (CavaFeed.bands.length === 0) pad.lv = [] } }
         Repeater { model: 28
-            Rectangle { required property int index; x: 12 + index * (pad.width - 24) / 28 + 2; width: (pad.width - 24) / 28 - 4; radius: Look.sq ? 0 : width / 2; anchors.bottom: parent.bottom; anchors.bottomMargin: 26
+            Rectangle { required property int index; x: 12 + index * (pad.width - 24) / 28 + 2; width: (pad.width - 24) / 28 - 4; radius: Look.sq ? 0 : Look.rk * width / 2; anchors.bottom: parent.bottom; anchors.bottomMargin: 26
                 height: (pad.lv[index] || 0) * 108; color: pg.bp.acc; opacity: 0.16; Behavior on height { NumberAnimation { duration: 80 } } } }
         // the middle: nothing changed
         Repeater { model: 24; Rectangle { required property int index; x: 14 + index * (pad.width - 28) / 24; y: pad.mid - 0.5; width: 6; height: 1.5; radius: 1; color: pg.bp.dim; opacity: 0.4 } }
@@ -98,11 +98,11 @@ CardPage {
                 required property int index
                 readonly property bool hot: drag.band === index || (drag.band < 0 && drag.over === index)
                 x: pad.xOf(index); y: pad.yOf(pg.shown[index])
-                Rectangle { anchors.centerIn: parent; width: kn.hot ? 20 : 10; height: width; radius: Look.sq ? 0 : width / 2; color: kn.hot ? pg.line : pg.bp.chip; border.width: kn.hot ? 0 : 3; border.color: pg.line
+                Rectangle { anchors.centerIn: parent; width: kn.hot ? 20 : 10; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: kn.hot ? pg.line : pg.bp.chip; border.width: kn.hot ? 0 : 3; border.color: pg.line
                     Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2.2 } } }
                 // how much, in a small drop beside the point
                 Rectangle { visible: opacity > 0.01; opacity: kn.hot ? 1 : 0; scale: kn.hot ? 1 : 0.5; Behavior on opacity { NumberAnimation { duration: 140 } } Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
-                    width: vt.implicitWidth + 16; height: 24; radius: Look.sq ? 0 : 12; color: pg.bp.acc; readonly property bool high: kn.y < 44; x: high ? (kn.x + 22 + width < pad.width ? 20 : -20 - width) : Math.max(6 - kn.x, Math.min(pad.width - 6 - width - kn.x, -width / 2)); y: high ? -12 : -40
+                    width: vt.implicitWidth + 16; height: 24; radius: Look.sq ? 0 : Look.rk * 12; color: pg.bp.acc; readonly property bool high: kn.y < 44; x: high ? (kn.x + 22 + width < pad.width ? 20 : -20 - width) : Math.max(6 - kn.x, Math.min(pad.width - 6 - width - kn.x, -width / 2)); y: high ? -12 : -40
                     Text { id: vt; anchors.centerIn: parent; text: (pg.shown[kn.index] > 0.04 ? "+" : "") + (Math.round(pg.shown[kn.index] * 10) / 10) + " dB"; color: pg.bp.ink; font.family: Fonts.numbers; font.pixelSize: 11; font.weight: Font.Bold } }
             } }
         Repeater { model: 10
@@ -149,7 +149,7 @@ CardPage {
                 readonly property bool can: Eq.ok && (modelData !== "own" || !!Eq.own)
                 readonly property var g: modelData === "own" ? (Eq.own || Eq.presets.flat) : Eq.presets[modelData]
                 readonly property color ink: here ? pg.bp.ink : pg.bp.fg
-                width: (pg.width - 12) / 3; height: 32; radius: Look.sq ? 0 : (here ? 12 : 16); opacity: can ? 1 : 0.4
+                width: (pg.width - 12) / 3; height: 32; radius: Look.sq ? 0 : Look.rk * (here ? 12 : 16); opacity: can ? 1 : 0.4
                 color: here ? pg.line : (pm.containsMouse && can ? pg.bp.cont : pg.bp.chip)
                 Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 Shape { x: 10; width: 26; height: parent.height; preferredRendererType: Shape.CurveRenderer

@@ -25,7 +25,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 16; y: 16; spacing: 2
         T { anchors.verticalCenter: parent.verticalCenter; kind: "number"; rightPadding: 6; text: mw.shown.getFullYear(); font.pixelSize: 15; font.weight: Font.Bold; color: mw.pal ? mw.pal.fg3 : "gray" }
         Repeater { model: ["chevron_left", "chevron_right"]
-            delegate: Rectangle { id: ar; required property string modelData; required property int index; width: 30; height: 30; radius: Look.sq ? 0 : 15; color: arm.containsMouse ? (mw.pal ? mw.pal.chipHover : "#444") : "transparent"
+            delegate: Rectangle { id: ar; required property string modelData; required property int index; width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * 15; color: arm.containsMouse ? (mw.pal ? mw.pal.chipHover : "#444") : "transparent"
                 MIcon { anchors.centerIn: parent; size: 18; name: ar.modelData; glyph: String.fromCodePoint(ar.index ? 0xF0142 : 0xF0141); color: mw.fg }
                 MouseArea { id: arm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mw.off += ar.index ? 1 : -1 } } }
     }
@@ -43,7 +43,7 @@ Item {
                 readonly property var hol: mine ? Holi.on(d) : null
                 width: (mw.width - 32) / 7; height: 35
                 Blob { visible: dc.today; anchors.centerIn: parent; width: 34; height: 34; kind: Look.shape; color: mw.acc }
-                Rectangle { visible: !!dc.hol && !dc.today; anchors.centerIn: parent; width: 32; height: 32; radius: Look.sq ? 0 : 16; color: "transparent"; border.width: 1.5; border.color: dc.hol && dc.hol[2] ? mw.warm : mw.acc }
+                Rectangle { visible: !!dc.hol && !dc.today; anchors.centerIn: parent; width: 32; height: 32; radius: Look.sq ? 0 : Look.rk * 16; color: "transparent"; border.width: 1.5; border.color: dc.hol && dc.hol[2] ? mw.warm : mw.acc }
                 T { visible: dc.mine; kind: "number"; anchors.centerIn: parent; text: dc.d.getDate(); font.pixelSize: 14; font.weight: dc.today ? Font.Bold : Font.Medium
                     color: dc.today ? (mw.pal ? mw.pal.inkOn : "black") : dc.hol && dc.hol[2] ? mw.warm : dc.index % 7 === 6 ? mw.acc : mw.fg }
             }

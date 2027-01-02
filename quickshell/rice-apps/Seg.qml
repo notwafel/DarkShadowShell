@@ -8,7 +8,7 @@ Rectangle {
     signal picked(string key)
     implicitHeight: 36
     implicitWidth: row.implicitWidth
-    radius: Theme.sq ? 0 : (height / 2)
+    radius: Theme.sq ? 0 : Theme.rk * (height / 2)
     color: "transparent"
     border.width: 1
     border.color: Theme.outlineVariant
@@ -24,11 +24,11 @@ Rectangle {
                 readonly property bool on: modelData.key === s.value
                 width: inner.implicitWidth + 28
                 height: s.height
-                radius: Theme.sq ? 0 : height / 2          // (V9.2.5: its square corners stuck out of the round ends)
+                radius: Theme.sq ? 0 : Theme.rk * height / 2          // (V9.2.5: its square corners stuck out of the round ends)
                 color: on ? Theme.secondaryContainer : "transparent"
                 Behavior on color { ColorAnimation { duration: 160 } }
                 Rectangle { visible: index > 0; width: 1; height: parent.height; color: Theme.outlineVariant }
-                Layer { area: sm; ink: Theme.inkSecondaryC; radius: Theme.sq ? 0 : (0) }
+                Layer { area: sm; ink: Theme.inkSecondaryC; radius: Theme.sq ? 0 : Theme.rk * (0) }
                 Row {
                     id: inner
                     anchors.centerIn: parent

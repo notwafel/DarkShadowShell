@@ -11,7 +11,7 @@ Rectangle {
     readonly property bool inUse: w !== null && picker.isNow(w)
     readonly property bool fav: w !== null && picker.isFav(w.path)
     visible: w !== null
-    height: col.implicitHeight + 40; radius: Look.sq ? 0 : 30; color: Qt.rgba(colors.surface.r, colors.surface.g, colors.surface.b, Math.max(0.9, colors.surface.a))
+    height: col.implicitHeight + 40; radius: Look.sq ? 0 : Look.rk * 30; color: Qt.rgba(colors.surface.r, colors.surface.g, colors.surface.b, Math.max(0.9, colors.surface.a))
     Behavior on height { NumberAnimation { duration: Look.ms(240); easing.type: Easing.OutCubic } }
     Frame { }
     MouseArea { anchors.fill: parent }
@@ -51,7 +51,7 @@ Rectangle {
         property string icon: ""
         property bool filled: false
         signal hit()
-        width: parent.width; height: 48; radius: Look.sq ? 0 : bm.pressed ? 14 : 24
+        width: parent.width; height: 48; radius: Look.sq ? 0 : Look.rk * (bm.pressed ? 14 : 24)
         color: filled ? wi.colors.primary : bm.containsMouse ? wi.colors.cardHi : wi.colors.card
         Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
         Behavior on color { ColorAnimation { duration: 180 } }
@@ -65,7 +65,7 @@ Rectangle {
         property string text: ""
         property bool on: false
         signal hit()
-        width: st.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : on ? 10 : 14; color: on ? wi.colors.primary : wi.colors.card
+        width: st.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : Look.rk * (on ? 10 : 14); color: on ? wi.colors.primary : wi.colors.card
         Behavior on radius { NumberAnimation { duration: 180 } }
         Text { id: st; anchors.centerIn: parent; text: sm.text; color: sm.on ? wi.colors.inkPrimary : wi.colors.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sm.hit() }
@@ -83,7 +83,7 @@ Rectangle {
                     Text { id: vT; anchors.right: parent.right; width: parent.width - 86; horizontalAlignment: Text.AlignRight; elide: Text.ElideMiddle; maximumLineCount: 2; wrapMode: Text.Wrap; text: modelData[1]; color: wi.colors.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium } } } }
         Row { visible: wi.w !== null && !!wi.w.cols && wi.w.cols.length > 0; spacing: -8
             Repeater { model: wi.w && wi.w.cols ? wi.w.cols : []
-                Rectangle { width: 38; height: 38; radius: Look.sq ? 0 : 19; color: modelData; border.width: 3; border.color: Qt.rgba(wi.colors.surface.r, wi.colors.surface.g, wi.colors.surface.b, 1) } } }
+                Rectangle { width: 38; height: 38; radius: Look.sq ? 0 : Look.rk * 19; color: modelData; border.width: 3; border.color: Qt.rgba(wi.colors.surface.r, wi.colors.surface.g, wi.colors.surface.b, 1) } } }
         Text { visible: wi.w !== null && !!wi.w.mine && !wi.w.mine.ok; width: parent.width; wrapMode: Text.WordWrap; color: wi.colors.dim; font.family: Fonts.main; font.pixelSize: 12
             text: Tr.t("This one is a scene, not a video: it needs the program linux-wallpaperengine") }
         Big { filled: !wi.inUse; icon: wi.w && wi.w.shop ? "open_in_new" : wi.inUse ? "check_circle" : "wallpaper"

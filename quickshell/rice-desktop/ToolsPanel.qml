@@ -33,7 +33,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "rice-clicker"
             mask: Region { }                   // (clicks go through it, its own too)
             NPal { id: p2; theme: "shell"; alpha: 0.94 }
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 23; color: p2.surface; border.width: 1; border.color: p2.line
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 23; color: p2.surface; border.width: 1; border.color: p2.line
                 Row { id: pr; anchors.centerIn: parent; spacing: 9
                     MIcon { id: pI; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "ads_click"; glyph: ""; color: p2.primary; SequentialAnimation on scale { running: true; loops: Animation.Infinite; NumberAnimation { to: 0.8; duration: 260 } NumberAnimation { to: 1; duration: 260 } } }
                     Text { anchors.verticalCenter: parent.verticalCenter; text: (ClickSvc.n > 0 ? ClickSvc.n + (ClickSvc.of > 0 ? " / " + ClickSvc.of : "") + "  ·  " : "") + Tr.t("Super + Shift + K stops it"); color: p2.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Medium } } }

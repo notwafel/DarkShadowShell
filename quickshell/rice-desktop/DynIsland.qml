@@ -324,7 +324,7 @@ Item {
     Component { id: ckBubbles
         Row { spacing: 5
             Repeater { model: isl.parts.s !== "" ? 3 : 2
-                Rectangle { required property int index; anchors.verticalCenter: parent.verticalCenter; width: Math.ceil(bm.advanceWidth) + 14; height: Math.min(24, isl.bh - 12); radius: Look.sq ? 0 : height / 2
+                Rectangle { required property int index; anchors.verticalCenter: parent.verticalCenter; width: Math.ceil(bm.advanceWidth) + 14; height: Math.min(24, isl.bh - 12); radius: Look.sq ? 0 : Look.rk * height / 2
                     color: index === 0 ? (isl.pal ? isl.pal.primary : "#9ec9bd") : Qt.alpha(isl.pal ? isl.pal.fg : "white", 0.13)
                     TextMetrics { id: bm; text: "00"; font: bt.font }
                     Text { id: bt; anchors.centerIn: parent; text: [isl.parts.h, isl.parts.m, isl.parts.s][parent.index]; color: parent.index === 0 ? (isl.pal ? isl.pal.inkPrimary : "black") : (isl.pal ? isl.pal.fg : "white"); font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.Bold } } }
@@ -359,7 +359,7 @@ Item {
         // Draw the island and its card edge to edge so their translucent surfaces never overlap.
         visible: !isl.ghost
         transform: Scale { origin.x: bg.width / 2; origin.y: bg.height / 2; xScale: 1 + 0.035 * isl.squeeze * (1 - isl.held); yScale: 1 - 0.09 * isl.squeeze * (1 - isl.held) }
-        radius: Look.sq ? 0 : (height / 2)
+        radius: Look.sq ? 0 : Look.rk * (height / 2)
         readonly property real oL: isl.bar && !isl.flatRest ? isl.bar.outOf(isl, false) : radius
         readonly property real oR: isl.bar && !isl.flatRest ? isl.bar.outOf(isl, true) : radius
         topLeftRadius: isl.down ? radius : oL; topRightRadius: isl.down ? radius : oR
@@ -411,7 +411,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: dateRow.implicitWidth + 18
                     height: isl.bh - 14
-                    radius: Look.sq ? 0 : height / 2
+                    radius: Look.sq ? 0 : Look.rk * height / 2
                     color: Qt.alpha(isl.pal ? isl.pal.fg : "white", 0.12)
 
                     Row {
@@ -450,7 +450,7 @@ Item {
                     opacity: beatWindow.visible ? 0 : 1
                 }
                 // V9.6.1: the last hour of the year
-                Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : height / 2; color: isl.pal ? isl.pal.container : "#333"
+                Rectangle { visible: Moments.soon; anchors.verticalCenter: parent.verticalCenter; width: nyR.implicitWidth + 18; height: isl.bh - 14; radius: Look.sq ? 0 : Look.rk * height / 2; color: isl.pal ? isl.pal.container : "#333"
                     Row { id: nyR; anchors.centerIn: parent; spacing: 5
                         MIcon { anchors.verticalCenter: parent.verticalCenter; size: 14; filled: true; name: "celebration"; glyph: String.fromCodePoint(0xF0590); color: isl.pal ? isl.pal.inkContainer : "white" }
                         Text { anchors.verticalCenter: parent.verticalCenter; width: Math.ceil(nyM.advanceWidth); text: Moments.clock; color: isl.pal ? isl.pal.inkContainer : "white"; font: nyM.font }
@@ -465,7 +465,7 @@ Item {
                 id: recRow
                 anchors.centerIn: parent
                 spacing: 12
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: Look.sq ? 0 : (6); color: "#ff5a5a"
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: Look.sq ? 0 : Look.rk * (6); color: "#ff5a5a"
                     SequentialAnimation on opacity { running: isl.pillMode === "rec"; loops: Animation.Infinite
                         NumberAnimation { to: 0.35; duration: 700 } NumberAnimation { to: 1; duration: 700 } } }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.recTime : ""
@@ -476,7 +476,7 @@ Item {
                     MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
                         onClicked: isl.bar.run("\"$HOME/.local/bin/rice-volume\" mic") } }
                 Item { width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
-                    Rectangle { anchors.centerIn: parent; width: 13; height: 13; radius: Look.sq ? 0 : (4); color: "transparent"; border.width: 2; border.color: Look.bad }
+                    Rectangle { anchors.centerIn: parent; width: 13; height: 13; radius: Look.sq ? 0 : Look.rk * (4); color: "transparent"; border.width: 2; border.color: Look.bad }
                     MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
                         // V6.80: the stop button stopped nothing since V6.56: recOn became the shared state (BarSvc), read-only
                         // on the bar, so setting it threw before the stop ran. The command goes first now
@@ -611,7 +611,7 @@ Item {
                             readonly property real r: Math.max(0, Math.min(1, chgFace.ring * 1.25 - index * 0.25))
                             visible: chgFace.on && r > 0 && r < 1
                             anchors.centerIn: parent
-                            width: parent.width * (1 + 0.32 * r); height: width; radius: Look.sq ? 0 : (width / 2)
+                            width: parent.width * (1 + 0.32 * r); height: width; radius: Look.sq ? 0 : Look.rk * (width / 2)
                             color: "transparent"; border.width: 2; border.color: chgFace.green
                             opacity: (1 - r) * 0.9
                         }
@@ -630,16 +630,16 @@ Item {
                     Text { text: chgFace.on ? (chgFace.pct >= 99 ? Tr.t("Fully charged") : Tr.t("Charging")) : Tr.t("On battery")
                         color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
                     Rectangle {
-                        width: parent.width; height: 5; radius: Look.sq ? 0 : (2.5)
+                        width: parent.width; height: 5; radius: Look.sq ? 0 : Look.rk * (2.5)
                         color: isl.pal ? isl.pal.track : "#444"
                         Rectangle {
-                            width: Math.max(height, parent.width * chgFace.fillV); height: parent.height; radius: Look.sq ? 0 : (2.5); clip: true
+                            width: Math.max(height, parent.width * chgFace.fillV); height: parent.height; radius: Look.sq ? 0 : Look.rk * (2.5); clip: true
                             color: chgFace.tone
                             Behavior on color { ColorAnimation { duration: 300 } }
                             // a light that runs along the bar while it charges
                             Rectangle {
                                 visible: chgFace.on && chgFace.act
-                                width: 16; height: parent.height; radius: Look.sq ? 0 : (height / 2)
+                                width: 16; height: parent.height; radius: Look.sq ? 0 : Look.rk * (height / 2)
                                 property real k: 0
                                 x: (parent.width - width) * k
                                 color: "white"
@@ -735,7 +735,7 @@ Item {
                 revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
-            Fog { under: jt; r: Look.sq ? 0 : Math.min(28, height / 2); flatT: isl.down && jt.tl < 6 && jt.tr < 6; flatB: !isl.down && jt.tl < 6 && jt.tr < 6 }
+            Fog { under: jt; on: !jt.merged; r: Look.sq ? 0 : Look.rk * Math.min(28, height / 2); flatT: isl.down && jt.tl < 6 && jt.tr < 6; flatB: !isl.down && jt.tl < 6 && jt.tr < 6 }
             HoverHandler { id: hovC }
             CardReveal {
               glass: jt
@@ -780,7 +780,7 @@ Item {
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: { isl.note = null; isl.bar.run("\"$HOME/.local/bin/rice-cc\" open") } }
                     Rectangle {
-                        anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : (14)
+                        anchors.right: parent.right; anchors.rightMargin: 10; y: 10; width: 28; height: 28; radius: Look.sq ? 0 : Look.rk * (14)
                         color: xm.containsMouse ? (isl.pal ? isl.pal.cardHi : "#444") : "transparent"
                         MIcon { anchors.centerIn: parent; size: 15; name: "close"; glyph: ""; color: isl.pal ? isl.pal.dim : "#aaa" }
                         MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1059,7 +1059,7 @@ Item {
             model: eq.bars
             delegate: Rectangle {
                 id: bb
-                width: eq.barWidth; radius: Look.sq ? 0 : width / 2; anchors.verticalCenter: parent.verticalCenter
+                width: eq.barWidth; radius: Look.sq ? 0 : Look.rk * width / 2; anchors.verticalCenter: parent.verticalCenter
                 color: isl.pal ? isl.pal.primary : "white"
                 required property int index
                 height: eq.heightAt(index, eq.levels)
@@ -1071,7 +1071,7 @@ Item {
         property string icon: ""
         signal hit()
         width: 34; height: 34
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (width / 2); color: isl.pal ? isl.pal.fg : "white"; opacity: bm.containsMouse ? 0.1 : 0
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (width / 2); color: isl.pal ? isl.pal.fg : "white"; opacity: bm.containsMouse ? 0.1 : 0
             Behavior on opacity { NumberAnimation { duration: 140 } } }
         MIcon { anchors.centerIn: parent; size: 20; filled: true; name: bt.icon; glyph: ""; color: isl.pal ? isl.pal.fg : "white" }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bt.hit() }

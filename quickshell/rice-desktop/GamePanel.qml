@@ -168,7 +168,7 @@ Pour {
         property var hist: []
         property bool hot: false
         property bool na: false
-        width: (mid.meterW - gp.gap) / 2; height: (mid.height - gp.gap) / 2; radius: Look.sq ? 0 : 24; color: gp.cards; clip: true
+        width: (mid.meterW - gp.gap) / 2; height: (mid.height - gp.gap) / 2; radius: Look.sq ? 0 : Look.rk * 24; color: gp.cards; clip: true
         Sparkline { visible: !mt.na; x: 0; width: parent.width; height: parent.height * 0.5; anchors.bottom: parent.bottom; values: mt.hist; color: mt.hot ? Look.bad : gp.primary; opacity: 0.55 }
         MIcon { x: 14; y: 13; size: 17; name: mt.icon; glyph: ""; color: gp.primary }
         Text { x: 38; y: 12; text: mt.name; color: gp.dim; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
@@ -184,7 +184,7 @@ Pour {
         property color tone: gp.primary
         signal hit()
         width: (mid.tileW - gp.gap * 2) / 3; height: (mid.height - gp.gap * 2) / 3
-        radius: Look.sq ? 0 : (tm.pressed ? 12 : on ? 18 : 28); color: on ? tone : (tm.containsMouse ? gp.cardHi : gp.cards)
+        radius: Look.sq ? 0 : Look.rk * (tm.pressed ? 12 : on ? 18 : 28); color: on ? tone : (tm.containsMouse ? gp.cardHi : gp.cards)
         Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
         Behavior on color { ColorAnimation { duration: 160 } }
         Column { anchors.centerIn: parent; spacing: 3
@@ -204,7 +204,7 @@ Pour {
         Row { id: hr; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
             Text { anchors.verticalCenter: parent.verticalCenter; rightPadding: 6; text: gp.two(gp.now.getHours()) + ":" + gp.two(gp.now.getMinutes()); color: gp.fg; font.family: Fonts.numbers; font.pixelSize: 24; font.weight: Font.Bold }
             Repeater { model: [["settings", 0], ["close", 1]]
-                delegate: Rectangle { required property var modelData; width: 44; height: 44; radius: Look.sq ? 0 : (cm.pressed ? 12 : 22); color: cm.containsMouse ? gp.cardHi : gp.cards; Behavior on radius { NumberAnimation { duration: 200 } }
+                delegate: Rectangle { required property var modelData; width: 44; height: 44; radius: Look.sq ? 0 : Look.rk * (cm.pressed ? 12 : 22); color: cm.containsMouse ? gp.cardHi : gp.cards; Behavior on radius { NumberAnimation { duration: 200 } }
                     MIcon { anchors.centerIn: parent; size: 20; name: modelData[0]; glyph: ""; color: gp.fg }
                     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { gp.hide(); if (modelData[1] === 0) gp.bin(["rice-settings", "16"]) } } } } }
     }
@@ -218,7 +218,7 @@ Pour {
 
         // ---------- the frames ----------
         Rectangle {
-            width: mid.fpsW; height: parent.height; radius: Look.sq ? 0 : 30; color: gp.container; clip: true
+            width: mid.fpsW; height: parent.height; radius: Look.sq ? 0 : Look.rk * 30; color: gp.container; clip: true
             Sparkline { visible: gp.fpsHist.length > 1; width: parent.width; height: parent.height * 0.42; anchors.bottom: parent.bottom; values: gp.fpsHist; peak: Math.max(30, Math.max.apply(null, gp.fpsHist.concat([0])) * 1.1); color: gp.primary; opacity: 0.8 }
             Text { x: 18; y: 15; text: "FPS"; color: gp.primary; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Bold }
             Text { x: 16; y: 28; visible: gp.fps >= 0; text: gp.fps; color: gp.inkContainer; font.family: Fonts.numbers; font.pixelSize: 68; font.weight: Font.Black }
@@ -226,7 +226,7 @@ Pour {
                 text: Tr.t("avg") + " " + gp.fpsAvg + "\n" + Tr.t("low") + " " + gp.fpsLow; color: Qt.alpha(gp.inkContainer, 0.75); font.family: Fonts.numbers; font.pixelSize: 12 }
             MIcon { visible: gp.fps < 0; x: 16; y: 42; size: 50; name: "speed"; glyph: ""; color: gp.inkContainer }
             Text { visible: gp.fps < 0; x: 18; y: 108; width: parent.width - 36; wrapMode: Text.WordWrap; text: gp.fpsOn ? Tr.t("Start the game with mangohud to see them") : Tr.t("MangoHud tells how many there are"); color: Qt.alpha(gp.inkContainer, 0.75); font.family: Fonts.main; font.pixelSize: 11 }
-            Rectangle { visible: gp.fps < 0; x: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; width: parent.width - 32; height: 36; radius: Look.sq ? 0 : 18; color: gp.fpsOn ? "transparent" : gp.primary; border.width: gp.fpsOn ? 1 : 0; border.color: Qt.alpha(gp.inkContainer, 0.3)
+            Rectangle { visible: gp.fps < 0; x: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; width: parent.width - 32; height: 36; radius: Look.sq ? 0 : Look.rk * 18; color: gp.fpsOn ? "transparent" : gp.primary; border.width: gp.fpsOn ? 1 : 0; border.color: Qt.alpha(gp.inkContainer, 0.3)
                 Text { anchors.centerIn: parent; text: gp.fpsOn ? Tr.t("MangoHud on") : Tr.t("Use MangoHud"); color: gp.fpsOn ? gp.inkContainer : gp.inkPrimary; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { gp.bin(["rice-fps", gp.fpsOn ? "off" : "on"]); gp.fpsOn = !gp.fpsOn } } }
         }
@@ -262,8 +262,8 @@ Pour {
     Rectangle {
         id: tune
         visible: gp.song
-        x: gp.pad; y: mid.y + mid.height + gp.gap; width: parent.width - 2 * gp.pad; height: 80; radius: Look.sq ? 0 : 28; color: gp.cards
-        Rectangle { x: 12; y: 12; width: 56; height: 56; radius: Look.sq ? 0 : 18; color: gp.container
+        x: gp.pad; y: mid.y + mid.height + gp.gap; width: parent.width - 2 * gp.pad; height: 80; radius: Look.sq ? 0 : Look.rk * 28; color: gp.cards
+        Rectangle { x: 12; y: 12; width: 56; height: 56; radius: Look.sq ? 0 : Look.rk * 18; color: gp.container
             MIcon { anchors.centerIn: parent; size: 26; name: "music_note"; glyph: "\uf001"; color: gp.inkContainer }
             RoundImage { anchors.fill: parent; cornerRadius: Look.sq ? 0 : 18; source: gp.pre || gp.open ? Player.art : "" } }
         Column { id: tuneT; x: 84; anchors.verticalCenter: parent.verticalCenter; width: Math.round((parent.width - 84) * 0.34); spacing: 2
@@ -279,7 +279,7 @@ Pour {
                     readonly property bool big: index === 1
                     anchors.verticalCenter: parent.verticalCenter; width: big ? 60 : 44; height: big ? 52 : 44
                     // the big one: round while it is paused, squarer while it plays
-                    radius: Look.sq ? 0 : (tbm.pressed ? 10 : big ? (Player.playing ? 17 : 26) : 22); color: big ? gp.primary : tbm.containsMouse ? gp.cardHi : "transparent"
+                    radius: Look.sq ? 0 : Look.rk * (tbm.pressed ? 10 : big ? (Player.playing ? 17 : 26) : 22); color: big ? gp.primary : tbm.containsMouse ? gp.cardHi : "transparent"
                     Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                     MIcon { anchors.centerIn: parent; size: tb.big ? 28 : 24; filled: true; name: tb.big ? (Player.playing ? "pause" : "play_arrow") : tb.modelData[0]; glyph: tb.big && Player.playing ? "\uf04c" : tb.modelData[1]; color: tb.big ? gp.inkPrimary : gp.fg }
                     MouseArea { id: tbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -304,11 +304,11 @@ Pour {
     // ---------- your games ----------
     Rectangle {
         visible: gp.showGames
-        x: gp.pad; y: mixer.y + mixer.height + gp.gap; width: parent.width - 2 * gp.pad; height: 92; radius: Look.sq ? 0 : 28; color: gp.cards
+        x: gp.pad; y: mixer.y + mixer.height + gp.gap; width: parent.width - 2 * gp.pad; height: 92; radius: Look.sq ? 0 : Look.rk * 28; color: gp.cards
         Row { anchors.centerIn: parent
             Repeater { model: gp.showGames ? gp.games : []
                 delegate: Item { id: gm; required property var modelData; width: 106; height: 88
-                    Rectangle { anchors.fill: parent; anchors.margins: 3; radius: Look.sq ? 0 : 22; color: gp.cardHi; opacity: gmm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
+                    Rectangle { anchors.fill: parent; anchors.margins: 3; radius: Look.sq ? 0 : Look.rk * 22; color: gp.cardHi; opacity: gmm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
                     AppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 9; size: 46; name: gm.modelData.icon; keys: [gm.modelData.id, gm.modelData.name]; colors: np; hover: gmm.containsMouse; pressed: gmm.pressed }
                     Text { x: 5; y: 62; width: parent.width - 10; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: gm.modelData.name; color: gp.fg; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.Medium }
                     MouseArea { id: gmm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: gp.start(gm.modelData.id) } } } }

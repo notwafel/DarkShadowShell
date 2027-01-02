@@ -82,7 +82,7 @@ PanelWindow {
         property bool sign: false
         property bool lit: false               // it has what you typed in it
         width: sign ? ct.implicitWidth : Math.max(28, ct.implicitWidth + 16)
-        height: 26; radius: Look.sq ? 0 : (lit ? 13 : 8)
+        height: 26; radius: Look.sq ? 0 : Look.rk * (lit ? 13 : 8)
         Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         color: sign ? "transparent" : (lit ? pal.primary : (yours ? pal.container : pal.cardHi))
         Behavior on color { ColorAnimation { duration: 180 } }
@@ -110,7 +110,7 @@ PanelWindow {
         Behavior on height { enabled: cs.settled; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         y: (cs.height - height) / 2 + (1 - cs.t) * 30
-        radius: Look.sq ? 0 : (32)
+        radius: Look.sq ? 0 : Look.rk * (32)
         color: pal.surface
         border.width: 1; border.color: pal.line
         Fog { under: parent }
@@ -124,7 +124,7 @@ PanelWindow {
             x: 24; y: 20; width: parent.width - 48; height: 48
             Row {
                 anchors.verticalCenter: parent.verticalCenter; spacing: 12
-                Rectangle { width: 40; height: 40; radius: Look.sq ? 0 : (14); color: pal.container
+                Rectangle { width: 40; height: 40; radius: Look.sq ? 0 : Look.rk * (14); color: pal.container
                     MIcon { anchors.centerIn: parent; size: 21; name: "keyboard"; glyph: String.fromCodePoint(0xF030C); color: pal.inkContainer } }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Keys"); color: pal.fg
                     font.family: Fonts.main; font.pixelSize: 20; font.weight: Font.DemiBold }
@@ -134,7 +134,7 @@ PanelWindow {
                 id: findBox
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                 readonly property bool busy: find.text !== ""
-                width: Math.min(busy ? 380 : 300, parent.width * 0.6); height: 42; radius: Look.sq ? 0 : (busy ? 16 : 21)
+                width: Math.min(busy ? 380 : 300, parent.width * 0.6); height: 42; radius: Look.sq ? 0 : Look.rk * (busy ? 16 : 21)
                 Behavior on width { NumberAnimation { duration: 360; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
                 Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                 color: busy ? pal.cardHi : pal.card
@@ -155,7 +155,7 @@ PanelWindow {
                     color: pal.fg; selectionColor: pal.primary; selectedTextColor: pal.inkPrimary
                     font.family: Fonts.main; font.pixelSize: 14; clip: true
                     cursorDelegate: Rectangle {
-                        width: 2; radius: Look.sq ? 0 : (1); color: pal.primary
+                        width: 2; radius: Look.sq ? 0 : Look.rk * (1); color: pal.primary
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: find.activeFocus
                             NumberAnimation { to: 1; duration: 80 } PauseAnimation { duration: 480 }
                             NumberAnimation { to: 0.15; duration: 260 } PauseAnimation { duration: 180 } }
@@ -173,7 +173,7 @@ PanelWindow {
                     visible: scale > 0.01
                     scale: findBox.busy ? 1 : 0
                     Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 2 } }
-                    width: Math.max(28, countT.implicitWidth + 16); height: 26; radius: Look.sq ? 0 : (13)
+                    width: Math.max(28, countT.implicitWidth + 16); height: 26; radius: Look.sq ? 0 : Look.rk * (13)
                     color: cs.hitsAll > 0 ? pal.primary : pal.card
                     Behavior on color { ColorAnimation { duration: 180 } }
                     Text { id: countT; anchors.centerIn: parent; text: cs.hitsAll; color: cs.hitsAll > 0 ? pal.inkPrimary : pal.dim
@@ -187,7 +187,7 @@ PanelWindow {
             id: ans
             readonly property real full: cs.exact ? 88 : 0
             x: 24; y: head.y + head.height + 16; width: parent.width - 48
-            height: Math.max(0, full - 14); radius: Look.sq ? 0 : (24); color: pal.container; clip: true
+            height: Math.max(0, full - 14); radius: Look.sq ? 0 : Look.rk * (24); color: pal.container; clip: true
             opacity: cs.exact ? 1 : 0; visible: height > 1
             Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -200,7 +200,7 @@ PanelWindow {
                         required property string modelData
                         required property int index
                         readonly property bool sign: index % 2 === 1
-                        width: sign ? 14 : Math.max(46, bt.implicitWidth + 28); height: 46; radius: Look.sq ? 0 : (15)
+                        width: sign ? 14 : Math.max(46, bt.implicitWidth + 28); height: 46; radius: Look.sq ? 0 : Look.rk * (15)
                         color: sign ? "transparent" : pal.primary
                         Text { id: bt; anchors.centerIn: parent; text: bigCap.modelData; color: bigCap.sign ? pal.inkContainer : pal.inkPrimary; font.family: Fonts.main; font.pixelSize: bigCap.sign ? 15 : 17; font.weight: Font.DemiBold }
                         scale: 0; Component.onCompleted: inA.start()
@@ -273,7 +273,7 @@ PanelWindow {
                         width: flow.w
                         height: wantH
                         Behavior on height { enabled: cs.settled; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-                        radius: Look.sq ? 0 : (22)
+                        radius: Look.sq ? 0 : Look.rk * (22)
                         color: pal.card
                         clip: true
                         visible: opacity > 0.01
@@ -301,7 +301,7 @@ PanelWindow {
                                     visible: scale > 0.01
                                     scale: cs.q !== "" && grp.hits > 0 ? 1 : 0
                                     Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2 } }
-                                    width: Math.max(20, nt.implicitWidth + 12); height: 20; radius: Look.sq ? 0 : (10); color: pal.container
+                                    width: Math.max(20, nt.implicitWidth + 12); height: 20; radius: Look.sq ? 0 : Look.rk * (10); color: pal.container
                                     Text { id: nt; anchors.centerIn: parent; text: grp.hits; color: pal.inkContainer
                                         font.family: Fonts.numbers; font.pixelSize: 11; font.weight: Font.DemiBold }
                                 }

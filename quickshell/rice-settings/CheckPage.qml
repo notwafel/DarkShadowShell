@@ -39,7 +39,7 @@ Item {
 
         // ---------- how it stands ----------
         Rectangle {
-            width: parent.width; height: 176; radius: M3.sq ? 0 : M3.rXL; color: M3.card; clip: true
+            width: parent.width; height: 176; radius: M3.sq ? 0 : M3.rk * M3.rXL; color: M3.card; clip: true
             Item {
                 id: dial
                 x: 28; anchors.verticalCenter: parent.verticalCenter; width: 120; height: 120

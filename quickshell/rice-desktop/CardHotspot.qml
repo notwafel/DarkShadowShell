@@ -37,7 +37,7 @@ CardPage {
         property string hint: ""
         property string sym: ""
         signal go()
-        width: parent ? parent.width : 300; height: 46; radius: Look.sq ? 0 : 23; color: pg.bp.chip; border.width: ti.activeFocus ? 2 : 0; border.color: pg.bp.acc
+        width: parent ? parent.width : 300; height: 46; radius: Look.sq ? 0 : Look.rk * 23; color: pg.bp.chip; border.width: ti.activeFocus ? 2 : 0; border.color: pg.bp.acc
         MIcon { x: 15; anchors.verticalCenter: parent.verticalCenter; size: 18; name: fi.sym; glyph: ""; color: pg.bp.dim }
         TextInput { id: ti; x: 44; width: parent.width - 62; anchors.verticalCenter: parent.verticalCenter; color: pg.bp.fg; font.family: Fonts.main; font.pixelSize: 14; clip: true; selectByMouse: true; maximumLength: 63; onAccepted: fi.go() }
         Text { x: 44; anchors.verticalCenter: parent.verticalCenter; visible: ti.text === ""; text: fi.hint; color: pg.bp.dim; font.family: Fonts.main; font.pixelSize: 14 }
@@ -49,7 +49,7 @@ CardPage {
         property string sym: ""
         property bool strong: false
         signal hit()
-        height: 38; width: pr.implicitWidth + 30; radius: Look.sq ? 0 : (pm.pressed ? 12 : 19); color: strong ? pg.bp.acc : pm.containsMouse ? pg.bp.cont : pg.bp.chip
+        height: 38; width: pr.implicitWidth + 30; radius: Look.sq ? 0 : Look.rk * (pm.pressed ? 12 : 19); color: strong ? pg.bp.acc : pm.containsMouse ? pg.bp.cont : pg.bp.chip
         Behavior on radius { NumberAnimation { duration: 160 } } Behavior on color { ColorAnimation { duration: 140 } }
         Row { id: pr; anchors.centerIn: parent; spacing: 7
             MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: pl.sym; glyph: ""; color: pl.strong ? pg.bp.ink : pg.bp.fg }
@@ -59,7 +59,7 @@ CardPage {
 
     Rectangle {
         id: hero
-        width: parent.width; height: 84; radius: Look.sq ? 0 : 30; color: pg.on_ ? pg.bp.cont : pg.bp.chip; Behavior on color { ColorAnimation { duration: 220 } }
+        width: parent.width; height: 84; radius: Look.sq ? 0 : Look.rk * 30; color: pg.on_ ? pg.bp.cont : pg.bp.chip; Behavior on color { ColorAnimation { duration: 220 } }
         Item { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 58; height: 58
             // the air around it, while it is on
             Repeater { model: 2
@@ -83,9 +83,9 @@ CardPage {
         // ---------- the code ----------
         Rectangle {
             visible: pg.code !== null
-            width: parent.width; height: 212; radius: Look.sq ? 0 : 30; color: pg.bp.chip
+            width: parent.width; height: 212; radius: Look.sq ? 0 : Look.rk * 30; color: pg.bp.chip
             Rectangle {
-                x: 14; anchors.verticalCenter: parent.verticalCenter; width: 186; height: 186; radius: Look.sq ? 0 : 24; color: "white"
+                x: 14; anchors.verticalCenter: parent.verticalCenter; width: 186; height: 186; radius: Look.sq ? 0 : Look.rk * 24; color: "white"
                 Canvas {
                     id: qc
                     anchors.fill: parent; anchors.margins: 18

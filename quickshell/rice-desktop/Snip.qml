@@ -440,7 +440,7 @@ PanelWindow {
         color: sn.ink; font.family: Fonts.main; font.pixelSize: Ink.fontPx(sn.lw); font.bold: true; cursorVisible: true
         onAccepted: sn.commitText()
         Keys.onEscapePressed: { sn.typing = null; text = ""; keys.forceActiveFocus() }
-        Rectangle { z: -1; anchors.fill: parent; anchors.margins: -6; visible: parent.visible; radius: Look.sq ? 0 : 8; color: Qt.rgba(0, 0, 0, 0.28); border.width: 1; border.color: sn.ink }
+        Rectangle { z: -1; anchors.fill: parent; anchors.margins: -6; visible: parent.visible; radius: Look.sq ? 0 : Look.rk * 8; color: Qt.rgba(0, 0, 0, 0.28); border.width: 1; border.color: sn.ink }
     }
 
     // ---------------- the selection ----------------
@@ -456,7 +456,7 @@ PanelWindow {
             model: 4
             delegate: Rectangle {
                 required property int index
-                width: 14; height: 14; radius: Look.sq ? 0 : 7
+                width: 14; height: 14; radius: Look.sq ? 0 : Look.rk * 7
                 scale: frame.grips ? 1 : 0; Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
                 x: (index % 2 === 0 ? 0 : sn.aw) - 7; y: (index < 2 ? 0 : sn.ah) - 7
                 color: pal.primary; border.width: 3; border.color: "white"
@@ -468,7 +468,7 @@ PanelWindow {
                 required property int index
                 readonly property bool flat: index < 2
                 visible: frame.grips && (flat ? sn.aw : sn.ah) > 90
-                width: flat ? 26 : 5; height: flat ? 5 : 26; radius: Look.sq ? 0 : 2.5; color: "white"
+                width: flat ? 26 : 5; height: flat ? 5 : 26; radius: Look.sq ? 0 : Look.rk * 2.5; color: "white"
                 x: flat ? sn.aw / 2 - 13 : (index === 2 ? 0 : sn.aw) - 2.5; y: flat ? (index === 0 ? 0 : sn.ah) - 2.5 : sn.ah / 2 - 13
             }
         }
@@ -479,7 +479,7 @@ PanelWindow {
             readonly property bool above: sn.ay > 44
             x: Math.max(8 - sn.ax, Math.min(sn.width - sn.ax - width - 8, (sn.aw - width) / 2))
             y: above ? -height - 10 : 10
-            width: sizeRow.implicitWidth + 22; height: 28; radius: Look.sq ? 0 : 14
+            width: sizeRow.implicitWidth + 22; height: 28; radius: Look.sq ? 0 : Look.rk * 14
             color: pal.primary
             Row {
                 id: sizeRow
@@ -506,7 +506,7 @@ PanelWindow {
         // the few pixels around the pointer: the frozen picture again (the same texture, nothing is loaded twice),
         // drawn six times bigger and cut to the frame. Plain clipping, which every graphics driver does the same way
         // (V4.75 used a shader mask here, which could come out empty)
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (12); color: "black" }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (12); color: "black" }
         Item {
             anchors.fill: parent; anchors.margins: 3
             clip: true
@@ -518,12 +518,12 @@ PanelWindow {
                 y: parent.height / 2 - (sn.my + 0.5) * loupe.zoom
             }
         }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (12); color: "transparent"; border.width: 3; border.color: pal.primary }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (12); color: "transparent"; border.width: 3; border.color: pal.primary }
         // the pixel under the pointer
         Rectangle { anchors.centerIn: parent; width: loupe.zoom + 4; height: loupe.zoom + 4; color: "transparent"; border.width: 2; border.color: "white" }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.bottom; anchors.topMargin: 8
-            width: posT.implicitWidth + 18; height: 24; radius: Look.sq ? 0 : (12); color: pal.surface
+            width: posT.implicitWidth + 18; height: 24; radius: Look.sq ? 0 : Look.rk * (12); color: pal.surface
             Text { id: posT; anchors.centerIn: parent; text: Math.round(sn.mx * sn.dpr) + ", " + Math.round(sn.my * sn.dpr)
                 color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 11 }
         }
@@ -542,7 +542,7 @@ PanelWindow {
         signal hit()
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         width: label !== "" ? kbRow.implicitWidth + 32 : 42; height: 42
-        radius: Look.sq ? 0 : (label !== "" ? 21 : on || kbM.pressed ? 13 : 21)
+        radius: Look.sq ? 0 : Look.rk * (label !== "" ? 21 : on || kbM.pressed ? 13 : 21)
         Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         color: on ? onColor : kbM.containsMouse && !dim ? pal.cardHi : "transparent"
@@ -560,13 +560,13 @@ PanelWindow {
         Rectangle {
             visible: kbM.containsMouse && kb.tip !== "" && sn.pop === ""
             anchors.horizontalCenter: parent.horizontalCenter; y: -height - 14
-            width: tipT.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : 10; color: pal.fg
+            width: tipT.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : Look.rk * 10; color: pal.fg
             Text { id: tipT; anchors.centerIn: parent; text: kb.tip; color: Qt.alpha(pal.surface, 1); font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
         }
     }
     component Cut: Rectangle { anchors.verticalCenter: parent ? parent.verticalCenter : undefined; width: 1; height: 24; color: pal.line }
     component Plate: Rectangle {
-        height: 54; radius: Look.sq ? 0 : 27; color: sn.plate; border.width: 1; border.color: pal.line
+        height: 54; radius: Look.sq ? 0 : Look.rk * 27; color: sn.plate; border.width: 1; border.color: pal.line
         Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent }     // clicks on a bar never start a box
     }
@@ -577,7 +577,7 @@ PanelWindow {
         property color base: pal.primary
         property color inkc: pal.inkPrimary
         signal hit()
-        width: 54; height: 54; radius: Look.sq ? 0 : (doM.pressed ? 27 : 18); color: doM.containsMouse ? Qt.lighter(base, 1.08) : base
+        width: 54; height: 54; radius: Look.sq ? 0 : Look.rk * (doM.pressed ? 27 : 18); color: doM.containsMouse ? Qt.lighter(base, 1.08) : base
         Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 160 } }
         scale: doM.pressed ? 0.94 : 1; Behavior on scale { NumberAnimation { duration: 120 } }
@@ -666,7 +666,7 @@ PanelWindow {
                 Item {
                     id: inkDot
                     anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42
-                    Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: Look.sq ? 0 : 12; color: sn.ink; border.width: 2; border.color: idM.containsMouse || sn.pop === "color" ? pal.fg : pal.line; Behavior on color { ColorAnimation { duration: 160 } } }
+                    Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: Look.sq ? 0 : Look.rk * 12; color: sn.ink; border.width: 2; border.color: idM.containsMouse || sn.pop === "color" ? pal.fg : pal.line; Behavior on color { ColorAnimation { duration: 160 } } }
                     MouseArea { id: idM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sn.pop = sn.pop === "color" ? "" : "color" } }
                 }
                 Cut { }
@@ -686,7 +686,7 @@ PanelWindow {
         Plate {
             id: colP
             readonly property bool open: sn.pop === "color"
-            width: colRow.implicitWidth + 26; height: 50; radius: Look.sq ? 0 : 25
+            width: colRow.implicitWidth + 26; height: 50; radius: Look.sq ? 0 : Look.rk * 25
             x: Math.max(0, Math.min(inkBar.width - width, inkRow.x + inkDot.x + 21 - width / 2)); y: inkBar.over || !inkBar.under ? -height - 10 : inkBar.height + 10
             opacity: open ? 1 : 0; visible: opacity > 0.01; scale: open ? 1 : 0.94
             Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -697,13 +697,13 @@ PanelWindow {
                 spacing: 4
                 Repeater { model: sn.inks
                     delegate: Item { required property int index; required property string modelData; width: 34; height: 40
-                        Rectangle { anchors.centerIn: parent; width: sn.ci === parent.index ? 28 : 22; height: width; radius: Look.sq ? 0 : width / 2; color: parent.modelData; border.width: sn.ci === parent.index ? 3 : 1; border.color: sn.ci === parent.index ? pal.fg : pal.line
+                        Rectangle { anchors.centerIn: parent; width: sn.ci === parent.index ? 28 : 22; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: parent.modelData; border.width: sn.ci === parent.index ? 3 : 1; border.color: sn.ci === parent.index ? pal.fg : pal.line
                             Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sn.ci = parent.index } } } }
                 Cut { }
                 Repeater { model: 3
                     delegate: Item { required property int index; width: 34; height: 40
-                        Rectangle { anchors.centerIn: parent; width: 7 + parent.index * 6; height: width; radius: Look.sq ? 0 : width / 2; color: sn.sz === parent.index ? pal.primary : pal.dim }
+                        Rectangle { anchors.centerIn: parent; width: 7 + parent.index * 6; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: sn.sz === parent.index ? pal.primary : pal.dim }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sn.sz = parent.index } } } }
             }
         }
@@ -758,7 +758,7 @@ PanelWindow {
             mask: Region { }
             Rectangle {
                 anchors.centerIn: parent
-                width: cntRow.implicitWidth + 40; height: 56; radius: Look.sq ? 0 : 28; color: sn.plate; border.width: 1; border.color: pal.line
+                width: cntRow.implicitWidth + 40; height: 56; radius: Look.sq ? 0 : Look.rk * 28; color: sn.plate; border.width: 1; border.color: pal.line
                 Row { id: cntRow; anchors.centerIn: parent; spacing: 12
                     MIcon { anchors.verticalCenter: parent.verticalCenter; size: 22; name: "photo_camera"; glyph: ""; color: pal.primary }
                     Text { anchors.verticalCenter: parent.verticalCenter; text: sn.count; color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 26; font.weight: Font.Bold } }

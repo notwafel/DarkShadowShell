@@ -50,7 +50,7 @@ Item {
                     required property int index
                     readonly property var md: we.wx ? [["arrow_upward", we.wx.hi + "°"], ["arrow_downward", we.wx.lo + "°"], ["humidity_percentage", we.wx.hum + "%"], ["air", we.wx.wind + (we.wx.unit === "F" ? " mph" : " km/h")]][index]
                                                     : [["arrow_upward", "--"], ["arrow_downward", "--"], ["humidity_percentage", "--"], ["air", "--"]][index]
-                    width: (today.width - 24) / 4; height: 36; radius: Look.sq ? 0 : 18; color: we.bp.chip
+                    width: (today.width - 24) / 4; height: 36; radius: Look.sq ? 0 : Look.rk * 18; color: we.bp.chip
                     Row { anchors.centerIn: parent; spacing: 3
                         MIcon { anchors.verticalCenter: parent.verticalCenter; size: 14; name: md[0]; glyph: ""; color: we.bp.acc }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: md[1]; color: we.bp.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium } }
@@ -66,7 +66,7 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
-                    width: (today.width - 8 * Math.max(0, hrs.list.length - 1)) / Math.max(1, hrs.list.length); height: 98; radius: Look.sq ? 0 : Math.min(width / 2, 28)
+                    width: (today.width - 8 * Math.max(0, hrs.list.length - 1)) / Math.max(1, hrs.list.length); height: 98; radius: Look.sq ? 0 : Look.rk * Math.min(width / 2, 28)
                     color: index === 0 ? we.bp.cont : we.bp.chip
                     Column { anchors.centerIn: parent; spacing: 2
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: (modelData.h < 10 ? "0" : "") + modelData.h; color: we.bp.dim; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.Medium }
@@ -92,7 +92,7 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property date d: { const p = String(modelData.d).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) }
-                y: index * 74; width: days.width; height: 66; radius: Look.sq ? 0 : 24; color: index === 0 ? we.bp.cont : we.bp.chip
+                y: index * 74; width: days.width; height: 66; radius: Look.sq ? 0 : Look.rk * 24; color: index === 0 ? we.bp.cont : we.bp.chip
                 WxIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 28; cond: modelData.c; color: we.bp.acc }
                 Column { x: 58; anchors.verticalCenter: parent.verticalCenter; width: 104
                     Text { width: parent.width; elide: Text.ElideRight; text: dr.index === 0 ? Tr.t("Today") : (dr.index === 1 ? Tr.t("Tomorrow") : Tr.day(dr.d.getDay())); color: we.bp.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -100,7 +100,7 @@ Item {
                 // from the coldest to the warmest of all the days
                 Text { id: lo; x: 166; width: 30; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: modelData.lo + "°"; color: we.bp.dim; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }
                 Text { id: hi; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; width: 28; text: modelData.hi + "°"; color: we.bp.fg; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.Bold }
-                Rectangle { id: tr; anchors.left: lo.right; anchors.leftMargin: 9; anchors.right: hi.left; anchors.rightMargin: 9; anchors.verticalCenter: parent.verticalCenter; height: 8; radius: Look.sq ? 0 : 4; color: Look.veil(0.09)
+                Rectangle { id: tr; anchors.left: lo.right; anchors.leftMargin: 9; anchors.right: hi.left; anchors.rightMargin: 9; anchors.verticalCenter: parent.verticalCenter; height: 8; radius: Look.sq ? 0 : Look.rk * 4; color: Look.veil(0.09)
                     readonly property real sp: Math.max(1, days.hi - days.lo)
                     Rectangle { height: parent.height; radius: parent.radius; color: we.bp.acc; x: parent.width * (modelData.lo - days.lo) / tr.sp * grow
                         property real grow: days.on ? 1 : 0
@@ -114,7 +114,7 @@ Item {
         bp: we.bp; nth: 2
         implicitHeight: 148 + 8 + 84; height: implicitHeight
         Rectangle {
-            width: parent.width; height: 148; radius: Look.sq ? 0 : 28; color: we.bp.chip; clip: true
+            width: parent.width; height: 148; radius: Look.sq ? 0 : Look.rk * 28; color: we.bp.chip; clip: true
             readonly property real p: we.rise >= 0 && we.down > we.rise ? (we.nowM - we.rise) / (we.down - we.rise) : -1
             property real run: sky.on ? 1 : 0
             Behavior on run { NumberAnimation { duration: 1100; easing.type: Easing.OutCubic } }
@@ -144,7 +144,7 @@ Item {
         Row {
             y: 156; spacing: 8
             Rectangle {
-                width: (sky.width - 16) * 0.44; height: 84; radius: Look.sq ? 0 : 26; color: we.bp.cont
+                width: (sky.width - 16) * 0.44; height: 84; radius: Look.sq ? 0 : Look.rk * 26; color: we.bp.cont
                 // days since a new moon (6 January 2000), in a month of 29.53 days
                 id: mb
                 readonly property real age: { const d = (we.now.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000; return ((d % 29.530588) + 29.530588) % 29.530588 }
@@ -173,7 +173,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     readonly property var md: index === 0 ? ["compress", Tr.t("Pressure"), we.wx && we.wx.press ? String(we.wx.press) : "--", "hPa"] : ["light_mode", "UV", we.wx && we.wx.uv !== undefined ? String(we.wx.uv) : "--", ""]
-                    width: (sky.width - 16) * 0.28; height: 84; radius: Look.sq ? 0 : 26; color: we.bp.chip
+                    width: (sky.width - 16) * 0.28; height: 84; radius: Look.sq ? 0 : Look.rk * 26; color: we.bp.chip
                     MIcon { x: 14; y: 13; size: 17; name: md[0]; glyph: ""; color: we.bp.acc }
                     Text { x: 36; y: 13; text: md[1]; color: we.bp.dim; font.family: Fonts.main; font.pixelSize: 11 }
                     Row { x: 14; y: 42; spacing: 3

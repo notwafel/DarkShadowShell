@@ -6,7 +6,7 @@ Rectangle {
     property var steps: []                    // [{sym, n, m}], m: minutes, 0 = never
     readonly property var list: [{ sym: "directions_walk", n: "You leave", m: 0 }].concat(steps.filter(function(s) { return s.m > 0 }).sort(function(x, y) { return x.m - y.m }))
     readonly property real last: list.length > 1 ? list[list.length - 1].m : 1
-    width: parent ? parent.width : 400; height: 128; radius: M3.sq ? 0 : M3.rL; color: M3.card
+    width: parent ? parent.width : 400; height: 128; radius: M3.sq ? 0 : M3.rk * M3.rL; color: M3.card
     // (the square root: the first minutes are the ones that matter)
     function at(i) { const m = list[i].m, f = Math.sqrt(m / Math.max(1, last)), n = list.length; return 54 + (width - 108) * (n < 2 ? 0 : 0.45 * f + 0.55 * i / (n - 1)) }
     Rectangle { x: 54; y: 48; width: parent.width - 108; height: 6; radius: 3; color: M3.surfaceHighest }

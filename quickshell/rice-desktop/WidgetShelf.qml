@@ -31,7 +31,7 @@ Item {
         return sorted(book.catalog).filter(function(c) { return c && (sf.kind === "all" || sf.kindIs(c.id) === sf.kind) && (q === "" || c.name.toLowerCase().indexOf(q) >= 0 || Tr.t(c.name).toLowerCase().indexOf(q) >= 0) })
     }
     // the clock lies in the middle of the fan at the start, with something on both sides of it
-    readonly property var order: ["pet", "photo", "art", "weather", "sun", "moon", "media", "clock", "own", "own2", "own3", "own4", "date", "hello", "month", "week", "timer", "focus", "day", "year", "world", "count", "resources", "battery", "storage", "net", "dials", "switches", "apps", "meteo", "words", "visualizer"]
+    readonly property var order: ["pet", "photo", "art", "weather", "sun", "todo", "media", "clock", "note", "moon", "own", "own2", "own3", "own4", "date", "hello", "month", "week", "timer", "focus", "day", "year", "world", "count", "resources", "battery", "storage", "net", "dials", "switches", "apps", "meteo", "words", "visualizer"]
     function sorted(l) { const at = function(c) { const i = c ? sf.order.indexOf(c.id) : -1; return i < 0 ? 99 : i }; return l.slice().sort(function(a, b) { return at(a) - at(b) }) }
     onCardsChanged: go(Math.min(at, Math.max(0, cards.length - 1)), true)
     onKindChanged: { go(ready ? 0 : Math.min(7, Math.max(0, Math.floor((cards.length - 1) / 2))), true); deal.restart() }
@@ -144,9 +144,9 @@ Item {
             Repeater { model: mn.isViz ? 15 : 0
                 Rectangle { width: Math.max(3, (mn.width * 0.86 - 45) / 15); height: Math.max(width, mn.height * 0.75 * (0.25 + 0.75 * Math.abs(Math.sin(index * 1.3) * Math.cos(index * 0.55)))); anchors.bottom: mn.sty === "pills" ? undefined : parent.bottom
                     anchors.verticalCenter: mn.sty === "pills" ? parent.verticalCenter : undefined
-                    radius: Look.sq || ["bars", "blocks", "steps"].indexOf(mn.sty) >= 0 ? 0 : width / 2; color: mn.sty === "peaks" || mn.sty === "hills" ? Qt.rgba(sf.pal.fg.r, sf.pal.fg.g, sf.pal.fg.b, mn.sty === "hills" ? 0.5 : 0.4) : mn.sty === "stems" ? "transparent" : sf.pal.fg
+                    radius: Look.sq || ["bars", "blocks", "steps"].indexOf(mn.sty) >= 0 ? 0 : Look.rk * width / 2; color: mn.sty === "peaks" || mn.sty === "hills" ? Qt.rgba(sf.pal.fg.r, sf.pal.fg.g, sf.pal.fg.b, mn.sty === "hills" ? 0.5 : 0.4) : mn.sty === "stems" ? "transparent" : sf.pal.fg
                     Rectangle { visible: mn.sty === "stems"; anchors.horizontalCenter: parent.horizontalCenter; width: 2; height: parent.height; color: sf.pal.fg }
-                    Rectangle { visible: mn.sty === "stems"; width: parent.width; height: width; radius: Look.sq ? 0 : width / 2; color: sf.pal.fg }
+                    Rectangle { visible: mn.sty === "stems"; width: parent.width; height: width; radius: Look.sq ? 0 : Look.rk * width / 2; color: sf.pal.fg }
                     Column { visible: mn.sty === "blocks"; anchors.fill: parent; spacing: 3; topPadding: 4; Repeater { model: 12; Rectangle { width: parent.width; height: 2; color: sf.pal.card } } }
                     Rectangle { visible: mn.sty === "peaks"; y: -7; width: parent.width; height: 3; color: sf.pal.fg } } } }
         Loader { id: body; opacity: status === Loader.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } asynchronous: true; active: !mn.isViz && !mn.isClock && !mn.isTerm && !mn.isOwn && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
@@ -154,7 +154,7 @@ Item {
         OwnWidget { id: owL; visible: mn.isOwn; anchors.centerIn: parent; width: natW; height: natH; scale: mn.k; pal: wp; running: mn.isOwn && mn.run && sf.enabled; make: mn.isOwn && sf.book ? sf.book.wc(mn.wid).make || null : null }
         Loader { id: ckL; opacity: status === Loader.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } asynchronous: true; active: mn.isClock; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k
             sourceComponent: ClockWidget { clockStyle: mn.sty !== "" ? mn.sty : (sf.book ? sf.book.styleOf("clock") : "expressive"); pal: wp; behind: false; bw: 1920; bh: 1080 } }
-        Rectangle { visible: mn.isTerm; anchors.centerIn: parent; width: parent.width * 0.9; height: width * 0.6; radius: Look.sq ? 0 : 12; color: "#111318"
+        Rectangle { visible: mn.isTerm; anchors.centerIn: parent; width: parent.width * 0.9; height: width * 0.6; radius: Look.sq ? 0 : Look.rk * 12; color: "#111318"
             Text { x: 12; y: 10; text: "$ btop_"; color: "#9ece6a"; font.family: Fonts.mono; font.pixelSize: 13 } }
         // nothing to draw yet (no music plays ...): its sign
         MIcon { anchors.centerIn: parent; visible: !mn.isViz && !mn.isTerm && !mn.isOwn && (mn.isClock ? ckL : body).status !== Loader.Ready; size: 30; name: "widgets"; glyph: ""; color: sf.pal.dim }
@@ -176,8 +176,8 @@ Item {
         Behavior on rotation { NumberAnimation { duration: 320; easing.type: Easing.OutBack } }
         scale: (0.86 + 0.14 * sf.dealt) * (lm.pressed ? 0.96 : lm.containsMouse ? 1.04 : 1)
         Behavior on scale { NumberAnimation { duration: 180 } }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 22; color: lc.on ? sf.pal.container : lm.containsMouse ? sf.pal.cardHi : sf.pal.card; border.width: lc.on ? 2 : 0; border.color: sf.pal.primary; Behavior on color { ColorAnimation { duration: 180 } } }
-        Rectangle { x: 7; y: 7; width: parent.width - 14; height: parent.height - 38; radius: Look.sq ? 0 : 16; color: Qt.rgba(sf.pal.surface.r, sf.pal.surface.g, sf.pal.surface.b, 1) }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 22; color: lc.on ? sf.pal.container : lm.containsMouse ? sf.pal.cardHi : sf.pal.card; border.width: lc.on ? 2 : 0; border.color: sf.pal.primary; Behavior on color { ColorAnimation { duration: 180 } } }
+        Rectangle { x: 7; y: 7; width: parent.width - 14; height: parent.height - 38; radius: Look.sq ? 0 : Look.rk * 16; color: Qt.rgba(sf.pal.surface.r, sf.pal.surface.g, sf.pal.surface.b, 1) }
         Mini { x: 14; y: 13; width: parent.width - 28; height: parent.height - 50; wid: lc.r.wid; sty: lc.r.sty; run: true }
         Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 9; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: lc.it ? Tr.t(lc.it[1]) : ""; color: lc.on ? sf.pal.inkContainer : sf.pal.fg; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
         MouseArea { id: lm; anchors.fill: parent; hoverEnabled: true; preventStealing: true; cursorShape: sf.held ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -218,7 +218,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter; spacing: 6; opacity: sf.t
         y: sf.ed.oy + sf.ed.desktopH * sf.ed.k1 + 22 + (1 - sf.t) * 60
         Rectangle {
-            width: 210; height: 42; radius: Look.sq ? 0 : 21; color: sf.pal.card; border.width: fi.activeFocus ? 2 : 0; border.color: sf.pal.primary
+            width: 210; height: 42; radius: Look.sq ? 0 : Look.rk * 21; color: sf.pal.card; border.width: fi.activeFocus ? 2 : 0; border.color: sf.pal.primary
             MIcon { x: 13; anchors.verticalCenter: parent.verticalCenter; size: 18; name: "search"; glyph: ""; color: sf.pal.dim }
             TextInput { id: fi; x: 40; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; clip: true; color: sf.pal.fg; font.family: Fonts.main; font.pixelSize: 14; selectionColor: sf.pal.primary; selectedTextColor: sf.pal.inkPrimary
                 onTextChanged: sf.query = text
@@ -227,7 +227,7 @@ Item {
         }
         Repeater { model: sf.kinds.filter(function(k) { return k[0] !== "ready" || sf.ed.mode === "desktop" })
             delegate: Rectangle { id: kd; required property var modelData; readonly property bool on: sf.kind === modelData[0]
-                width: kr.implicitWidth + 28; height: 42; radius: Look.sq ? 0 : on ? 21 : 12; color: on ? sf.pal.primary : km.containsMouse ? sf.pal.cardHi : sf.pal.card
+                width: kr.implicitWidth + 28; height: 42; radius: Look.sq ? 0 : Look.rk * (on ? 21 : 12); color: on ? sf.pal.primary : km.containsMouse ? sf.pal.cardHi : sf.pal.card
                 Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 Row { id: kr; anchors.centerIn: parent; spacing: 7
                     MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: kd.modelData[1]; glyph: ""; color: kd.on ? sf.pal.inkPrimary : sf.pal.fg }
@@ -284,18 +284,18 @@ Item {
                 z: 50 - a
                 opacity: Math.max(0, Math.min(1, 9 - a)) * (sf.held && sf.held.id === modelData.id ? 0.4 : 1)
                 Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 24; color: cd.mid ? sf.pal.primary : cm.containsMouse ? sf.pal.cardHi : sf.pal.card; border.width: 1; border.color: sf.pal.line; Behavior on color { ColorAnimation { duration: 200 } } }
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 24; color: cd.mid ? sf.pal.primary : cm.containsMouse ? sf.pal.cardHi : sf.pal.card; border.width: 1; border.color: sf.pal.line; Behavior on color { ColorAnimation { duration: 200 } } }
                 Text { x: 14; y: 11; width: parent.width - (cd.on ? 46 : 28); elide: Text.ElideRight; text: sf.ready && cd.modelData.own ? cd.modelData.name : Tr.t(cd.modelData.name); color: cd.mid ? sf.pal.inkPrimary : sf.pal.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
                 Rectangle { visible: cd.on; anchors.right: parent.right; anchors.rightMargin: 10; y: 9; width: 22; height: 22; radius: 11; color: cd.mid ? sf.pal.inkPrimary : sf.pal.primary; MIcon { anchors.centerIn: parent; size: 14; name: "check"; glyph: ""; color: cd.mid ? sf.pal.primary : sf.pal.inkPrimary } }
                 Rectangle {
-                    x: 9; y: 36; width: parent.width - 18; height: parent.height - 45; radius: Look.sq ? 0 : 17; clip: true
+                    x: 9; y: 36; width: parent.width - 18; height: parent.height - 45; radius: Look.sq ? 0 : Look.rk * 17; clip: true
                     color: Qt.rgba(sf.pal.surface.r, sf.pal.surface.g, sf.pal.surface.b, 1)
                     Loader { anchors.fill: parent; anchors.margins: 8; active: !sf.ready && cd.a < 7; sourceComponent: Mini { wid: cd.r ? cd.r.wid : ""; sty: cd.r ? cd.r.sty : ""; run: cd.mid } }
                     // a ready-made one: its places in small
                     Loader { anchors.fill: parent; active: sf.ready; sourceComponent: Item { id: pl
                         Image { anchors.fill: parent; source: sf.ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(sf.ed.desktopWallpaper) ? "file://" + sf.ed.desktopWallpaper : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true; opacity: 0.55 }
                         Repeater { model: cd.modelData.boxes
-                            Rectangle { required property var modelData; x: modelData[0] * pl.width; y: modelData[1] * pl.height; width: modelData[2] * pl.width; height: modelData[3] * pl.height; radius: Look.sq ? 0 : 5; color: Qt.rgba(sf.pal.primary.r, sf.pal.primary.g, sf.pal.primary.b, 0.85) } }
+                            Rectangle { required property var modelData; x: modelData[0] * pl.width; y: modelData[1] * pl.height; width: modelData[2] * pl.width; height: modelData[3] * pl.height; radius: Look.sq ? 0 : Look.rk * 5; color: Qt.rgba(sf.pal.primary.r, sf.pal.primary.g, sf.pal.primary.b, 0.85) } }
                         MIcon { visible: cd.modelData.add === true; anchors.centerIn: parent; size: 36; name: "add"; glyph: ""; color: sf.pal.fg } } }
                 }
                 Rectangle { visible: sf.ready && cd.modelData.own === true && cd.mid; z: 2; anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 24; height: 24; radius: 12; color: Qt.rgba(0, 0, 0, 0.2)
@@ -320,7 +320,7 @@ Item {
         width: gm.realW * sf.ed.k; height: gm.realH * sf.ed.k; x: sf.hx - width / 2; y: sf.hy - height / 2
         opacity: sf.over ? 1 : 0.7
         Mini { id: gm; anchors.fill: parent; wid: parent.r.wid; sty: parent.r.sty; run: false }
-        Rectangle { anchors.fill: parent; anchors.margins: -5; radius: Look.sq ? 0 : 14; color: "transparent"; border.width: 2; border.color: sf.over ? sf.pal.primary : sf.pal.dim }
+        Rectangle { anchors.fill: parent; anchors.margins: -5; radius: Look.sq ? 0 : Look.rk * 14; color: "transparent"; border.width: 2; border.color: sf.over ? sf.pal.primary : sf.pal.dim }
     }
 
     // ---------- whole desktops ----------

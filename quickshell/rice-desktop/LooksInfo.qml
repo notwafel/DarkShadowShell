@@ -19,7 +19,7 @@ LookBase {
 
     // ================= the weather =================
     Component { id: spill; Item { implicitWidth: Math.max(200, sr.implicitWidth + 40); implicitHeight: 66
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 33; color: w.soft }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 33; color: w.soft }
         Row { id: sr; x: 9; anchors.verticalCenter: parent.verticalCenter; spacing: 12
             Item { width: 48; height: 48; Blob { anchors.fill: parent; kind: Look.shape; color: w.acc; SlowSpin { turn: 360; period: 60000; running: w.live } } WxIcon { anchors.centerIn: parent; size: 27; cond: w.wx ? w.wx.cond : ""; night: w.dark; color: w.ink } }
             Num { anchors.verticalCenter: parent.verticalCenter; text: w.temp; font.pixelSize: 30 } T { anchors.verticalCenter: parent.verticalCenter; text: w.cond; font.pixelSize: 15; font.weight: Font.Medium; color: w.fg2 } } } }
@@ -40,14 +40,14 @@ LookBase {
                 way(); c.lineTo(40 + (h.length - 1) * sh.dx, 116); c.lineTo(40, 116); c.closePath(); const g = c.createLinearGradient(0, 50, 0, 116); g.addColorStop(0, w.rgb(w.a(c1, 0.35))); g.addColorStop(1, w.rgb(w.a(c1, 0))); c.fillStyle = g; c.fill()
                 way(); c.strokeStyle = w.rgb(c1); c.lineWidth = 5; c.lineCap = "round"; c.stroke() } }
         Repeater { model: sh.hs; Item { required property var modelData; required property int index; x: 40 + index * sh.dx
-            Rectangle { x: -7; y: 40 + sh.py(parent.modelData.t) - 7; width: 14; height: 14; radius: Look.sq ? 0 : 7; color: parent.index ? w.acc : w.acc2; border.width: 3; border.color: Qt.rgba(w.soft.r, w.soft.g, w.soft.b, 1) } Num { x: -width / 2; y: 40 + sh.py(parent.modelData.t) - 32; text: parent.modelData.t + "°"; font.pixelSize: 16 }
+            Rectangle { x: -7; y: 40 + sh.py(parent.modelData.t) - 7; width: 14; height: 14; radius: Look.sq ? 0 : Look.rk * 7; color: parent.index ? w.acc : w.acc2; border.width: 3; border.color: Qt.rgba(w.soft.r, w.soft.g, w.soft.b, 1) } Num { x: -width / 2; y: 40 + sh.py(parent.modelData.t) - 32; text: parent.modelData.t + "°"; font.pixelSize: 16 }
             WxIcon { x: -width / 2; y: 154; size: 20; cond: parent.modelData.c; night: parent.index ? parent.modelData.h < 6 || parent.modelData.h >= 20 : w.dark; color: w.fg2 } T { x: -width / 2; y: 180; text: parent.index ? w.two(parent.modelData.h) + ":00" : Tr.t("Now"); font.pixelSize: 12; color: w.dim } } } } }
     // a window: the sky as it is now, with the sun or the moon where it stands, clouds, rain and snow
     Component { id: swin; Item { id: win; implicitWidth: 236; implicitHeight: 300; readonly property int kind: wk.kind
         WxIcon { id: wk; visible: false; cond: w.wx ? w.wx.cond : ""; night: w.dark }
         readonly property bool grey: kind === 1 || kind >= 3
         readonly property real low: w.dark ? 0 : Math.max(0, 1 - Math.min(w.nowM - w.rise, w.down - w.nowM) / 70)      // near sunrise and sunset
-        Rectangle { id: pane; anchors.fill: parent; topLeftRadius: Look.sq ? 0 : 118; topRightRadius: topLeftRadius; bottomLeftRadius: Look.sq ? 0 : 34; bottomRightRadius: bottomLeftRadius; clip: false
+        Rectangle { id: pane; anchors.fill: parent; topLeftRadius: Look.sq ? 0 : Look.rk * 118; topRightRadius: topLeftRadius; bottomLeftRadius: Look.sq ? 0 : Look.rk * 34; bottomRightRadius: bottomLeftRadius; clip: false
             gradient: Gradient { GradientStop { position: 0; color: w.dark ? (win.grey ? "#1c2230" : "#10162e") : win.grey ? "#7f93a8" : Qt.tint("#5aa7ee", Qt.rgba(0.35, 0.2, 0.55, 0.5 * win.low)) }
                 GradientStop { position: 1; color: w.dark ? (win.grey ? "#39425a" : "#2c3a6b") : win.grey ? "#c0ccd8" : Qt.tint("#cfe9ff", Qt.rgba(1, 0.55, 0.3, 0.75 * win.low)) } } }
         Item { id: scene; anchors.fill: parent
@@ -59,7 +59,7 @@ LookBase {
                 readonly property color c: w.dark ? "#7c87a3" : win.kind >= 3 ? "#e3e9ef" : "white"; Rectangle { y: 16; width: 92; height: 22; radius: 11; color: cl.c } Rectangle { x: 16; y: 3; width: 32; height: 32; radius: 16; color: cl.c } Rectangle { x: 40; y: -5; width: 38; height: 38; radius: 19; color: cl.c } } }
             Repeater { model: win.kind === 3 || win.kind === 5 ? 16 : win.kind === 4 ? 14 : 0; Rectangle { id: dr; required property int index; readonly property bool snow: win.kind === 4; property real f: (index * 0.37) % 1; x: 26 + (index * 53) % 184 + (snow ? Math.sin(f * 7 + index) * 7 : -f * 10); y: 128 + f * 108; width: snow ? 6 : 3; height: snow ? 6 : 13; radius: width / 2; color: snow ? "white" : "#a9d3ff"; opacity: f > 0.85 ? (1 - f) / 0.15 : Math.min(1, f * 6)
                 Timer { interval: 45; repeat: true; running: w.live; onTriggered: dr.f = (dr.f + (dr.snow ? 0.007 : 0.035)) % 1 } } } }
-        Rectangle { y: 226; width: 236; height: 74; bottomLeftRadius: Look.sq ? 0 : 34; bottomRightRadius: bottomLeftRadius; color: w.dark ? "#141a2b" : win.kind === 4 ? "#eef3f8" : "#3c6b57"
+        Rectangle { y: 226; width: 236; height: 74; bottomLeftRadius: Look.sq ? 0 : Look.rk * 34; bottomRightRadius: bottomLeftRadius; color: w.dark ? "#141a2b" : win.kind === 4 ? "#eef3f8" : "#3c6b57"
             Num { x: 20; anchors.verticalCenter: parent.verticalCenter; text: w.temp; font.pixelSize: 36; color: !w.dark && win.kind === 4 ? "#1d2733" : "white" } T { x: 104; width: 120; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; text: w.cond; font.pixelSize: 13; font.weight: Font.DemiBold; color: !w.dark && win.kind === 4 ? "#1d2733" : "white" } } } }
 
     // ================= the sun =================
@@ -74,7 +74,7 @@ LookBase {
     Component { id: sbar; Item { implicitWidth: 420; implicitHeight: 100
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         T { x: 22; y: 14; text: w.sunSay; font.pixelSize: 15; font.weight: Font.DemiBold; color: w.fg } Num { anchors.right: parent.right; anchors.rightMargin: 22; y: 14; text: w.hm(w.rise) + " – " + w.hm(w.down); font.pixelSize: 14; color: w.fg2 }
-        Rectangle { x: 20; y: 52; width: 380; height: 24; radius: Look.sq ? 0 : 12; color: w.track; Rectangle { x: 380 * w.rise / 1440; width: 380 * (w.down - w.rise) / 1440; height: 24; radius: Look.sq ? 0 : 12; color: w.acc } Item { x: 380 * w.nowM / 1440 - 17; y: -5; width: 34; height: 34; Blob { anchors.fill: parent; kind: w.dark ? "circle" : "sun"; color: w.acc2 } } } } }
+        Rectangle { x: 20; y: 52; width: 380; height: 24; radius: Look.sq ? 0 : Look.rk * 12; color: w.track; Rectangle { x: 380 * w.rise / 1440; width: 380 * (w.down - w.rise) / 1440; height: 24; radius: Look.sq ? 0 : Look.rk * 12; color: w.acc } Item { x: 380 * w.nowM / 1440 - 17; y: -5; width: 34; height: 34; Blob { anchors.fill: parent; kind: w.dark ? "circle" : "sun"; color: w.acc2 } } } } }
     Component { id: suring; Item { implicitWidth: 230; implicitHeight: 230
         Canvas { anchors.fill: parent; property int m: w.nowM; property int r0: w.rise; property int d0: w.down; property color c0: w.track; property color c1: w.acc; onMChanged: requestPaint(); onR0Changed: requestPaint(); onD0Changed: requestPaint(); onC0Changed: requestPaint(); onC1Changed: requestPaint()
             onPaint: { const c = getContext("2d"); c.reset(); c.lineCap = "round"; const an = function(v) { return v / 1440 * 2 * Math.PI + Math.PI / 2 }; c.lineWidth = 16; c.strokeStyle = w.rgb(c0); c.beginPath(); c.arc(115, 115, 98, 0, 7); c.stroke(); c.strokeStyle = w.rgb(c1); c.beginPath(); c.arc(115, 115, 98, an(r0), an(d0)); c.stroke() } }
@@ -107,7 +107,7 @@ LookBase {
         ["device_thermostat", Tr.t("Feels"), wx ? wx.feels + "°" : "--", wx ? Math.max(0, Math.min(1, ((wx.unit === "F" ? (wx.feels - 32) / 1.8 : wx.feels) + 20) / 60)) : 0], ["sunny", "UV", wx && wx.uv !== undefined ? String(wx.uv) : "--", wx ? Math.min(1, (wx.uv || 0) / 11) : 0]]
     Component { id: mtiles; Item { implicitWidth: 320; implicitHeight: 236
         Repeater { model: w.facts; Item { id: q; required property var modelData; required property int index; x: (index % 2) * 164; y: Math.floor(index / 2) * 122; width: 156; height: 114
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : index % 3 === 0 ? 40 : 28; readonly property int index: q.index; color: index % 3 === 0 ? w.acc : w.soft } MIcon { x: 18; y: 16; size: 25; name: q.modelData[0]; glyph: ""; color: q.index % 3 === 0 ? w.ink : w.acc } Num { x: 18; y: 46; text: q.modelData[2]; font.pixelSize: 26; color: q.index % 3 === 0 ? w.ink : w.fg } T { x: 18; y: 82; text: q.modelData[1]; font.pixelSize: 13; font.weight: Font.Medium; color: q.index % 3 === 0 ? w.ink : w.fg2; opacity: 0.85 } } } } }
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (index % 3 === 0 ? 40 : 28); readonly property int index: q.index; color: index % 3 === 0 ? w.acc : w.soft } MIcon { x: 18; y: 16; size: 25; name: q.modelData[0]; glyph: ""; color: q.index % 3 === 0 ? w.ink : w.acc } Num { x: 18; y: 46; text: q.modelData[2]; font.pixelSize: 26; color: q.index % 3 === 0 ? w.ink : w.fg } T { x: 18; y: 82; text: q.modelData[1]; font.pixelSize: 13; font.weight: Font.Medium; color: q.index % 3 === 0 ? w.ink : w.fg2; opacity: 0.85 } } } } }
     Component { id: mdials; Item { implicitWidth: 470; implicitHeight: 146
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Row { x: 19; y: 18; spacing: 12; Repeater { model: w.facts; Item { id: q; required property var modelData; required property int index; width: 99; height: 112

@@ -13,7 +13,7 @@ Rectangle {
     property bool ours: false
     signal picked()
     readonly property real inner: 6
-    height: 118; radius: M3.sq ? 0 : (M3.rM)
+    height: 118; radius: M3.sq ? 0 : M3.rk * (M3.rM)
     color: on ? M3.secondaryContainer : (ma.containsMouse ? M3.cardHi : M3.card)
     Behavior on color { ColorAnimation { duration: M3.d(200) } }
     scale: ma.pressed ? 0.97 : 1
@@ -23,7 +23,7 @@ Rectangle {
     Item {
         id: stage
         x: tt.inner; y: tt.inner; width: parent.width - 2 * tt.inner; height: 72
-        readonly property real r: M3.sq ? 0 : 10
+        readonly property real r: M3.sq ? 0 : M3.rk * 10
         component Pic: Item {
             id: pc
             property string src: ""

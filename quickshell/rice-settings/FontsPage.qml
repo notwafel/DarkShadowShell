@@ -128,7 +128,7 @@ Item {
         Rectangle {
             width: parent.width
             height: 150
-            radius: M3.sq ? 0 : (M3.rXL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rXL)
             color: M3.card
             clip: true
             T {
@@ -165,7 +165,7 @@ Item {
                 readonly property bool open: page.openKey === modelData.key
                 width: parent.width
                 height: col.implicitHeight + 32
-                radius: M3.sq ? 0 : (M3.rL)
+                radius: M3.sq ? 0 : M3.rk * (M3.rL)
                 color: M3.card
                 Behavior on height { NumberAnimation { duration: M3.d(260); easing.type: Easing.OutCubic } }
                 clip: true
@@ -176,7 +176,7 @@ Item {
                     spacing: 10
                     Item {
                         width: parent.width; height: 40
-                        Rectangle { width: 40; height: 40; radius: M3.sq ? 0 : (20); color: M3.secondaryContainer
+                        Rectangle { width: 40; height: 40; radius: M3.sq ? 0 : M3.rk * (20); color: M3.secondaryContainer
                             Icon { anchors.centerIn: parent; name: modelData.sym; glyph: modelData.g; size: 18; color: M3.inkSecondaryC } }
                         Column {
                             x: 52; anchors.verticalCenter: parent.verticalCenter
@@ -207,7 +207,7 @@ Item {
                         T { text: card.fam !== "" && !page.have(card.fam) ? I18n.t("Not installed: ") + card.fam : ""; visible: text !== ""; font.pixelSize: 11; color: M3.error; anchors.verticalCenter: parent.verticalCenter }
                         Rectangle {
                             visible: modelData.key !== "icons"
-                            width: st.implicitWidth + 24; height: 30; radius: M3.sq ? 0 : (15)
+                            width: st.implicitWidth + 24; height: 30; radius: M3.sq ? 0 : M3.rk * (15)
                             color: sm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh
                             T { id: st; anchors.centerIn: parent; text: card.open ? I18n.t("Hide suggestions") : I18n.t("Suggestions"); font.pixelSize: 12 }
                             MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.openKey = card.open ? "" : modelData.key }
@@ -221,7 +221,7 @@ Item {
                             model: page.suggestions.filter(function(f) { return page.have(f) && (modelData.key === "mono" ? f.indexOf("Mono") >= 0 || f.indexOf("Iosevka") >= 0 || f.indexOf("Code") >= 0 : f.indexOf("Code") < 0) })
                             delegate: Rectangle {
                                 readonly property bool on: card.fam === modelData
-                                width: sg.implicitWidth + 28; height: 36; radius: M3.sq ? 0 : (on ? 18 : 10)
+                                width: sg.implicitWidth + 28; height: 36; radius: M3.sq ? 0 : M3.rk * (on ? 18 : 10)
                                 color: on ? M3.primary : (sgm.containsMouse ? M3.surfaceHighest : M3.surfaceHigh)
                                 Behavior on radius { NumberAnimation { duration: M3.d(220) } }
                                 T { id: sg; anchors.centerIn: parent; text: modelData; font.family: modelData; font.pixelSize: 14; color: parent.on ? M3.inkPrimary : M3.ink }
@@ -247,7 +247,7 @@ Item {
                 model: [{ k: "all", n: I18n.t("All") }, { k: "sans", n: I18n.t("Sans") }, { k: "display", n: I18n.t("Display") }, { k: "mono", n: I18n.t("Monospace") }]
                 delegate: Rectangle {
                     readonly property bool on: page.moreKind === modelData.k
-                    width: kl.implicitWidth + 30; height: 34; radius: M3.sq ? 0 : (on ? 17 : 10)
+                    width: kl.implicitWidth + 30; height: 34; radius: M3.sq ? 0 : M3.rk * (on ? 17 : 10)
                     color: on ? M3.secondaryContainer : (km.containsMouse ? M3.cardHi : M3.card)
                     border.width: on ? 0 : 1; border.color: M3.outlineVariant
                     Behavior on radius { NumberAnimation { duration: M3.d(200) } }
@@ -271,7 +271,7 @@ Item {
                     readonly property bool used: mono ? page.fonts.mono === modelData.name : page.fonts.main === modelData.name
                     width: moreFlow.width < 640 ? moreFlow.width : (moreFlow.width - 10) / 2
                     height: 150
-                    radius: M3.sq ? 0 : (M3.rL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rL)
                     color: fcm.hovered ? M3.cardHi : M3.card
                     border.width: fc.used ? 2 : 0
                     border.color: M3.primary
@@ -286,7 +286,7 @@ Item {
                             width: parent.width; spacing: 8
                             T { scaled: false; text: modelData.name; font.family: fc.face; font.pixelSize: 21; font.weight: Font.Medium; elide: Text.ElideRight
                                 width: Math.min(implicitWidth, parent.width - kindTag.width - 48) }
-                            Rectangle { id: kindTag; anchors.verticalCenter: parent.verticalCenter; width: kt.implicitWidth + 14; height: 20; radius: M3.sq ? 0 : (10)
+                            Rectangle { id: kindTag; anchors.verticalCenter: parent.verticalCenter; width: kt.implicitWidth + 14; height: 20; radius: M3.sq ? 0 : M3.rk * (10)
                                 color: M3.alpha(M3.primary, 0.14)
                                 T { id: kt; anchors.centerIn: parent; text: fc.mono ? I18n.t("Monospace") : (modelData.kind === "display" ? I18n.t("Display") : I18n.t("Sans")); font.pixelSize: 10; color: M3.primary } }
                         }
@@ -309,7 +309,7 @@ Item {
                     Rectangle {
                         visible: modelData.mine && !fc.used && fcm.hovered
                         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                        width: 32; height: 32; radius: M3.sq ? 0 : (16)
+                        width: 32; height: 32; radius: M3.sq ? 0 : M3.rk * (16)
                         color: rmm.containsMouse ? M3.errorContainer : M3.surfaceHighest
                         Icon { anchors.centerIn: parent; name: "delete"; glyph: ""; size: 15; color: rmm.containsMouse ? M3.inkErrorC : M3.inkDim }
                         MouseArea { id: rmm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.removeFont(modelData.name) }
@@ -342,7 +342,7 @@ Item {
         Rectangle {
             width: parent.width
             height: tsCol.implicitHeight + 28
-            radius: M3.sq ? 0 : (M3.rL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rL)
             color: M3.card
             clip: true
             Column {

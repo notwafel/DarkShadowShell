@@ -22,7 +22,7 @@ CardPage {
 
     Rectangle {
         id: hero
-        width: Math.round(parent.width * 0.36); height: 262; radius: Look.sq ? 0 : 24
+        width: Math.round(parent.width * 0.36); height: 262; radius: Look.sq ? 0 : Look.rk * 24
         color: Qt.alpha(td.tile, td.sk ? 0.88 : 1)
         Blob { anchors.centerIn: parent; anchors.verticalCenterOffset: 4; width: 156; height: 156; kind: "verysunny"; color: Qt.alpha(td.inkTile, 0.08)
             SlowSpin { turn: 360; period: 60000; running: td.on && td.bp.open } }
@@ -38,7 +38,7 @@ CardPage {
     }
     Rectangle {
         id: wea
-        x: hero.width + 10; width: parent.width - x; height: 262; radius: Look.sq ? 0 : 24; color: wm.containsMouse ? td.bp.cont : td.bp.chip
+        x: hero.width + 10; width: parent.width - x; height: 262; radius: Look.sq ? 0 : Look.rk * 24; color: wm.containsMouse ? td.bp.cont : td.bp.chip
         Behavior on color { ColorAnimation { duration: 160 } }
         MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); const p = td.bp.pop; p.toggle("weather", p.ax) } }
         Item { x: 14; y: 12; width: parent.width - 28; height: 52
@@ -85,14 +85,14 @@ CardPage {
         id: nx
         readonly property var h: { if (!td.ca) return null; const t = new Date(td.ca.now.getFullYear(), td.ca.now.getMonth(), td.ca.now.getDate()); return td.ca.holidays(t.getFullYear()).concat(td.ca.holidays(t.getFullYear() + 1)).filter(function(x) { return x[0] >= t }).sort(function(a, b) { return a[0] - b[0] })[0] || null }
         readonly property int away: h ? Math.round((h[0] - new Date(td.ca.now.getFullYear(), td.ca.now.getMonth(), td.ca.now.getDate())) / 86400000) : 0
-        y: 272; width: parent.width; height: 54; radius: Look.sq ? 0 : 20; color: td.bp.chip
+        y: 272; width: parent.width; height: 54; radius: Look.sq ? 0 : Look.rk * 20; color: td.bp.chip
         MIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 20; name: "event_upcoming"; glyph: ""; color: td.bp.fg }
         Column { x: 52; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 250
             Text { width: parent.width; elide: Text.ElideRight; text: nx.h ? nx.h[1] : ""; color: td.bp.fg; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.Bold }
             Text { width: parent.width; elide: Text.ElideRight; text: nx.h ? (nx.away === 0 ? Tr.t("Today") : nx.away === 1 ? Tr.t("Tomorrow") : Tr.day(nx.h[0].getDay()) + ", " + nx.h[0].getDate() + " " + Tr.month(nx.h[0].getMonth(), true)) : ""; color: td.bp.dim; font.family: Fonts.main; font.pixelSize: 11 } }
         Row { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
             Repeater { model: [["timer", Tr.t("Timer"), true], ["calendar_month", "", false]]
-                delegate: Rectangle { id: nb; required property var modelData; width: nr.implicitWidth + 28; height: 36; radius: Look.sq ? 0 : nbm.pressed ? 11 : 18; color: modelData[2] ? td.bp.acc : nbm.containsMouse ? td.bp.cont : Qt.alpha(td.bp.fg, 0.08)
+                delegate: Rectangle { id: nb; required property var modelData; width: nr.implicitWidth + 28; height: 36; radius: Look.sq ? 0 : Look.rk * (nbm.pressed ? 11 : 18); color: modelData[2] ? td.bp.acc : nbm.containsMouse ? td.bp.cont : Qt.alpha(td.bp.fg, 0.08)
                     Behavior on radius { NumberAnimation { duration: 180 } } Behavior on color { ColorAnimation { duration: 140 } }
                     Row { id: nr; anchors.centerIn: parent; spacing: 7
                         MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: nb.modelData[0]; glyph: ""; color: nb.modelData[2] ? td.bp.ink : td.bp.fg }

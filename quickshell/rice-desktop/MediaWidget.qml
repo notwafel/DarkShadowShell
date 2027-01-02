@@ -52,7 +52,7 @@ Item {
         property string glyph: ""
         signal hit()
         anchors.verticalCenter: parent.verticalCenter
-        width: 34; height: 34; radius: Look.sq ? 0 : 17; opacity: me.player ? 1 : 0.35
+        width: 34; height: 34; radius: Look.sq ? 0 : Look.rk * 17; opacity: me.player ? 1 : 0.35
         color: km.containsMouse && km.enabled ? (me.pal ? me.pal.chipHover : "#22ffffff") : "transparent"
         scale: km.pressed ? 0.9 : 1
         Behavior on color { ColorAnimation { duration: 140 } }

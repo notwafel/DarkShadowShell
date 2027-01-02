@@ -56,7 +56,7 @@ Item {
         id: bg
         Frame { }      // V4.98 Minimal mode
         anchors.fill: parent
-        radius: Look.sq ? 0 : (nc.nf ? nc.nf.radius : 26)
+        radius: Look.sq ? 0 : Look.rk * (nc.nf ? nc.nf.radius : 26)
         color: nc.popup ? nc.pal.surface : nc.pal.card
         border.width: nc.urgent ? 1.5 : (nc.popup ? 1 : 0)
         border.color: nc.urgent ? Look.bad : nc.pal.line
@@ -67,7 +67,7 @@ Item {
         Rectangle {
             visible: nc.popup && !(nc.urgent && (!nc.nf || nc.nf.sticky))
             anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-            x: 18; height: 3; radius: Look.sq ? 0 : (2)
+            x: 18; height: 3; radius: Look.sq ? 0 : Look.rk * (2)
             width: Math.max(0, (parent.width - 36) * nc.remain)
             color: Qt.rgba(nc.pal.primary.r, nc.pal.primary.g, nc.pal.primary.b, 0.55)
         }
@@ -141,7 +141,7 @@ Item {
                 // ("default" is the click on the card itself: when another button says the same, it is not shown twice)
                 model: nc.n && nc.n.actions ? nc.n.actions.filter(function(a) { return a.identifier !== "default" || !nc.n.actions.some(function(b) { return b.identifier !== "default" && b.text === a.text }) }) : []
                 delegate: Rectangle {
-                    width: at.implicitWidth + 26; height: 32; radius: Look.sq ? 0 : (am.pressed ? 10 : 16)
+                    width: at.implicitWidth + 26; height: 32; radius: Look.sq ? 0 : Look.rk * (am.pressed ? 10 : 16)
                     color: am.containsMouse ? nc.pal.primary : nc.pal.container
                     Behavior on radius { NumberAnimation { duration: 200 } }
                     Behavior on color { ColorAnimation { duration: 140 } }
@@ -153,7 +153,7 @@ Item {
     }
     Rectangle {
         anchors.right: parent.right; anchors.rightMargin: 12; y: 12
-        width: 30; height: 30; radius: Look.sq ? 0 : (15)
+        width: 30; height: 30; radius: Look.sq ? 0 : Look.rk * (15)
         color: xm.containsMouse ? nc.pal.cardHi : "transparent"
         MIcon { anchors.centerIn: parent; size: 16; name: "close"; glyph: ""; color: nc.pal.dim }
         MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("remove"); nc.closed() } }

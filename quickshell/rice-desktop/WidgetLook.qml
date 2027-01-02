@@ -11,6 +11,7 @@ Item {
     property real bg: 1
     property bool running: true
     property var conf: ({})
+    property var win: null
     readonly property string pack: Looks.packOf(wid, look)
     readonly property real wantW: ld.item ? ld.item.wantW : 300
     readonly property real wantH: ld.item ? ld.item.wantH : 200
@@ -21,7 +22,7 @@ Item {
         onLoaded: {
             item.wid = Qt.binding(function() { return wl.wid }); item.look = Qt.binding(function() { return Looks.lookOf(wl.wid, wl.look) })
             item.pal = Qt.binding(function() { return wl.pal }); item.bg = Qt.binding(function() { return wl.bg })
-            item.running = Qt.binding(function() { return wl.running }); item.conf = Qt.binding(function() { return wl.conf })
+            item.running = Qt.binding(function() { return wl.running }); item.conf = Qt.binding(function() { return wl.conf }); item.win = Qt.binding(function() { return wl.win })
         }
     }
 }

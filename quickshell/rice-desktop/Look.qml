@@ -82,11 +82,16 @@ Singleton {
     // V4.98 Minimal mode (Settings > Look & Feel; rice-minimal): square corners everywhere and plain frames.
     // sq: every corner square. frame: "double" (a color frame with a dark line outside), "single", "thin" (one quiet line)
     property bool sqOn: false
-    readonly property bool sq: sqOn || Skins.square(skin)
+    // V10.02: how round everything is (Settings > Bar > Roundness): 100 as it was drawn, 0 square. rk: every corner times this.
+    // boxed: Minimal mode or a style with square corners; they have frames of their own, a round 0 has none
+    property real round: 100
+    readonly property real rk: Math.max(0, Math.min(1, round / 100))
+    readonly property bool boxed: sqOn || Skins.square(skin)
+    readonly property bool sq: boxed || rk < 0.01
     property string frame: "double"
     // the frames of panels, menus, the bar, the dock and widgets (Frame.qml): the dark outer line and the color one
-    readonly property real frameOut: sq && frame === "double" ? 1 : 0
-    readonly property real frameIn: sq ? (frame === "thin" ? 1 : 2) : 0
+    readonly property real frameOut: boxed && frame === "double" ? 1 : 0
+    readonly property real frameIn: boxed ? (frame === "thin" ? 1 : 2) : 0
     readonly property color frameColor: frame === "thin" ? veil(0.16) : Qt.rgba(accentHi.r, accentHi.g, accentHi.b, 0.85)
     // widget style (Settings > Widgets > Theme): shadow (DarkShadow's Shell), google, outline
     property string theme: "google"
@@ -100,7 +105,7 @@ Singleton {
     property bool shadowNotif: true
     property real shadowSize: 18
     property real shadowStrength: 0.45
-    readonly property bool shadows: shadowsAll && !flat && !sq && skin !== "manga" && skin !== "terminal"      // V4.98: none in Minimal mode
+    readonly property bool shadows: shadowsAll && !flat && !boxed && skin !== "manga" && skin !== "terminal"      // V4.98: none in Minimal mode
     // your shape (the theme; settings-app.json): icons, loaders and highlights take it
     property string shape: "verysunny"
     // V10: the style of everything (Skins.js, Skin.qml), its colors (null: from the wallpaper), and the wallpaper itself when it is a

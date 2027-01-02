@@ -84,7 +84,7 @@ PanelWindow {
                     // one line may go on to the right a little when the translation is longer
                     width: bx.b.n === 1 ? Math.max(parent.width, Math.min(most, parent.width * 1.5, tx.implicitWidth + 2 * bx.pad + 6)) : parent.width
                     height: parent.height
-                    radius: Look.sq ? 0 : Math.min(height / 2, 12); color: sl.copied === bx.index ? pal.primary : (hm.containsMouse ? pal.cardHi : pal.surface)
+                    radius: Look.sq ? 0 : Look.rk * Math.min(height / 2, 12); color: sl.copied === bx.index ? pal.primary : (hm.containsMouse ? pal.cardHi : pal.surface)
                     border.width: hm.containsMouse ? 1.5 : 0; border.color: pal.primary; z: hm.containsMouse ? 5 : 0
                     visible: bx.has && opacity > 0.01; opacity: sl.orig ? 0 : turn.p; Behavior on color { ColorAnimation { duration: 160 } }
                     transform: Rotation { origin.x: face.width / 2; origin.y: face.height / 2; axis { x: 1; y: 0; z: 0 } angle: (1 - turn.p) * -85 }
@@ -104,7 +104,7 @@ PanelWindow {
         Timer { id: cpT; interval: 900; onTriggered: sl.copied = -1 }
         // what is going on, and what the keys do
         Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - (height + 34) * sl.t; width: hint.implicitWidth + 44; height: 52; radius: Look.sq ? 0 : 26; color: pal.surface; border.width: 1; border.color: pal.line
+            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - (height + 34) * sl.t; width: hint.implicitWidth + 44; height: 52; radius: Look.sq ? 0 : Look.rk * 26; color: pal.surface; border.width: 1; border.color: pal.line
             MouseArea { anchors.fill: parent }
             Row { id: hint; anchors.centerIn: parent; spacing: 12
                 Item { width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter

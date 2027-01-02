@@ -16,6 +16,7 @@ Item {
     property string font: "Inter"
     property string numFont: "Inter"
     property bool sharp: false
+    property real rk: 1                   // how round its corners are
     property bool asleep: false           // nothing can be read yet: drawn, but dim
     signal clicked(int code)
     property bool pickable: false
@@ -98,7 +99,7 @@ Item {
                     id: cv; anchors.fill: parent
                     onPaint: {
                         const c = getContext("2d"); c.reset()
-                        const t = Date.now(), w = width, h = height, r = hk.sharp ? 0 : w * 0.28
+                        const t = Date.now(), w = width, h = height, r = hk.sharp ? 0 : hk.rk * w * 0.28
                         for (const e of lane.bars) {
                             const bot = e.b === 0 ? h : h - (t - e.b) * lane.pace, top = Math.max(-r, h - (t - e.a) * lane.pace)
                             if (bot <= 0) continue
@@ -122,7 +123,7 @@ Item {
             x: modelData.x * (hk.u + hk.gap); y: hk.trailH + modelData.y * (hk.u + hk.gap)
             width: modelData.w * (hk.u + hk.gap) - hk.gap; height: hk.u
             // held: it goes round and takes your color
-            radius: hk.sharp ? 0 : (on ? hk.u * 0.46 : hk.u * 0.26)
+            radius: hk.sharp ? 0 : hk.rk * (on ? hk.u * 0.46 : hk.u * 0.26)
             color: on ? hk.accent : Qt.rgba(0.045, 0.05, 0.06, hk.back)
             border.width: on ? 0 : 1; border.color: Qt.rgba(1, 1, 1, 0.14)
             scale: on ? 0.93 : 1
@@ -156,7 +157,7 @@ Item {
                 id: sb
                 required property string modelData
                 width: (hk.width - (hk.stats.length - 1) * hk.gap) / hk.stats.length; height: hk.u * 0.78
-                radius: hk.sharp ? 0 : hk.u * 0.26; color: Qt.rgba(0.045, 0.05, 0.06, hk.back)
+                radius: hk.sharp ? 0 : hk.rk * hk.u * 0.26; color: Qt.rgba(0.045, 0.05, 0.06, hk.back)
                 Column {
                     anchors.centerIn: parent; spacing: -hk.u * 0.03
                     Text { anchors.horizontalCenter: parent.horizontalCenter

@@ -104,7 +104,7 @@ Item {
         x: 20; y: 64
         width: ed.wide ? parent.width - side.width - 56 : parent.width - 40
         height: ed.wide ? parent.height - y - 172 : Math.min(parent.height * 0.42, width * 0.56)
-        radius: Theme.sq ? 0 : Theme.rL
+        radius: Theme.sq ? 0 : Theme.rk * Theme.rL
         color: Theme.surfaceLowest
         clip: true
         Item {
@@ -129,7 +129,7 @@ Item {
             }
             VideoOutput { id: vo; anchors.fill: parent; fillMode: ed.fill && ed.other ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit }
         }
-        Rectangle { anchors.fill: fr; color: "transparent"; border.width: ed.other ? 2 : 0; border.color: Theme.primary; radius: Theme.sq ? 0 : 4 }
+        Rectangle { anchors.fill: fr; color: "transparent"; border.width: ed.other ? 2 : 0; border.color: Theme.primary; radius: Theme.sq ? 0 : Theme.rk * 4 }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { ed.forceActiveFocus(); ed.toggle() } }
         Shape { anchors.centerIn: parent; width: 84; height: 84; kind: "cookie"; color: Theme.primary; opacity: ed.playing ? 0 : 0.94; visible: opacity > 0.01
             scale: ed.playing ? 0.7 : 1; Behavior on opacity { NumberAnimation { duration: 160 } } Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
@@ -143,7 +143,7 @@ Item {
         width: stage.width; height: 64
         readonly property real px: width / Math.max(0.1, ed.clip.sec)
         Rectangle {
-            anchors.fill: parent; radius: Theme.sq ? 0 : Theme.rM; color: Theme.surfaceC; clip: true
+            anchors.fill: parent; radius: Theme.sq ? 0 : Theme.rk * Theme.rM; color: Theme.surfaceC; clip: true
             Row { anchors.fill: parent
                 Repeater { model: ed.frames
                     Image { required property string modelData; width: tl.width / Math.max(1, ed.frames.length); height: 64; fillMode: Image.PreserveAspectCrop; asynchronous: true; source: Theme.url(modelData) } } }
@@ -153,18 +153,18 @@ Item {
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
             onPressed: function(m) { ed.forceActiveFocus(); ed.seek(m.x / tl.px) }
             onPositionChanged: function(m) { if (pressed) { mp.pause(); ed.seek(m.x / tl.px) } } }
-        Rectangle { x: ed.a * tl.px; width: (ed.b - ed.a) * tl.px; height: parent.height; color: "transparent"; border.width: 3; border.color: Theme.primary; radius: Theme.sq ? 0 : Theme.rM }
+        Rectangle { x: ed.a * tl.px; width: (ed.b - ed.a) * tl.px; height: parent.height; color: "transparent"; border.width: 3; border.color: Theme.primary; radius: Theme.sq ? 0 : Theme.rk * Theme.rM }
         Rectangle { x: ed.pos * tl.px - 1.5; y: -5; width: 3; height: parent.height + 10; radius: 1.5; color: Theme.ink }
         component Grip: Rectangle {
             id: g
             property bool end: false
             width: 16; height: tl.height + 12; y: -6
             x: Math.round((end ? ed.b : ed.a) * tl.px - width / 2)
-            radius: Theme.sq ? 0 : 8; color: Theme.primary
+            radius: Theme.sq ? 0 : Theme.rk * 8; color: Theme.primary
             scale: gm.pressed ? 1.12 : (gm.containsMouse ? 1.06 : 1)
             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
             Rectangle { anchors.centerIn: parent; width: 3; height: 20; radius: 1.5; color: Theme.inkPrimary; opacity: 0.7 }
-            Rectangle { visible: gm.pressed; anchors.horizontalCenter: parent.horizontalCenter; y: -30; width: gt.implicitWidth + 16; height: 24; radius: Theme.sq ? 0 : 12; color: Theme.primary
+            Rectangle { visible: gm.pressed; anchors.horizontalCenter: parent.horizontalCenter; y: -30; width: gt.implicitWidth + 16; height: 24; radius: Theme.sq ? 0 : Theme.rk * 12; color: Theme.primary
                 T { id: gt; anchors.centerIn: parent; role: "small"; color: Theme.inkPrimary; text: ed.at(g.end ? ed.b : ed.a) } }
             MouseArea {
                 id: gm; anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.SizeHorCursor; preventStealing: true
@@ -210,7 +210,7 @@ Item {
         y: under ? keysRow.y + keysRow.height + 14 : 64
         width: under ? parent.width - 40 : (ed.width > 1100 ? 372 : 330)
         height: parent.height - y - 20
-        radius: Theme.sq ? 0 : Theme.rXL
+        radius: Theme.sq ? 0 : Theme.rk * Theme.rXL
         color: Theme.surfaceC
         clip: true
         Floats { anchors.fill: parent; opacity: 0.6; on: !ed.playing }
@@ -233,7 +233,7 @@ Item {
                             id: sh
                             required property var modelData
                             readonly property bool on: ed.shape === modelData.k
-                            width: (opts.width - 18.1) / 4; height: 70; radius: Theme.sq ? 0 : Theme.rM
+                            width: (opts.width - 18.1) / 4; height: 70; radius: Theme.sq ? 0 : Theme.rk * Theme.rM
                             color: on ? Theme.secondaryContainer : Theme.surfaceHigh
                             Behavior on color { ColorAnimation { duration: 160 } }
                             Layer { area: shm }
@@ -280,7 +280,7 @@ Item {
                 id: go
                 visible: ed.made === ""
                 width: parent.width; height: 48
-                radius: Theme.sq ? 0 : (gom.pressed ? 14 : 24)
+                radius: Theme.sq ? 0 : Theme.rk * (gom.pressed ? 14 : 24)
                 Behavior on radius { NumberAnimation { duration: 180 } }
                 color: ed.pct >= 0 ? Theme.secondaryContainer : Theme.primary
                 clip: true

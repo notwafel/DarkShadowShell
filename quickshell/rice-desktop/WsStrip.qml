@@ -71,7 +71,7 @@ Item {
         // a little thinner while it stretches, like a drop of water
         height: wsm.mh * (1 - 0.22 * stretch)
         anchors.verticalCenter: parent.verticalCenter
-        radius: Look.sq ? 0 : (wsm.st === "squares" ? 4 : Math.min(width, height) / 2)
+        radius: Look.sq ? 0 : Look.rk * (wsm.st === "squares" ? 4 : Math.min(width, height) / 2)
         color: host.goo || wsm.gen ? host.wsTint(wsm.on) : Look.veil(0.16)
         Behavior on color { ColorAnimation { duration: 220 } }
     }
@@ -96,7 +96,7 @@ Item {
                 Rectangle {
                     visible: wsm.dots
                     anchors.centerIn: parent
-                    width: parent.width; height: host.goo && act ? 22 : (host.goo ? 10 : 14); radius: Look.sq ? 0 : (height / 2)
+                    width: parent.width; height: host.goo && act ? 22 : (host.goo ? 10 : 14); radius: Look.sq ? 0 : Look.rk * (height / 2)
                     Behavior on height { NumberAnimation { duration: host.wsDur; easing.type: host.wsEase; easing.overshoot: 1.4 } }
                     color: host.goo ? (act ? host.wsTint(wid) : (occ ? gp.inkContainer : gp.track))
                                    : (act ? host.wsTint(wid) : (occ ? Look.mist(0.62) : Look.mist(0.24)))
@@ -118,7 +118,7 @@ Item {
                     readonly property bool own: st === "numpills"
                     width: st === "lines" ? 4 : (st === "squares" ? 13 : (st === "rings" ? 12 : (st === "bubbles" ? 22 : (act ? 34 : 22))))
                     height: st === "lines" ? (occ ? 15 : 10) : (st === "squares" ? 13 : (st === "rings" ? width : 22))
-                    radius: Look.sq ? 0 : (st === "squares" ? 4 : Math.min(width, height) / 2)
+                    radius: Look.sq ? 0 : Look.rk * (st === "squares" ? 4 : Math.min(width, height) / 2)
                     // under the marker the cell's own shape steps aside (it would show at the marker's edges)
                     opacity: act && !own ? 0 : 1
                     color: act && own ? host.wsTint(wid)
@@ -165,7 +165,7 @@ Item {
             bind("acc", function() { return host.wsTint(wsm.on) }); bind("ink", function() { return wsm.gp ? wsm.gp.inkPrimary : "black" })
             bind("fg", function() { return host.goo ? wsm.gp.fg : host.fg }); bind("dim", function() { return host.goo ? wsm.gp.dim : host.dim })
             bind("cont", function() { return host.goo ? wsm.gp.container : Qt.rgba(0.27, 0.27, 0.28, 1) })
-            bind("sq", function() { return Look.sq }); bind("family", function() { return Fonts.numbers })
+            bind("sq", function() { return Look.sq }); bind("rk", function() { return Look.rk }); bind("family", function() { return Fonts.numbers })
             bind("dur", function() { return host.wsDur }); bind("ease", function() { return host.wsEase })
         }
     }

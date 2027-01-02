@@ -52,7 +52,7 @@ Item {
         property int look: 0
         width: home.w; height: home.h
         transform: [ Scale { xScale: win.r.w / Math.max(1, win.home.w); yScale: win.r.h / Math.max(1, win.home.h) }, Translate { x: win.r.x; y: win.r.y } ]
-        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 2.6 * sc.u; color: M3.surfaceLow; border.width: Math.max(1, 0.45 * sc.u); border.color: win.tone }
+        Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 2.6 * sc.u; color: M3.surfaceLow; border.width: Math.max(1, 0.45 * sc.u); border.color: win.tone }
         Row { x: 3 * sc.u; y: 3 * sc.u; spacing: 1.2 * sc.u
             Repeater { model: 3; Rectangle { required property int index; width: 1.9 * sc.u; height: width; radius: width / 2; color: win.tone; opacity: 1 - index * 0.3 } } }
         // a terminal, a page, a player
@@ -75,7 +75,7 @@ Item {
             width: parent.width; height: parent.height; x: sc.w1.x; y: sc.w1.y; opacity: sc.w1.a; visible: opacity > 0.004
             Win { r: sc.ra; home: ({ w: sc.ra.w, h: sc.ra.h }); look: 0; tone: M3.secondary }
             // where the window goes to
-            Rectangle { visible: !sc.playing; x: sc.spotB.x; y: sc.spotB.y; width: sc.spotB.w; height: sc.spotB.h; radius: M3.sq ? 0 : 2.6 * sc.u; color: M3.alpha(M3.primary, 0.12); border.width: 1; border.color: M3.alpha(M3.primary, 0.5) }
+            Rectangle { visible: !sc.playing; x: sc.spotB.x; y: sc.spotB.y; width: sc.spotB.w; height: sc.spotB.h; radius: M3.sq ? 0 : M3.rk * 2.6 * sc.u; color: M3.alpha(M3.primary, 0.12); border.width: 1; border.color: M3.alpha(M3.primary, 0.5) }
             Win { visible: sc.there && sc.ab > 0.004; opacity: sc.ab; r: sc.rb; home: sc.spotB; look: 1; tone: M3.primary }
         }
         Item {

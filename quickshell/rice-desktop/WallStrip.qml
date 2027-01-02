@@ -7,7 +7,7 @@ Rectangle {
     required property var colors
     implicitWidth: Math.max(240, picker.shown.length * 124 + 12); height: 86
     Behavior on width { NumberAnimation { duration: Look.ms(320); easing.type: Easing.OutCubic } }
-    radius: Look.sq ? 0 : 26; color: colors.surface
+    radius: Look.sq ? 0 : Look.rk * 26; color: colors.surface
     visible: picker.shown.length > 1
     Frame { }
     MouseArea { anchors.fill: parent }
@@ -30,12 +30,12 @@ Rectangle {
             readonly property bool on: ws.picker.sel === index
             width: 116; height: lv.height
             WallCardPic {
-                anchors.fill: parent; readW: 240; readH: 150; rad: Look.sq ? 0 : 16; base: ws.colors.card
+                anchors.fill: parent; readW: 240; readH: 150; rad: Look.sq ? 0 : Look.rk * 16; base: ws.colors.card
                 file: it.w && it.w.thumb ? "file://" + ws.picker.enc(it.w.thumb) : ""
                 dim: it.on ? 0 : im.containsMouse ? 0.12 : 0.42
                 Behavior on dim { NumberAnimation { duration: 180 } }
             }
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 16; color: "transparent"; border.width: 3; border.color: ws.colors.primary; opacity: it.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 180 } } }
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 16; color: "transparent"; border.width: 3; border.color: ws.colors.primary; opacity: it.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 180 } } }
             Rectangle { visible: it.w !== null && it.w.live === true; x: 7; y: 7; width: 20; height: 20; radius: 10; color: Qt.rgba(0, 0, 0, 0.6); MIcon { anchors.centerIn: parent; size: 13; name: "play_arrow"; glyph: ""; color: "white" } }
             MouseArea { id: im; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (it.on) ws.picker.take(it.w); else ws.picker.go(it.index) }
                 onWheel: function(e) { ws.picker.wheel(-(e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x)) } }

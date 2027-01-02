@@ -76,7 +76,7 @@ PanelWindow {
         height: Math.max(40, fullH * (0.42 + 0.58 * de.et))
         x: baseX + (de.vert ? (de.dock.edge === "left" ? -18 : 18) * (1 - de.et) : 0)
         y: de.fromBottom ? baseY + fullH - height : baseY
-        radius: Look.sq ? 0 : (24)
+        radius: Look.sq ? 0 : Look.rk * (24)
         clip: true
         color: pal.surface
         border.width: 1; border.color: pal.line
@@ -141,7 +141,7 @@ PanelWindow {
         signal picked()
         width: parent ? parent.width : 200
         height: visible ? 42 : 0
-        radius: Look.sq ? 0 : (14)
+        radius: Look.sq ? 0 : Look.rk * (14)
         color: mim.containsMouse ? (danger ? Qt.rgba(1, 0.3, 0.3, 0.16) : pal.card) : "transparent"
         Behavior on color { ColorAnimation { duration: 120 } }
         opacity: de.stg(mi.idx)

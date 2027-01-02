@@ -84,7 +84,7 @@ PanelWindow {
         ClippingRectangle {
             id: gl
             y: 28; width: parent.width; height: 240
-            radius: Look.sq ? 0 : Math.min(24, width / 2)
+            radius: Look.sq ? 0 : Look.rk * Math.min(24, width / 2)
             color: pal.container
             // the liquid: its surface is a wave that is high while you change it
             Shape {
@@ -107,7 +107,7 @@ PanelWindow {
             }
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter; y: gl.height - 46; width: 34; height: 34
-                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 17; color: g.off ? Look.bad : "transparent"; opacity: g.off ? 0.22 : 0; Behavior on opacity { NumberAnimation { duration: 180 } } }
+                Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 17; color: g.off ? Look.bad : "transparent"; opacity: g.off ? 0.22 : 0; Behavior on opacity { NumberAnimation { duration: 180 } } }
                 IconImage { visible: g.iconSrc !== ""; anchors.centerIn: parent; implicitSize: 26; source: g.iconSrc; opacity: g.off ? 0.45 : 1 }
                 MIcon { visible: g.iconSrc === ""; anchors.centerIn: parent; size: 21; filled: true; name: g.sym; glyph: ""; color: g.off ? Look.bad : (g.shown > 0.17 ? pal.inkPrimary : pal.inkContainer) }
             }
@@ -132,7 +132,7 @@ PanelWindow {
         id: card
         Frame { }
         width: row.width + 32; height: 340
-        radius: Look.sq ? 0 : 34
+        radius: Look.sq ? 0 : Look.rk * 34
         color: pal.surface
         Fog { under: card; r: card.radius }
         border.width: 1; border.color: pal.line

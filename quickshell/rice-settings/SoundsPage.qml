@@ -65,7 +65,7 @@ Item {
         Rectangle {
             width: parent.width
             height: 112
-            radius: M3.sq ? 0 : (M3.rL)
+            radius: M3.sq ? 0 : M3.rk * (M3.rL)
             clip: true
             gradient: Gradient {
                 orientation: Gradient.Horizontal
@@ -82,7 +82,7 @@ Item {
                 Repeater {
                     model: 7
                     Rectangle {
-                        width: 6; radius: M3.sq ? 0 : (3)
+                        width: 6; radius: M3.sq ? 0 : M3.rk * (3)
                         anchors.verticalCenter: parent.verticalCenter
                         color: M3.primary
                         opacity: page.v("enabled", true) ? 0.9 : 0.25
@@ -133,7 +133,7 @@ Item {
                     required property var modelData
                     readonly property bool on: (page.snd.osd || "pill") === modelData.k
                     width: (osdRow.width - 20) / 3; height: 196
-                    radius: M3.sq ? 0 : M3.rL; color: on ? M3.secondaryContainer : otm.containsMouse ? M3.cardHi : M3.card
+                    radius: M3.sq ? 0 : M3.rk * M3.rL; color: on ? M3.secondaryContainer : otm.containsMouse ? M3.cardHi : M3.card
                     border.width: on ? 2 : 0; border.color: M3.primary
                     Behavior on color { ColorAnimation { duration: 160 } }
                     // it plays while you point at it, and once in a while on the one you use
@@ -142,15 +142,15 @@ Item {
                     Timer { interval: 900; repeat: true; running: page.visible && Prefs.moves && (otm.containsMouse || ot.on); onTriggered: ot.v = 0.25 + Math.random() * 0.7 }
                     Rectangle {
                         id: scr
-                        x: 10; y: 10; width: parent.width - 20; height: 118; radius: M3.sq ? 0 : 14; clip: true
+                        x: 10; y: 10; width: parent.width - 20; height: 118; radius: M3.sq ? 0 : M3.rk * 14; clip: true
                         gradient: Gradient { GradientStop { position: 0; color: M3.stageTop } GradientStop { position: 1; color: M3.stageBottom } }
-                        Rectangle { visible: ot.modelData.k === "pill"; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 38; width: 132; height: 26; radius: M3.sq ? 0 : 13; color: M3.surface
+                        Rectangle { visible: ot.modelData.k === "pill"; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 38; width: 132; height: 26; radius: M3.sq ? 0 : M3.rk * 13; color: M3.surface
                             Rectangle { x: 4; y: 4; width: 18; height: 18; radius: 9; color: M3.primary; Icon { anchors.centerIn: parent; name: "volume_up"; glyph: "\uf028"; size: 11; color: M3.inkPrimary } }
                             Rectangle { x: 30; y: 11; width: 90; height: 4; radius: 2; color: M3.surfaceHighest; Rectangle { width: parent.width * ot.v; height: 4; radius: 2; color: M3.primary } } }
-                        Rectangle { visible: ot.modelData.k === "columns"; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; width: cr.width + 16; height: 96; radius: M3.sq ? 0 : 14; color: M3.surface
+                        Rectangle { visible: ot.modelData.k === "columns"; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; width: cr.width + 16; height: 96; radius: M3.sq ? 0 : M3.rk * 14; color: M3.surface
                             Row { id: cr; x: 8; y: 8; spacing: 5
                                 Repeater { model: [["volume_up", 0], ["mic", 0.66], ["light_mode", 0.8], ["music_note", 0.5]]
-                                    delegate: Rectangle { id: gcol; required property var modelData; required property int index; width: index === 0 ? 24 : 16; height: 80; radius: M3.sq ? 0 : 8; color: M3.surfaceHighest; clip: true
+                                    delegate: Rectangle { id: gcol; required property var modelData; required property int index; width: index === 0 ? 24 : 16; height: 80; radius: M3.sq ? 0 : M3.rk * 8; color: M3.surfaceHighest; clip: true
                                         Rectangle { width: parent.width; height: parent.height * (gcol.index === 0 ? ot.v : gcol.modelData[1]); y: parent.height - height; radius: parent.radius; color: gcol.index === 0 ? M3.primary : M3.alpha(M3.primary, 0.5) }
                                         Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 62; name: gcol.modelData[0]; glyph: ""; size: 11; color: M3.inkPrimary } } } } }
                         Icon { visible: ot.modelData.k === "off"; anchors.centerIn: parent; name: "visibility_off"; glyph: "\uf070"; size: 30; color: M3.inkDim }

@@ -92,7 +92,7 @@ Scope {
             width: 460; height: col.implicitHeight + 48
             Behavior on height { enabled: win.t > 0.9; NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             x: (win.width - width) / 2 + sx; y: (win.height - height) / 2 + (1 - win.soft) * 46
-            radius: Look.sq ? 0 : 36; color: pal.surface; border.width: 1; border.color: pal.line; opacity: Math.min(1, win.t * 2.2); Fog { under: parent } Skin { r: parent.radius }
+            radius: Look.sq ? 0 : Look.rk * 36; color: pal.surface; border.width: 1; border.color: pal.line; opacity: Math.min(1, win.t * 2.2); Fog { under: parent } Skin { r: parent.radius }
             scale: (win.open ? 0.88 + 0.12 * win.soft : 0.94 + 0.06 * win.soft) + 0.012 * bump
             Frame { visible: Look.sq && Look.frameIn > 0 }
             MouseArea { anchors.fill: parent; onClicked: pw.forceActiveFocus() }
@@ -114,7 +114,7 @@ Scope {
                 Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; maximumLineCount: 5; elide: Text.ElideRight; text: win.message; textFormat: Text.PlainText; color: pal.dim; font.family: Fonts.main; font.pixelSize: 13; lineHeight: 1.15 }
                 // the password: a shape for every letter, they pop in
                 Rectangle {
-                    width: parent.width; height: 56; radius: Look.sq ? 0 : 28; color: pal.card; border.width: 2; border.color: win.note !== "" ? Look.bad : (pw.activeFocus && win.state === "type" ? pal.primary : "transparent"); clip: true
+                    width: parent.width; height: 56; radius: Look.sq ? 0 : Look.rk * 28; color: pal.card; border.width: 2; border.color: win.note !== "" ? Look.bad : (pw.activeFocus && win.state === "type" ? pal.primary : "transparent"); clip: true
                     Behavior on border.color { ColorAnimation { duration: 180 } }
                     TextInput {
                         id: pw
@@ -147,13 +147,13 @@ Scope {
                 Text { visible: win.details; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; text: win.action; color: pal.dim; font.family: Fonts.numbers; font.pixelSize: 11 }
                 Row {
                     width: parent.width; spacing: 10
-                    Rectangle { width: 52; height: 52; radius: Look.sq ? 0 : (dm.pressed ? 14 : 26); color: win.details || dm.containsMouse ? pal.cardHi : pal.card; Behavior on radius { NumberAnimation { duration: 180 } }
+                    Rectangle { width: 52; height: 52; radius: Look.sq ? 0 : Look.rk * (dm.pressed ? 14 : 26); color: win.details || dm.containsMouse ? pal.cardHi : pal.card; Behavior on radius { NumberAnimation { duration: 180 } }
                         MIcon { anchors.centerIn: parent; size: 20; name: "info"; glyph: ""; color: pal.dim }
                         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); win.details = !win.details; pw.forceActiveFocus() } } }
-                    Rectangle { width: (parent.width - 72) / 2; height: 52; radius: Look.sq ? 0 : (nm.pressed ? 14 : 26); color: nm.containsMouse ? pal.cardHi : pal.card; Behavior on radius { NumberAnimation { duration: 180 } }
+                    Rectangle { width: (parent.width - 72) / 2; height: 52; radius: Look.sq ? 0 : Look.rk * (nm.pressed ? 14 : 26); color: nm.containsMouse ? pal.cardHi : pal.card; Behavior on radius { NumberAnimation { duration: 180 } }
                         Text { anchors.centerIn: parent; text: Tr.t("No"); color: pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                         MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.no() } }
-                    Rectangle { readonly property bool can: win.state === "type" && pw.length > 0; width: (parent.width - 72) / 2; height: 52; radius: Look.sq ? 0 : (ym.pressed ? 14 : (can ? 20 : 26)); color: pal.primary; opacity: can || win.done ? 1 : 0.4; Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on opacity { NumberAnimation { duration: 180 } }
+                    Rectangle { readonly property bool can: win.state === "type" && pw.length > 0; width: (parent.width - 72) / 2; height: 52; radius: Look.sq ? 0 : Look.rk * (ym.pressed ? 14 : (can ? 20 : 26)); color: pal.primary; opacity: can || win.done ? 1 : 0.4; Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on opacity { NumberAnimation { duration: 180 } }
                         Text { anchors.centerIn: parent; text: Tr.t("Allow"); color: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
                         MouseArea { id: ym; anchors.fill: parent; enabled: parent.can; cursorShape: Qt.PointingHandCursor; onClicked: win.send() } }
                 }

@@ -21,7 +21,7 @@ LookBase {
     Component { id: tubes; Item { implicitWidth: 40 + w.four.length * 62 - 12; implicitHeight: 250
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Row { x: 20; y: 20; spacing: 12; Repeater { model: w.four.length; Column { id: q; required property int index; readonly property var d: w.four[index] || ["", 0, "", w.acc, w.ink]; spacing: 8
-            Rectangle { width: 50; height: 178; radius: Look.sq ? 0 : 25; color: w.track; Rectangle { anchors.bottom: parent.bottom; width: 50; height: 50 + 128 * Math.min(1, q.d[1] / 100); radius: Look.sq ? 0 : 25; color: q.d[3]; Behavior on height { NumberAnimation { duration: Look.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
+            Rectangle { width: 50; height: 178; radius: Look.sq ? 0 : Look.rk * 25; color: w.track; Rectangle { anchors.bottom: parent.bottom; width: 50; height: 50 + 128 * Math.min(1, q.d[1] / 100); radius: Look.sq ? 0 : Look.rk * 25; color: q.d[3]; Behavior on height { NumberAnimation { duration: Look.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } }
                 Num { anchors.horizontalCenter: parent.horizontalCenter; y: 13; text: Math.round(q.d[1]); font.pixelSize: 18; color: q.d[4] } } }
             T { anchors.horizontalCenter: parent.horizontalCenter; text: q.d[0]; font.pixelSize: 13; font.weight: Font.DemiBold; color: w.fg2 } } } } } }
     // half a circle, open below
@@ -51,7 +51,7 @@ LookBase {
     Component { id: sblocks; Item { implicitWidth: 344; implicitHeight: 150; Disk { id: dk }
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         T { x: 20; y: 14; text: Tr.t("Storage"); font.pixelSize: 15; font.weight: Font.Bold; color: w.fg } T { anchors.right: parent.right; anchors.rightMargin: 20; y: 16; text: dk.gb(dk.used) + " / " + dk.gb(dk.used + dk.free); font.pixelSize: 13; color: w.fg2 }
-        Grid { x: 20; y: 46; columns: 12; spacing: 6; Repeater { model: 36; Rectangle { required property int index; readonly property bool on: index < Math.round(dk.frac * 36); width: 19.8; height: 24; radius: Look.sq ? 0 : on ? 7 : 10; color: on ? (dk.frac > 0.9 ? w.warn : w.acc) : w.track } } } } }
+        Grid { x: 20; y: 46; columns: 12; spacing: 6; Repeater { model: 36; Rectangle { required property int index; readonly property bool on: index < Math.round(dk.frac * 36); width: 19.8; height: 24; radius: Look.sq ? 0 : Look.rk * (on ? 7 : 10); color: on ? (dk.frac > 0.9 ? w.warn : w.acc) : w.track } } } } }
 
     // ================= the battery =================
     readonly property var bat: UPower.displayDevice
@@ -61,8 +61,8 @@ LookBase {
     readonly property color batC: !plugged && charge < 0.16 ? warn : acc
     readonly property string batSay: !hasBat ? Tr.t("Plugged in") : plugged ? Tr.t("Charging") : Tr.t("On battery")
     Component { id: cell; Item { implicitWidth: 286; implicitHeight: 128
-        Rectangle { width: 268; height: 128; radius: Look.sq ? 0 : 40; color: w.soft } Rectangle { x: 272; y: 42; width: 14; height: 44; topRightRadius: Look.sq ? 0 : 10; bottomRightRadius: topRightRadius; color: w.soft }
-        Rectangle { x: 10; y: 10; height: 108; width: Math.max(62, 248 * w.charge); radius: Look.sq ? 0 : 31; color: w.batC; Behavior on width { NumberAnimation { duration: Look.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+        Rectangle { width: 268; height: 128; radius: Look.sq ? 0 : Look.rk * 40; color: w.soft } Rectangle { x: 272; y: 42; width: 14; height: 44; topRightRadius: Look.sq ? 0 : Look.rk * 10; bottomRightRadius: topRightRadius; color: w.soft }
+        Rectangle { x: 10; y: 10; height: 108; width: Math.max(62, 248 * w.charge); radius: Look.sq ? 0 : Look.rk * 31; color: w.batC; Behavior on width { NumberAnimation { duration: Look.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
         Row { x: 28; anchors.verticalCenter: parent.verticalCenter; spacing: 8; MIcon { visible: w.plugged; anchors.verticalCenter: parent.verticalCenter; size: 34; name: "bolt"; glyph: ""; color: w.charge > 0.25 ? w.ink : w.fg } Num { text: Math.round(w.charge * 100) + "%"; font.pixelSize: 52; font.weight: Font.Black; color: w.charge > 0.55 ? w.ink : w.fg } } } }
     Component { id: bring; Item { implicitWidth: 190; implicitHeight: 190
         WavyArc { anchors.fill: parent; thick: 13; waves: 16; moving: w.plugged && w.live && w.hasBat; value: Math.max(0.01, w.charge); color: w.batC; track: w.track }
@@ -80,8 +80,8 @@ LookBase {
     Component { id: nbig; Item { implicitWidth: 300; implicitHeight: 144
         Repeater { model: 2; Row { required property int index; readonly property var v: w.sp(index ? w.st.tx : w.st.rx); y: index * 72; spacing: 12; MIcon { anchors.verticalCenter: parent.verticalCenter; size: 38; name: index ? "north" : "south"; glyph: ""; color: index ? w.acc2 : w.acc } Num { id: bn; text: parent.v[0]; font.pixelSize: 58; font.weight: Font.Black } T { anchors.baseline: bn.baseline; text: parent.v[1]; font.pixelSize: 18; color: w.fg2 } } } } }
     Component { id: npill; Item { implicitWidth: 292; implicitHeight: 58
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 29; color: w.soft }
-        Repeater { model: 2; Row { required property int index; x: 12 + index * 138; anchors.verticalCenter: parent.verticalCenter; spacing: 8; Rectangle { width: 36; height: 36; radius: Look.sq ? 0 : 18; color: index ? w.acc2 : w.acc; MIcon { anchors.centerIn: parent; size: 19; name: index ? "north" : "south"; glyph: ""; color: index ? w.ink2 : w.ink } } Num { anchors.verticalCenter: parent.verticalCenter; text: w.sp(index ? w.st.tx : w.st.rx).join(" "); font.pixelSize: 15 } } } } }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 29; color: w.soft }
+        Repeater { model: 2; Row { required property int index; x: 12 + index * 138; anchors.verticalCenter: parent.verticalCenter; spacing: 8; Rectangle { width: 36; height: 36; radius: Look.sq ? 0 : Look.rk * 18; color: index ? w.acc2 : w.acc; MIcon { anchors.centerIn: parent; size: 19; name: index ? "north" : "south"; glyph: ""; color: index ? w.ink2 : w.ink } } Num { anchors.verticalCenter: parent.verticalCenter; text: w.sp(index ? w.st.tx : w.st.rx).join(" "); font.pixelSize: 15 } } } } }
 
     // ================= volume and brightness =================
     readonly property var sink: wid === "dials" ? Pipewire.defaultAudioSink : null
@@ -92,7 +92,7 @@ LookBase {
     Component { id: dbars; Item { implicitWidth: 350; implicitHeight: 24 + w.two_.length * 62
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Column { x: 18; y: 16; spacing: 10; Repeater { model: w.two_.length; Item { id: q; required property int index; readonly property var d: w.two_[index] || { v: 0, s: "", k: 0 }; width: 314; height: 52
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 18; color: w.track } Rectangle { height: 52; width: Math.max(52, 314 * q.d.v); radius: Look.sq ? 0 : 18; color: q.index ? w.acc2 : w.acc; MIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 24; name: q.d.s; glyph: ""; color: q.index ? w.ink2 : w.ink } }
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 18; color: w.track } Rectangle { height: 52; width: Math.max(52, 314 * q.d.v); radius: Look.sq ? 0 : Look.rk * 18; color: q.index ? w.acc2 : w.acc; MIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 24; name: q.d.s; glyph: ""; color: q.index ? w.ink2 : w.ink } }
             Num { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: Math.round(q.d.v * 100); font.pixelSize: 18; color: q.d.v > 0.86 ? (q.index ? w.ink2 : w.ink) : w.fg }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true; onPressed: function(m) { w.turn(q.d.k, m.x / width) } onPositionChanged: function(m) { if (pressed) w.turn(q.d.k, m.x / width) } onWheel: function(e) { w.turn(q.d.k, q.d.v + (e.angleDelta.y > 0 ? 0.04 : -0.04)) } } } } } } }
     Component { id: dknobs; Item { implicitWidth: 30 + w.two_.length * 156; implicitHeight: 190
@@ -105,7 +105,7 @@ LookBase {
     readonly property color fill_: Qt.rgba(soft.r, soft.g, soft.b, 1)
     Component { id: dtall; Item { implicitWidth: w.two_.length * 84 - 14; implicitHeight: 250
         Row { spacing: 14; Repeater { model: w.two_.length; Item { id: q; required property int index; readonly property var d: w.two_[index] || { v: 0, s: "", k: 0 }; width: 70; height: 250
-            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 35; color: w.soft } Rectangle { anchors.bottom: parent.bottom; width: 70; height: Math.max(70, 250 * q.d.v); radius: Look.sq ? 0 : 35; color: q.index ? w.acc2 : w.acc } MIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 204; size: 28; name: q.d.s; glyph: ""; color: q.index ? w.ink2 : w.ink }
+            Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 35; color: w.soft } Rectangle { anchors.bottom: parent.bottom; width: 70; height: Math.max(70, 250 * q.d.v); radius: Look.sq ? 0 : Look.rk * 35; color: q.index ? w.acc2 : w.acc } MIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 204; size: 28; name: q.d.s; glyph: ""; color: q.index ? w.ink2 : w.ink }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true; onPressed: function(m) { w.turn(q.d.k, 1 - m.y / height) } onPositionChanged: function(m) { if (pressed) w.turn(q.d.k, 1 - m.y / height) } onWheel: function(e) { w.turn(q.d.k, q.d.v + (e.angleDelta.y > 0 ? 0.04 : -0.04)) } } } } } } }
 
     // ================= switches =================
@@ -117,7 +117,7 @@ LookBase {
     function lit(k) { return hop[k] !== undefined ? hop[k] : sv[k] === true }
     function flip(k) { if (Look.locked) return; const v = !lit(k), h = Object.assign({}, hop); h[k] = v; hop = h; Sfx.play(v ? "switch-on" : "switch-off"); Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-services", "set", k, v ? "on" : "off"]); hopT.restart() }
     Timer { id: hopT; interval: 1500; onTriggered: if (!svP.running) svP.running = true }
-    component Sw: Rectangle { id: s; property var d: ["", "", ""]; readonly property bool on: w.lit(d[0]); property bool named: false; width: 62; height: 62; radius: Look.sq ? 0 : on ? 20 : 31; color: on ? w.acc : w.track
+    component Sw: Rectangle { id: s; property var d: ["", "", ""]; readonly property bool on: w.lit(d[0]); property bool named: false; width: 62; height: 62; radius: Look.sq ? 0 : Look.rk * (on ? 20 : 31); color: on ? w.acc : w.track
         Behavior on radius { NumberAnimation { duration: Look.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } Behavior on color { ColorAnimation { duration: Look.ms(200) } } scale: sm.pressed ? 0.93 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } }
         MIcon { x: s.named ? 17 : (s.width - width) / 2; anchors.verticalCenter: parent.verticalCenter; size: 26; name: s.d[1]; glyph: ""; color: s.on ? w.ink : w.fg } T { visible: s.named; x: 52; width: s.width - 62; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: Tr.t(s.d[2]); font.pixelSize: 14; font.weight: Font.DemiBold; color: s.on ? w.ink : w.fg }
         MouseArea { id: sm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: w.flip(s.d[0]) } }
@@ -125,9 +125,9 @@ LookBase {
         Card { anchors.fill: parent; k: w.bg; pal: w.pal }
         Repeater { model: w.sw; Sw { required property var modelData; required property int index; d: modelData; named: true; x: index < 4 ? 16 + (index % 2) * 163 : 16; y: 16 + Math.floor(index / 2) * 70; width: index < 4 ? 155 : 318; height: 62 } } } }
     Component { id: sround; Item { implicitWidth: 382; implicitHeight: 86
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 43; color: w.soft } Row { x: 14; y: 12; spacing: 11; Repeater { model: w.sw; Sw { required property var modelData; d: modelData } } } } }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 43; color: w.soft } Row { x: 14; y: 12; spacing: 11; Repeater { model: w.sw; Sw { required property var modelData; d: modelData } } } } }
     Component { id: scol; Item { implicitWidth: 86; implicitHeight: 382
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 43; color: w.soft } Column { x: 12; y: 14; spacing: 11; Repeater { model: w.sw; Sw { required property var modelData; d: modelData } } } } }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 43; color: w.soft } Column { x: 12; y: 14; spacing: 11; Repeater { model: w.sw; Sw { required property var modelData; d: modelData } } } } }
 
     // ================= your apps (the ones pinned to the dock) =================
     readonly property var pins: wid !== "apps" ? [] : (Look.pins || []).slice(0, look === "shape" ? 4 : look === "row" ? 8 : 12)
@@ -140,7 +140,7 @@ LookBase {
     Component { id: agrid; Item { implicitWidth: 312; implicitHeight: 32 + Math.max(1, Math.ceil(w.pins.length / 4)) * 70
         Card { anchors.fill: parent; k: w.bg; pal: w.pal } None { } Grid { x: 16; y: 17; columns: 4; spacing: 6; Repeater { model: w.pins; App { required property string modelData; aid: modelData } } } } }
     Component { id: arow; Item { implicitWidth: Math.max(240, 28 + w.pins.length * 70); implicitHeight: 88
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 44; color: w.soft } None { } Row { x: 17; y: 12; spacing: 6; Repeater { model: w.pins; App { required property string modelData; aid: modelData } } } } }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * 44; color: w.soft } None { } Row { x: 17; y: 12; spacing: 6; Repeater { model: w.pins; App { required property string modelData; aid: modelData } } } } }
     Component { id: ashape; Item { implicitWidth: 236; implicitHeight: 236
         Blob { anchors.fill: parent; kind: Look.shape; color: w.soft } None { } Grid { anchors.centerIn: parent; columns: 2; spacing: 4; Repeater { model: w.pins; App { required property string modelData; aid: modelData; s: 58 } } } } }
 }

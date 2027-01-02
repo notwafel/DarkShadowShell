@@ -182,20 +182,20 @@ Item {
                 required property var modelData
                 required property int index
                 width: side.width; height: Math.round(46 * f.k)
-                radius: f.sq ? 0 : height / 2
+                radius: f.sq ? 0 : Look.rk * height / 2
                 color: "transparent"
                 Glass { r: nr.radius; a: 0.54; px: side.x + nr.x + side.dir * (90 * f.q + (1 - nr.p) * 70) * f.k; py: side.y + nr.y }
                 readonly property real p: f.part(0.42 + index * 0.05, 0.95 + index * 0.012)
                 opacity: p
                 transform: Translate { x: side.dir * (1 - nr.p) * 70 * f.k }
-                Rectangle { id: nic; x: Math.round(7 * f.k); anchors.verticalCenter: parent.verticalCenter; width: Math.round(32 * f.k); height: width; radius: f.sq ? 0 : width / 2; color: f.pal ? f.pal.container : "#333"
+                Rectangle { id: nic; x: Math.round(7 * f.k); anchors.verticalCenter: parent.verticalCenter; width: Math.round(32 * f.k); height: width; radius: f.sq ? 0 : Look.rk * width / 2; color: f.pal ? f.pal.container : "#333"
                     Image { id: nim; anchors.centerIn: parent; width: Math.round(20 * f.k); height: width; sourceSize.width: 48; sourceSize.height: 48; asynchronous: true
                         source: nr.modelData.icon ? "file://" + nr.modelData.icon : "" }
                     MIcon { anchors.centerIn: parent; visible: nim.status !== Image.Ready; size: Math.round(17 * f.k); name: "notifications"; glyph: ""; color: f.pal ? f.pal.inkContainer : "white" } }
                 Text { anchors.left: nic.right; anchors.leftMargin: Math.round(11 * f.k); anchors.right: nn.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight; text: nr.modelData.app; color: f.pal ? f.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: Math.max(7, Math.round(14.5 * f.k)); font.weight: Font.Medium }
                 Rectangle { id: nn; anchors.right: parent.right; anchors.rightMargin: Math.round(11 * f.k); anchors.verticalCenter: parent.verticalCenter
-                    height: Math.round(24 * f.k); width: Math.max(height, nnt.implicitWidth + Math.round(14 * f.k)); radius: f.sq ? 0 : height / 2; color: f.pal ? f.pal.primary : "white"
+                    height: Math.round(24 * f.k); width: Math.max(height, nnt.implicitWidth + Math.round(14 * f.k)); radius: f.sq ? 0 : Look.rk * height / 2; color: f.pal ? f.pal.primary : "white"
                     Text { id: nnt; anchors.centerIn: parent; text: nr.modelData.n; color: f.pal ? f.pal.inkPrimary : "black"; font.family: Fonts.numbers; font.pixelSize: Math.max(7, Math.round(12.5 * f.k)); font.weight: Font.Bold } }
             }
         }
@@ -204,7 +204,7 @@ Item {
             id: mc
             visible: f.v("media", true) !== false && !!f.player && f.player.has
             width: side.width; height: Math.round(138 * f.k)
-            radius: f.sq ? 0 : Math.round(30 * f.k)
+            radius: f.sq ? 0 : Look.rk * Math.round(30 * f.k)
             color: "transparent"
             Glass { r: mc.radius; a: 0.6; px: side.x + mc.x + side.dir * (90 * f.q + (1 - mc.p) * 90) * f.k; py: side.y + mc.y }
             readonly property real p: f.part(0.36, 0.92)
@@ -232,7 +232,7 @@ Item {
                     Row { anchors.verticalCenter: parent.verticalCenter; anchors.right: parent.right; spacing: Math.round(8 * f.k)
                         Btn { icon: "skip_previous"; anchors.verticalCenter: parent.verticalCenter; onHit: f.player.prev() }
                         Item { width: Math.round(52 * f.k); height: Math.round(36 * f.k)
-                            Rectangle { anchors.fill: parent; color: f.pal ? f.pal.primary : "white"; radius: f.sq ? 0 : (f.player && f.player.playing ? Math.round(12 * f.k) : height / 2)
+                            Rectangle { anchors.fill: parent; color: f.pal ? f.pal.primary : "white"; radius: f.sq ? 0 : Look.rk * (f.player && f.player.playing ? Math.round(12 * f.k) : height / 2)
                                 Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } }
                             MIcon { anchors.centerIn: parent; size: Math.round(20 * f.k); name: f.player && f.player.playing ? "pause" : "play_arrow"; glyph: ""; color: f.pal ? f.pal.inkPrimary : "black" }
                             MouseArea { anchors.fill: parent; enabled: !f.edit; cursorShape: Qt.PointingHandCursor; onClicked: f.player.toggle() } }
@@ -253,7 +253,7 @@ Item {
     }
     Rectangle {
         id: pill
-        height: Math.round(58 * f.k); radius: f.sq ? 0 : height / 2
+        height: Math.round(58 * f.k); radius: f.sq ? 0 : Look.rk * height / 2
         width: urow.implicitWidth + Math.round(18 * f.k)
         x: Math.round((f.width - width) / 2)
         y: f.height - height - Math.round(56 * f.k)
@@ -285,7 +285,7 @@ Item {
                         required property int index
                         readonly property bool red: modelData[0] === "poweroff"
                         readonly property bool hot: modelData[0] !== "" && f.armed === modelData[0]
-                        width: hot ? hotT.implicitWidth + Math.round(50 * f.k) : Math.round(42 * f.k); height: Math.round(42 * f.k); radius: f.sq ? 0 : height / 2
+                        width: hot ? hotT.implicitWidth + Math.round(50 * f.k) : Math.round(42 * f.k); height: Math.round(42 * f.k); radius: f.sq ? 0 : Look.rk * height / 2
                         Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
                         color: hot ? (red ? "#ff8a80" : f.pal.primary) : (red ? Qt.rgba(1, 0.45, 0.42, pm.containsMouse ? 0.34 : 0.2) : (f.pal ? (pm.containsMouse ? f.pal.cardHi : f.pal.card) : "#333"))
                         Behavior on color { ColorAnimation { duration: 160 } }
@@ -315,7 +315,7 @@ Item {
         property string icon: ""
         signal hit()
         width: Math.round(36 * f.k); height: width
-        Rectangle { anchors.fill: parent; radius: f.sq ? 0 : width / 2; color: "#ffffff"; opacity: bm.containsMouse ? 0.12 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
+        Rectangle { anchors.fill: parent; radius: f.sq ? 0 : Look.rk * width / 2; color: "#ffffff"; opacity: bm.containsMouse ? 0.12 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
         MIcon { anchors.centerIn: parent; size: Math.round(21 * f.k); name: b.icon; glyph: ""; color: f.pal ? f.pal.fg : "white" }
         MouseArea { id: bm; anchors.fill: parent; enabled: !f.edit; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.hit() }
     }

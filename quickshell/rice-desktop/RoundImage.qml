@@ -28,7 +28,7 @@ Item {
         layer.enabled: true
         layer.smooth: true
         layer.textureSize: ri.px > 256 ? Qt.size(Math.ceil(width * 2.5), Math.ceil(height * 2.5)) : Qt.size(0, 0)
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (ri.cornerRadius) }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : Look.rk * (ri.cornerRadius) }
     }
     MultiEffect {
         anchors.fill: parent
@@ -40,7 +40,7 @@ Item {
     Rectangle {
         id: placeholder
         anchors.fill: parent
-        radius: Look.sq ? 0 : (ri.cornerRadius)
+        radius: Look.sq ? 0 : Look.rk * (ri.cornerRadius)
         color: ri.fallbackBackground
         visible: img.status !== Image.Ready
         T { anchors.centerIn: parent; text: ri.fallback; font.pixelSize: parent.width * 0.42; color: "#8a8a8a" }

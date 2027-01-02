@@ -37,7 +37,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: Math.max(200, about.implicitHeight + 36)
-                    radius: M3.sq ? 0 : (M3.rXL)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rXL)
                     color: M3.primaryContainer
                     clip: true
                     RollShapes { running: page.visible; from: 0.36 }
@@ -50,9 +50,9 @@ Item {
                         T { kind: "title"; text: "DarkShadowShell Reimagined"; font.pixelSize: 28; font.weight: Font.Medium; color: M3.inkPrimaryC }
                         Row {
                             spacing: 8
-                            Rectangle { width: vt.implicitWidth + 20; height: 26; radius: M3.sq ? 0 : (13); color: M3.primary
+                            Rectangle { width: vt.implicitWidth + 20; height: 26; radius: M3.sq ? 0 : M3.rk * (13); color: M3.primary
                                 T { id: vt; anchors.centerIn: parent; text: "V" + (page.info.version || "?"); font.pixelSize: 12; font.bold: true; color: M3.inkPrimary } }
-                            Rectangle { width: lt.implicitWidth + 20; height: 26; radius: M3.sq ? 0 : (13); color: M3.alpha(M3.ink, 0.1)
+                            Rectangle { width: lt.implicitWidth + 20; height: 26; radius: M3.sq ? 0 : M3.rk * (13); color: M3.alpha(M3.ink, 0.1)
                                 T { id: lt; anchors.centerIn: parent; text: I18n.t("MIT license"); font.pixelSize: 12; color: M3.inkPrimaryC } }
                         }
                         T { kind: "reading"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: M3.inkPrimaryC
@@ -87,11 +87,11 @@ Item {
                         delegate: Rectangle {
                             width: (grid.width - (grid.columns - 1) * 10) / grid.columns
                             height: 64
-                            radius: M3.sq ? 0 : (M3.rM)
+                            radius: M3.sq ? 0 : M3.rk * (M3.rM)
                             color: M3.card
                             Rectangle {
                                 x: 14; anchors.verticalCenter: parent.verticalCenter
-                                width: 38; height: 38; radius: M3.sq ? 0 : (19); color: M3.secondaryContainer
+                                width: 38; height: 38; radius: M3.sq ? 0 : M3.rk * (19); color: M3.secondaryContainer
                                 T { kind: "icon"; anchors.centerIn: parent; text: modelData.g; font.pixelSize: 15; color: M3.inkSecondaryC }
                             }
                             Column {
@@ -111,7 +111,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: 76
-                    radius: M3.sq ? 0 : (M3.rM)
+                    radius: M3.sq ? 0 : M3.rk * (M3.rM)
                     color: M3.card
                     Item { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44
                         Blob { anchors.fill: parent; kind: Prefs.accentShape; color: M3.secondaryContainer }

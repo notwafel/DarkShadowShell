@@ -17,7 +17,7 @@ Rectangle {
     signal hit()
     signal nudged(real d)
     width: parent ? parent.width : 300; height: 56
-    radius: Look.sq ? 0 : (vm.pressed ? 20 : 28); color: bp.chip; clip: true
+    radius: Look.sq ? 0 : Look.rk * (vm.pressed ? 20 : 28); color: bp.chip; clip: true
     Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
     readonly property color inside: main ? bp.ink : bp.inkCont
     readonly property real w: 56 + (width - 56) * Math.max(0, Math.min(1, v))

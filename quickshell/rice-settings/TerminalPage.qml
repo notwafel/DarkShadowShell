@@ -39,7 +39,7 @@ Item {
         Item {
             id: stage
             width: parent.width; height: Math.round(Math.max(300, Math.min(360, width * 0.4)))
-            Item { id: sm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rXL } }
+            Item { id: sm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * M3.rXL } }
             layer.enabled: true
             layer.effect: MultiEffect { maskEnabled: true; maskSource: sm; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
             Item {
@@ -52,11 +52,11 @@ Item {
             Item {
                 id: tw
                 anchors.centerIn: parent; width: parent.width - 72; height: parent.height - 52
-                Item { id: tm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 14 } }
+                Item { id: tm; anchors.fill: parent; visible: false; layer.enabled: true; Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 14 } }
                 ShaderEffectSource { id: ts; anchors.fill: parent; visible: false; sourceItem: soft; sourceRect: Qt.rect(tw.x, tw.y, tw.width, tw.height) }
                 MultiEffect { anchors.fill: parent; source: ts; maskEnabled: true; maskSource: tm; maskThresholdMin: 0.5; maskSpreadAtMin: 1; visible: page.solid < 0.995 }
-                Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 14; color: page.c("background", "#101014"); opacity: page.solid; Behavior on color { ColorAnimation { duration: 400 } } Behavior on opacity { NumberAnimation { duration: 260 } } }
-                Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : 14; color: "transparent"; border.width: 2; border.color: M3.alpha(page.c("primary", M3.primary), 0.7) }
+                Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 14; color: page.c("background", "#101014"); opacity: page.solid; Behavior on color { ColorAnimation { duration: 400 } } Behavior on opacity { NumberAnimation { duration: 260 } } }
+                Rectangle { anchors.fill: parent; radius: M3.sq ? 0 : M3.rk * 14; color: "transparent"; border.width: 2; border.color: M3.alpha(page.c("primary", M3.primary), 0.7) }
                 // it types: a line, then what it answers; after the last one it clears and starts again
                 Item {
                     id: scr
@@ -124,7 +124,7 @@ Item {
                 // your sixteen colors
                 Row {
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 14; spacing: 5
-                    Repeater { model: 8; Rectangle { required property int index; width: 16; height: 16; radius: M3.sq ? 0 : 8; color: page.c("color" + index, "#888888"); border.width: 1; border.color: M3.alpha(page.c("foreground", "#ffffff"), 0.18) } }
+                    Repeater { model: 8; Rectangle { required property int index; width: 16; height: 16; radius: M3.sq ? 0 : M3.rk * 8; color: page.c("color" + index, "#888888"); border.width: 1; border.color: M3.alpha(page.c("foreground", "#ffffff"), 0.18) } }
                 }
             }
             T { visible: !page.ours; x: 20; y: 14; text: I18n.t("%1 has its own settings: here only the preview follows", page.info ? page.info.name : ""); font.pixelSize: 11; color: "white" }

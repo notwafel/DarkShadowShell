@@ -4,12 +4,12 @@
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
-#include <hyprland/src/managers/XWaylandManager.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/pointer/PointerManager.hpp>
-#include <hyprland/src/protocols/XDGShell.hpp>
+#include <hyprland/src/desktop/state/ViewState.hpp>
+#include <hyprland/src/protocols/LayerShell.hpp>
 #include <hyprland/src/render/Renderer.hpp>
-#include <hyprland/src/render/pass/ClearPassElement.hpp>
+#include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/render/pass/Pass.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
 #ifdef CANVAS_RENDER_CONTEXT
@@ -49,32 +49,35 @@ static void onMouseWheel(IPointer::SAxisEvent e, Event::SCallbackInfo& info) {
         e.axis != WL_POINTER_AXIS_VERTICAL_SCROLL)
         return;
 
-    auto rawPos = (positionFn)g_pCanvas->m_positionHook->m_original;
-    const auto pointer = rawPos(Pointer::mgr().get());
-    auto monitor = State::monitorState()->query().vec(pointer).run();
-    if (!monitor)
-        return;
-
     info.cancelled = true;
     const double steps = std::clamp(e.deltaDiscrete != 0 ? e.deltaDiscrete / 120.0 : e.delta / 15.0, -4.0, 4.0);
     if (steps == 0)
         return;
 
-    g_pCanvas->selectMonitor(monitor);
     const auto target = std::clamp(g_pCanvas->targetZoom * std::pow(1.06, -steps), 0.25, 1.0);
     if (target == g_pCanvas->targetZoom)
         return;
-    g_pCanvas->applyZoom(target, pointer - monitor->m_position);
-    scheduleFrame(monitor);
+    g_pCanvas->applyZoom(target);
+    for (const auto& monitor : State::monitorState()->monitors())
+        scheduleFrame(monitor);
 }
 
 static Vector2D hkPosition(CPointerManager* self) {
     auto original = (positionFn)g_pCanvas->m_positionHook->m_original;
     Vector2D raw = original(self);
 
-    const auto monitor = g_pCanvas->zoomMonitor.lock();
-    if (g_pCanvas->isTransformed(monitor) && monitor->logicalBox().containsPoint(raw)) {
-        const auto mapped = monitor->m_position + g_pCanvas->screenToCanvas(raw - monitor->m_position);
+    if (!usable() || g_pCanvas->zoom == 1.0)
+        return raw;
+    const auto monitor = State::monitorState()->query().vec(raw).run();
+    if (monitor && monitor->logicalBox().containsPoint(raw)) {
+        const auto& hitTest = Desktop::viewState()->hitTest();
+        Vector2D local;
+        PHLLS layer;
+        if (hitTest.layerPopupSurfaceAt(raw, monitor, &local, &layer) ||
+            hitTest.layerSurfaceAt(raw, &monitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY], &local, &layer) ||
+            hitTest.layerSurfaceAt(raw, &monitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_TOP], &local, &layer))
+            return raw;
+        const auto mapped = monitor->m_position + g_pCanvas->offset(monitor) + (raw - monitor->m_position) / g_pCanvas->zoom;
         // shortcut: keep input on its output, revisit when hit-testing off-output canvas windows.
         return State::monitorState()->monitors().size() == 1 || monitor->logicalBox().containsPoint(mapped) ? mapped : raw;
     }
@@ -119,7 +122,7 @@ static CRegion hkRenderPassRender(CRenderPass* self, const CRegion& damage) {
         CRegion expanded;
         expanded.add(damage);
         expanded.add(CBox{
-            g_pCanvas->offset.x * mon->m_scale, g_pCanvas->offset.y * mon->m_scale,
+            g_pCanvas->offset(mon).x * mon->m_scale, g_pCanvas->offset(mon).y * mon->m_scale,
             monSize.x / g_pCanvas->zoom, monSize.y / g_pCanvas->zoom
         });
         return original(expanded);
@@ -152,70 +155,53 @@ static void hkRenderAllClientsForWorkspace(IHyprRenderer* self, PHLMONITOR pMoni
     auto& data = self->m_renderData;
 #endif
 
-    if (usable() && pMonitor && pMonitor == g_pCanvas->zoomMonitor.lock())
+    if (usable() && pMonitor) {
         g_pCanvas->advanceZoom(now);
-    if (g_pCanvas->isTransformed(pMonitor)) {
-        // Disable render pass simplification and expand damage/clip to full virtual viewport
-        const auto monSize = pMonitor->m_transformedSize;
-        CBox virtualViewport = {
-            g_pCanvas->offset.x * pMonitor->m_scale, g_pCanvas->offset.y * pMonitor->m_scale,
-            monSize.x / g_pCanvas->zoom, monSize.y / g_pCanvas->zoom
-        };
-        data.damage.add(virtualViewport);
-        data.clipBox = {};  // no clip
-        data.noSimplify = true;
-        auto clear = makeUnique<CClearPassElement>(CClearPassElement::SClearData{{0.1, 0.1, 0.1, 1.0}});
-#ifdef CANVAS_RENDER_CONTEXT
-        self->addPassElement(ctx, std::move(clear));
-#else
-        self->m_renderPass.add(std::move(clear));
-#endif
-
-        // SRenderModifData applies translate then scale: (W + translate) * scale
-        // We want (W - offset) * zoom, so translate = -offset
-        Vector2D canvasTranslate = g_pCanvas->offset * -pMonitor->m_scale;
-        float    canvasScale     = (float)g_pCanvas->zoom;
-        original(canvasTranslate, canvasScale);
-    } else {
-        original(translate, scale);
+        if (g_pCanvas->zoom != g_pCanvas->targetZoom)
+            scheduleFrame(pMonitor);
+        if (g_pCanvas->isTransformed(pMonitor))
+            data.noSimplify = true;
     }
+    original(translate, scale);
 }
 
-typedef void (*applyPositioningFn)(CXDGPopupResource*, const CBox&, const Vector2D&);
-
-static void hkApplyPositioning(CXDGPopupResource* self, const CBox& availableBox, const Vector2D& t1coord) {
-    auto original = (applyPositioningFn)g_pCanvas->m_popupPositionHook->m_original;
-
-    if (State::monitorState()->monitors().size() == 1 &&
-        g_pCanvas->isTransformed(g_pCanvas->zoomMonitor.lock())) {
-        // Use a very large constraint box so popups aren't clamped
-        CBox expanded = {-100000, -100000, 200000, 200000};
-        original(self, expanded, t1coord);
+#ifdef CANVAS_RENDER_CONTEXT
+using windowRenderFn = void (*)(IHyprRenderer*, CRenderContext&, PHLWINDOW, PHLMONITOR, const Render::SWindowRenderPresentation&,
+                                const steady_tp&, bool, Render::eRenderPassMode, bool, bool);
+static void hkRenderWindow(IHyprRenderer* renderer, CRenderContext& ctx, PHLWINDOW window, PHLMONITOR monitor,
+                           const Render::SWindowRenderPresentation& presentation, const steady_tp& now, bool decorate,
+                           Render::eRenderPassMode mode, bool ignorePosition, bool standalone) {
+    auto original = [&] {
+        ((windowRenderFn)g_pCanvas->m_windowRenderHook->m_original)(renderer, ctx, window, monitor, presentation, now, decorate, mode, ignorePosition, standalone);
+    };
+    auto hint = [&](const Render::SRenderModifData& transform) {
+        renderer->addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{transform}));
+    };
+    if (ctx.m_mode != Render::RENDER_MODE_NORMAL || ctx.m_renderingCapture) {
+        original();
         return;
     }
-
-    original(self, availableBox, t1coord);
-}
-
-// --- XWayland coordinate hook ---
-// XWayland apps use absolute X11 coords. waylandToXWaylandCoords maps via
-// monitor positions. Canvas coords outside the monitor produce wrong mapping.
-// Fix: convert canvas→physical before the mapping, so XWayland sees physical coords.
-
-typedef Vector2D (*waylandToXWCoordFn)(CHyprXWaylandManager*, const Vector2D&);
-
-static Vector2D hkWaylandToXWaylandCoords(CHyprXWaylandManager* self, const Vector2D& coord) {
-    auto original = (waylandToXWCoordFn)g_pCanvas->m_waylandToXWCoordHook->m_original;
-
-    if (State::monitorState()->monitors().size() == 1 &&
-        g_pCanvas->isTransformed(g_pCanvas->zoomMonitor.lock())) {
-        // coord is in canvas space — convert back to physical for XWayland mapping
-        const auto origin = g_pCanvas->zoomMonitor.lock()->m_position;
-        Vector2D physical = origin + g_pCanvas->canvasToScreen(coord - origin);
-        return original(self, physical);
+#else
+using windowRenderFn = void (*)(IHyprRenderer*, PHLWINDOW, PHLMONITOR, const steady_tp&, bool, Render::eRenderPassMode, bool, bool);
+static void hkRenderWindow(IHyprRenderer* renderer, PHLWINDOW window, PHLMONITOR monitor, const steady_tp& now,
+                           bool decorate, Render::eRenderPassMode mode, bool ignorePosition, bool standalone) {
+    auto original = [&] {
+        ((windowRenderFn)g_pCanvas->m_windowRenderHook->m_original)(renderer, window, monitor, now, decorate, mode, ignorePosition, standalone);
+    };
+    auto hint = [&](const Render::SRenderModifData& transform) {
+        renderer->addPassElement(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{transform}));
+    };
+#endif
+    if (!g_pCanvas->isTransformed(monitor) || ignorePosition || standalone) {
+        original();
+        return;
     }
-
-    return original(self, coord);
+    Render::SRenderModifData transform;
+    transform.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, g_pCanvas->offset(monitor) * -monitor->m_scale);
+    transform.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, static_cast<float>(g_pCanvas->zoom));
+    hint(transform);
+    original();
+    hint({});
 }
 
 static CFunctionHook* hook(const char* name, const char* qualified, void* dest, bool exact = false) {
@@ -241,7 +227,7 @@ static CFunctionHook* hook(const char* name, const char* qualified, void* dest, 
 
 void CCanvas::installHooks() {
     m_positionHook = hook("position", "CPointerManager::position()", (void*)&hkPosition);
-    m_popupPositionHook = hook("applyPositioning", "CXDGPopupResource::applyPositioning(", (void*)&hkApplyPositioning);
+    m_windowRenderHook = hook("renderWindow", "Render::IHyprRenderer::renderWindow(", (void*)&hkRenderWindow);
     m_shouldRenderHook = hook("shouldRenderWindow",
                               "Render::IHyprRenderer::shouldRenderWindow(Hyprutils::Memory::CSharedPointer<Desktop::View::CWindow>, "
                               "Hyprutils::Memory::CSharedPointer<Monitor::CMonitor>)",
@@ -252,42 +238,29 @@ void CCanvas::installHooks() {
 #else
     m_renderHook = hook("renderAllClientsForWorkspace", "IHyprRenderer::renderAllClientsForWorkspace(", (void*)&hkRenderAllClientsForWorkspace);
 #endif
-    m_waylandToXWCoordHook = hook("waylandToXWaylandCoords", "waylandToXWaylandCoords(Hyprutils::Math::Vector2D const&)", (void*)&hkWaylandToXWaylandCoords);
     m_wheelListener = Event::bus()->m_events.input.mouse.axis.listen(onMouseWheel);
 }
 
 CCanvas::~CCanvas() {
-    for (auto item : {m_positionHook, m_popupPositionHook,
-                      m_shouldRenderHook, m_renderPassHook, m_renderHook, m_waylandToXWCoordHook})
+    for (auto item : {m_positionHook, m_windowRenderHook, m_shouldRenderHook, m_renderPassHook, m_renderHook})
         if (item)
             HyprlandAPI::removeFunctionHook(PHANDLE, item);
     if (zoom != 1.0)
-        scheduleFrame(zoomMonitor.lock());
+        for (const auto& monitor : State::monitorState()->monitors())
+            scheduleFrame(monitor);
 }
-
-Vector2D CCanvas::screenToCanvas(const Vector2D& screen) const { return offset + screen / zoom; }
-Vector2D CCanvas::canvasToScreen(const Vector2D& canvas) const { return (canvas - offset) * zoom; }
 
 bool CCanvas::isTransformed(PHLMONITOR monitor) const {
-    return monitor && monitor == zoomMonitor.lock() && usable() && zoom != 1.0;
+    return monitor && usable() && zoom != 1.0;
 }
 
-void CCanvas::selectMonitor(PHLMONITOR monitor) {
-    auto previous = zoomMonitor.lock();
-    if (previous == monitor)
-        return;
-    if (zoom != 1.0)
-        scheduleFrame(previous);
-    zoomMonitor = monitor;
-    zoom = targetZoom = 1.0;
-    offset = {};
+Vector2D CCanvas::offset(PHLMONITOR monitor) const {
+    return monitor->m_size * (0.5 * (1.0 - 1.0 / zoom));
 }
 
-void CCanvas::applyZoom(double target, const Vector2D& pointer) {
+void CCanvas::applyZoom(double target) {
     startZoom = zoom;
-    fromOffset = offset;
     targetZoom = target;
-    targetOffset = target == 1.0 ? Vector2D{} : screenToCanvas(pointer) - pointer / target;
     zoomStart = std::chrono::steady_clock::now();
 }
 
@@ -297,7 +270,4 @@ void CCanvas::advanceZoom(steady_tp now) {
     const auto progress = std::clamp(std::chrono::duration<double>(now - zoomStart).count() / 0.14, 0.0, 1.0);
     const auto eased = progress * progress * (3 - 2 * progress);
     zoom = std::lerp(startZoom, targetZoom, eased);
-    offset = fromOffset * (1 - eased) + targetOffset * eased;
-    if (progress < 1)
-        scheduleFrame(zoomMonitor.lock());
 }

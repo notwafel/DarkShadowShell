@@ -28,6 +28,31 @@ Item {
     readonly property real r: LockCtx.sq ? 0 : 1
     function shown(n) { return !!lv && lv.v(n, true) !== false }
     function px(n) { return Math.round(n * k) }
+    // V10.01: your widgets stand where you put them, and everything here keeps clear of them: each part goes to the nearest free
+    // place. A part that finds none stays where it belongs.
+    property var taken: []
+    function free(x, y, w, h, l) { const m = px(14); for (const r of l) if (x < r.x + r.w + m && x + w > r.x - m && y < r.y + r.h + m && y + h > r.y - m) return false; return true }
+    function near(x0, y0, w, h, l, box) {
+        if (taken.length === 0 || free(x0, y0, w, h, l)) return { x: x0, y: y0, w: w, h: h }
+        const st = Math.max(8, px(24)); let b = null, bd = 1e9
+        for (let y = y0 - Math.floor((y0 - box.y) / st) * st; y + h <= box.y + box.h; y += st)
+            for (let x = x0 - Math.floor((x0 - box.x) / st) * st; x + w <= box.x + box.w; x += st) {
+                // (sideways costs less than up and down: the rows stay rows)
+                const d = Math.abs(x - x0) + 2.2 * Math.abs(y - y0); if (d < bd && free(x, y, w, h, l)) { bd = d; b = { x: x, y: y, w: w, h: h } } }
+        return b || { x: x0, y: y0, w: w, h: h }
+    }
+    readonly property var spots: {
+        const W = width, H = height, e = px(40), all = { x: e, y: e, w: W - 2 * e, h: H - 2 * e }
+        const rw = px(330) + (shown("avatar") ? px(56) + px(12) : 0) + (shown("power") ? 3 * px(48) + 2 * px(10) + px(20) + px(12) : 0)
+        const row = near(W - px(70) - rw, H - px(62) - px(60), rw, px(60), taken, all), l = taken.concat([row])
+        const facts = near(px(60), Math.round(row.y + row.h / 2 - px(20)), Math.max(px(120), info.width), px(40), l, all); l.push(facts)
+        const cw = px(290), time = near(W - px(150) - cw, Math.round(H * 0.46 - clock.height / 2), cw, clock.height, l, all); l.push(time)
+        const dw = px(390), tw = first ? px(64) + px(300) : 0, disc = first ? near(px(115), Math.round(H * 0.46 - dw / 2), dw + tw, dw, l, all) : null
+        // the words reach as far as nothing stands in their way
+        let to = W - px(40)
+        if (disc) for (const r of l) if (r.x >= disc.x + dw + px(64) && r.y < disc.y + dw && r.y + r.h > disc.y) to = Math.min(to, r.x - px(60))
+        return { row: row, facts: facts, time: time, disc: disc, to: to }
+    }
 
     // the color of your wallpaper over it, darker towards the bottom, where the small words are
     Rectangle { anchors.fill: parent; opacity: gl.stg(0) * (1 - gl.gone)
@@ -37,8 +62,8 @@ Item {
     Item {
         id: disc
         width: gl.px(390); height: width
-        x: gl.wide ? gl.px(115) : Math.round((gl.width - width) / 2)
-        y: gl.wide ? Math.round(gl.height * 0.46 - height / 2) : Math.round(gl.height * 0.1)
+        x: gl.wide ? (gl.spots.disc ? gl.spots.disc.x : gl.px(115)) : Math.round((gl.width - width) / 2)
+        y: gl.wide ? (gl.spots.disc ? gl.spots.disc.y : Math.round(gl.height * 0.46 - height / 2)) : Math.round(gl.height * 0.1)
         visible: gl.first
         opacity: gl.stg(1) * (1 - gl.gone)
         scale: 0.86 + 0.14 * gl.stg(1)
@@ -63,7 +88,7 @@ Item {
     Column {
         id: words
         x: gl.wide ? disc.x + (gl.first ? disc.width + gl.px(64) : 0) : 32
-        width: gl.wide ? Math.max(200, clock.x - x - gl.px(60)) : gl.width - 64
+        width: gl.wide ? Math.max(200, gl.spots.to - x) : gl.width - 64
         y: gl.wide ? Math.round(disc.y + disc.height / 2 - height / 2) : disc.y + disc.height + gl.px(30)
         spacing: gl.px(6)
         visible: gl.first
@@ -110,8 +135,8 @@ Item {
         id: clock
         readonly property real dp: gl.px(190)
         width: Math.max(h1.width, m1.width); height: h1.height + m1.height + day.height
-        x: gl.wide ? gl.width - gl.px(150) - width : Math.round((gl.width - width) / 2)
-        y: gl.wide ? Math.round(gl.height * 0.46 - height / 2) : Math.round(gl.height * 0.6)
+        x: gl.wide ? Math.round(gl.spots.time.x + gl.spots.time.w - width) : Math.round((gl.width - width) / 2)
+        y: gl.wide ? gl.spots.time.y : Math.round(gl.height * 0.6)
         opacity: gl.stg(2) * (1 - gl.gone)
         transform: Translate { x: (1 - gl.stg(2)) * 70 + gl.gone * 110 }
         Row { id: h1; anchors.horizontalCenter: parent.horizontalCenter
@@ -128,7 +153,8 @@ Item {
     Process { running: true; command: ["bash", "-c", "n=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | grep -v '^loopback\\|^bridge\\|^tun' | head -1); echo \"${n%%:*}|${n##*:}\"; \"$HOME/.local/bin/rice-wm\" kbd 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: { const l = text.split("\n"); gl.net = (l[0] || "").trim(); try { gl.lay = String(JSON.parse(l[1] || "{}").active || "") } catch (e) { } } } }
     Row {
-        anchors.left: parent.left; anchors.leftMargin: gl.px(60); anchors.verticalCenter: you.verticalCenter
+        id: info
+        x: gl.spots.facts.x; y: Math.round(gl.spots.facts.y + (gl.spots.facts.h - height) / 2)
         spacing: gl.px(26); visible: gl.wide
         opacity: gl.stg(4) * (1 - gl.gone)
         transform: Translate { y: (1 - gl.stg(4)) * 30 }
@@ -139,7 +165,7 @@ Item {
     }
     Row {
         id: you
-        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.rightMargin: gl.wide ? gl.px(70) : Math.round((gl.width - width) / 2); anchors.bottomMargin: gl.px(62)
+        x: gl.wide ? gl.spots.row.x + gl.spots.row.w - width : Math.round((gl.width - width) / 2); y: gl.wide ? Math.round(gl.spots.row.y + (gl.spots.row.h - height) / 2) : gl.height - gl.px(62) - height
         spacing: gl.px(12)
         opacity: gl.stg(4) * (1 - gl.gone)
         transform: Translate { y: (1 - gl.stg(4)) * 40 + gl.gone * 60 }

@@ -17,35 +17,38 @@ import "Skins.js" as Skins
 ShellRoot {
     id: lockShell
     // the views reach this through LockCtx (an id or a property passed into the lock window was not always seen)
-    Component.onCompleted: LockCtx.root = lockShell
+    Component.onCompleted: { LockCtx.root = lockShell; colors(); looks(Quickshell.env("RICE_LOCK_LOOK") || "") }
     readonly property bool preview: Quickshell.env("RICE_LOCK_PREVIEW") === "1"
     readonly property string home: Quickshell.env("HOME")
 
     // ---------- settings (rice-lock state) ----------
-    property var cfg: ({})
-    property bool ready: false
+    // V10.01: rice-lock hands them over as it starts this, so the first picture knows what it is; asked for when it did not
+    property var cfg: { try { return JSON.parse(Quickshell.env("RICE_LOCK_STATE") || "") } catch (e) { return {} } }
+    property bool ready: cfg.style !== undefined
+    function colors() { if (/^#[0-9a-fA-F]{6}$/.test(cfg.accent || "")) { Look.accent = cfg.accent; Look.seed = cfg.accent } }
     function v(k, d) { return cfg[k] !== undefined ? cfg[k] : d }
     Process {
-        running: true
+        running: !Quickshell.env("RICE_LOCK_STATE")
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-lock\" state 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: {
             try { lockShell.cfg = JSON.parse(text) } catch (e) { lockShell.cfg = {} }
-            if (/^#[0-9a-fA-F]{6}$/.test(lockShell.cfg.accent || "")) { Look.accent = lockShell.cfg.accent; Look.seed = lockShell.cfg.accent }
+            lockShell.colors()
             lockShell.ready = true
         } }
     }
     // your shape and wavy progress (Settings > Appearance)
-    Process {
-        running: true
-        command: ["bash", "-c", "cat \"$HOME/.config/rice/settings-app.json\" 2>/dev/null"]
-        stdout: StdioCollector { onStreamFinished: {
+    function looks(text) {
             let j = {}
             try { j = text.trim() !== "" ? JSON.parse(text) : {} } catch (e) { j = {} }
             Look.wavy = j.wavy !== false
             Look.skinWall = j.skinWall === true; Look.skin = Skins.known(j.skin)
             if (typeof j.accentShape === "string" && j.accentShape !== "") Look.shape = j.accentShape
             Look.waveThick = j.progressThick !== undefined ? Math.max(2, Math.min(8, Number(j.progressThick))) : 4
-        } }
+    }
+    Process {
+        running: !Quickshell.env("RICE_LOCK_LOOK")
+        command: ["bash", "-c", "cat \"$HOME/.config/rice/settings-app.json\" 2>/dev/null"]
+        stdout: StdioCollector { onStreamFinished: lockShell.looks(text) }
     }
 
     // ---------- the password (shared by every screen) ----------
@@ -191,10 +194,12 @@ ShellRoot {
 
     // ---------- locking and unlocking ----------
     property real out: 0                     // 0 shown .. 1 gone (the way out after the right password)
-    NumberAnimation { id: outA; target: lockShell; property: "out"; to: 1; duration: 460; easing.type: Easing.InOutCubic
-        onFinished: { lock.locked = false; if (!lockShell.preview) lockShell.say("go"); quitT.restart() } }
+    NumberAnimation { id: outA; target: lockShell; property: "out"; to: 1; duration: 400; easing.type: Easing.InOutCubic
+        onFinished: { lock.locked = false; quitT.restart() } }
+    // (the word takes a moment to get there: it goes ahead, so the desktop opens as the lock leaves and not half a second later)
+    Timer { id: goT; interval: 250; onTriggered: if (!lockShell.preview) lockShell.say("go") }
     Timer { id: quitT; interval: 150; onTriggered: { Quickshell.execDetached(["rm", "-f", lockShell.home + "/.cache/rice/lock-active"]); Qt.quit() } }
-    function unlock() { outA.restart() }
+    function unlock() { outA.restart(); goT.restart() }
     // V9.1.2: the desktop gets ready behind the lock screen, and opens when it goes (rice-desktop/Arrive.qml)
     function say(w) { Quickshell.execDetached(["bash", "-c", "printf '%s %s\\n' \"$(date +%s.%N)\" \"$1\" > \"$HOME/.cache/rice/arrive\"", "_", w]) }
     // tells rice-lock that the screen is really locked (the compositor confirmed it)

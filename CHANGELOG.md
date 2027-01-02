@@ -1,5 +1,14 @@
 # Changelog
 
+## V10.01: the shell in Rust, smooth
+For everyone who has "Switch to Rust" on (Settings > Home), and some of it for Quickshell too. Measured on two slow processor cores, 1920x1080.
+- **Less work for every picture.** What did not change is no longer worked out again; round corners, shadows and blur need no copies of the whole screen; the work is shared between threads that stand ready. A picture of the Atom lock screen takes 14 ms instead of 29, the widget gallery 4 instead of 9 while you turn it, Settings at rest 1.3 instead of 4, and the desktop at rest takes about 40 % less processor.
+- **Sharp again:** something that had been moved, grown or turned stayed a little blurred until something else moved. Now it is drawn at its real size as soon as it stands.
+- **Locking: no black screen.** The lock screen begins with your screen as it was and goes over into what it shows, in every style. Unlocking opens the desktop at once instead of after a pause.
+- **The Dynamic lock screen keeps clear of your widgets:** the clock, the song, the password and the small row move to the nearest free place.
+- **Edit mode comes and goes without a cut:** your windows shrink away with the picture and come back at the end. The widgets no longer appear over your windows, also not on the tab "Dock and icons". "Bigger picture" keeps the wallpaper while it grows, and the cards are there sooner.
+- **Settings:** the fonts are looked up ahead of time, so a page with new signs on it does not stop for a moment, and the looks of the lock screen come one after the other.
+
 ## V10: a gallery for widgets and wallpapers, 12 new widgets, and tools
 - **Dynamic, a new style** (Settings > Appearance > Styles): soft glass in the colors of your wallpaper. It brings a bar of small pills with your song in it, a clock card with the day, the weather and the next holiday, its own lock screen and its own Settings window. Another style gives you your look back. The idea came from films of the Lucid shell (MIT); the code and the drawings are ours.
 - **A bright wallpaper makes everything light** (Settings > Appearance > Color theme > By the wallpaper): the shell, Settings, kitty and your GTK and Qt apps. A dark one makes them dark again.

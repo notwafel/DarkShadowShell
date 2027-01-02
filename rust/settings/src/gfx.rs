@@ -9,13 +9,23 @@ pub const TILE: i32 = 32;
 pub type Stops = Arc<Vec<(f32, C)>>;
 pub fn stop_at(s: &[(f32, C)], t: f32) -> C { let n = s.len(); if n == 0 { return [0.0; 4] } if t <= s[0].0 { return s[0].1 } if t >= s[n - 1].0 { return s[n - 1].1 } for i in 1..n { if t <= s[i].0 { let (a, b) = (s[i - 1], s[i]); let k = if b.0 > a.0 { (t - a.0) / (b.0 - a.0) } else { 1.0 }; let (pa, pb) = (a.1[3], b.1[3]); let al = pa + (pb - pa) * k; if al <= 0.0 { return [0.0; 4] } let q = |i: usize| (a.1[i] * pa + (b.1[i] * pb - a.1[i] * pa) * k) / al; return [q(0), q(1), q(2), al] } } s[n - 1].1 }
 
-pub struct Mask { pub w: i32, pub h: i32, pub d: Vec<u8> }
+pub struct Mask { pub w: i32, pub h: i32, pub d: Vec<u8>, /// which of its squares of 16 points have anything in them (a thin ring is mostly empty)
+    cells: Vec<bool> }
+const CELL: i32 = 16;
+impl Mask {
+    pub fn new(w: i32, h: i32, d: Vec<u8>) -> Mask { let cw = (w + CELL - 1) / CELL; let mut cells = vec![w * h < 64 * 64; (cw * ((h + CELL - 1) / CELL)) as usize]; if w * h >= 64 * 64 { for (y, row) in d.chunks_exact(w as usize).enumerate() { let o = (y as i32 / CELL * cw) as usize; for (c, p) in cells[o..o + cw as usize].iter_mut().zip(row.chunks(CELL as usize)) { if !*c { *c = p.iter().fold(0, |a, b| a | b) != 0 } } } } Mask { w, h, d, cells } }
+    /// is there anything in this part of it
+    fn any(&self, x0: i32, y0: i32, x1: i32, y1: i32) -> bool { let (x0, y0, x1, y1) = (x0.max(0), y0.max(0), x1.min(self.w), y1.min(self.h)); if x1 <= x0 || y1 <= y0 { return false } let cw = (self.w + CELL - 1) / CELL; (y0 / CELL..=(y1 - 1) / CELL).any(|y| self.cells[(y * cw + x0 / CELL) as usize..=(y * cw + (x1 - 1) / CELL) as usize].iter().any(|c| *c)) }
+    /// the parts of line y between a and b that are not empty
+    #[inline(always)] fn runs(&self, y: i32, a: i32, b: i32, mut f: impl FnMut(i32, i32)) { let cw = (self.w + CELL - 1) / CELL; let r = &self.cells[(y / CELL * cw) as usize..][..cw as usize]; let mut x = a; while x < b { let c = x / CELL; if !r[c as usize] { x = (c + 1) * CELL; continue } let mut e = c + 1; while e * CELL < b && r[e as usize] { e += 1 } let q = (e * CELL).min(b); f(x, q); x = q } }
+}
 /// a picture, its colors multiplied with their alpha
 pub struct Img { pub w: i32, pub h: i32, pub d: Vec<u32> }
 #[derive(Clone)]
 pub enum Paint { Flat(C), /// along a line in the window
     Line([f32; 4], Stops), /// around a point: window to circle, then distance
     Round([f32; 6], Stops) }
+#[derive(Clone)]
 pub enum Cmd {
     Rect { r: [f32; 4], rad: [f32; 4], fill: C, to: Option<(Stops, bool)>, bw: f32, bc: C },
     Text { l: LaidPtr, x: f32, y: f32, s: f32, c: C, wide: f32, align: u8 },
@@ -27,15 +37,22 @@ pub enum Cmd {
     Star { m: Arc<Mask>, x: i32, y: i32, c: C },
     Trail { hx: f32, hy: f32, dx: f32, dy: f32, len: f32, w: f32, on: f32, glow: C, big: bool, ph: f32 },
     Dust { g: Arc<Vec<f32>>, gw: i32, step: f32, c: C },
+    /// a round corner (r: its square, at: the middle of its circle, q: how large, side: 1 a right one, 2 one at the bottom): what lies there is put aside, and comes back over what was drawn since
+    Keep { r: [i32; 4] },
+    Back { r: [i32; 4], at: (f32, f32), q: f32, side: u8 },
 }
 /// text that was laid out: made on the first thread, only read by the others
+#[derive(Clone)]
 pub struct LaidPtr(pub std::rc::Rc<Laid>);
 unsafe impl Send for LaidPtr {} unsafe impl Sync for LaidPtr {}
 /// full: a part of the window that it covers for good, so nothing below has to be painted there
-pub struct Item { cmd: Cmd, clip: [i32; 4], bb: [i32; 4], hash: u64, full: [i32; 4], /// a picture that is known square by square: its squares, and the number of this item without the picture
+#[derive(Clone)]
+pub struct Item { cmd: Cmd, clip: [i32; 4], pub bb: [i32; 4], pub hash: u64, full: [i32; 4], /// a picture that is known square by square: its squares, and the number of this item without the picture
     fine: Option<(Fine, u64)> }
 #[derive(Clone, Copy)]
-pub struct St { pub m: Transform, pub op: f32, pub clip: [f32; 4] }
+pub struct St { pub m: Transform, pub op: f32, pub clip: [f32; 4], /// the lines between which nothing of it is cut away by round corners (see `round`)
+    pub band: (i32, i32) }
+impl PartialEq for St { fn eq(&self, o: &St) -> bool { self.m == o.m && self.op == o.op && self.clip == o.clip && self.band == o.band } }
 /// what every square of a picture shows (Canvas::tiles), by the number of the picture
 pub type Fine = Arc<Vec<u64>>;
 thread_local! { static FINE: std::cell::RefCell<(std::collections::HashMap<u64, (Fine, u32)>, u32)> = std::cell::RefCell::new(Default::default()); }
@@ -46,12 +63,15 @@ pub fn changed(tiles: &[u64], old: &[u64], pw: i32, ph: i32) -> Vec<[i32; 4]> {
     let tw = (pw + TILE - 1) / TILE; let mut rects: Vec<[i32; 4]> = vec![];
     for ty in 0..(ph + TILE - 1) / TILE { let mut x = 0; while x < tw { let ch = |x: i32| old.get((ty * tw + x) as usize) != Some(&tiles[(ty * tw + x) as usize]); if !ch(x) { x += 1; continue } let a = x; while x < tw && ch(x) { x += 1 } let r = [a * TILE, ty * TILE, (x * TILE).min(pw), ((ty + 1) * TILE).min(ph)]; match rects.last_mut() { Some(l) if l[0] == r[0] && l[2] == r[2] && l[3] == r[1] => l[3] = r[3], _ => rects.push(r) } } } rects
 }
+/// the lowest things of a window as they look together, for as long as they stay what they are while much above them moves
+pub struct Base { n: usize, w: i32, h: i32, l: Vec<u64>, d: Vec<u32>, aside: Vec<([i32; 4], Vec<u32>)> }
+impl Base { pub fn fits(&self, c: &Canvas) -> bool { c.pw == self.w && c.ph == self.h && c.items.len() >= self.n && c.items.iter().zip(&self.l).all(|(i, h)| i.hash == *h) } }
 #[derive(Default)]
 pub struct Canvas { pub items: Vec<Item>, pub st: St, stack: Vec<St>, pub pw: i32, pub ph: i32, /// the next picture has no holes
     pub solid: bool, /// it is drawn in squares when it is bigger than it is (smooth: false); in the command its op has 2 more
     pub sharp: bool, /// its edges are clear: they need no smoothing
     pub bare: bool }
-impl Default for St { fn default() -> Self { St { m: Transform::identity(), op: 1.0, clip: [0.0; 4] } } }
+impl Default for St { fn default() -> Self { St { m: Transform::identity(), op: 1.0, clip: [0.0; 4], band: (i32::MIN, i32::MAX) } } }
 
 #[inline] pub fn hh(h: &mut u64, v: u64) { *h = (h.rotate_left(5) ^ v).wrapping_mul(0x517cc1b727220a95) }
 #[inline] pub fn hf(h: &mut u64, v: f32) { hh(h, (v * 64.0).round() as i64 as u64) }
@@ -73,12 +93,15 @@ pub fn rounded(x: f32, y: f32, w: f32, h: f32, r: [f32; 4]) -> Option<Path> { le
 
 thread_local! { static SHAPES: std::cell::RefCell<(std::collections::HashMap<u64, (Arc<Mask>, i32, i32, u32)>, u32, usize)> = std::cell::RefCell::new(Default::default()); }
 pub fn frame_begins() { SHAPES.with(|s| { let mut s = s.borrow_mut(); s.1 += 1; let n = s.1; if n % 60 == 0 { FINE.with(|f| { let mut f = f.borrow_mut(); f.1 += 1; let m = f.1; f.0.retain(|_, v| m - v.1 < 3) }) } if n % 60 == 0 || s.2 > 24_000_000 { s.0.retain(|_, v| n - v.3 < 60); s.2 = s.0.values().map(|v| v.0.d.len()).sum() } }) }
+thread_local! { /// the large gradients of late: the second time one comes it is kept as a picture
+    static SEEN: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(Vec::new()) }; }
+pub struct Round { at: Vec<([i32; 4], (f32, f32))>, q: f32 }
 /// what a path covers, as a small picture and where it lies
 pub fn cover(p: &Path, m: Transform, rule: FillRule, limit: [i32; 4]) -> Option<(Arc<Mask>, i32, i32, u64)> {
     let mut k = 9u64; for q in p.points() { let (x, y) = map(&m, q.x, q.y); hf(&mut k, x); hf(&mut k, y) } for v in p.verbs() { hh(&mut k, *v as u64) } hh(&mut k, rule as u64); for v in limit { hh(&mut k, v as u64) }
     if let Some(r) = SHAPES.with(|s| { let mut s = s.borrow_mut(); let n = s.1; s.0.get_mut(&k).map(|v| { v.3 = n; (v.0.clone(), v.1, v.2, k) }) }) { return Some(r) }
     let b = p.bounds(); let c = corners(&m, b.left(), b.top(), b.width(), b.height()); if !c.iter().all(|v| v.is_finite()) { return None } let bb = inter([c[0].floor().max(-1e6) as i32 - 1, c[1].floor().max(-1e6) as i32 - 1, c[2].ceil().min(1e6) as i32 + 1, c[3].ceil().min(1e6) as i32 + 1], limit); let (w, h) = (bb[2] - bb[0], bb[3] - bb[1]); if w <= 0 || h <= 0 { return None }
-    let mut mk = tiny_skia::Mask::new(w as u32, h as u32)?; mk.fill_path(p, rule, true, m.post_translate(-bb[0] as f32, -bb[1] as f32)); let mk = Arc::new(Mask { w, h, d: mk.data().to_vec() }); SHAPES.with(|s| { let mut s = s.borrow_mut(); let n = s.1; s.2 += mk.d.len(); s.0.insert(k, (mk.clone(), bb[0], bb[1], n)); }); Some((mk, bb[0], bb[1], k))
+    let mut mk = tiny_skia::Mask::new(w as u32, h as u32)?; mk.fill_path(p, rule, true, m.post_translate(-bb[0] as f32, -bb[1] as f32)); let mk = Arc::new(Mask::new(w, h, mk.data().to_vec())); SHAPES.with(|s| { let mut s = s.borrow_mut(); let n = s.1; s.2 += mk.d.len(); s.0.insert(k, (mk.clone(), bb[0], bb[1], n)); }); Some((mk, bb[0], bb[1], k))
 }
 
 impl Item {
@@ -89,18 +112,47 @@ impl Item {
         let (a, b) = (at(inv[0] * x0 + inv[2] - e, tw), at(inv[0] * x1 + inv[2] + e - 0.01, tw)); let (c, d) = (at(inv[4] * y0 + inv[5] - e, th), at(inv[4] * y1 + inv[5] + e - 0.01, th)); let mut h = f.1; for y in c..=d { for x in a..=b { hh(&mut h, f.0[(y * tw + x) as usize]) } } h
     }
 }
+impl Item {
+    /// it can be laid somewhere else as it is
+    pub fn movable(&self) -> bool { !matches!(self.cmd, Cmd::Trail { .. } | Cmd::Dust { .. }) }
+    /// the same, some whole pixels further; what was cut by `was` is cut by `now`
+    pub fn moved(&self, by: (i32, i32), was: [i32; 4], now: [i32; 4]) -> Option<Item> {
+        let (ix, iy) = by; let (x, y) = (ix as f32, iy as f32); let go = |r: [i32; 4]| [r[0] + ix, r[1] + iy, r[2] + ix, r[3] + iy]; let clip = if self.clip == was { now } else { inter(go(self.clip), now) }; let bb = inter(go(self.bb), clip); if bb[2] <= bb[0] || bb[3] <= bb[1] { return None }
+        let back = |v: &[f32; 6]| [v[0], v[1], v[2] - v[0] * x - v[1] * y, v[3], v[4], v[5] - v[3] * x - v[4] * y]; let mut i = self.clone(); i.clip = clip; i.bb = bb; i.full = if i.full[2] > i.full[0] { inter(go(i.full), clip) } else { [0; 4] }; if i.full[2] <= i.full[0] || i.full[3] <= i.full[1] { i.full = [0; 4] }
+        match &mut i.cmd { Cmd::Rect { r, .. } => { r[0] += x; r[1] += y; r[2] += x; r[3] += y } Cmd::Text { x: a, y: b, .. } => { *a += x; *b += y } Cmd::Mask { x: a, y: b, p, .. } => { *a += ix; *b += iy; match p { Paint::Line(l, _) => { l[0] += x; l[1] += y; l[2] += x; l[3] += y } Paint::Round(l, _) => *l = back(l), _ => {} } } Cmd::Star { x: a, y: b, .. } => { *a += ix; *b += iy } Cmd::Keep { r } => *r = go(*r), Cmd::Back { r, at, .. } => { *r = go(*r); at.0 += x; at.1 += y }
+            Cmd::Img { inv, see, .. } => { *inv = back(inv); if let Some(s) = see { s.2 = back(&s.2) } } Cmd::Far { inv: m, .. } => { for k in [2, 5, 8] { m[k] -= m[k - 2] * x + m[k - 1] * y } } _ => return None }
+        for v in [ix, iy, bb[0], bb[1], bb[2], bb[3]] { hh(&mut i.hash, v as u64); if let Some(f) = &mut i.fine { hh(&mut f.1, v as u64) } } Some(i)
+    }
+    /// (RICE_RS_CHECK) what is painted is the same
+    pub fn alike(&self, o: &Item) -> bool {
+        let n = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.03 + a.abs() * 1e-5); let pa = |a: &Paint, b: &Paint| match (a, b) { (Paint::Flat(a), Paint::Flat(b)) => n(a, b), (Paint::Line(a, _), Paint::Line(b, _)) => n(a, b), (Paint::Round(a, _), Paint::Round(b, _)) => n(a, b), _ => false };
+        self.clip == o.clip && self.bb.iter().zip(&o.bb).all(|(a, b)| (a - b).abs() < 2) && match (&self.cmd, &o.cmd) { (Cmd::Rect { r, rad, fill, bw, bc, .. }, Cmd::Rect { r: r2, rad: q2, fill: f2, bw: b2, bc: c2, .. }) => n(r, r2) && n(rad, q2) && n(fill, f2) && n(bc, c2) && (bw - b2).abs() < 0.02, (Cmd::Text { l, x, y, s, c, .. }, Cmd::Text { l: l2, x: x2, y: y2, s: s2, c: c2, .. }) => l.0.key == l2.0.key && n(&[*x, *y, *s], &[*x2, *y2, *s2]) && n(c, c2), (Cmd::Mask { m, x, y, p, op }, Cmd::Mask { m: m2, x: x2, y: y2, p: p2, op: o2 }) => x == x2 && y == y2 && pa(p, p2) && (op - o2).abs() < 0.01 && m.d == m2.d, (Cmd::Img { i, inv, op, .. }, Cmd::Img { i: i2, inv: v2, op: o2, .. }) => n(inv, v2) && (op - o2).abs() < 0.01 && (Arc::ptr_eq(i, i2) || i.w == i2.w && i.h == i2.h && { let far = |a: u32, b: u32| (0..4).map(|k| ((a >> (k * 8) & 255) as i32 - (b >> (k * 8) & 255) as i32).abs()).max().unwrap(); let n = i.d.iter().zip(&i2.d).filter(|(a, b)| far(**a, **b) > 6).count(); if n > 0 { eprintln!("  {n} of {} points, {} at most", i.d.len(), i.d.iter().zip(&i2.d).map(|(a, b)| far(*a, *b)).max().unwrap()); if let Ok(d) = std::env::var("RICE_RS_CHECK") { if d.starts_with('/') { let _ = crate::img::write(i, &format!("{d}/a.png")); let _ = crate::img::write(i2, &format!("{d}/b.png")); } } } n == 0 }), (Cmd::Far { inv, .. }, Cmd::Far { inv: v2, .. }) => n(inv, v2), (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b) }
+    }
+    pub fn says(&self) -> String { let q = match &self.cmd { Cmd::Rect { r, fill, .. } => format!("rect {r:?} {fill:?}"), Cmd::Text { x, y, s, .. } => format!("text {x} {y} x{s}"), Cmd::Mask { x, y, m, op, .. } => format!("shape {x} {y} {}x{} {op}", m.w, m.h), Cmd::Img { i, inv, op, exact, .. } => format!("picture {}x{} {inv:?} {op} {exact}", i.w, i.h), Cmd::Far { .. } => "far".into(), _ => "other".into() }; format!("{q} in {:?} of {:?}", self.bb, self.clip) }
+}
 impl Canvas {
-    pub fn begin(&mut self, pw: i32, ph: i32, m: Transform) { self.items.clear(); self.stack.clear(); self.pw = pw; self.ph = ph; self.st = St { m, op: 1.0, clip: [0.0, 0.0, pw as f32, ph as f32] } }
+    /// an empty one that stands where this one does
+    pub fn like(&self) -> Canvas { Canvas { st: self.st, pw: self.pw, ph: self.ph, ..Default::default() } }
+    pub fn begin(&mut self, pw: i32, ph: i32, m: Transform) { self.items.clear(); self.stack.clear(); self.pw = pw; self.ph = ph; self.st = St { m, op: 1.0, clip: [0.0, 0.0, pw as f32, ph as f32], band: (i32::MIN, i32::MAX) } }
     pub fn save(&mut self) { self.stack.push(self.st) }
     pub fn restore(&mut self) { if let Some(s) = self.stack.pop() { self.st = s } }
     /// only moved and evenly scaled: the scale
     pub fn even(&self) -> Option<f32> { let m = &self.st.m; if m.kx.abs() < 1e-5 && m.ky.abs() < 1e-5 && (m.sx - m.sy).abs() < 1e-4 * m.sx.abs().max(1e-3) && m.sx > 0.0 { Some(m.sx) } else { None } }
     pub fn upright(&self) -> bool { let m = &self.st.m; m.kx.abs() < 1e-5 && m.ky.abs() < 1e-5 && m.sx > 0.0 && m.sy > 0.0 }
-    pub fn clip(&mut self, x: f32, y: f32, w: f32, h: f32) { let r = corners(&self.st.m, x, y, w, h); let c = self.st.clip; self.st.clip = [c[0].max(r[0]), c[1].max(r[1]), c[2].min(r[2]), c[3].min(r[3])] }
+    pub fn clip(&mut self, x: f32, y: f32, w: f32, h: f32) { let r = corners(&self.st.m, x, y, w, h); let c = self.st.clip; if r[0] < c[0] || r[1] < c[1] || r[2] > c[2] || r[3] > c[3] { crate::memo::cut(Some(r)) } self.st.clip = [c[0].max(r[0]), c[1].max(r[1]), c[2].min(r[2]), c[3].min(r[3])] }
+    pub fn only_pictures(&self) -> bool { self.items.iter().all(|i| matches!(&i.cmd, Cmd::Img { .. })) }
+    /// everything drawn until `end_round` is cut to a rectangle with round corners. No picture of its own is needed for that: only what lies
+    /// under the corners is put aside. None: it is turned or see-through as a whole, that takes a picture
+    pub fn round(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Round> {
+        if !self.upright() || self.st.op < 0.998 { return None } let k = self.even()?; let c = corners(&self.st.m, x, y, w, h); let b = c.map(|v| v.round() as i32); let (bw, bh) = (b[2] - b[0], b[3] - b[1]); let q = (r * k).min(bw.min(bh) as f32 / 2.0); self.save(); self.clip(x, y, w, h); if bw < 1 || bh < 1 || q < 0.6 { return Some(Round { at: vec![], q: 0.0 }) }
+        let n = (q + 1.0).ceil() as i32; let at = [(b[0], b[1], b[0] as f32 + q, b[1] as f32 + q), (b[2] - n, b[1], b[2] as f32 - q, b[1] as f32 + q), (b[0], b[3] - n, b[0] as f32 + q, b[3] as f32 - q), (b[2] - n, b[3] - n, b[2] as f32 - q, b[3] as f32 - q)].map(|(x, y, cx, cy)| ([x, y, x + n, y + n], (cx, cy))).to_vec();
+        for (r, _) in &at { let mut k = 11u64; for v in r { hh(&mut k, *v as u64) } self.push(Cmd::Keep { r: *r }, r.map(|v| v as f32), k) } self.st.band = (self.st.band.0.max(b[1] + n), self.st.band.1.min(b[3] - n)); Some(Round { at, q })
+    }
+    pub fn end_round(&mut self, o: Round) { self.st.band = (i32::MIN, i32::MAX); for (side, (r, m)) in o.at.into_iter().enumerate() { let mut k = 12u64; for v in r { hh(&mut k, v as u64) } hf(&mut k, o.q * 16.0); self.push(Cmd::Back { r, at: m, q: o.q, side: side as u8 }, r.map(|v| v as f32), k) } self.restore() }
     pub fn hidden(&self) -> bool { let c = self.st.clip; c[2] <= c[0] || c[3] <= c[1] }
     fn limit(&self) -> [i32; 4] { let c = self.st.clip; [c[0].round() as i32, c[1].round() as i32, c[2].round() as i32, c[3].round() as i32] }
     fn push(&mut self, cmd: Cmd, bb: [f32; 4], hash: u64) { self.push_fine(cmd, bb, hash, None) }
-    fn push_fine(&mut self, cmd: Cmd, bb: [f32; 4], mut hash: u64, mut fine: Option<(Fine, u64)>) { let clip = self.limit(); let bb = inter([bb[0].max(-1e6).floor() as i32, bb[1].max(-1e6).floor() as i32, bb[2].min(1e6).ceil() as i32, bb[3].min(1e6).ceil() as i32], clip); if bb[2] <= bb[0] || bb[3] <= bb[1] { return } for v in bb { hh(&mut hash, v as u64); if let Some(f) = &mut fine { hh(&mut f.1, v as u64) } } self.items.push(Item { full: full(&cmd, std::mem::take(&mut self.solid), clip), cmd, clip, bb, hash, fine }) }
+    fn push_fine(&mut self, cmd: Cmd, bb: [f32; 4], mut hash: u64, mut fine: Option<(Fine, u64)>) { let clip = self.limit(); let raw = bb; if raw[0] < self.st.clip[0] || raw[1] < self.st.clip[1] || raw[2] > self.st.clip[2] || raw[3] > self.st.clip[3] { crate::memo::cut(Some(raw)) } else { crate::memo::lies(raw) } let bb = inter([bb[0].max(-1e6).floor() as i32, bb[1].max(-1e6).floor() as i32, bb[2].min(1e6).ceil() as i32, bb[3].min(1e6).ceil() as i32], clip); if bb[2] <= bb[0] || bb[3] <= bb[1] { return } for v in bb { hh(&mut hash, v as u64); if let Some(f) = &mut fine { hh(&mut f.1, v as u64) } } let mut whole = full(&cmd, std::mem::take(&mut self.solid), clip); whole[1] = whole[1].max(self.st.band.0); whole[3] = whole[3].min(self.st.band.1); self.items.push(Item { full: whole, cmd, clip, bb, hash, fine }) }
     /// corners: top left, top right, bottom right, bottom left
     #[allow(clippy::too_many_arguments)]
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, rad: [f32; 4], mut fill: C, mut to: Option<(Stops, bool)>, bw: f32, mut bc: C) {
@@ -121,7 +173,10 @@ impl Canvas {
     }
     /// a path in the coordinates of the item; the gradient of `p` is in those of the window
     pub fn path(&mut self, path: &Path, rule: FillRule, p: Paint) {
-        let op = self.st.op; if op < 0.002 || self.hidden() || matches!(p, Paint::Flat(c) if c[3] < 0.002) { return } let Some((m, x, y, key)) = cover(path, self.st.m, rule, self.limit()) else { return };
+        let op = self.st.op; if op < 0.002 || self.hidden() || matches!(p, Paint::Flat(c) if c[3] < 0.002) { return } { let b = path.bounds(); let r = corners(&self.st.m, b.left(), b.top(), b.width(), b.height()); let c = self.st.clip; if r[0] < c[0] || r[1] < c[1] || r[2] > c[2] || r[3] > c[3] { crate::memo::cut(Some([r[0] - 1.0, r[1] - 1.0, r[2] + 1.0, r[3] + 1.0])) } } let Some((m, x, y, key)) = cover(path, self.st.m, rule, self.limit()) else { return };
+        // a large one that runs from color to color is worked out once: how much of it shows may change all the time
+        if m.w * m.h > 40_000 && !matches!(p, Paint::Flat(_)) { let mut q = 8u64; hh(&mut q, key); match &p { Paint::Line(l, s) => { for v in l { hf(&mut q, *v) } hs(&mut q, s) } Paint::Round(l, s) => { for v in l { hf(&mut q, *v * 16.0) } hs(&mut q, s) } _ => {} } let again = SEEN.with(|s| { let mut s = s.borrow_mut(); let was = s.contains(&q); if !was { if s.len() > 8 { s.remove(0); } s.push(q) } was });
+            if again || crate::draw::has(q) { let i = crate::draw::kept(q, || { let mut d = vec![0u32; (m.w * m.h) as usize]; masked(&mut d, 0, m.w as usize, [0, 0, m.w, m.h], &m, 0, 0, &p, 1.0); Img { w: m.w, h: m.h, d } }); let bb = [x as f32, y as f32, (x + m.w) as f32, (y + m.h) as f32]; let mut k = 9u64; hh(&mut k, q); hf(&mut k, op * 4.0); for v in [x, y] { hh(&mut k, v as u64) } self.solid = false; self.push(Cmd::Img { i, inv: [1.0, 0.0, -x as f32, 0.0, 1.0, -y as f32], see: None, op, exact: true, tile: false }, bb, k); return } }
         let mut k = 3u64; hh(&mut k, key); hf(&mut k, op * 4.0); match &p { Paint::Flat(c) => hc(&mut k, *c), Paint::Line(l, s) => { for v in l { hf(&mut k, *v) } hs(&mut k, s) } Paint::Round(l, s) => { for v in l { hf(&mut k, *v * 16.0) } hs(&mut k, s) } }
         let bb = [x as f32, y as f32, (x + m.w) as f32, (y + m.h) as f32]; self.push(Cmd::Mask { m, x, y, p, op }, bb, k)
     }
@@ -162,35 +217,47 @@ impl Canvas {
     /// what every square of the window shows, as a number
     pub fn tiles(&self) -> Vec<u64> {
         let (tw, th) = ((self.pw + TILE - 1) / TILE, (self.ph + TILE - 1) / TILE); let mut v = vec![0x9e3779b97f4a7c15u64; (tw * th) as usize];
-        for i in &self.items { for ty in i.bb[1] / TILE..=(i.bb[3] - 1) / TILE { for tx in i.bb[0] / TILE..=(i.bb[2] - 1) / TILE { if tx < tw && ty < th { hh(&mut v[(ty * tw + tx) as usize], match &i.fine { Some(f) => i.within(f, tx, ty), None => i.hash }) } } } } v
+        for i in &self.items { for ty in i.bb[1] / TILE..=(i.bb[3] - 1) / TILE { for tx in i.bb[0] / TILE..=(i.bb[2] - 1) / TILE { if tx < tw && ty < th { if let Cmd::Mask { m, x, y, .. } = &i.cmd { if m.w * m.h >= 4096 && !m.any(tx * TILE - x, ty * TILE - y, (tx + 1) * TILE - x, (ty + 1) * TILE - y) { continue } } hh(&mut v[(ty * tw + tx) as usize], match &i.fine { Some(f) => i.within(f, tx, ty), None => i.hash }) } } } } v
     }
     /// paint one part of the window anew
-    pub fn paint(&self, buf: &mut [u32], areas: &[[i32; 4]], tx: &mut Text) {
+    pub fn paint(&self, buf: &mut [u32], areas: &[[i32; 4]], tx: &mut Text) { self.paint_on(buf, areas, tx, None) }
+    /// the same, where the lowest things are there already
+    pub fn paint_on(&self, buf: &mut [u32], areas: &[[i32; 4]], tx: &mut Text, base: Option<&Base>) {
         tx.tidy(); let size: i32 = areas.iter().map(|a| (a[2] - a[0]) * (a[3] - a[1])).sum();
         // many pieces that are nearly all of it: one piece is less work
         let whole = areas.iter().fold([i32::MAX, i32::MAX, 0, 0], |b, a| [b[0].min(a[0]), b[1].min(a[1]), b[2].max(a[2]), b[3].max(a[3])]); let all = (whole[2] - whole[0]).max(0) as i64 * (whole[3] - whole[1]).max(0) as i64; let areas = if areas.len() > 6 && size as i64 * 20 > all * 13 { std::slice::from_ref(&whole) } else { areas }; let hits = |b: [i32; 4]| areas.iter().any(|a| b[0] < a[2] && a[0] < b[2] && b[1] < a[3] && a[1] < b[3]);
         for i in &self.items { if let Cmd::Text { l, x, y, s, wide, align, .. } = &i.cmd { if hits(i.bb) { tx.ready(&l.0, *x, *y, *s, *wide, *align) } } }
-        let n = if size < 160_000 { 1 } else { crate::warp::cores().min(8) as i32 }; let w = self.pw as usize; struct T<'a>(&'a Text); unsafe impl Sync for T<'_> {} let tx = T(tx);
-        if n < 2 { for a in areas { self.part(buf, 0, *a, tx.0) } return }
+        let n = if size < 70_000 { 1 } else { crate::warp::cores().min(8) as i32 }; let w = self.pw as usize; struct T<'a>(&'a Text); unsafe impl Sync for T<'_> {} let tx = T(tx);
+        if n < 2 { for a in areas { self.part(buf, 0, *a, tx.0, base) } return }
         // bands of the window, one after another to whoever is free
         let high = 48; let bands: std::sync::Mutex<Vec<(i32, &mut [u32])>> = std::sync::Mutex::new(buf.chunks_mut(w * high).enumerate().map(|(i, b)| (i as i32 * high as i32, b)).collect()); let tx = &tx;
-        let work = move |me: &Canvas, bands: &std::sync::Mutex<Vec<(i32, &mut [u32])>>| loop { let tx: &T = tx; let Some((top, b)) = bands.lock().unwrap().pop() else { break }; let end = top + (b.len() / w) as i32; for a in areas { let c = [a[0], a[1].max(top), a[2], a[3].min(end)]; if c[1] < c[3] { me.part(b, top, c, tx.0) } } };
-        std::thread::scope(|s| { for _ in 1..n { s.spawn(|| work(self, &bands)); } work(self, &bands) });
+        let work = move |me: &Canvas, bands: &std::sync::Mutex<Vec<(i32, &mut [u32])>>| loop { let tx: &T = tx; let Some((top, b)) = bands.lock().unwrap().pop() else { break }; let end = top + (b.len() / w) as i32; for a in areas { let c = [a[0], a[1].max(top), a[2], a[3].min(end)]; if c[1] < c[3] { me.part(b, top, c, tx.0, base) } } };
+        crate::pool::run(n as usize, || work(self, &bands));
+    }
+    /// how many windows full of work the first n things are (those that something above covers whole do not count)
+    pub fn weight(&self, n: usize) -> f32 { let all = (self.pw as f32 * self.ph as f32).max(1.0); let from = self.items[..n].iter().rposition(|i| i.full[2] - i.full[0] >= self.pw && i.full[3] - i.full[1] >= self.ph).unwrap_or(0); self.items[from..n].iter().enumerate().map(|(k, i)| (i.bb[2] - i.bb[0]) as f32 * (i.bb[3] - i.bb[1]) as f32 / all * match &i.cmd { Cmd::Rect { to: None, .. } if k == 0 => 0.0, Cmd::Img { exact: true, see: None, .. } => 0.4, _ => 1.0 }).sum() }
+    /// the first n things as one picture, to lay the others on
+    pub fn base(&self, n: usize, tx: &mut Text) -> Base {
+        let low = |n: usize| { let mut c = self.like(); c.items = self.items[..n].to_vec(); c }; let mut open: Vec<(usize, [i32; 4])> = vec![]; for (k, i) in self.items[..n].iter().enumerate() { match &i.cmd { Cmd::Keep { r } => open.push((k, *r)), Cmd::Back { r, .. } => if let Some(q) = open.iter().rposition(|o| o.1 == *r) { open.remove(q); }, _ => {} } }
+        let aside = open.into_iter().map(|(k, r)| { let s = inter(r, [0, 0, self.pw, self.ph]); let bw = (r[2] - r[0]).max(0) as usize; let mut d = vec![0u32; bw * (r[3] - r[1]).max(0) as usize]; if s[2] > s[0] && s[3] > s[1] { let mut all = vec![0u32; (self.pw * self.ph) as usize]; low(k).paint(&mut all, &[s], tx); for y in s[1]..s[3] { let o = (y * self.pw) as usize; d[(y - r[1]) as usize * bw + (s[0] - r[0]) as usize..][..(s[2] - s[0]) as usize].copy_from_slice(&all[o + s[0] as usize..o + s[2] as usize]) } } (r, d) }).collect();
+        let mut d = vec![0u32; (self.pw * self.ph).max(0) as usize]; low(n).paint(&mut d, &[[0, 0, self.pw, self.ph]], tx); Base { n, w: self.pw, h: self.ph, l: self.items[..n].iter().map(|i| i.hash).collect(), d, aside }
     }
     /// `buf` begins with line `top` of the window
-    fn part(&self, buf: &mut [u32], top: i32, area: [i32; 4], tx: &Text) {
+    fn part(&self, buf: &mut [u32], top: i32, area: [i32; 4], tx: &Text, base: Option<&Base>) {
         // the same lines twice: once more for processors that work on eight pixels at a time
         #[cfg(target_arch = "x86_64")]
-        { #[target_feature(enable = "avx2,bmi2,fma")] unsafe fn wide(me: &Canvas, buf: &mut [u32], top: i32, area: [i32; 4], tx: &Text) { me.lines(buf, top, area, tx) }
-          if std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("bmi2") && std::arch::is_x86_feature_detected!("fma") { return unsafe { wide(self, buf, top, area, tx) } } }
-        self.lines(buf, top, area, tx)
+        { #[target_feature(enable = "avx2,bmi2,fma")] unsafe fn wide(me: &Canvas, buf: &mut [u32], top: i32, area: [i32; 4], tx: &Text, base: Option<&Base>) { me.lines(buf, top, area, tx, base) }
+          if std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("bmi2") && std::arch::is_x86_feature_detected!("fma") { return unsafe { wide(self, buf, top, area, tx, base) } } }
+        self.lines(buf, top, area, tx, base)
     }
     #[inline(always)]
-    fn lines(&self, buf: &mut [u32], top: i32, area: [i32; 4], tx: &Text) {
+    fn lines(&self, buf: &mut [u32], top: i32, area: [i32; 4], tx: &Text, base: Option<&Base>) {
         let w = self.pw as usize; let up = top as usize;
-        for y in area[1]..area[3] { let o = (y as usize - up) * w; buf[o + area[0] as usize..o + area[2] as usize].fill(0) }
+        for y in area[1]..area[3] { let o = (y as usize - up) * w; let row = &mut buf[o + area[0] as usize..o + area[2] as usize]; match base { Some(b) => row.copy_from_slice(&b.d[y as usize * w + area[0] as usize..][..row.len()]), None => row.fill(0) } }
         let solid: Vec<(usize, [i32; 4])> = self.items.iter().enumerate().map(|(n, i)| (n, inter(i.full, area))).filter(|(_, f)| f[2] - f[0] > 15 && f[3] - f[1] > 7).collect();
-        for (n, i) in self.items.iter().enumerate() {
+        let mut aside: Vec<([i32; 4], [i32; 4], Vec<u32>)> = vec![]; let first = base.map_or(0, |b| b.n);
+        if let Some(b) = base { for (r, d) in &b.aside { let c = inter(*r, area); if c[2] <= c[0] || c[3] <= c[1] { continue } let bw = (r[2] - r[0]) as usize; aside.push((*r, c, (c[1]..c[3]).flat_map(|y| d[(y - r[1]) as usize * bw + (c[0] - r[0]) as usize..][..(c[2] - c[0]) as usize].iter().copied()).collect())) } }
+        for (n, i) in self.items.iter().enumerate().skip(first) {
             let mut c = inter(inter(i.bb, area), i.clip); if c[2] <= c[0] || c[3] <= c[1] { continue }
             // what something above hides is left out
             for (_, f) in solid.iter().filter(|s| s.0 > n) { if f[1] <= c[1] && f[3] >= c[3] { if f[0] <= c[0] && f[2] > c[0] { c[0] = f[2] } if f[2] >= c[2] && f[0] < c[2] { c[2] = f[0] } } else if f[0] <= c[0] && f[2] >= c[2] { if f[1] <= c[1] && f[3] > c[1] { c[1] = f[3] } if f[3] >= c[3] && f[1] < c[3] { c[3] = f[1] } } if c[2] <= c[0] || c[3] <= c[1] { break } } if c[2] <= c[0] || c[3] <= c[1] { continue }
@@ -200,6 +267,9 @@ impl Canvas {
                 Cmd::Mask { m, x, y, p, op } => masked(buf, up, w, c, m, *x, *y, p, *op),
                 Cmd::Img { i: im, inv, see, op, exact, tile } => image(buf, up, w, c, im, inv, see.as_ref(), *op, *exact, *tile),
                 Cmd::Far { i: im, inv: m, op } => far(buf, up, w, c, im, m, *op),
+                Cmd::Keep { r } => { let mut v = Vec::with_capacity(((c[2] - c[0]) * (c[3] - c[1])) as usize); for y in c[1]..c[3] { let o = (y as usize - up) * w; v.extend_from_slice(&buf[o + c[0] as usize..o + c[2] as usize]) } aside.push((*r, c, v)) }
+                Cmd::Back { r, at, q, side } => if let Some(k) = aside.iter().rposition(|a| a.0 == *r) { let (_, b, v) = aside.remove(k); let s = inter(b, c); let bw = (b[2] - b[0]) as usize;
+                    for y in s[1]..s[3] { let o = (y as usize - up) * w; let old = &v[(y - b[1]) as usize * bw..][..bw]; for x in s[0]..s[2] { let (dx, dy) = (x as f32 + 0.5 - at.0, y as f32 + 0.5 - at.1); /* (on this side of the middle of the circle) */ if (dx > 0.0) != (side & 1 > 0) || (dy > 0.0) != (side & 2 > 0) { continue } let z = ((q + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0) * 256.0) as u32; if z < 256 { let d = &mut buf[o + x as usize]; *d = mix(old[(x - b[0]) as usize], *d, z) } } } }
                 Cmd::Star { m, x, y, c: col } => { let k = [col[0], col[1], col[2]].map(|v| (v.clamp(0.0, 1.0) * 256.0) as u32);
                     for yy in c[1]..c[3] { let o = ((yy - y) * m.w - x) as isize; let row = &mut buf[(yy as usize - up) * w + c[0] as usize..(yy as usize - up) * w + c[2] as usize];
                         for (xx, p) in (c[0]..c[2]).zip(row) { let v = m.d[(o + xx as isize) as usize] as u32; if v > 0 { add(p, [(v * k[0] + 128) >> 8, (v * k[1] + 128) >> 8, (v * k[2] + 128) >> 8]) } } } }
@@ -214,7 +284,7 @@ impl Canvas {
 #[allow(clippy::too_many_arguments)]
 #[inline(always)] fn masked(buf: &mut [u32], up: usize, w: usize, c: [i32; 4], m: &Mask, x: i32, y: i32, p: &Paint, op: f32) {
     let ko = (op * 256.0) as u32;
-    if let Paint::Flat(col) = p { let p = prem([col[0], col[1], col[2], col[3] * op]); for yy in c[1]..c[3] { let row = ((yy - y) * m.w) as usize; for xx in c[0]..c[2] { let v = m.d[row + (xx - x) as usize]; if v > 0 { let d = &mut buf[(yy as usize - up) * w + xx as usize]; *d = over(*d, p, v as u32) } } } return }
+    if let Paint::Flat(col) = p { let p = prem([col[0], col[1], col[2], col[3] * op]); for yy in c[1]..c[3] { let row = ((yy - y) * m.w) as usize; m.runs(yy - y, c[0] - x, c[2] - x, |a, b| { let o = (yy as usize - up) * w + x.wrapping_add(a) as usize; for (d, v) in buf[o..o + (b - a) as usize].iter_mut().zip(&m.d[row + a as usize..row + b as usize]) { if *v > 0 { *d = over(*d, p, *v as u32) } } }) } return }
     let (st, f): (&Stops, Box<dyn Fn(f32, f32) -> f32>) = match p { Paint::Line(l, s) => { let (dx, dy) = (l[2] - l[0], l[3] - l[1]); let q = (dx * dx + dy * dy).max(1e-6); let l = *l; (s, Box::new(move |x, y| ((x - l[0]) * dx + (y - l[1]) * dy) / q)) } Paint::Round(l, s) => { let l = *l; (s, Box::new(move |x, y| { let (u, v) = (l[0] * x + l[1] * y + l[2], l[3] * x + l[4] * y + l[5]); (u * u + v * v).sqrt() })) } _ => return };
     let lut: Vec<[u32; 4]> = (0..256).map(|i| prem(stop_at(st, i as f32 / 255.0))).collect();
     for yy in c[1]..c[3] { let row = ((yy - y) * m.w) as usize; for xx in c[0]..c[2] { let v = m.d[row + (xx - x) as usize] as u32; if v > 0 { let t = f(xx as f32 + 0.5, yy as f32 + 0.5); let col = lut[(t.clamp(0.0, 1.0) * 255.0 + 0.5) as usize]; let d = &mut buf[(yy as usize - up) * w + xx as usize]; *d = over(*d, col, (v * ko) >> 8) } } }
@@ -231,17 +301,23 @@ impl Canvas {
             let s = if ix >= 0 && iy >= 0 && ix + 1 < iw && iy + 1 < ih { let o = (iy * iw + ix) as usize; let n = o + iw as usize; mix4(im.d[o], im.d[o + 1], im.d[n], im.d[n + 1], a, b) } else { mix4(at(ix, iy), at(ix + 1, iy), at(ix, iy + 1), at(ix + 1, iy + 1), a, b) }; if s >> 24 > 0 { lay(d, s, k) } } }
 }
 #[allow(clippy::too_many_arguments)]
+/// one line of a picture that lies turned: `row` begins at x. Outside of it there is nothing
+#[inline(always)] fn slant(row: &mut [u32], im: &Img, inv: &[f32; 6], x: i32, y: i32, k0: u32) {
+    let (iw, ih) = (im.w, im.h); let out = |x: i32, y: i32| if x < 0 || y < 0 || x >= iw || y >= ih { 0 } else { im.d[(y * iw + x) as usize] }; let one = 65536.0f32; let (du, dv) = ((inv[0] * one) as i64, (inv[3] * one) as i64); let n = row.len() as i32;
+    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5); let (u0, v0) = (inv[0] * px + inv[1] * py + inv[2] - 0.5, inv[3] * px + inv[4] * py + inv[5] - 0.5);
+    // the part of the line that meets the picture at all
+    let (mut a, mut b) = (0.0f32, n as f32); for (s, d, top) in [(u0, inv[0], iw as f32), (v0, inv[3], ih as f32)] { if d.abs() < 1e-7 { if s <= -1.0 || s >= top { b = a } } else { let (p, q) = ((-1.0 - s) / d, (top - s) / d); a = a.max(p.min(q)); b = b.min(p.max(q)) } } if b <= a { return }
+    let (a, b) = ((a.floor() as i32).max(0), (b.ceil() as i32 + 1).min(n)); if b <= a { return } let (mut u, mut v) = (((u0 + inv[0] * a as f32) * one) as i64, ((v0 + inv[3] * a as f32) * one) as i64);
+    for d in &mut row[a as usize..b as usize] { let (ix, iy) = ((u >> 16) as i32, (v >> 16) as i32); let (fu, fv) = ((u >> 8 & 255) as u32, (v >> 8 & 255) as u32);
+        if (ix as u32) < (iw - 1) as u32 && (iy as u32) < (ih - 1) as u32 { let q = (iy * iw + ix) as usize; let r = &im.d[q..q + iw as usize + 2]; let (p, q, s, t) = (r[0], r[1], r[iw as usize], r[iw as usize + 1]); if p | q | s | t != 0 { lay(d, mix4(p, q, s, t, fu, fv), k0) } } else { let s = mix4(out(ix, iy), out(ix + 1, iy), out(ix, iy + 1), out(ix + 1, iy + 1), fu, fv); if s != 0 { lay(d, s, k0) } } u += du; v += dv }
+}
 #[inline(always)] fn image(buf: &mut [u32], up: usize, w: usize, c: [i32; 4], im: &Img, inv: &[f32; 6], see: Option<&([f32; 4], [f32; 4], [f32; 6])>, op: f32, exact: bool, tile: bool) {
     let sharp = op >= 2.0; let op = if sharp { op - 2.0 } else { op }; let near = |f: u32| if !sharp { f } else if f >= 128 { 256 } else { 0 };
     let k0 = (op.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
     if exact { if see.is_none() { let (ox, oy) = (inv[2] as i32, inv[5] as i32); for y in c[1]..c[3] { let sy = y + oy; if sy < 0 || sy >= im.h { continue } let (a, b) = (c[0].max(-ox), c[2].min(im.w - ox)); if a >= b { continue } let src = &im.d[(sy * im.w + a + ox) as usize..][..(b - a) as usize]; let dst = &mut buf[(y as usize - up) * w + a as usize..][..(b - a) as usize]; line(dst, src, k0) } return } }
     // turned, with nothing around it: straight through the picture
-    if see.is_none() && !tile && im.w > 1 && im.h > 1 { let (iw, ih) = (im.w, im.h); let out = |x: i32, y: i32| if x < 0 || y < 0 || x >= iw || y >= ih { 0 } else { im.d[(y * iw + x) as usize] }; let one = 65536.0f32; let (du, dv) = ((inv[0] * one) as i64, (inv[3] * one) as i64);
-        for y in c[1]..c[3] { let py = y as f32 + 0.5; let (u0, v0) = (inv[0] * (c[0] as f32 + 0.5) + inv[1] * py + inv[2] - 0.5, inv[3] * (c[0] as f32 + 0.5) + inv[4] * py + inv[5] - 0.5); let n = (c[2] - c[0]) as f32;
-            // the part of the line that meets the picture at all
-            let (mut a, mut b) = (0.0f32, n); for (s, d, top) in [(u0, inv[0], iw as f32), (v0, inv[3], ih as f32)] { if d.abs() < 1e-7 { if s <= -1.0 || s >= top { b = a } } else { let (p, q) = ((-1.0 - s) / d, (top - s) / d); a = a.max(p.min(q)); b = b.min(p.max(q)) } } if b <= a { continue }
-            let (a, b) = ((a.floor() as i32).max(0), (b.ceil() as i32 + 1).min(c[2] - c[0])); let (mut u, mut v) = (((u0 + inv[0] * a as f32) * one) as i64, ((v0 + inv[3] * a as f32) * one) as i64); let o = (y as usize - up) * w + c[0] as usize;
-            for d in &mut buf[o + a as usize..o + b as usize] { let (ix, iy) = ((u >> 16) as i32, (v >> 16) as i32); let (fu, fv) = ((u >> 8 & 255) as u32, (v >> 8 & 255) as u32); let s = if (ix as u32) < (iw - 1) as u32 && (iy as u32) < (ih - 1) as u32 { let q = (iy * iw + ix) as usize; let r = &im.d[q..q + iw as usize + 2]; mix4(r[0], r[1], r[iw as usize], r[iw as usize + 1], fu, fv) } else { mix4(out(ix, iy), out(ix + 1, iy), out(ix, iy + 1), out(ix + 1, iy + 1), fu, fv) }; if s != 0 { lay(d, s, k0) } u += du; v += dv } } return }
+    if see.is_none() && !tile && im.w > 1 && im.h > 1 {
+        for y in c[1]..c[3] { let o = (y as usize - up) * w; slant(&mut buf[o + c[0] as usize..o + c[2] as usize], im, inv, c[0], y, k0) } return }
     let sc = see.map(|(r, rad, m)| { let k = 1.0 / (m[0] * m[4] - m[1] * m[3]).abs().sqrt().max(1e-6); (Shape::new([r[0] * k, r[1] * k, (r[0] + r[2]) * k, (r[1] + r[3]) * k], rad.map(|q| (q * k).min(r[2].min(r[3]) * k / 2.0))), *m, k) });
     let at = |x: i32, y: i32| -> [u32; 4] { if tile { split(im.d[(y.rem_euclid(im.h) * im.w + x.rem_euclid(im.w)) as usize]) } else { split(im.d[(y.clamp(0, im.h - 1) * im.w + x.clamp(0, im.w - 1)) as usize]) } };
     let up_ = sc.as_ref().is_none_or(|s| s.1[1].abs() < 1e-6 && s.1[3].abs() < 1e-6 && s.1[0] > 0.0); let same = exact && !tile && up_; let plain = !exact && up_ && inv[1].abs() < 1e-6 && inv[3].abs() < 1e-6 && im.w > 1 && im.h > 1;
@@ -258,6 +334,11 @@ impl Canvas {
                 // a line of the picture is stretched once, and serves as long as it is one of the two around y
                 if held.1 == j { held.swap() } for (n, (l, h)) in [(&mut held.2, &mut held.0), (&mut held.3, &mut held.1)].into_iter().enumerate() { let j = j + n as i32; if *h != j { *h = j; let r = &im.d[j as usize * iw..][..iw]; l.resize(cols.len(), 0); for (o, &(i, fu)) in l.iter_mut().zip(&cols) { let i = (i as usize).min(iw - 2); *o = mix(r[i], r[i + 1], fu) } } }
                 let (p, q) = (&held.2[(a - c[0]) as usize..][..row.len()], &held.3[(a - c[0]) as usize..][..row.len()]); if k0 >= 255 { for ((d, p), q) in row.iter_mut().zip(p).zip(q) { *d = lays(*d, mix(*p, *q, fv)) } } else { for ((d, p), q) in row.iter_mut().zip(p).zip(q) { lay(d, mix(*p, *q, fv), k0) } } } }
+        if let (Some((sh, m, q)), false, false, false) = (&sc, plain || same, tile, sharp) { if im.w > 1 && im.h > 1 {
+            // (turned: the part of the line that lies well inside the shape needs no look at its edge)
+            let inset = sh.rad.iter().fold(0.0f32, |a, b| a.max(*b)) * 0.3 + 1.0; let (px, py) = (c[0] as f32 + 0.5, y as f32 + 0.5); let (mut a, mut b) = (0.0f32, (c[2] - c[0]) as f32);
+            for (s0, d, lo, hi) in [((m[0] * px + m[1] * py + m[2]) * q, m[0] * q, sh.r[0] + inset, sh.r[2] - inset), ((m[3] * px + m[4] * py + m[5]) * q, m[3] * q, sh.r[1] + inset, sh.r[3] - inset)] { if hi <= lo { b = a; break } if d.abs() < 1e-7 { if s0 < lo || s0 > hi { b = a } } else { let (p, q) = ((lo - s0) / d, (hi - s0) / d); a = a.max(p.min(q)); b = b.min(p.max(q)) } }
+            let (a, b) = (c[0] + a.ceil() as i32, c[0] + b.floor() as i32); if b - a > 4 { skip = (a, b); let o = (y as usize - up) * w; slant(&mut buf[o + a as usize..o + b as usize], im, inv, a, y, k0) } } }
         let mut x = c[0] - 1; loop { x += 1; if x == skip.0 && skip.1 > skip.0 { x = skip.1 } if x >= c[2] { break }
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5); let mut k = k0;
         if let Some((s, m, q)) = &sc { let v = s.cov_at((m[0] * px + m[1] * py + m[2]) * q, (m[3] * px + m[4] * py + m[5]) * q); if v <= 0.0 { continue } k = (v * op * 255.0 + 0.5) as u32 }
@@ -308,7 +389,7 @@ pub fn star(fx: f32, fy: f32, half: i32, ph: f32, g: f32, core: f32, halo: f32, 
     for y in 0..n { for x in 0..n { let (dx, dy) = (((x - half) as f32 + 0.5 - fx).abs(), ((y - half) as f32 + 0.5 - fy).abs()); let d2 = dx * dx + dy * dy;
         let mut v = if d2 < near { smooth(g + 0.8, g - 0.3, d2.sqrt()) * core } else { 0.0 }; if halo > 0.0 { v += g2 / (d2 + g2 * 1.5) * halo }
         if ray > 0.0 { let (p, q) = (dx * u9 + dy * u1, dy * u9 + dx * u1); if p < 6.0 { v += (-p).exp() * ray } if q < 6.0 { v += (-q).exp() * ray } } d.push((v.min(1.0) * 255.0 + 0.5) as u8) } }
-    Mask { w: n, h: n, d }
+    Mask::new(n, n, d)
 }
 /// soft light on a rough grid: whole numbers only, this one covers the whole window
 #[allow(clippy::too_many_arguments)]
@@ -401,4 +482,16 @@ impl Shape {
         for i in 0..3 { o[i] += (a + (glow[i] * 0.6 + 0.4) * b) * on }
         light(&mut buf[(yy as usize - up) * bw + xx as usize], o);
     } }
+}
+
+#[cfg(test)] mod tests {
+    use super::*;
+    /// a clip with round corners leaves the same as a rectangle that has them itself
+    #[test] fn round_corners() {
+        for (x, y, w, h, r) in [(10.0, 12.0, 300.0, 200.0, 24.0), (3.0, 5.0, 40.0, 40.0, 20.0), (100.0, 40.0, 90.0, 30.0, 1.0), (0.0, 0.0, 400.0, 300.0, 33.0)] {
+            let sheet = |f: &dyn Fn(&mut Canvas)| { let mut c = Canvas::default(); c.begin(400, 300, Transform::identity()); c.rect(0.0, 0.0, 400.0, 300.0, [0.0; 4], [0.1, 0.2, 0.3, 1.0], None, 0.0, [0.0; 4]); f(&mut c); crate::layout::with(|t| c.picture(t)) };
+            let a = sheet(&|c| c.rect(x, y, w, h, [r; 4], [1.0, 0.8, 0.4, 1.0], None, 0.0, [0.0; 4])); let b = sheet(&|c| { let q = c.round(x, y, w, h, r).unwrap(); c.rect(0.0, 0.0, 400.0, 300.0, [0.0; 4], [1.0, 0.8, 0.4, 1.0], None, 0.0, [0.0; 4]); c.end_round(q) });
+            let worst = a.d.iter().zip(&b.d).map(|(p, q)| split(*p).iter().zip(split(*q)).map(|(u, v)| u.abs_diff(v)).max().unwrap()).max().unwrap(); assert!(worst <= 6, "{x} {y} {w} {h} {r}: {worst}");
+        }
+    }
 }

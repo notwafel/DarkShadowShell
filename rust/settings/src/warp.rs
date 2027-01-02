@@ -53,7 +53,7 @@ fn band<T: Bend>(t: &T, im: &Pic, out: &mut [u32], y0: usize, pw: usize, ph: usi
 pub fn cores() -> usize { thread_local! { static N: usize = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1) } N.with(|n| *n) }
 pub fn screen<T: Bend>(t: &T, im: &Img, pw: i32, ph: i32) -> Img {
     let (w, h) = (pw as usize, ph as usize); let mut d = vec![0u32; w * h]; let p = Pic { d: &im.d, w: im.w, h: im.h }; let rows = std::sync::Mutex::new(d.chunks_mut(w * B).enumerate()); let go = || loop { let Some((k, r)) = rows.lock().unwrap().next() else { break }; band(t, &p, r, k * B, w, h) };
-    std::thread::scope(|s| { for _ in 1..cores().min(12) { s.spawn(go); } go() }); drop(rows); Img { w: pw, h: ph, d }
+    crate::pool::run(cores().min(12), go); drop(rows); Img { w: pw, h: ph, d }
 }
 /// light on top, in a small round place: (x, y) and r in pixels
 pub fn spot(o: &mut Img, x: f32, y: f32, r: f32, f: impl Fn(f32, f32) -> V3) { for q in ((y - r).max(0.0) as i32)..((y + r + 1.0) as i32).min(o.h) { for p in ((x - r).max(0.0) as i32)..((x + r + 1.0) as i32).min(o.w) { let l = f(p as f32 + 0.5 - x, q as f32 + 0.5 - y); let c = &mut o.d[(q * o.w + p) as usize]; let g = |k: u32, v: f32| ((*c >> k & 255) + (v * 255.0 + 0.5) as u32).min(255) << k; *c = 0xff000000 | g(16, l[0]) | g(8, l[1]) | g(0, l[2]) } } }

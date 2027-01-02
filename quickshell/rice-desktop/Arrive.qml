@@ -33,7 +33,7 @@ PanelWindow {
         if (shows) run.restart(); else off()
     }
     function off() { stopAll(); open = false; going = false; t = 0; pic.source = "" }
-    NumberAnimation { id: run; target: ar; property: "t"; from: 0; to: 1; duration: 1050; onFinished: ar.off() }
+    NumberAnimation { id: run; target: ar; property: "t"; from: 0; to: 1; duration: 900; onFinished: ar.off() }
     Timer { id: give; interval: 2600; onTriggered: ar.off() }
     // the lock screen went without a word (it crashed and hyprlock took over ...): nothing is locked any more, so this opens
     Timer { interval: 4000; repeat: true; running: ar.open && !ar.going; onTriggered: if (!look.running) look.running = true }

@@ -20,13 +20,14 @@ pub struct Src { pub f: File }
 pub struct Func { pub name: Atom, pub js: Rc<Js>, pub ctx: Rc<Ctx>, pub made: Option<Jv> }
 pub struct Obj {
     pub ty: T, pub up: Id, pub kids: Vec<Id>, pub own: Vec<Id>, pub names: Vec<Atom>, map: Option<Box<HashMap<Atom, u16>>>, pub props: Vec<Prop>, pub ctx: Rc<Ctx>, pub funcs: Vec<Func>, pub sigs: Vec<(Atom, Vec<String>)>, pub hands: Vec<(Atom, Hand)>,
-    pub scopes: Vec<(Rc<Ctx>, Jv)>, pub js: Option<Jv>, pub dflt: Option<Atom>, pub done: bool, pub anch: bool, pub n: types::Nat, pub what: Rc<str>,
+    pub scopes: Vec<(Rc<Ctx>, Jv)>, pub js: Option<Jv>, pub dflt: Option<Atom>, pub done: bool, pub anch: bool, pub n: types::Nat, pub what: Rc<str>, pub memo: Vec<Rc<crate::memo::Memo>>,
 }
 #[derive(Default)]
-pub struct Eng { pub objs: Vec<Option<Box<Obj>>>, pub over: Vec<Atom>, pub queue: VecDeque<(Id, u16)>, pub fire: VecDeque<(Id, u16)>, track: Vec<Track>, evals: u32, depth: u32, pub redraw: bool, pub files: HashMap<String, Rc<Src>>, pub dir: String, pub root: Id, pub singles: HashMap<String, Id>, pub fresh: Vec<Vec<Id>>, last: (usize, Atom, Place), pub quit: bool, pub code: i32, pub clean: bool, pub complain: bool, /// (tests: who changes something while a picture is made)
+pub struct Eng { pub objs: Vec<Option<Box<Obj>>>, pub over: Vec<Atom>, pub queue: VecDeque<(Id, u16)>, pub fire: VecDeque<(Id, u16)>, pub track: Vec<Track>, /// goes on with everything that changes
+    pub stamp: u64, evals: u32, depth: u32, pub redraw: bool, pub files: HashMap<String, Rc<Src>>, pub dir: String, pub root: Id, pub singles: HashMap<String, Id>, pub fresh: Vec<Vec<Id>>, last: (usize, Atom, Place), pub quit: bool, pub code: i32, pub clean: bool, pub complain: bool, /// (tests: who changes something while a picture is made)
     pub spy: bool, pub count: (u64, u64, u64), pub names: HashMap<String, bool>, pub said: HashMap<String, u32>, /// every window there is
     pub wins: Vec<Id> }
-struct Track { who: (Id, u16), on: bool, deps: Vec<(Id, u16, u32)> }
+pub struct Track { pub who: (Id, u16), pub on: bool, pub deps: Vec<(Id, u16, u32)> }
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Place { #[default] No, Is(Id), At(Id), /// ListView.view, Window.window
     Att(Id) }
@@ -34,7 +35,7 @@ static mut ENG: *mut Eng = std::ptr::null_mut();
 #[inline] pub fn e() -> &'static mut Eng { unsafe { &mut *ENG } }
 /// (something that is gone already: an empty object stands in for it, so a late word about it does no harm)
 #[inline] pub fn ob(i: Id) -> &'static mut Obj { match e().objs.get_mut(i as usize) { Some(Some(o)) => o, _ => nobody() } }
-#[cold] fn nobody() -> &'static mut Obj { static mut NO: *mut Obj = std::ptr::null_mut(); unsafe { if !NO.is_null() { let n = &mut *NO; if n.names.len() > 200 { n.names.clear(); n.props.clear(); n.map = None; n.kids.clear(); n.own.clear() } n.up = 0; n.ty = T::Data; return n } let s = Rc::new(Src { f: crate::qml::parse("nobody", "Item { }").unwrap() }); let c = Rc::new(Ctx { up: None, ids: Default::default(), root: Cell::new(0), file: s, data: Cell::new(0) }); NO = Box::into_raw(Box::new(Obj { ty: T::Data, up: 0, kids: vec![], own: vec![], names: vec![], map: None, props: vec![], ctx: c, funcs: vec![], sigs: vec![], hands: vec![], scopes: vec![], js: None, dflt: None, done: false, anch: false, n: types::Nat::None, what: "nobody".into() })); &mut *NO } }
+#[cold] fn nobody() -> &'static mut Obj { static mut NO: *mut Obj = std::ptr::null_mut(); unsafe { if !NO.is_null() { let n = &mut *NO; if n.names.len() > 200 { n.names.clear(); n.props.clear(); n.map = None; n.kids.clear(); n.own.clear() } n.up = 0; n.ty = T::Data; return n } let s = Rc::new(Src { f: crate::qml::parse("nobody", "Item { }").unwrap() }); let c = Rc::new(Ctx { up: None, ids: Default::default(), root: Cell::new(0), file: s, data: Cell::new(0) }); NO = Box::into_raw(Box::new(Obj { ty: T::Data, up: 0, kids: vec![], own: vec![], names: vec![], map: None, props: vec![], ctx: c, funcs: vec![], sigs: vec![], hands: vec![], scopes: vec![], js: None, dflt: None, done: false, anch: false, n: types::Nat::None, what: "nobody".into(), memo: vec![] })); &mut *NO } }
 #[inline] pub fn alive(i: Id) -> bool { i != 0 && e().objs.get(i as usize).is_some_and(|o| o.is_some()) }
 #[inline] pub fn pr(i: Id, p: u16) -> &'static mut Prop { match ob(i).props.get_mut(p as usize) { Some(p) => p, None => nothing() } }
 #[cold] fn nothing() -> &'static mut Prop { Box::leak(Box::new(Prop { val: V::U, ver: 0, fl: 0, ty: Ty::Var, x: None })) }
@@ -52,10 +53,10 @@ pub fn start(dir: &str) { unsafe { ENG = Box::into_raw(Box::new(Eng { objs: vec!
 
 // ---------- finding a property ----------
 /// one more property on an object (what a model says about its row)
-pub fn say_prop(i: Id, a: Atom, v: V) { ob(i).push(a, Prop { val: v, ver: 0, fl: 0, ty: Ty::Var, x: None }); }
+pub fn say_prop(i: Id, a: Atom, v: V) { e().stamp += 1; ob(i).push(a, Prop { val: v, ver: 0, fl: 0, ty: Ty::Var, x: None }); }
 impl Obj {
     #[inline] pub fn find(&self, a: Atom) -> Option<u16> { if let Some(m) = &self.map { return m.get(&a).copied() } self.names.iter().position(|n| *n == a).map(|i| i as u16) }
-    fn push(&mut self, a: Atom, p: Prop) -> u16 { let i = self.props.len() as u16; let k = A(); if [k.fill, k.centerIn, k.aleft, k.aright, k.atop, k.abottom, k.ahc, k.avc, k.abase].contains(&a) { self.anch = true } self.names.push(a); self.props.push(p); if let Some(m) = &mut self.map { m.insert(a, i); } else if self.names.len() > 20 { self.map = Some(Box::new(self.names.iter().enumerate().map(|(i, a)| (*a, i as u16)).collect())) } i }
+    fn push(&mut self, a: Atom, p: Prop) -> u16 { let i = self.props.len() as u16; let k = A(); if [k.fill, k.centerIn, k.aleft, k.aright, k.atop, k.abottom, k.ahc, k.avc, k.abase].contains(&a) { self.anch = true } e().stamp += 1; self.names.push(a); self.props.push(p); if let Some(m) = &mut self.map { m.insert(a, i); } else if self.names.len() > 20 { self.map = Some(Box::new(self.names.iter().enumerate().map(|(i, a)| (*a, i as u16)).collect())) } i }
 }
 /// the property, made with its usual value when it is one of the type and nobody set it so far
 pub fn cell(i: Id, a: Atom) -> Option<u16> {
@@ -78,7 +79,7 @@ pub fn lookup_id(c: &Rc<Ctx>, a: Atom) -> Option<Id> { let mut c = Some(c); whil
 // ---------- reading ----------
 pub fn get(i: Id, a: Atom) -> V { if !alive(i) { return V::U } match cell(i, a) { Some(p) => read(i, p), None => V::U } }
 /// for drawing: no property is made just because it is looked at
-pub fn peek(i: Id, a: Atom) -> V { match ob(i).find(a).filter(|p| pr(i, *p).fl & OWN == 0) { Some(p) => read(i, p), None => match types::info(ob(i).ty, a) { Some(x) => match x.nat { Some(n) => { let _ = n; get(i, a) } None => { /* (somebody else is worked out with it: it has to hear when it is set for the first time) */ if let Some(t) = e().track.last() { if t.on && t.who.0 != 0 && t.who.0 != i { return get(i, a) } } x.def.clone() } }, None => V::U } } }
+pub fn peek(i: Id, a: Atom) -> V { match ob(i).find(a).filter(|p| pr(i, *p).fl & OWN == 0) { Some(p) => read(i, p), None => match types::info(ob(i).ty, a) { Some(x) => match x.nat { Some(n) => { let _ = n; get(i, a) } None => { /* (somebody else is worked out with it: it has to hear when it is set for the first time) */ if let Some(t) = e().track.last() { if t.on && t.who.0 != 0 && t.who.0 != i { return get(i, a) } if t.on && t.who.0 == 0 { let d = (i, crate::memo::NAMES, ob(i).names.len() as u32); if let Some(t) = e().track.last_mut() { if !t.deps.iter().rev().take(8).any(|x| x.0 == i && x.1 == d.1) { t.deps.push(d) } } } } x.def.clone() } }, None => V::U } } }
 pub fn num(i: Id, a: Atom) -> f64 { peek(i, a).num() }
 pub fn yes(i: Id, a: Atom) -> bool { peek(i, a).b() }
 pub fn read(i: Id, p: u16) -> V {
@@ -96,7 +97,7 @@ pub fn refresh(i: Id, p: u16) {
     eval(i, p)
 }
 fn eval(i: Id, p: u16) {
-    let pp = pr(i, p); pp.fl = (pp.fl | EVAL) & !(DIRTY | MAYBE); let Some(x) = pp.x.as_mut() else { pp.fl &= !EVAL; return }; x.serial += 1; let (nat, bind) = (x.nat, x.bind.clone());
+    e().stamp += 1; let pp = pr(i, p); pp.fl = (pp.fl | EVAL) & !(DIRTY | MAYBE); let Some(x) = pp.x.as_mut() else { pp.fl &= !EVAL; return }; x.serial += 1; let (nat, bind) = (x.nat, x.bind.clone());
     let en = e(); en.track.push(Track { who: (i, p), on: true, deps: vec![] }); en.evals += 1; en.count.0 += 1; if en.depth > 220 { en.track.pop(); en.evals -= 1; pr(i, p).fl &= !EVAL; say("too deep"); return } en.depth += 1;
     let r = match (nat, bind) { (Some(n), _) => Ok(n(i)), (None, Some(b)) => run_bind(i, &b), (None, None) => { let x = ext(i, p); Ok(x.base.clone().unwrap_or(pr(i, p).val.clone())) } };
     let en = e(); en.depth -= 1; en.evals -= 1; let mut t = en.track.pop().unwrap(); if !alive(i) { return }
@@ -120,17 +121,18 @@ fn arrive(i: Id, p: u16, v: V, js: bool) {
     set_raw(i, p, v)
 }
 pub fn set_raw(i: Id, p: u16, v: V) {
-    let pp = pr(i, p); if pp.val.same(&v) { return } pp.val = v; pp.ver = pp.ver.wrapping_add(1); let fl = pp.fl; mark(i, p, true); let en = e(); if en.spy && en.complain { say(&format!("while drawing: {}.{}", ob(i).what, name(ob(i).names[p as usize]))) } en.redraw = true; if fl & (HAND | WATCH) != 0 { en.fire.push_back((i, p)) }
+    let pp = pr(i, p); if pp.val.same(&v) { return } e().stamp += 1; pp.val = v; pp.ver = pp.ver.wrapping_add(1); let fl = pp.fl; mark(i, p, true); let en = e(); if en.spy && en.complain { say(&format!("while drawing: {}.{}", ob(i).what, name(ob(i).names[p as usize]))) } en.redraw = true; if fl & (HAND | WATCH) != 0 { en.fire.push_back((i, p)) }
 }
 /// an animation moves the property: its binding stays
 pub fn set_moving(i: Id, p: u16, v: V) { let Some(v) = types::conv(pr(i, p).ty, v) else { return }; if let Some(x) = pr(i, p).x.as_mut() { if x.bind.is_none() && x.nat.is_some() && (x.beh == 0 || x.goal.is_none()) { x.base = Some(v.clone()); pr(i, p).fl |= EXPL } } let fl = pr(i, p).fl; if fl & (DIRTY | MAYBE) != 0 { refresh(i, p) } set_raw(i, p, v) }
 fn mark(i: Id, p: u16, sure: bool) {
+    e().stamp += 1;
     let Some(x) = pr(i, p).x.as_mut() else { return }; if x.subs.is_empty() { return } let mut s = std::mem::take(&mut x.subs); s.retain(valid);
     for &(c, cp, _) in &s { let pp = pr(c, cp); let was = pp.fl & (DIRTY | MAYBE); if sure { pp.fl |= DIRTY } else if was == 0 { pp.fl |= MAYBE } if was == 0 { if pp.fl & LIVE != 0 { e().queue.push_back((c, cp)) } mark(c, cp, false) } }
     let x = ext(i, p); if x.subs.is_empty() { x.subs = s } else { x.subs.extend(s) }
 }
 /// something changed that is not a property of its own (children, a size read from a file)
-pub fn poke(i: Id, a: Atom) { if ob(i).find(a).is_none() { cell(i, a); touched(i) } if let Some(p) = ob(i).find(a) { let pp = pr(i, p); if pp.x.as_ref().is_some_and(|x| x.nat.is_some() || x.bind.is_some()) { pp.fl |= DIRTY; let l = pp.fl & LIVE != 0; mark(i, p, false); if l { e().queue.push_back((i, p)) } } else { let n = pp.val.num() + 1.0; set_raw(i, p, V::F(n)) } } e().redraw = true }
+pub fn poke(i: Id, a: Atom) { e().stamp += 1; if ob(i).find(a).is_none() { cell(i, a); touched(i) } if let Some(p) = ob(i).find(a) { let pp = pr(i, p); if pp.x.as_ref().is_some_and(|x| x.nat.is_some() || x.bind.is_some()) { pp.fl |= DIRTY; let l = pp.fl & LIVE != 0; mark(i, p, false); if l { e().queue.push_back((i, p)) } } else { let n = pp.val.num() + 1.0; set_raw(i, p, V::F(n)) } } e().redraw = true }
 /// a property that was not there when the sizes of this object were worked out: they are worked out again
 fn touched(i: Id) { for p in 0..ob(i).props.len() as u16 { let pp = pr(i, p); if pp.fl & (DIRTY | EVAL) == 0 && pp.x.as_ref().is_some_and(|x| x.nat.is_some()) { let was = pp.fl & MAYBE; pp.fl |= DIRTY; let l = pp.fl & LIVE != 0; if was == 0 { if l { e().queue.push_back((i, p)) } mark(i, p, false) } } } }
 /// JavaScript (or the engine in its place) writes: a binding on it ends
@@ -253,7 +255,7 @@ fn kind(ty: &str, s: &Rc<Src>) -> Result<Kind, String> {
     if there { let f = load(&path)?; if let Some(b) = b { return f.f.parts.iter().find(|p| p.0 == b).map(|p| Kind::Part(p.1.clone(), f.clone())).ok_or(format!("no {ty}")) } return Ok(Kind::File(f)) }
     types::by_name(b.unwrap_or(a)).map(Kind::Native).ok_or_else(|| format!("{}: no type {ty}", s.f.path))
 }
-pub fn alloc(ty: T, ctx: &Rc<Ctx>, up: Id, what: &str) -> Id { let en = e(); let i = en.objs.len() as Id; en.objs.push(Some(Box::new(Obj { ty, up, kids: vec![], own: vec![], names: vec![], map: None, props: vec![], ctx: ctx.clone(), funcs: vec![], sigs: vec![], hands: vec![], scopes: vec![], js: None, dflt: None, done: false, anch: false, n: types::nat(ty), what: what.into() }))); if let Some(f) = en.fresh.last_mut() { f.push(i) } if types::is(ty, T::Window) { en.wins.push(i) } i }
+pub fn alloc(ty: T, ctx: &Rc<Ctx>, up: Id, what: &str) -> Id { let en = e(); let i = en.objs.len() as Id; en.objs.push(Some(Box::new(Obj { ty, up, kids: vec![], own: vec![], names: vec![], map: None, props: vec![], ctx: ctx.clone(), funcs: vec![], sigs: vec![], hands: vec![], scopes: vec![], js: None, dflt: None, done: false, anch: false, n: types::nat(ty), what: what.into(), memo: vec![] }))); if let Some(f) = en.fresh.last_mut() { f.push(i) } if types::is(ty, T::Window) { en.wins.push(i) } i }
 fn build(d: &Rc<Def>, ctx: &Rc<Ctx>, up: Id) -> Result<Id, String> {
     if d.ty == "Component" { return Ok(component(d, ctx, up)) }
     let i = match kind(&d.ty, &ctx.file)? {
@@ -348,7 +350,7 @@ pub fn single(n: &str) -> Id { if let Some(i) = e().singles.get(n) { return *i }
     e().singles.insert(n.to_string(), 0); let c2 = c.clone(); let nn = n.to_string(); let ev = std::mem::take(&mut e().evals); let (qq, ff) = (std::mem::take(&mut e().queue), std::mem::take(&mut e().fire)); let r = make(&s.f.root, &c, 0, move |i| { c2.root.set(i); e().singles.insert(nn, i); }); let en = e(); for x in qq.into_iter().rev() { en.queue.push_front(x) } for x in ff.into_iter().rev() { en.fire.push_front(x) } en.evals = ev; r.unwrap_or(0) }
 
 pub fn kill(i: Id) {
-    if !alive(i) { return } let c = at("Component.destruction"); if heard(i, c) { emit(i, c, &[]) } if !alive(i) { return }
+    if !alive(i) { return } e().stamp += 1; let c = at("Component.destruction"); if heard(i, c) { emit(i, c, &[]) } if !alive(i) { return }
     if let Some(h) = HOMES.with(|h| h.borrow_mut().remove(&i)) { if alive(h) { ob(h).own.retain(|k| *k != i) } }
     let up = ob(i).up; if alive(up) { let u = ob(up); let n = u.kids.len(); u.kids.retain(|k| *k != i); u.own.retain(|k| *k != i); if u.kids.len() != n { poke(up, A().kids) } }
     ob(i).up = 0; for k in std::mem::take(&mut ob(i).kids) { ob(k).up = 0; /* (one that only was drawn here) */ if HOMES.with(|h| h.borrow().get(&k).is_some_and(|h| *h != i && alive(*h))) { continue } kill(k) } if !alive(i) { return } for k in std::mem::take(&mut ob(i).own) { if alive(k) { ob(k).up = 0; kill(k) } } if !alive(i) { return } types::gone(i); if types::is(ob(i).ty, T::Window) { e().wins.retain(|w| *w != i) }

@@ -247,9 +247,16 @@ ok("tall: desktopH > desktopW" in editor and "width: ed.desktopW; height: ed.des
    and "previewW / desktopW, previewH / desktopH" in editor
    and '"/.local/bin/rice-wm", "monitors"' in editor
    and "outputs.find(o => o.name === screen.name)" in editor
-   and "sourceSize: stage.layer.textureSize" in editor
+   and "sourceSize: Qt.size(Math.ceil(stage.width * previewMask.dpr)" in editor
    and "root.sw" not in editor and "root.sh" not in editor,
    "portrait preview, dragging and resize use the edited output's logical dimensions")
+# V10.01
+ok("Look.editHost = null" in editor and "hosts: visible && ready && solid && !out" in editor and "if (ready && pv < 0.01)" not in editor.replace("else if", ""),
+   "the widgets lie in the editor's window only while its picture is there, never over your windows")
+lock = read("../rice-lockscreen/LockView.qml"); start = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "rice-lock"), encoding="utf-8").read()
+ok("onUpChanged: if (up) t = 1" in lock and "RICE_LOCK_STATE" in start and "RICE_LOCK_STATE" in read("../rice-lockscreen/shell.qml"),
+   "the lock screen begins with the screen as it was, when what it shows is there")
+ok("taken: ly.taken" in lock and "function near(" in read("../rice-lockscreen/LockDynamic.qml"), "the Dynamic lock screen keeps clear of your widgets")
 ok('tall && mode === "desktop" ? ph - 214 - portraitPanelH' in editor
    and 'ph - sideEnd - portraitPanelH' in editor and "maxH: ed.panelH" in editor,
    "portrait desktop editing keeps the controls below a bounded preview")

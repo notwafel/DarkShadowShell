@@ -112,6 +112,6 @@ pub fn tick(t: f64) {
 /// children of a row or a column that has a `move` go to their new places
 pub fn glide(i: Id, at_: &[(Id, f64, f64)]) {
     let V::O(tr) = peek(i, A().mv) else { return }; if !alive(tr) { return } let Nat::Pos(p) = &ob(i).n else { return }; let Some(k) = kids(tr).first().copied() else { return }; let (dur, e) = (num(k, A().duration) / 1000.0, easing(k));
-    for (k, x, y) in at_ { if let Some(o) = p.at.iter().find(|o| o.0 == *k) { let (dx, dy) = (o.1 - x, o.2 - y); if dx != 0.0 || dy != 0.0 { let (mx, my) = slide(*k); all(|a| if !a.still { let n = a.now; a.slides.insert(*k, (dx + mx, dy + my, n, dur, e.clone())); }) } } }
+    for (k, x, y) in at_ { if let Some(o) = p.at.iter().find(|o| o.0 == *k) { let (dx, dy) = (o.1 - x, o.2 - y); if dx != 0.0 || dy != 0.0 { let (mx, my) = slide(*k); all(|a| if !a.still { let n = a.now; crate::memo::slid(); a.slides.insert(*k, (dx + mx, dy + my, n, dur, e.clone())); }) } } }
 }
-pub fn slide(i: Id) -> (f64, f64) { all(|a| a.slides.get(&i).map(|s| { let k = 1.0 - ease(&s.4, ((a.now - s.2) / s.3.max(1e-3)).clamp(0.0, 1.0)); (s.0 * k, s.1 * k) }).unwrap_or((0.0, 0.0))) }
+pub fn slide(i: Id) -> (f64, f64) { all(|a| a.slides.get(&i).map(|s| { crate::memo::loose(); let k = 1.0 - ease(&s.4, ((a.now - s.2) / s.3.max(1e-3)).clamp(0.0, 1.0)); (s.0 * k, s.1 * k) }).unwrap_or((0.0, 0.0))) }

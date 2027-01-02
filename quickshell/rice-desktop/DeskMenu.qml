@@ -64,9 +64,10 @@ Scope {
     // Hyprland: the menu's blur and "no layer animation" rules (desktop-set writes them; once, if they are missing)
     Component.onCompleted: if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
         Quickshell.execDetached(["bash", "-c", "grep -q rice-deskmenu \"$HOME/.config/hypr/rice-dock.lua\" 2>/dev/null || \"$HOME/.local/bin/desktop-set\" dock-blur"])
+    function vanish() { caught = false; goT.stop(); tAnim.stop(); open = false; t = 0; shown = false }
     function activate(index) {
         const row = rows[index]
-        if (row[0] === "edit") editRequested(output)
+        if (row[0] === "edit") { vanish(); editRequested(output); return }      // (gone at once: the editor begins with a picture of the screen)
         else if (row[2]) Quickshell.execDetached(["bash", "-c", row[2]])
         close()
     }

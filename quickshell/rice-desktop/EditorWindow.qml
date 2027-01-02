@@ -42,7 +42,28 @@ PanelWindow {
     property bool leaving: false
     property real pv: ready && outputsReady && !leaving && mode !== "dock" ? 1 : 0
     Behavior on pv { NumberAnimation { duration: Look.ms(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
-    onPvChanged: if (leaving && pv < 0.002) root.finishEditing()
+    // V10.01: in and out without a cut. In: the screen as it was lies over the picture (`was`) and fades while it gets smaller, windows
+    // and all. Out (and on the way to the dock's tab): the picture fills the screen again, the widgets go back into their own windows
+    // behind it, and it fades. Nothing of the editor ever stands over your windows
+    onPvChanged: if (pv < 0.002 && ready && !out && (leaving || mode === "dock")) hand()
+    property bool out: false
+    property real veil: 1
+    NumberAnimation { id: veilA; target: ed; property: "veil"; onFinished: if (ed.out) ed.away() }
+    function fade(to, ms) { veilA.stop(); veilA.from = veil; veilA.to = to; veilA.duration = Look.ms(ms); veilA.start() }
+    function hand() {
+        out = true; handT.restart()
+        if (host.width < 1 || !desk.visible || !host.grabToImage(function(r) { ed.gaveUp(r.url) }, Qt.size(Math.ceil(host.width * previewMask.dpr), Math.ceil(host.height * previewMask.dpr)))) gaveUp("")
+    }
+    Timer { id: handT; interval: 260; onTriggered: ed.gaveUp("") }
+    property bool gave: false
+    function gaveUp(url) { if (!out || gave) return; gave = true; handT.stop(); keep.source = url; Look.editHost = null; goneT.restart() }
+    Timer { id: goneT; interval: 70; onTriggered: ed.fade(0, 200) }
+    function away() { if (leaving) { root.finishEditing(); return } out = false; gave = false; keep.source = "" }
+    onModeChanged: {
+        if (mode === "dock") { shelf = false; return }
+        if (out) { handT.stop(); goneT.stop(); out = false; gave = false; keep.source = ""; fade(1, 120) }
+        else if (ready && pv < 0.01) { veil = 0; fade(1, 220) }
+    }
     // Reserve the lower corner for the widget picker on portrait displays.
     readonly property bool tall: desktopH > desktopW
     readonly property bool widePicker: tall && mode === "desktop"
@@ -93,7 +114,6 @@ PanelWindow {
     // V10: the widget gallery (WidgetShelf.qml): the picture makes room for it. sh: 0 without .. 1 with it
     property bool shelf: false
     readonly property bool canShelf: !tall && mode !== "dock"
-    onModeChanged: if (mode === "dock") shelf = false
     onCanShelfChanged: if (!canShelf) shelf = false; else if (home) shelf = true
     onSelChanged: if (sel === "" && home && shelf) shelfV.focusIn()
     onShelfChanged: { if (shelf) { if (!home) sel = ""; if (mode === "lock") part = "widgets"; shelfV.focusIn() } else keys.forceActiveFocus() }
@@ -113,12 +133,12 @@ PanelWindow {
     readonly property real k: 1 - (1 - k1) * pv
     readonly property real ox: pv * (tall ? (pw - desktopW * k1) / 2 : (28 + (previewW - desktopW * k1) / 2) * (1 - sh) + (pw - desktopW * k1) / 2 * sh)
     readonly property real oy: pv * (tall ? 84 : 84 + (ph - 184 - desktopH * k1) / 2 * (1 - sh))
-    readonly property bool solid: pv > 0.001
+    readonly property bool solid: pv > 0.001 || out || (ready && mode !== "dock")
     // V9.7.2: the small soft copy of the wallpaper for the widgets' glass is read only while the editor's stage is
     // there and something can show it (not while the dock is edited, nor while the wallpaper is a video)
     readonly property bool glassOn: solid && Look.blur && !Look.flat && mode !== "dock"
-    function leave() { if (leaving) return; ld.flush(); if (pv < 0.002) { root.finishEditing(); return } sel = ""; leaving = true; leaveT.start() }
-    Timer { id: leaveT; interval: 900; onTriggered: ed.root.finishEditing() }
+    function leave() { if (leaving) return; ld.flush(); if (pv < 0.002) { Look.editHost = null; root.finishEditing(); return } sel = ""; leaving = true; leaveT.start() }
+    Timer { id: leaveT; interval: 1500; onTriggered: ed.root.finishEditing() }
     // Cancel: the first look again, and the lock screen as it was
     property string first: ""
     property string lockFirst: ""
@@ -138,11 +158,11 @@ PanelWindow {
     readonly property int barPart: barShown ? barRef.barH + barRef.gap * 2 + (barRef.flow ? barRef.flowR : 0) : 0
     Process {
         id: shotP
-        running: ed.barShown
+        running: true
         command: ["bash", "-c", "grim -l 1 -t ppm -o \"$1\" \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "_", ed.screen ? ed.screen.name : "", ed.barPic]
-        onExited: { barImg.source = ""; barImg.source = "file://" + ed.barPic; readyT.restart() }
+        onExited: function(c) { if (c !== 0) { readyT.restart(); return } barImg.source = ""; barImg.source = "file://" + ed.barPic; was.source = ""; was.source = "file://" + ed.barPic; readyT.restart() }
     }
-    Timer { id: readyT; interval: 60; running: !ed.barShown; onTriggered: if (wallImg.status === Image.Loading) restart(); else ed.ready = true }
+    Timer { id: readyT; interval: 30; onTriggered: if (was.status === Image.Loading || (was.status !== Image.Ready && wallImg.status === Image.Loading)) restart(); else ed.ready = true }
     Timer { interval: 1500; running: true; onTriggered: ed.ready = true }
 
     // ---------- the lock screen ----------
@@ -230,13 +250,13 @@ PanelWindow {
 
     // the widgets themselves: one window with everything in it, so a frame of dragging is one surface to draw.
     // They move in once this window is on the screen (else they would be gone for a moment)
-    Rectangle { anchors.fill: parent; visible: ed.solid; color: Qt.darker(pal.surface, 1.25)
+    Rectangle { anchors.fill: parent; visible: ed.solid; opacity: ed.veil; color: Qt.darker(pal.surface, 1.25)
         // a soft light in your color behind the picture
         Blob { x: -width * 0.3; y: parent.height - height * 0.6; width: parent.height * 1.1; height: width; kind: Look.shape; color: pal.container; opacity: 0.25 * ed.pv; visible: !Look.sq } }
     Item {
         id: stage
         x: ed.ox; y: ed.oy; width: ed.desktopW; height: ed.desktopH; clip: true
-        transformOrigin: Item.TopLeft; scale: ed.k
+        transformOrigin: Item.TopLeft; scale: ed.k; opacity: ed.veil
         layer.enabled: ed.solid && !Look.sq && GraphicsInfo.api !== GraphicsInfo.Software
         layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * ed.k1 * previewMask.dpr)),
                                    Math.max(1, Math.ceil(height * ed.k1 * previewMask.dpr)))
@@ -250,7 +270,8 @@ PanelWindow {
             id: wallImg
             anchors.fill: parent; visible: ed.solid
             source: ed.desktopWallpaper !== "" && !/\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(ed.desktopWallpaper) ? "file://" + ed.desktopWallpaper : ""
-            sourceSize: stage.layer.textureSize; fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
+            // (read once, as big as the screen: a size that follows the picture as it grows means reading it again in every frame, and nothing to see until then)
+            sourceSize: Qt.size(Math.ceil(stage.width * previewMask.dpr), Math.ceil(stage.height * previewMask.dpr)); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true
         }
         Image { id: softImg; visible: false; width: 480; height: Math.round(480 * stage.height / Math.max(1, stage.width)); source: ed.glassOn ? wallImg.source : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
         MultiEffect { id: softWall; visible: false; width: softImg.width; height: softImg.height; source: softImg; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
@@ -265,6 +286,7 @@ PanelWindow {
             Item { visible: ed.solid && ed.barPart > 0; clip: true; width: parent.width; height: ed.barPart; y: ed.barRef && ed.barRef.atBottom ? parent.height - height : 0
                 Image { id: barImg; cache: false; asynchronous: true; mipmap: true; width: stage.width; height: stage.height; y: ed.barRef && ed.barRef.atBottom ? parent.height - stage.height : 0 } }
             Item { id: host; anchors.fill: parent; enabled: false }
+            Image { id: keep; anchors.fill: parent; cache: false }
         }
         Loader {
             id: lockL
@@ -302,10 +324,15 @@ PanelWindow {
         // the lock screen's own widgets
         Loader { anchors.fill: parent; active: lockL.active && ld.ready; opacity: lockL.opacity
             sourceComponent: LockWidgets { conf: ld.cfg.widgets; base: [ld.sw, ld.sh]; book: ld; soft: lockL.item ? lockL.item.frost : null; t: ed.lockT; enabled: false; live: opacity > 0.01 } }
+        // the screen as it was when this opened
+        Image { id: was; anchors.fill: parent; cache: false; asynchronous: true; mipmap: true; visible: status === Image.Ready && opacity > 0.01
+            opacity: ed.ready && wallImg.status !== Image.Loading ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Look.ms(340); easing.type: Easing.InOutQuad } }
+            onOpacityChanged: if (opacity === 0) source = "" }
         Item { id: lockMarks; anchors.fill: parent; visible: ed.mode === "lock" && ed.lockT > 0.9 }
         Item {
             id: frames
-            anchors.fill: parent; visible: ed.mode === "desktop" || (ed.mode === "lock" && ed.lockT > 0.75)
+            anchors.fill: parent; opacity: ed.pv; visible: ed.solid && !ed.out && (ed.mode === "desktop" || (ed.mode === "lock" && ed.lockT > 0.75))
             // ---------- one frame per widget on the desktop ----------
             Repeater {
                 model: ed.book && ed.mode !== "dock" ? ed.book.allWidgets : []
@@ -548,7 +575,10 @@ PanelWindow {
         color: "transparent"; border.color: pal.line
         opacity: ed.pv
     }
-    Timer { interval: 16; repeat: true; running: Look.editHost !== host && ed.visible; triggeredOnStart: false
+    // (only while the picture is there: on the dock's tab they stay on the desktop, under your windows)
+    readonly property bool hosts: visible && ready && solid && !out
+    onHostsChanged: if (hosts && backingWindowVisible) Look.editHost = host
+    Timer { interval: 16; repeat: true; running: ed.hosts && Look.editHost !== host
         onTriggered: if (ed.backingWindowVisible) Look.editHost = host }
     Component.onDestruction: { if (Look.editHost === host) Look.editHost = null; Look.editSoft = null }
 
@@ -913,7 +943,7 @@ PanelWindow {
         readonly property bool want: (ed.shelf || ed.sh > 0.001) && (ed.pv > 0.7 || (kept && ed.pv > 0.01))
         property bool kept: false
         property real come: 0
-        NumberAnimation { id: comeA; target: shelfV; property: "come"; from: 0; to: 1; duration: Look.ms(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
+        NumberAnimation { id: comeA; onFinished: if (ed.shelf && ed.home && ed.sel === "" && ed.making === "" && !ed.leaving) shelfV.focusIn(); target: shelfV; property: "come"; from: 0; to: 1; duration: Look.ms(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph }
         onWantChanged: if (want) { kept = true; if (source == "") setSource("WidgetShelf.qml", { ed: ed, pal: ed.epal }) } else { kept = false; source = "" }
         onLoaded: { item.t = Qt.binding(function() { return ed.sh * ed.ui * shelfV.come }); comeA.restart(); item.focusIn() }
         function focusIn() { if (item) item.focusIn() }

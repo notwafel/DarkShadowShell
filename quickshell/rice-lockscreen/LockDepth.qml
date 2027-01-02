@@ -20,7 +20,10 @@ Item {
     property real t: 0
     readonly property bool started: t > 0.03
     visible: started || !Quickshell.env("RICE_LOCK_SHOT")
-    NumberAnimation on t { from: 0; to: 1; duration: 1700; running: face.ready || late.over }
+    NumberAnimation on t { from: 0; to: 1; duration: 1700; running: (d.scene !== "" ? d.softOk || soon.over : face.ready) || late.over }
+    // (a scene begins when the soft wallpaper behind it is there; those that show none do not wait long)
+    property bool softOk: false
+    Timer { id: soon; property bool over: false; interval: 420; running: true; onTriggered: over = true }
     Timer { id: late; property bool over: false; interval: 1200; running: true; onTriggered: over = true }
 
     // ---------- the password view ----------
@@ -76,7 +79,7 @@ Item {
         head: Tr.t("Since you left"); quiet: Tr.t("Nothing new. All quiet."); note: d.away
         soft: Component { Item {
             property string src: ""
-            Image { id: sim; anchors.fill: parent; visible: false; source: parent.src; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; sourceSize.width: 480 }
+            Image { id: sim; onStatusChanged: if (status === Image.Ready || status === Image.Error) d.softOk = true; anchors.fill: parent; visible: false; source: parent.src; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; sourceSize.width: 480 }
             MultiEffect { anchors.fill: parent; source: sim; visible: sim.status === Image.Ready; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.1; saturation: 0.1 }
         } }
     }

@@ -25,7 +25,7 @@ pub struct Bits { l: i32, t: i32, w: i32, h: i32, d: Vec<u8>, /// an emoji: its 
 type Key = (u16, u16, u32, u16, u8, u32);
 struct Seg { t: String, st: u8 }
 pub struct Text {
-    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<(char, u16, u16), u16>, order: HashMap<(Rc<str>, u16), Vec<(String, u32, String)>>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext, /// outlines of whole texts (turned ones are drawn from them)
+    faces: Vec<Face>, names: Option<HashMap<String, char>>, open: HashMap<(String, u32), u16>, fams: HashMap<(Rc<str>, u16), u16>, extra: HashMap<(char, u16, u16), u16>, order: HashMap<(Rc<str>, u16), Arc<Order>>, laid: HashMap<u64, Rc<Laid>>, bits: HashMap<Key, Arc<Bits>>, held: usize, shape: ShapeContext, scale: ScaleContext, /// outlines of whole texts (turned ones are drawn from them)
     lines: HashMap<(u64, u32, u8), Option<Rc<tiny_skia::Path>>>,
 }
 struct Known { fam: String, file: String, index: u32, wt: u16, var: bool, slant: bool, base: String }
@@ -36,6 +36,21 @@ fn list() -> &'static Vec<Known> { LIST.get_or_init(|| { let o = Command::new("f
         for (k, f) in p[0].split(',').enumerate() { v.push(Known { fam: f.replace('\\', ""), file: p[1].to_string(), index: i & 0xffff, wt, var, slant: p[5].trim() != "0", base: if k == 0 { String::new() } else { p[0].split(',').next().unwrap().to_string() } }) } } v }) }
 pub fn preload() { std::thread::spawn(|| { list(); }); }
 pub fn families() -> Vec<String> { let mut v: Vec<String> = list().iter().filter(|k| k.base.is_empty() || true).map(|k| k.fam.clone()).collect(); v.sort(); v.dedup(); v }
+/// the fonts that stand in for a letter a font does not have, one after the other: file, number in it, its letters
+type Order = Vec<(String, u32, String)>;
+static ORDERS: std::sync::Mutex<Option<HashMap<(String, i32), Arc<Order>>>> = std::sync::Mutex::new(None);
+fn class(wt: u16) -> i32 { match wt { 0..=250 => 40, 251..=350 => 50, 351..=450 => 80, 451..=550 => 100, 551..=650 => 180, 651..=750 => 200, 751..=850 => 205, _ => 210 } }
+/// fontconfig is asked once for each kind of font and how bold it is. That takes a moment, so all of them are asked for ahead of time (`ahead`)
+fn order_of(fam: &str, w: i32) -> Arc<Order> {
+    let k = (fam.to_string(), w); if let Some(o) = ORDERS.lock().unwrap().as_ref().and_then(|m| m.get(&k).cloned()) { return o } let n = if fam.is_empty() { "sans-serif" } else { fam };
+    let o = Command::new("fc-match").args(["-a", "-f", "%{file}|%{index}|%{charset}\n", &format!("{}:weight={w}", n.replace('-', "\\-"))]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let mut v: Order = vec![]; for l in o.lines() { let mut p = l.splitn(3, '|'); if let (Some(f), Some(i), Some(s)) = (p.next(), p.next(), p.next()) { let i = i.parse::<u32>().unwrap_or(0) & 0xffff; if !v.iter().any(|x| x.0 == f && x.1 == i) { v.push((f.into(), i, s.into())) } } }
+    let o = Arc::new(v); ORDERS.lock().unwrap().get_or_insert_with(HashMap::new).entry(k).or_insert(o).clone()
+}
+fn ahead(fam: &str) {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(vec![]); { let mut s = SEEN.lock().unwrap(); if s.iter().any(|f| f == fam) { return } s.push(fam.to_string()) }
+    let f = fam.to_string(); let _ = std::thread::Builder::new().name("fonts".into()).stack_size(1 << 20).spawn(move || { extern "C" { fn nice(n: i32) -> i32; } unsafe { nice(10); } for w in [80, 100, 180, 200, 50, 210] { order_of(&f, w); } });
+}
 fn fc(pattern: &str) -> Option<(String, u32)> { let o = Command::new("fc-match").args(["-f", "%{file}|%{index}", pattern]).output().ok()?; let s = String::from_utf8_lossy(&o.stdout).to_string(); let (f, i) = s.split_once('|')?; Some((f.to_string(), i.trim().parse::<u32>().unwrap_or(0) & 0xffff)) }
 fn mixh(h: &mut u64, v: u64) { *h = (h.rotate_left(5) ^ v).wrapping_mul(0x517cc1b727220a95) }
 fn hash(s: &str, f: &Font, w: &Want) -> u64 { let mut h = 0xcbf29ce484222325u64; for c in s.as_bytes().chunks(8) { let mut b = [0u8; 8]; b[..c.len()].copy_from_slice(c); mixh(&mut h, u64::from_le_bytes(b)) } mixh(&mut h, s.len() as u64); for c in f.fam.as_bytes().chunks(8) { let mut b = [0u8; 8]; b[..c.len()].copy_from_slice(c); mixh(&mut h, u64::from_le_bytes(b)) }
@@ -55,13 +70,13 @@ impl Text {
     fn family(&mut self, n: &Rc<str>, wt: u16) -> u16 {
         if let Some(i) = self.fams.get(&(n.clone(), wt)) { return *i }
         let best = list().iter().filter(|k| k.fam.eq_ignore_ascii_case(n)).min_by_key(|k| (k.slant, if k.var { 0 } else { (k.wt as i32 - wt as i32).abs() }));
-        let got = best.map(|k| (k.file.clone(), k.index, k.var, k.wt)).or_else(|| fc(if n.is_empty() { "sans-serif" } else { n }).map(|(f, i)| (f, i, false, 400))); let id = got.and_then(|(f, i, v, w)| self.load(&f, i, v, w)).or_else(|| list().first().and_then(|k| self.load(&k.file, k.index, k.var, k.wt))).unwrap_or(0); self.fams.insert((n.clone(), wt), id); id
+        let got = best.map(|k| (k.file.clone(), k.index, k.var, k.wt)).or_else(|| fc(if n.is_empty() { "sans-serif" } else { n }).map(|(f, i)| (f, i, false, 400))); let id = got.and_then(|(f, i, v, w)| self.load(&f, i, v, w)).or_else(|| list().first().and_then(|k| self.load(&k.file, k.index, k.var, k.wt))).unwrap_or(0); self.fams.insert((n.clone(), wt), id); if !cfg!(test) && !self.faces.get(id as usize).is_none_or(|f| f.symbols) { ahead(n) } id
     }
     /// a letter this font does not have: the first one that has it, in the order fontconfig puts all of them in beside this font (like Qt)
     fn face_of(&mut self, c: char, first: u16, fam: &Rc<str>, wt: u16) -> u16 {
         if c.is_control() || c == ' ' || c == '\u{a0}' || self.faces[first as usize].font().charmap().map(c) != 0 { return first } if let Some(f) = self.extra.get(&(c, first, wt)) { return *f }
-        let k = (fam.clone(), wt); if !self.order.contains_key(&k) { let w = match wt { 0..=250 => 40, 251..=350 => 50, 351..=450 => 80, 451..=550 => 100, 551..=650 => 180, 651..=750 => 200, 751..=850 => 205, _ => 210 }; let n = if fam.is_empty() { "sans-serif" } else { &**fam }; let o = Command::new("fc-match").args(["-a", "-f", "%{file}|%{index}|%{charset}\n", &format!("{}:weight={w}", n.replace('-', "\\-"))]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default(); let mut v: Vec<(String, u32, String)> = vec![]; for l in o.lines() { let mut p = l.splitn(3, '|'); if let (Some(f), Some(i), Some(s)) = (p.next(), p.next(), p.next()) { let i = i.parse::<u32>().unwrap_or(0) & 0xffff; if !v.iter().any(|x| x.0 == f && x.1 == i) { v.push((f.into(), i, s.into())) } } } self.order.insert(k.clone(), v); }
-        let n = c as u32; let has = |s: &str| s.split(' ').any(|r| { let (a, b) = r.split_once('-').unwrap_or((r, r)); let h = |x| u32::from_str_radix(x, 16).unwrap_or(u32::MAX); h(a) <= n && n <= h(b) && h(b) != u32::MAX }); let l: Vec<(String, u32)> = self.order[&k].iter().filter(|x| has(&x.2)).take(4).map(|x| (x.0.clone(), x.1)).collect();
+        let k = (fam.clone(), wt); let order = match self.order.get(&k) { Some(o) => o.clone(), None => { let o = order_of(fam, class(wt)); self.order.insert(k, o.clone()); o } };
+        let n = c as u32; let has = |s: &str| s.split(' ').any(|r| { let (a, b) = r.split_once('-').unwrap_or((r, r)); let h = |x| u32::from_str_radix(x, 16).unwrap_or(u32::MAX); h(a) <= n && n <= h(b) && h(b) != u32::MAX }); let l: Vec<(String, u32)> = order.iter().filter(|x| has(&x.2)).take(4).map(|x| (x.0.clone(), x.1)).collect();
         for (p, i) in l { if let Some(i) = self.load(&p, i, false, wt).filter(|i| self.faces[*i as usize].font().charmap().map(c) != 0) { self.extra.insert((c, first, wt), i); return i } }
         let id = (0..self.faces.len()).find(|i| !self.faces[*i].symbols && self.faces[*i].font().charmap().map(c) != 0).map(|i| i as u16).unwrap_or(first); self.extra.insert((c, first, wt), id); id
     }

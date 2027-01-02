@@ -648,7 +648,9 @@ def desktop_back():
     except OSError:
         pass
 
-SHOT = HOME + "/.cache/rice/lock-shot.png"
+# (V10.01: in memory and not packed, $XDG_RUNTIME_DIR: packing it and reading it again took longer than taking it)
+RUN = os.environ.get("XDG_RUNTIME_DIR") or ""
+SHOT = RUN + "/rice-lock-shot.ppm" if os.path.isdir(RUN) else HOME + "/.cache/rice/lock-shot.ppm"
 
 
 def outputs():
@@ -674,7 +676,7 @@ def outputs():
 
 
 def shot_of(name):
-    return "%s-%s.png" % (SHOT[:-4], re.sub(r"[^\w.-]", "_", name))
+    return "%s-%s.ppm" % (SHOT[:-4], re.sub(r"[^\w.-]", "_", name))
 
 
 def shots():
@@ -692,7 +694,7 @@ def take_shots():
     run = []
     for n in names:
         try:
-            run.append(subprocess.Popen(["grim", "-l", "1", "-o", n, shot_of(n)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            run.append(subprocess.Popen(["grim", "-t", "ppm", "-o", n, shot_of(n)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         except OSError:
             pass
     end = time.time() + 4
@@ -708,13 +710,13 @@ def take_shots():
             json.dump(good, f)
     elif len(names) < 2:
         try:
-            subprocess.run(["grim", "-l", "1", SHOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+            subprocess.run(["grim", "-t", "ppm", SHOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
         except (OSError, subprocess.SubprocessError):
             pass
 
 
 def forget_shots():
-    for f in glob.glob(SHOT[:-4] + "*"):
+    for f in glob.glob(SHOT[:-4] + "*") + glob.glob(HOME + "/.cache/rice/lock-shot*"):
         try:
             os.remove(f)
         except OSError:
@@ -825,23 +827,43 @@ def lock_now(preview=False, test=False):
         return
     sync_shared(any(w.get("enabled") for w in c["widgets"].values()))
     os.makedirs(HOME + "/.cache/rice", exist_ok=True)
-    # Background: Screenshot: what is on the screen now (taken before the lock covers it)
-    # (the Depth style lets it fade into the wallpaper)
-    if (c["background"] == "screenshot" or c["style"] == "depth" or c["style"] in SCENES) and shutil.which("grim"):
+    # what is on the screen now (taken before the lock covers it): every style begins with it and goes over into what it shows, and
+    # Background: Screenshot keeps it
+    if shutil.which("grim"):
         take_shots()
     else:
         forget_shots()
     env = dict(os.environ)
+    if have_shot():
+        env["RICE_LOCK_SHOT"] = SHOT
+        env["RICE_LOCK_SHOTS"] = json.dumps(shots())
+    # V10.01: what it shows goes with it (the lock screen asked for it when it was on the screen already, and was black until then)
+    try:
+        st = json.dumps(state())
+        if len(st) < 100000:
+            env["RICE_LOCK_STATE"] = st
+        st = open(DIR + "/settings-app.json").read()
+        if 0 < len(st) < 100000:
+            env["RICE_LOCK_LOOK"] = st
+    except Exception:
+        pass
     if preview:
         env["RICE_LOCK_PREVIEW"] = "1"
         log = open(HOME + "/.cache/rice/lockscreen-preview.log", "w")
-        subprocess.Popen(ways[0], env=env, stdout=log, stderr=log, start_new_session=True)
+        # (the picture of the screen takes memory: it goes when the preview is closed)
+        if os.fork() == 0:
+            try:
+                os.setsid()
+                for n in range(3):
+                    os.dup2(os.open(os.devnull, os.O_RDWR), n)
+                subprocess.run(ways[0], env=env, stdout=log, stderr=log)
+                if not our_lock_running():
+                    forget_shots()
+            finally:
+                os._exit(0)
         return
     if test:
         env["RICE_LOCK_TEST"] = "1"
-    if (c["style"] == "depth" or c["style"] in SCENES) and have_shot():
-        env["RICE_LOCK_SHOT"] = SHOT
-        env["RICE_LOCK_SHOTS"] = json.dumps(shots())
     try:
         # the one you chose, then the other one (Rust: Quickshell), then hyprlock: whoever opens the session ends it
         for n, cmd in enumerate(ways):
@@ -850,6 +872,7 @@ def lock_now(preview=False, test=False):
         hyprlock()
     finally:
         forget(ACTIVE, FALLBACK)
+        forget_shots()
         desktop_back()
 
 
@@ -930,45 +953,50 @@ def screen(state):
         pass
 
 
+def state():
+    """everything the lock screen shows, as it is now"""
+    out = load()
+    out["has_face"] = os.path.exists(HOME + "/.face")
+    out["accent"] = "#%02x%02x%02x" % accent()
+    out["wall"] = wall_path()
+    out["shot"] = SHOT if (out.get("background") == "screenshot" or out["style"] == "depth" or out["style"] in SCENES) and have_shot() else ""
+    out["shots"] = shots() if out["shot"] else []
+    # the person cut out of this wallpaper (rice-depth), when there is one
+    out["cut"] = ""
+    try:
+        dj = json.load(open(HOME + "/.cache/rice/depth.json"))
+        if dj.get("ok") and dj.get("wall") == out["wall"] and os.path.exists(dj.get("cut", "")):
+            out["cut"] = dj["cut"]
+    except Exception:
+        pass
+    # what the widgets show and how see-through they are is set for the desktop
+    try:
+        dj = json.load(open(DESKTOP))
+    except Exception:
+        dj = {}
+    for k, w in out["widgets"].items():
+        for n in W_SAME:
+            x = (dj.get("widgets", {}).get(k) or {}).get(n)
+            if n not in w and x is not None:
+                w[n] = x
+    out["wlook"] = {"alpha": dj.get("widgetOpacity", 1), "adapt": dj.get("widgetAdapt", True) is not False, "blur": dj.get("widgetBlur", True) is not False}
+    out["pam"] = "hyprlock" if os.path.exists("/etc/pam.d/hyprlock") else "login"
+    out["shell_ok"] = bool(lock_ways(qs_bin()))
+    out["has_hyprlock"] = bool(shutil.which("hyprlock"))
+    if out.get("fingerprint"):
+        fp = fingerprint()
+        out["fp_ok"] = fp["ok"]
+        out["fp_dir"] = fp["dir"]
+    if out.get("face"):
+        fc = face()
+        out["face_ok"], out["fp_dir"] = fc["ok"], fc["dir"]
+    return out
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
     if cmd == "state":
-        out = load()
-        out["has_face"] = os.path.exists(HOME + "/.face")
-        out["accent"] = "#%02x%02x%02x" % accent()
-        out["wall"] = wall_path()
-        out["shot"] = SHOT if (out.get("background") == "screenshot" or out["style"] == "depth" or out["style"] in SCENES) and have_shot() else ""
-        out["shots"] = shots() if out["shot"] else []
-        # the person cut out of this wallpaper (rice-depth), when there is one
-        out["cut"] = ""
-        try:
-            dj = json.load(open(HOME + "/.cache/rice/depth.json"))
-            if dj.get("ok") and dj.get("wall") == out["wall"] and os.path.exists(dj.get("cut", "")):
-                out["cut"] = dj["cut"]
-        except Exception:
-            pass
-        # what the widgets show and how see-through they are is set for the desktop
-        try:
-            dj = json.load(open(DESKTOP))
-        except Exception:
-            dj = {}
-        for k, w in out["widgets"].items():
-            for n in W_SAME:
-                x = (dj.get("widgets", {}).get(k) or {}).get(n)
-                if n not in w and x is not None:
-                    w[n] = x
-        out["wlook"] = {"alpha": dj.get("widgetOpacity", 1), "adapt": dj.get("widgetAdapt", True) is not False, "blur": dj.get("widgetBlur", True) is not False}
-        out["pam"] = "hyprlock" if os.path.exists("/etc/pam.d/hyprlock") else "login"
-        out["shell_ok"] = bool(lock_ways(qs_bin()))
-        out["has_hyprlock"] = bool(shutil.which("hyprlock"))
-        if out.get("fingerprint"):
-            fp = fingerprint()
-            out["fp_ok"] = fp["ok"]
-            out["fp_dir"] = fp["dir"]
-        if out.get("face"):
-            fc = face()
-            out["face_ok"], out["fp_dir"] = fc["ok"], fc["dir"]
-        print(json.dumps(out))
+        print(json.dumps(state()))
         return
     if cmd == "face":
         print(json.dumps(face()))

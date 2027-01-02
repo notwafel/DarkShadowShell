@@ -22,6 +22,14 @@ Item {
         "hello", "day", "year", "timer", "sun", "moon", "meteo", "art", "pet", "own", "own2", "own3", "own4"]
     readonly property real bw: base && base[0] > 0 ? base[0] : width
     readonly property real bh: base && base[1] > 0 ? base[1] : height
+    // V10.01: where they lie (the sound, which stands behind everything, left out): the lock screen's own parts keep clear of them
+    readonly property var taken: {
+        const o = []
+        for (const x of kids) { if (!x || x.free) continue
+            const w = x.dispW * x.ks, h = x.dispH * x.ks
+            o.push({ x: (x.px + x.dispW / 2) * x.kx - w / 2, y: (x.py + x.dispH / 2) * x.ky - h / 2, w: w, h: h }) }
+        return o
+    }
     LumGrid { visible: lw.book === null && Look.adapt; path: visible ? lw.wall : ""; sw: lw.width; sh: lw.height }
     Repeater {
         model: lw.ids

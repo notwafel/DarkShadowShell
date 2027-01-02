@@ -12,6 +12,7 @@ Item {
     property bool mine: false                // make the soft copy here
     property real t: 1
     property bool live: visible
+    readonly property var taken: wl.item && wl.item.taken ? wl.item.taken : []
     readonly property bool some: { const w = cfg.widgets || {}; for (const k in w) if (w[k] && w[k].enabled === true) return true; return false }
     Image { id: im; visible: false; width: 480; height: Math.round(480 * ll.height / Math.max(1, ll.width)); source: ll.mine && ll.some && ll.wall !== "" ? "file://" + ll.wall : ""; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false }
     MultiEffect { id: se; visible: false; width: im.width; height: im.height; source: im; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.85; saturation: 0.25; layer.enabled: true }

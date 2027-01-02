@@ -39,7 +39,8 @@ case "+$wm+" in *+drift+*|*+all+*) need driftwm; takes rice-drift check; takes d
 takes /home/tester/.local/bin/rice-settings-rs --version
 takes /home/tester/.local/bin/rice-check json
 ls /usr/share/wayland-sessions 2>/dev/null | tr '\n' ' '; echo
-grep -nE "^error|error:|rror: |ERROR|FAILED|could not|cannot find|No such file|No provider|Problem:|nothing provides|conflicts|ERROR:|No package|not found" /tmp/rice.log | grep -v dconf | tail -n 60 || true
+grep -nE "^error|error:|rror: |ERROR|FAILED|could not|cannot find|No such file|No provider|nothing provides|ERROR:|No package|not found" /tmp/rice.log | grep -v dconf | tail -n 60 || true
+grep -A14 "^Problem: 1" /tmp/rice.log | head -40 || true
 if command -v rpm >/dev/null && command -v mango >/dev/null; then rpm -qi "$(rpm -qf "$(command -v mango)")" | grep -E "^(Name|Version|Vendor|Source)"; rpm -ql "$(rpm -qf "$(command -v mango)")" | head -20; command -v dnf >/dev/null && dnf -q provides "*/mmsg" 2>/dev/null | head -8; fi
 [ "$bad" = 0 ] || { echo; echo "the last lines of the log:"; grep -v "dconf\|^(Reading\|^$" /tmp/rice.log | tail -n 60; exit 1; }
 say "a second run is quiet and changes nothing that matters"

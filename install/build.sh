@@ -193,6 +193,7 @@ BUILD_SWWW_APT=("cargo-1.91|cargo-1.93|cargo-1.89|cargo" "rustc-1.91|rustc-1.93|
 BUILD_SWWW_ZYPPER=(cargo rust gcc git "pkgconfig(liblz4)" "pkgconfig(wayland-client)" "pkgconfig(wayland-protocols)")
 
 BUILD_DRIFT_DNF=(git make gcc cargo rust pkgconf-pkg-config libseat-devel libdisplay-info-devel libinput-devel mesa-libgbm-devel libxkbcommon-devel wayland-devel systemd-devel)
+BUILD_DRIFT_PACMAN=(git base-devel rust seatd libdisplay-info libinput mesa libxkbcommon wayland systemd-libs)
 BUILD_DRIFT_XBPS=(git make gcc cargo rust pkg-config libseat-devel libdisplay-info-devel libinput-devel libgbm-devel libxkbcommon-devel wayland-devel eudev-libudev-devel)
 BUILD_DRIFT_EMERGE=("dev-lang/rust-bin|dev-lang/rust" dev-vcs/git sys-auth/seatd media-libs/libdisplay-info dev-libs/libinput media-libs/mesa x11-libs/libxkbcommon dev-libs/wayland)
 

@@ -17,6 +17,7 @@ jobs:
       matrix:
         include:
           - { name: Arch, image: "archlinux:latest", wm: all }
+          - { name: "Arch, one more", image: "archlinux:latest", wm: hyprland, add: sway drift }
           - { name: Fedora, image: "fedora:latest", wm: all }
           - { name: "Ubuntu 26.04", image: "ubuntu:26.04", wm: niri+mango+sway+drift }
           - { name: "Debian 13", image: "debian:13", wm: niri+sway+drift }
@@ -28,4 +29,4 @@ jobs:
         if: inputs.only == '' || inputs.only == matrix.name
       - name: ${{ matrix.name }}, ${{ matrix.wm }}
         if: inputs.only == '' || inputs.only == matrix.name
-        run: docker run --rm -v "$PWD:/w:ro" ${{ matrix.image }} sh -c 'command -v bash >/dev/null || xbps-install -Sy bash; exec bash /w/tests/distro-install.sh ${{ matrix.wm }}'
+        run: docker run --rm -e "ADD=${{ matrix.add }}" -v "$PWD:/w:ro" ${{ matrix.image }} sh -c 'command -v bash >/dev/null || xbps-install -Sy bash; exec bash /w/tests/distro-install.sh ${{ matrix.wm }}'

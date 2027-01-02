@@ -8,6 +8,8 @@
   rice-update back [VERSION|list] [--yes]
                             go back to the version you had before this one (or to VERSION); your settings stay.
                             rice-update brings the newest one again
+  rice-update wm NAME       one more window manager for the shell (niri, hyprland, mango, sway or drift), from the copy of the shell
+                            you have: nothing is fetched from GitHub, and it is no update
   rice-update repair        put the shell's files of your version back (yours are kept next to them, .rice-mine)
   rice-update watch [on|off|state]  background: checks after login and once a day, shows a notification; off: no checks
                             (how often: every_minutes in ~/.config/rice/update.json, 60 - 10080)
@@ -759,7 +761,35 @@ def watch():
         time.sleep(TICK)
 
 
+def one_more(name):
+    """another window manager next to the one you have. It is the installer of YOUR version that does it, so a copy that is newer
+    than GitHub's (a package you got directly), or one without git, can do it just as well. It used to be an update, and that
+    one said "nothing to update" and went home"""
+    if name not in ("hyprland", "niri", "mango", "sway", "drift"):
+        print("wm: hyprland, niri, mango, sway or drift")
+        return 2
+    r = repo()
+    if not r:
+        print("The folder the shell was installed from is gone. Unpack (or clone) it again and run ./install.sh --update there once,")
+        print("or in it directly:  ./install.sh --add-wm=" + name)
+        return 1
+    env = dict(os.environ)
+    for k in ("RICE_GUI", "NO_COLOR", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE"):
+        env.pop(k, None)
+    snapshot()
+    previous = signal.signal(signal.SIGINT, lambda *_: None)
+    try:
+        code = subprocess.call(["./install.sh", "--pulled", "--add-wm=" + name], cwd=r, env=env)
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    return 130 if code == -signal.SIGINT else code
+
+
 def run(args):
+    # (Settings before this version asked for it like that)
+    one = [x.split("=", 1)[1] for x in args if x.startswith("--add-wm=")]
+    if one and len(args) == 1:
+        sys.exit(one_more(one[0]))
     r = repo()
     if not r:
         print("Could not find your copy of the repo. Clone it again:")
@@ -922,6 +952,8 @@ def main(a):
             c["snapshot"] = a[2] == "on"
             save_cfg(c)
         print("on" if c["snapshot"] else "off")
+    elif cmd == "wm" and len(a) == 3:
+        sys.exit(one_more(a[2]))
     elif cmd == "repair":
         sys.exit(repair())
     elif cmd == "center":

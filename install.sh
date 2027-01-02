@@ -883,10 +883,10 @@ mango_talks() {
   task "mmsg (the shell speaks with MangoWM through it)" sudo dnf install -y /usr/bin/mmsg ||
     warn "This MangoWM comes without mmsg, and the shell needs it to hear about workspaces and windows: take Hyprland, niri, sway or DriftWM for now"
 }
-# V10: DriftWM has no package on Fedora, Void and Gentoo: built from its pinned source (install/build.sh)
+# V10: DriftWM has no package on Fedora, Void and Gentoo: built from its pinned source (install/build.sh); on Arch only when the AUR did not give it
 drift_from_source() {
   has_drift || return 0
-  case "$FAMILY" in fedora|void|gentoo) ;; *) return 0 ;; esac
+  case "$FAMILY" in fedora|void|gentoo|arch) ;; *) return 0 ;; esac
   if [ "$DRY_RUN" = 1 ]; then info "would build DriftWM from its source (install/build.sh drift)"; return 0; fi
   # shellcheck source=install/build.sh
   . "$ROOT/install/build.sh"
@@ -896,6 +896,7 @@ drift_from_source() {
   case "$FAMILY" in
     fedora) live "Getting what the build needs" sudo dnf install -y "${BUILD_DRIFT_DNF[@]}" ;;
     void) live "Getting what the build needs" sudo xbps-install -y "${BUILD_DRIFT_XBPS[@]}" ;;
+    arch) live "Getting what the build needs" sudo pacman -S --needed --noconfirm "${BUILD_DRIFT_PACMAN[@]}" ;;
   esac
   live "Building DriftWM $DRIFT_VER" build_drift || warn "DriftWM could not be built (see $LOG). Try again later:  bash install/build.sh drift"
 }

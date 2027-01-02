@@ -154,7 +154,7 @@ def main(a):
         subprocess.run([BIN + "/logout"])
     elif c == "get" and len(a) == 3 and a[2] in KNOWN:
         # (the installer does it: this one as well, so the one you have keeps working)
-        subprocess.Popen([BIN + "/rice-term", "--class", "rice-care", "-e", "bash", "-c", '"$HOME/.local/bin/rice-update" --add-wm=%s; printf "\\n"; read -rp "Done. Enter closes this window. "' % a[2]],
+        subprocess.Popen([BIN + "/rice-term", "--class", "rice-care", "-e", "bash", "-c", '"$HOME/.local/bin/rice-update" wm %s; printf "\\n"; read -rp "Done. Enter closes this window. "' % a[2]],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     else:
         sys.exit(__doc__)

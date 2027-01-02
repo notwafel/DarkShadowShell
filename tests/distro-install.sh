@@ -26,6 +26,15 @@ run() { sudo -u tester -H env USER=tester LANG=C.UTF-8 TERM=xterm RICE_TUI=0 PAT
 say "install.sh --wm=$wm"
 rc=0; run bash -c 'cd ~/shell && RICE_LOG=/tmp/rice.log ./install.sh -y --classic --no-upgrade --wm='"$wm"' '"$*" 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tr '\r' '\n' | grep -v '^ *$' | awk '!seen[$0]++' | tail -n 160 || rc=$?
 [ "$rc" = 0 ] || { echo "install.sh ended with $rc"; tail -n 80 /tmp/rice.log; exit 1; }
+# one more window manager later, as Settings > System > Other desktops does it. The folder is no git copy, like a package
+if [ -n "${ADD:-}" ]; then
+  rm -rf /home/tester/shell/.git
+  for w in $ADD; do
+    say "rice-update wm $w"
+    run bash -c 'RICE_LOG=/tmp/rice-'"$w"'.log rice-update wm '"$w" </dev/null 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tr '\r' '\n' | grep -v '^ *$' | awk '!seen[$0]++' | tail -n 60
+    wm="$wm+$w"
+  done
+fi
 say "what it left"
 bad=0
 need() { local p; if p="$(run bash -c "command -v $1")"; then echo "ok   $1  ($p)"; else echo "MISS $1"; bad=1; fi; }

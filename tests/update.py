@@ -382,5 +382,12 @@ ok(run() == 0, "Quickshell with it is")
 run("kill")
 time.sleep(0.3)
 ok(sh.poll() is not None, "and a restart ends it")
+# ---------- one more window manager: your copy does it, without git and newer than GitHub's too ----------
+Z = H + "/package"
+put(Z + "/install.sh", '#!/bin/sh\nprintf "%s\\n" "$*" > "' + T + '/asked"\n', True)
+put(Z + "/VERSION", "99.00\n"); put(H + "/.config/rice/version", "99.00\n"); put(H + "/.config/rice/repo", Z + "\n")
+for a in (["wm", "sway"], ["--add-wm=sway"]):
+    p = subprocess.run([sys.executable, ROOT + "/bin/rice-update"] + a, env=dict(os.environ, HOME=H), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    ok(p.returncode == 0 and read(T + "/asked") == "--pulled --add-wm=sway\n", "rice-update " + " ".join(a), p.stdout + p.stderr); os.remove(T + "/asked")
 shutil.rmtree(T)
 print("1..%d" % n)

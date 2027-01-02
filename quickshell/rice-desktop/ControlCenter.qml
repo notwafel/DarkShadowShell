@@ -5,7 +5,8 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
 
-// The control center grows from the bell on an island bar. Shortcuts can open the side panel.
+// The control center grows from the bell on the bar. Where no bar can carry it (none is there, it stands at a side, a film covers it) the
+// same card comes out of the edge of the screen by itself. (The tall panel at the right side is gone since V10.)
 // V8.10: your tiles on top (CcGrid.qml: the pencil lets you move, stretch, add and remove them), your notifications below.
 // (The calendar, the weather and the system are cards of the bar now.)
 // It reads anything only while it is open.
@@ -25,6 +26,7 @@ PanelWindow {
     readonly property rect shelfRect: Qt.rect(side.x, side.y, side.visible ? side.width : 0, side.height)
 
     function toggleFrom(bar, x) {
+        if (!(x >= 0)) x = 0                 // (never "not a number": then no part of the bar was the nearest, and the panel of the past opened)
         if (queued) {
             const sameBar = pendingBar === bar
             hide()
@@ -104,6 +106,7 @@ PanelWindow {
     property bool pre: false
     function show() {
         if (pre) return
+        covered = Wm.fullOn(screen)
         pre = true
         Qt.callLater(function() { if (cc.pre) cc.open = true })
     }
@@ -233,21 +236,26 @@ PanelWindow {
     // niri: blur behind it (Hyprland blurs this layer with its own rule)
     NiriBlur { win: cc; items: [sideGlass] }
     color: "transparent"
-    anchors { top: true; right: true; bottom: true }
-    // the panel, and room beside it for the tiles to add. Always the same size: a window that grows while you see it is squeezed
-    // for a moment on Hyprland. (the rest of the screen steps back while you edit: Catch.qml in shell.qml)
-    implicitWidth: Math.min(sw, 440 + 12 + 314 + 50)
+    // (the whole screen: a click beside the card closes it, and while you edit the rest steps back)
+    anchors { top: true; left: true; right: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-cc"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    Rectangle { anchors.fill: parent; visible: opacity > 0.01; color: "#000000"; opacity: !cc.attached && cc.open && cc.edit ? 0.45 : 0; Behavior on opacity { NumberAnimation { duration: 240 } } }
     MouseArea { anchors.fill: parent; onClicked: cc.away() }
     Item { focus: cc.open; Keys.onEscapePressed: cc.away() }
 
-    readonly property real panelW: attached && attachedCard ? attachedCard.cardW("control") : Math.min(440, Math.max(1, width - 24))
+    // on its own: where the bar would carry it, from the same edge
+    readonly property var wall: shortcutBar && shortcutBar.bc && shortcutBar.bc.enabled !== false ? shortcutBar : null
+    readonly property bool low: !!wall && !wall.vertical && wall.atBottom
+    property bool covered: false               // (asked once, when it opens: with the keyboard in the card no window is the active one any more)
+    readonly property real drop: wall && !wall.vertical && !covered && !wall.hideOn ? wall.pourEdge + 6 : 10
+    readonly property real origin: wall && !wall.vertical && wall.controlOrigin > 0 ? wall.controlOrigin + wall.gap : width / 2
+    readonly property real panelW: attached && attachedCard ? attachedCard.cardW("control") : Math.min(580, Math.max(1, width - 16))
     readonly property real panelH: Math.max(1, attached
         ? Math.min(436, (attachBar.screen ? attachBar.screen.height : 1080) - attachBar.pourEdge - 12)
-        : height - 70)
+        : Math.min(436, height - drop - 12))
     Item {
         id: presentation
         parent: cc.attached ? cc.attachBar.cardRoot : cc.contentItem
@@ -265,30 +273,34 @@ PanelWindow {
     Shadow {
         parent: presentation
         x: shape.x; y: shape.y; width: shape.width; height: shape.height
-        radius: Look.sq ? 0 : 32
-        opacity: shape.opacity; scale: shape.scale; transformOrigin: Item.TopRight
+        radius: Look.sq ? 0 : 28
+        opacity: shape.opacity
         on: !cc.attached && Look.shadows && Look.shadowPanels
     }
     Item {
         id: shape
         parent: presentation
-        width: cc.panelW; height: cc.panelH
-        x: cc.width - width - 12 + 64 * (1 - cc.et); y: 58
+        // it pours out of the edge like the cards of the bar: wider and longer at once, what stands in it stays where it is
+        readonly property real kw: 0.5 + 0.5 * Math.min(1, cc.et * 1.15)
+        width: cc.panelW * kw; height: Math.max(1, cc.panelH * cc.et)
+        x: Math.max(8, Math.min(cc.width - cc.panelW - 8, cc.origin - cc.panelW / 2)) + (cc.panelW - width) / 2
+        y: cc.low ? cc.height - cc.drop - height : cc.drop
         visible: !cc.attached
-        scale: 0.94 + 0.06 * cc.et
-        transformOrigin: Item.TopRight
-        opacity: Math.min(1, cc.et * 1.5)
+        opacity: Math.min(1, cc.et * 2.5)
         Item { id: viewport; anchors.fill: parent; clip: true }
     }
     Item {
         id: panel
         parent: cc.hostedPage || viewport
         width: cc.panelW; height: cc.panelH
+        x: cc.attached ? 0 : (shape.width - width) / 2; y: cc.attached || !cc.low ? 0 : shape.height - height
         Rectangle {
             id: sideGlass
+            parent: viewport
+            z: -1
             anchors.fill: parent
             visible: !cc.attached
-            radius: Look.sq ? 0 : 32
+            radius: Look.sq ? 0 : Math.min(28, width / 2, height / 2)
             color: cc.surface
             border.width: 1; border.color: pal.line
             Skin { r: parent.radius; live: true }
@@ -506,7 +518,7 @@ PanelWindow {
         width: 300; height: sc.implicitHeight + 40
         x: cc.attached ? Math.max(8, Math.min(presentation.width - width - 8,
             cc.attachedCard.x >= width + 14 ? cc.attachedCard.x - width - 14 : cc.attachedCard.x + panel.width + 14))
-            : shape.x - width - 14 + 40 * (1 - p)
+            : shape.x >= width + 22 ? shape.x - width - 14 + 40 * (1 - p) : shape.x + shape.width + 14 - 40 * (1 - p)
         y: cc.attached ? (!cc.attachBar.atBottom ? cc.attachBar.barH : -Math.min(height, cc.panelH)) : shape.y
         radius: Look.sq ? 0 : 30; color: Qt.rgba(cc.surface.r, cc.surface.g, cc.surface.b, Math.max(0.96, cc.surface.a)); border.width: 1; border.color: pal.line
         Frame { }

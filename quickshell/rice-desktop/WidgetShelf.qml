@@ -149,15 +149,15 @@ Item {
                     Rectangle { visible: mn.sty === "stems"; width: parent.width; height: width; radius: Look.sq ? 0 : width / 2; color: sf.pal.fg }
                     Column { visible: mn.sty === "blocks"; anchors.fill: parent; spacing: 3; topPadding: 4; Repeater { model: 12; Rectangle { width: parent.width; height: 2; color: sf.pal.card } } }
                     Rectangle { visible: mn.sty === "peaks"; y: -7; width: parent.width; height: 3; color: sf.pal.fg } } } }
-        Loader { id: body; asynchronous: true; active: !mn.isViz && !mn.isClock && !mn.isTerm && !mn.isOwn && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
+        Loader { id: body; opacity: status === Loader.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } asynchronous: true; active: !mn.isViz && !mn.isClock && !mn.isTerm && !mn.isOwn && mn.wid !== ""; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k; transformOrigin: Item.Center
             sourceComponent: WidgetBody { wid: mn.wid; sty: mn.sty; pal: wp; bg: 1; conf: sf.book && mn.wid !== "" && sf.book.wc ? sf.book.wc(mn.wid) : ({}); running: mn.run && sf.enabled } }
         OwnWidget { id: owL; visible: mn.isOwn; anchors.centerIn: parent; width: natW; height: natH; scale: mn.k; pal: wp; running: mn.isOwn && mn.run && sf.enabled; make: mn.isOwn && sf.book ? sf.book.wc(mn.wid).make || null : null }
-        Loader { id: ckL; asynchronous: true; active: mn.isClock; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k
+        Loader { id: ckL; opacity: status === Loader.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } asynchronous: true; active: mn.isClock; anchors.centerIn: parent; width: mn.nw; height: mn.nh; scale: mn.k
             sourceComponent: ClockWidget { clockStyle: mn.sty !== "" ? mn.sty : (sf.book ? sf.book.styleOf("clock") : "expressive"); pal: wp; behind: false; bw: 1920; bh: 1080 } }
         Rectangle { visible: mn.isTerm; anchors.centerIn: parent; width: parent.width * 0.9; height: width * 0.6; radius: Look.sq ? 0 : 12; color: "#111318"
             Text { x: 12; y: 10; text: "$ btop_"; color: "#9ece6a"; font.family: Fonts.mono; font.pixelSize: 13 } }
         // nothing to draw yet (no music plays ...): its sign
-        MIcon { anchors.centerIn: parent; visible: !mn.isViz && !mn.isClock && !mn.isTerm && !mn.isOwn && body.status !== Loader.Ready; size: 30; name: "widgets"; glyph: ""; color: sf.pal.dim }
+        MIcon { anchors.centerIn: parent; visible: !mn.isViz && !mn.isTerm && !mn.isOwn && (mn.isClock ? ckL : body).status !== Loader.Ready; size: 30; name: "widgets"; glyph: ""; color: sf.pal.dim }
     }
 
     // ---------- the looks, on both sides of the picture ----------

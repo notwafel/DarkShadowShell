@@ -25,8 +25,10 @@ Singleton {
     property real glass: 0.76
     property bool wantBlur: true                // Settings > Blur
     readonly property bool glassBlur: wantBlur && !cannotBlur
-    property bool cannotBlur: false             // plain sway: the panels are solid there (shell.qml says it)
-    readonly property real panel: Ease.contrast ? 1 : glassBlur ? glass : Math.max(0.94, glass)
+    property bool cannotBlur: false             // plain sway and DriftWM: the panels are solid there (shell.qml says it)
+    // how solid something really gets: see-through without blur behind it, the wallpaper stood between the letters (less than half: you want it clear)
+    function firm(a) { return cannotBlur && a > 0.5 ? Math.max(0.97, a) : a }
+    readonly property real panel: Ease.contrast ? 1 : glassBlur ? glass : Math.max(0.97, glass)
     readonly property real tiles: glassBlur && !flat && !Ease.contrast ? 0.7 : 1          // the cards that lie on them
     // V9.1.7: this is the lock screen: its widgets may show things and play music, but change no setting
     property bool locked: false

@@ -548,21 +548,5 @@
 [72, "Lights in your color", "Lights, camera", "", "row"],
 [72, "Look through the camera", "Lights, camera", "", "row"],
 [73, "Changed lately", "", "Undo puts only that one back.", "section"],
-[73, "A whole day back", "", "Every setting as it was at the start of that day. What you have now is kept too.", "section"],
-[74, "Desktop mode", "", "", "row"],
-[74, "Windows", "", "Hold a title bar to move the window, pull an edge to resize it, click twice to fill the screen", "section"],
-[74, "Title bars", "Windows", "The name of the app and its buttons: minimize, maximize, close", "row"],
-[74, "Only on the window you are in", "Windows", "", "row"],
-[74, "The name on the title bar", "Windows", "", "row"],
-[74, "How tall they are", "Windows", "", "row"],
-[74, "Fill a part of the screen", "Windows", "Let go of a window at the top, at a side or in a corner. You see where before you let go", "row"],
-[74, "New windows a little beside each other", "Windows", "So that one never hides another completely", "row"],
-[74, "Apps without a title bar", "Windows", "", "row"],
-[74, "Taskbar", "", "It is there while Desktop mode is on. A click on the app you are in puts it away, another click brings it back", "section"],
-[74, "Style", "Taskbar", "", "row"],
-[74, "When it shows", "Taskbar", "", "row"],
-[74, "Size", "Taskbar", "", "row"],
-[74, "Grow under the pointer", "Taskbar", "", "row"],
-[74, "See-through", "Taskbar", "", "row"],
-[74, "More: the order, the apps, the icons", "Taskbar", "In Edit mode, on the screen itself", "row"]
+[73, "A whole day back", "", "Every setting as it was at the start of that day. What you have now is kept too.", "section"]
 ]

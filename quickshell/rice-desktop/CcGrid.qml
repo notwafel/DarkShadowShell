@@ -10,7 +10,7 @@ Item {
     property var cc: null                      // the control center: colors, data, what a switch does
     property bool edit: false
     property int savedCols: 0
-    readonly property int cols: savedCols || (cc && cc.attached && width >= 480 ? 6 : 4)
+    readonly property int cols: savedCols || (width >= 480 ? 6 : 4)
     readonly property real gap: 10
     readonly property real cw: (width - (cols - 1) * gap) / cols
     readonly property real ch: 70

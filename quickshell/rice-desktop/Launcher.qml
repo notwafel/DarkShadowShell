@@ -25,7 +25,7 @@ PanelWindow {
     // the style: drawer (the old List, Grid, Split, Bar and Classic come here too), spotlight, side
     readonly property string lay: rs.layout === "spotlight" || rs.layout === "side" ? rs.layout : "drawer"
     readonly property string where: rs.position === "top" || rs.position === "bottom" ? rs.position : "center"
-    readonly property real alpha: rs.transparency === false ? 1 : (rs.opacity !== undefined ? rs.opacity : 0.82)
+    readonly property real alpha: rs.transparency === false ? 1 : Look.firm(rs.opacity !== undefined ? rs.opacity : 0.82)
     readonly property bool icons: rs.icons !== false
     readonly property int nlines: rs.lines ? rs.lines : 8
     readonly property string ff: Fonts.main

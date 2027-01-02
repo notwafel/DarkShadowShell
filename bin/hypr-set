@@ -62,7 +62,8 @@ OLD_BLUR_DEFAULTS = {
 
 def niri_apply():
     try:
-        subprocess.run([BIN + ("/rice-" + OTHER if OTHER else "/rice-mango" if MANGO else "/rice-niri"), "apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        subprocess.run([BIN + ("/rice-" + OTHER if OTHER else "/rice-mango" if MANGO else "/rice-niri"), "apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                       env=dict(os.environ, RICE_HYPR_SET="1"))        # (it asks hypr-set for the keyboard, and we hold hypr-set's lock: 10 seconds for nothing at every change)
     except Exception:
         pass
 
@@ -681,9 +682,9 @@ def cmd_binds():
     if NIRI:
         print(json.dumps({"custom": s["binds"], "active": niri_binds()[:160]}))
         return
-    if MANGO:
+    if MANGO or OTHER:
         try:
-            l = ["%s  ->  %s" % (b["keys"], b["what"]) for b in json.loads(sh([BIN + "/rice-mango", "binds"]))]
+            l = ["%s  ->  %s" % (b["keys"], b["what"]) for b in json.loads(sh([BIN + "/rice-" + (OTHER or "mango"), "binds"]))]
         except Exception:
             l = []
         print(json.dumps({"custom": s["binds"], "active": l[:160], "off": s["off"]}))
@@ -835,6 +836,53 @@ def cmd_autostart_toggle(line):
     open(MAIN, "w").write("\n".join(lines))
 
 
+def other_tool():
+    """rice-sway or rice-drift as a module"""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    ld = importlib.machinery.SourceFileLoader("rice_" + OTHER, BIN + "/rice-" + OTHER)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(m)
+    return m
+
+
+TURNS = {"normal": 0, "90": 1, "180": 2, "270": 3, "flipped": 0, "flipped-90": 1, "flipped-180": 2, "flipped-270": 3}
+
+
+def sway_monitors():
+    m = other_tool()
+    res = []
+    for o in m.ask(m.GET_OUT) or []:
+        cur, r, on = o.get("current_mode") or {}, o.get("rect") or {}, o.get("active") is True
+        res.append({"name": o.get("name", ""), "width": cur.get("width", 0), "height": cur.get("height", 0), "refreshRate": (cur.get("refresh") or 60000) / 1000.0, "scale": (o.get("scale") or 1) if on else 1,
+                    "x": r.get("x", 0), "y": r.get("y", 0), "disabled": not on, "transform": TURNS.get(str(o.get("transform", "normal")), 0),
+                    "description": " ".join(x for x in (o.get("make"), o.get("model")) if x and x != "Unknown"),
+                    "availableModes": ["%dx%d@%.3fHz" % (x["width"], x["height"], (x.get("refresh") or 60000) / 1000.0) for x in o.get("modes") or []]})
+    return [x for x in res if x["name"] and not x["name"].startswith("__")]
+
+
+def drm_modes(name):
+    """what the kernel knows of a screen (without the refresh rates)"""
+    import glob
+    for p in glob.glob("/sys/class/drm/card*-%s/modes" % glob.escape(name)):
+        try:
+            return list(dict.fromkeys(x for x in open(p).read().split() if re.fullmatch(r"\d+x\d+", x)))
+        except OSError:
+            pass
+    return []
+
+
+def drift_monitors():
+    """DriftWM without wlr-randr: what it says itself"""
+    res = []
+    for o in other_tool().screens_now():
+        now = "%dx%d" % (o["pw"], o["ph"])
+        res.append({"name": o["name"], "width": o["pw"], "height": o["ph"], "refreshRate": o["rate"] or 60, "scale": o["scale"] or 1, "x": o["x"], "y": o["y"], "disabled": False, "transform": 0, "description": "",
+                    "availableModes": ["%s@%.3fHz" % (now, o["rate"] or 60)] + ["%s@60.000Hz" % x for x in drm_modes(o["name"]) if x != now]})
+    return res
+
+
 def monitors_json():
     """Hyprland's monitors, or niri's outputs in the same shape (width/height in pixels, availableModes)"""
     if NIRI:
@@ -859,7 +907,9 @@ def monitors_json():
                         "description": " ".join(x for x in (o.get("make"), o.get("model")) if x),
                         "availableModes": ["%dx%d@%.3fHz" % (m["width"], m["height"], m["refresh_rate"] / 1000.0) for m in modes]})
         return res
-    if MANGO:       # (mango's own list has no modes: wlr-randr has everything)
+    if OTHER == "sway":
+        return sway_monitors()
+    if MANGO or OTHER:       # (mango's and DriftWM's own lists have no modes: wlr-randr has everything)
         try:
             outs = json.loads(sh(["wlr-randr", "--json"]))
         except Exception:
@@ -874,7 +924,7 @@ def monitors_json():
                         "transform": {"normal": 0, "90": 1, "180": 2, "270": 3}.get(str(o.get("transform", "normal")), 0),
                         "description": " ".join(x for x in (o.get("make"), o.get("model")) if x and x != "Unknown") or o.get("description", ""),
                         "availableModes": ["%dx%d@%.3fHz" % (m["width"], m["height"], m["refresh"]) for m in modes]})
-        return res
+        return res if res or not OTHER else drift_monitors()
     try:
         return json.loads(sh(["hyprctl", "-j", "monitors", "all"]))
     except Exception:
@@ -917,8 +967,28 @@ def mode_str(m):
     return "%dx%d@%s" % (m["width"], m["height"], mon_rate(m.get("refreshRate", 60)))
 
 
+def sway_set(st):
+    """sway: a screen the way st says, right away"""
+    name, c = '"%s"' % st["name"].replace('"', ""), []
+    if st.get("disabled"):
+        return other_tool().do("output %s disable" % name)
+    mm = re.match(r"(\d+)x(\d+)@([\d.]+)", str(st.get("mode") or ""))
+    if mm and mm.group(1) != "0":
+        have = [t[:-2] for t in (cur_monitor(st["name"]) or {}).get("availableModes", []) if t.startswith("%sx%s@" % mm.group(1, 2))]
+        best = min(have, key=lambda t: abs(float(t.split("@")[1]) - float(mm.group(3)))) if have else ""
+        c.append("mode %s%sHz" % ("" if best else "--custom ", best or mm.group(0)))
+    pm = re.match(r"(-?\d+)x(-?\d+)$", str(st.get("position") or ""))
+    if pm:
+        c.append("position %s %s" % pm.groups())
+    c.append("scale %s" % st.get("scale", 1))
+    if "transform" in st:
+        c.append("transform " + ("normal", "90", "180", "270")[int(st["transform"] or 0) % 4])
+    m = other_tool()
+    return m.do("output %s enable" % name) and all(m.do("output %s %s" % (name, x)) for x in c)
+
+
 def randr(st):
-    """MangoWM: a screen the way st says, right away (its config gets the same line when it is kept)"""
+    """MangoWM and DriftWM: a screen the way st says, right away (its config gets the same line when it is kept)"""
     name = st["name"]
     if st.get("disabled"):
         return not sh(["wlr-randr", "--output", name, "--off"]).strip()
@@ -932,7 +1002,9 @@ def randr(st):
             best.sort(key=lambda t: abs(float(t.split("@")[1]) - float(r or 60)))
         except ValueError:
             pass
-        c += ["--mode", best[0] + "Hz"] if best else ["--custom-mode", st["mode"]]
+        # (a mode it has already is left out: the screen would go black for a moment, and DriftWM in a window refuses the rest with it)
+        if m.get("disabled") or not m.get("width") or mode_str(m) != "%s@%s" % (w, mon_rate(r or 60)):
+            c += ["--mode", best[0] + "Hz"] if best else ["--custom-mode", st["mode"]]
     mm = re.match(r"(-?\d+)x(-?\d+)$", st.get("position", ""))
     if mm:
         c += ["--pos", "%s,%s" % (mm.group(1), mm.group(2))]
@@ -947,7 +1019,9 @@ def mon_eval(name, mode, pos, scale):
         a = sh(["niri", "msg", "output", name, "mode", mode])
         b = sh(["niri", "msg", "output", name, "scale", str(scale)])
         return "error" not in (a + b).lower()
-    if MANGO:
+    if OTHER == "sway":
+        return sway_set({"name": name, "mode": mode, "position": pos, "scale": scale})
+    if MANGO or OTHER:
         return randr({"name": name, "mode": mode, "position": pos, "scale": scale})
     return ev("hl.monitor({ output = %s, mode = %s, position = %s, scale = %s })"
               % (json.dumps(name), json.dumps(mode), json.dumps(pos), lua(float(scale))))
@@ -1036,7 +1110,9 @@ def mon_set_full(st):
             out += sh(["niri", "msg", "output", name, "mode", st["mode"]])
         out += sh(["niri", "msg", "output", name, "scale", str(st.get("scale", 1))])
         return "error" not in out.lower()
-    if MANGO:
+    if OTHER == "sway":
+        return sway_set(st)
+    if MANGO or OTHER:
         return randr(st)
     if st.get("disabled"):
         return ev("hl.monitor({ output = %s, disabled = true })" % json.dumps(name))

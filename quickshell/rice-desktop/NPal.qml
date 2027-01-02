@@ -16,9 +16,10 @@ QtObject {
     // (dark: dark in light mode too, for what is drawn over a dark picture)
     property bool dark: false
     readonly property bool light: !dark && (theme === "white" || Look.light)
-    readonly property real a: Look.flat || Ease.contrast ? 1 : alpha
+    readonly property real a: Look.flat || Ease.contrast ? 1 : soft ? alpha : Look.firm(alpha)
     // V10: a style with its own colors (Skins.js)
     readonly property var sk: Look.skinWall ? null : Skins.of(Look.skin, light)
+    property bool soft: false               // a soft picture of our own lies behind it already
     property bool noGlass: false            // it has to cover what is behind it (Edit mode)
     readonly property bool clear: Look.clear && Look.glassBlur && !noGlass
     // the key color (buttons that are on, sliders, the wave)

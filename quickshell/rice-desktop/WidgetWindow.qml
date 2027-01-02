@@ -252,16 +252,26 @@ PanelWindow {
         // V8.40: glass in Edit mode too: the soft wallpaper that lies under the widget, cut out by what the widget draws (as
         // Hyprland does it for the layer: where it is more than a hint)
         // V9.7.1: MangoWM blurs behind the bar and the menus, but nothing that lies on the wallpaper: its widgets take the same
-        // glass, from the wallpaper itself. The same on sway
-        readonly property bool ownGlass: (Wm.mango || Wm.sway) && !w.full && !w.passive && Look.blur && !Look.flat && Look.wallPath !== "" && w.bw > 0 && w.bh > 0 && w.bgv * Look.widgetAlpha > 0.05
+        // glass, from the wallpaper itself. The same on sway and DriftWM. V10: cut out by the cards alone, not by all that is
+        // drawn on them: with that, every blink of the cat and every second of a clock made the whole glass again
+        readonly property bool ownGlass: (Wm.mango || Wm.sway || Wm.drift) && !w.full && !w.passive && Look.blur && !Look.flat && Look.wallPath !== "" && w.bw > 0 && w.bh > 0 && w.bgv * Look.widgetAlpha > 0.05
         Loader {
-            active: holder.ownGlass && w.contentActive
+            active: holder.ownGlass && w.contentActive && holder.cards.length > 0
             z: -2; width: holder.width; height: holder.height
             sourceComponent: Item {
                 readonly property real sk: 480 / Math.max(1, w.bw)
                 Image { id: si; visible: false; width: 480; height: Math.max(1, Math.round(w.bh * 480 / Math.max(1, w.bw))); source: "file://" + Look.wallPath; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                 MultiEffect { id: se; visible: false; width: si.width; height: si.height; source: si; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
-                ShaderEffectSource { id: om; anchors.fill: parent; visible: false; sourceItem: whole; live: true }
+                Item { id: om; anchors.fill: parent; visible: false; layer.enabled: true
+                    Repeater { model: holder.cards
+                        Rectangle {
+                            required property var modelData
+                            // (where the card is: again when anything of it, or of the widget, changes its size)
+                            readonly property var at: { const c = modelData, e = [holder.width, holder.height, w.sc, w.trn, c.x, c.y, c.width, c.height, c.parent ? c.parent.x : 0, c.parent ? c.parent.y : 0]; return c.mapToItem(holder, 0, 0, c.width, c.height) }
+                            x: at.x; y: at.y; width: at.width; height: at.height
+                            radius: modelData.radius * (w.free ? 1 : w.sc)
+                            visible: modelData.visible && modelData.color.a > 0.04
+                        } } }
                 ShaderEffectSource { id: op; anchors.fill: parent; visible: false; sourceItem: se
                     sourceRect: Qt.rect(w.px * parent.sk, w.py * parent.sk, Math.max(1, w.dispW * parent.sk), Math.max(1, w.dispH * parent.sk)) }
                 MultiEffect { anchors.fill: parent; visible: si.status === Image.Ready; source: op; autoPaddingEnabled: false; maskEnabled: true; maskSource: om; maskThresholdMin: 0.2; maskSpreadAtMin: 0.3 }

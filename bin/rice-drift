@@ -558,8 +558,13 @@ def rx(s):
     return "/" + str(s).replace("\n", " ") + "/"
 
 
-def window_rules(s, flat, step):
+# the windows that are see-through by themselves: only behind these there is anything to blur
+CLEAR = ({"title": "Rice Settings"}, {"app_id": "/^(kitty|foot|footclient|Alacritty|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm)$/"}, {"app_id": "org.gnome.Nautilus"})
+
+
+def window_rules(s, flat, step, blur=False):
     L = [dict(m, size=list(z)) for m, z in FLOATS if z]
+    L += [dict(m, blur=True) for m in CLEAR if blur]
     L.append({"title": "/^Picture.in.[Pp]icture$/", "pinned_to_screen": "bottom-right", "position": [-24, 24]})
     if not flat:
         L.append({"app_id": "org.gnome.Nautilus", "opacity": 0.92})
@@ -593,6 +598,8 @@ def window_rules(s, flat, step):
                 o["focus_on_open"] = False
         if r["opacity"] < 0.999:
             o["opacity"] = float(r["opacity"])
+            if blur:
+                o["blur"] = True
         if r["fullscreen"] or r["maximize"]:
             o["fullscreen"] = True
         if len(o) > 1:
@@ -634,9 +641,15 @@ def settings(s, u=None):
     if mn:
         bw, rad, inactive, shadow = mn["width"], 0, "#2e2e2e", False
         flat = flat or mn["solid"]
+    # V10: blur behind every window cost a picture of the whole screen for each of them while the canvas moved, also behind solid ones.
+    # Now only behind what is see-through (CLEAR), or all when you made all windows see-through yourself
+    blur = not flat and bool(opt(s, "decoration.blur.enabled", True))
+    o_in, o_on = (1.0 if flat else float(clampf(opt(s, "decoration.%s_opacity" % x, 1), 0.1, 1, 1)) for x in ("inactive", "active"))
     b = BIN + "/"
     run = ["dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE 2>/dev/null || dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP",
            b + "rice-sys session", b + "rice-walls awww", b + "rice-notifyd", b + "rice-lock idle", b + "rice-desktop start", b + "rice-cursor restore", b + "rice-sys polkit"]
+    # (its config has no way to say that a screen stays off)
+    run += ["wlr-randr --output %s --off" % nm for nm, mo in sorted((s.get("monitors") or {}).items()) if mo.get("disabled") and re.fullmatch(r"[A-Za-z0-9_.-]+", nm)]
     for c in s.get("autostart") or []:
         c = str(c).replace("\n", " ").strip()
         if c and "hyprland-session" not in c and not c.startswith("hyprctl"):
@@ -663,9 +676,10 @@ def settings(s, u=None):
          "navigation": {"home": [0, 0], "bookmarks": {str(i): [(i - 1) * step, 0] for i in range(1, PLACES + 1)}},
          "snap": {"gap": gap, "outer_gap": edge},
          "decorations": {"default_mode": "minimal", "corner_radius": rad, "shadow": shadow, "border_width": bw, "border_color": color(inactive), "border_color_focused": color(c1), "bg_color": "#1b1c20", "fg_color": "#e6e6ea",
-                         "opacity": 1.0 if flat else float(clampf(opt(s, "decoration.inactive_opacity", 1), 0.1, 1, 1)), "opacity_focused": 1.0 if flat else float(clampf(opt(s, "decoration.active_opacity", 1), 0.1, 1, 1)),
-                         "blur": not flat and bool(opt(s, "decoration.blur.enabled", True))},
-         "effects": {"blur_radius": int(clampf(opt(s, "decoration.blur.passes", 3), 1, 6, 3)) + 1, "blur_strength": float(round(clampf(opt(s, "decoration.blur.size", 8), 1, 30, 8) / 5.0, 2)),
+                         "opacity": o_in, "opacity_focused": o_on, "blur": blur and min(o_in, o_on) < 0.999},
+         # the line DriftWM draws on the canvas around what the other monitor shows: it ran through your wallpaper
+         "output": {"outline": {"thickness": 0}},
+         "effects": {"blur_radius": int(clampf(opt(s, "decoration.blur.passes", 3), 1, 4, 3)), "blur_strength": float(round(clampf(opt(s, "decoration.blur.size", 8), 1, 30, 8) / 5.0, 2)),
                      "animation_speed": 1.0 if off else float(round(min(1.0, 0.45 * clampf(anim.get("speed", 100), 50, 200, 100) / 100.0), 2)), "animation_scale": 1.0 if off or anim.get("style") == "feather" else 0.86},
          # the wallpaper is the shell's
          "background": {"type": "none"},
@@ -675,7 +689,7 @@ def settings(s, u=None):
     outs = outputs(s)
     if outs:
         d["outputs"] = outs
-    d["window_rules"] = window_rules(s, flat, step)
+    d["window_rules"] = window_rules(s, flat, step, blur)
     return d
 
 
@@ -748,7 +762,7 @@ def keep_theirs():
 
 def apply(force=False):
     ensure_user()
-    if not (rn().jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
+    if not os.environ.get("RICE_HYPR_SET") and not (rn().jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
         try:
             subprocess.run([BIN + "/hypr-set", "kbd-remember"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:

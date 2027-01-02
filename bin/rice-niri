@@ -545,9 +545,7 @@ def input_section(s):
     tp.append("dwt")
     L = block("keyboard", kb) + block("mouse", mouse) + block("touchpad", tp)
     # like Hyprland's follow_mouse = 1 (off by default in niri: it is easy to lose focus by accident)
-    # (in Desktop mode a click picks the window: with windows over each other the pointer would pick them by accident)
-    if not deskmode():
-        L += ["focus-follows-mouse max-scroll-amount=\"0%\"", "warp-mouse-to-focus"]
+    L += ["focus-follows-mouse max-scroll-amount=\"0%\"", "warp-mouse-to-focus"]
     return block("input", L)
 
 
@@ -644,12 +642,6 @@ def outputs(s):
     return L
 
 
-def deskmode():
-    """Desktop mode (Settings > Desktop > Desktop mode, rice-deskmode): every window floats"""
-    d = jload(RICE + "/desktop.json", {}).get("deskmode")
-    return isinstance(d, dict) and d.get("enabled") is True
-
-
 def window_rules(f, s, flat):
     rad = int(clampf(opt(s, "decoration.rounding", 9), 0, 40, 9))
     mn = minimal()
@@ -676,8 +668,6 @@ def window_rules(f, s, flat):
                        block("background-effect", ["blur true"]))
             # the Settings app: frosted like on Hyprland, over the windows behind it (xray would show only the wallpaper)
             L += block("window-rule", ['match title="^Rice Settings$"'] + block("background-effect", ["blur true", "xray false"]))
-    if deskmode():
-        L += block("window-rule", ["open-floating true"])
     # pop-up apps float in the middle, like on Hyprland
     floats = [
         ('title="^Rice Settings$"', None),
@@ -995,7 +985,7 @@ def apply(force=False):
     ensure_user()
     # a keyboard layout written by hand (an old config.kdl, hyprland.lua) goes into the settings first, so this
     # config keeps it instead of falling back to US
-    if not (jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
+    if not os.environ.get("RICE_HYPR_SET") and not (jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
         try:
             subprocess.run([os.path.expanduser("~/.local/bin/hypr-set"), "kbd-remember"], timeout=10,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

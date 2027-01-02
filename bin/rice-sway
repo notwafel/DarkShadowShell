@@ -580,7 +580,7 @@ def look(s, gaming, fxs, flat, fx):
                 L.append('layer_effects "rice-%s" blur enable; blur_ignore_transparent enable' % l)
         if opt(s, "decoration.dim_inactive", False) and not gaming:
             L.append("default_dim_inactive " + num(clampf(opt(s, "decoration.dim_strength", 0.5), 0, 1, 0.5)))
-    L += ["focus_follows_mouse " + ("no" if deskmode() else "yes"), "mouse_warping output", "focus_on_window_activation focus", "popup_during_fullscreen smart", "workspace_layout default", "xwayland enable",
+    L += ["focus_follows_mouse yes", "mouse_warping output", "focus_on_window_activation focus", "popup_during_fullscreen smart", "workspace_layout default", "xwayland enable",
           "tiling_drag enable"]
     return L
 
@@ -619,7 +619,8 @@ def outputs(s):
         r = ["enable"]
         mm = re.match(r"(\d+)x(\d+)@([\d.]+)", str(m.get("mode", "")))
         if mm and mm.group(1) != "0":
-            r.append("mode %sx%s@%sHz" % (mm.group(1), mm.group(2), num(mm.group(3))))
+            # (a screen that is only a window or a stream has no modes of its own)
+            r.append("mode %s%sx%s@%sHz" % ("--custom " if re.match(r"(HEADLESS|WL|X11|VNC)-", name) else "", mm.group(1), mm.group(2), num(mm.group(3))))
         pm = re.match(r"(-?\d+)x(-?\d+)$", str(m.get("position", "")))
         if pm:
             r.append("position %s %s" % (pm.group(1), pm.group(2)))
@@ -636,15 +637,8 @@ FLOATS = [('title="^Rice Settings$"', None), ('app_id="^org\\.pulseaudio\\.pavuc
           ('app_id="^rice-care$"', (900, 560)), ('window_role="pop-up"', None), ('window_type="dialog"', None)]
 
 
-def deskmode():
-    """Desktop mode (Settings > Desktop > Desktop mode, rice-deskmode): every window floats"""
-    return sibling("rice-deskmode").deskmode_on()
-
-
 def rules():
-    # (first, so that the size and the place of the rules after it count)
-    L = ['for_window [app_id=".*"] floating enable', 'for_window [class=".*"] floating enable'] if deskmode() else []
-    L += ["for_window [%s] floating enable%s" % (m, ", resize set width %d px height %d px, move position center" % sz if sz else "") for m, sz in FLOATS]
+    L = ["for_window [%s] floating enable%s" % (m, ", resize set width %d px height %d px, move position center" % sz if sz else "") for m, sz in FLOATS]
     L += ['for_window [title="^Picture.in.[Pp]icture$"] floating enable, sticky enable, border none, resize set width 24 ppt, move position 74 ppt 70 ppt',
           "for_window [shell=\".*\"] inhibit_idle fullscreen"]
     return L
@@ -799,7 +793,7 @@ def keep_theirs():
 
 def apply(force=False):
     ensure_user()
-    if not (rn().jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
+    if not os.environ.get("RICE_HYPR_SET") and not (rn().jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
         try:
             subprocess.run([BIN + "/hypr-set", "kbd-remember"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:

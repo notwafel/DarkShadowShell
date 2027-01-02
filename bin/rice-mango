@@ -418,7 +418,7 @@ def look(s, gaming, fx, flat):
           "scroller_default_proportion=0.5", "scroller_proportion_preset=0.33,0.5,0.67,1.0", "scroller_structs=0",
           "new_is_master=0", "enable_floating_snap=%d" % (1 if g else 0), "snap_distance=%d" % max(10, int(clampf(opt(s, "general.snap.window_gap", 10), 0, 60, 10)) + 12),
           "drag_tile_to_tile=1", "enable_border_resize=%d" % (1 if opt(s, "general.resize_on_border", True) else 0),
-          "focus_on_activate=1", "sloppy_focus=%d" % (0 if sibling("rice-deskmode").deskmode_on() else 1), "warp_cursor=1", "focus_cross_monitor=1", "exchange_cross_monitor=1",
+          "focus_on_activate=1", "sloppy_focus=1", "warp_cursor=1", "focus_cross_monitor=1", "exchange_cross_monitor=1",
           "xwayland_persistence=1", "idle_inhibit_when_fullscreen=1"]
     return L
 
@@ -483,8 +483,7 @@ SEE = "^(kitty|foot|footclient|Alacritty|com\\.mitchellh\\.ghostty|org\\.wezfurl
 
 
 def windows(flat):
-    # Desktop mode (Settings > Desktop > Desktop mode, rice-deskmode): every window floats
-    L = ["window_rule=is_floating:1,app_id:.*"] if sibling("rice-deskmode").deskmode_on() else []
+    L = []
     for m, size in FLOATS:
         L.append("window_rule=is_floating:1,%s%s" % ("width:%d,height:%d," % size if size else "", m))
     L += ["window_rule=is_floating:1,offset_x:96,offset_y:96,title:^Picture.in.[Pp]icture$",
@@ -680,7 +679,7 @@ def keep_theirs():
 def apply(force=False):
     ensure_user()
     # a keyboard layout written by hand goes into the settings first, so this config keeps it instead of falling back to US
-    if not (jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
+    if not os.environ.get("RICE_HYPR_SET") and not (jload(RICE + "/hypr.json", {}).get("kbd") or {}).get("layouts"):
         try:
             subprocess.run([BIN + "/hypr-set", "kbd-remember"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:

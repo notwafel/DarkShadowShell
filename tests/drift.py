@@ -32,7 +32,7 @@ with open(fake + "/driftwm", "w") as fh:
 import sys, tomllib
 if "--version" in sys.argv: print("driftwm 0.25.0"); sys.exit(0)
 d = tomllib.load(open(sys.argv[sys.argv.index("--config") + 1], "rb"))
-known = {"mod_key", "focus_follows_mouse", "window_placement", "autostart", "env", "input", "cursor", "navigation", "snap", "decorations", "effects", "background", "bindings",
+known = {"mod_key", "focus_follows_mouse", "window_placement", "autostart", "env", "input", "cursor", "navigation", "snap", "decorations", "effects", "output", "background", "bindings",
          "keybindings", "gestures", "outputs", "window_rules", "layer_rules"}
 bad = [k for k in d if k not in known]
 if bad: print("unknown field", bad); sys.exit(1)
@@ -57,6 +57,8 @@ try:
     d = tomllib.loads(m.build())
     ok(d["snap"]["gap"] == 14 and d["decorations"]["border_width"] == 3 and d["decorations"]["corner_radius"] == 14, "gaps, borders and corners are your settings")
     ok(d["input"]["keyboard"]["layout"] == "pl,us" and d["input"]["keyboard"]["options"] == "grp:alt_shift_toggle", "the keyboard too")
+    ok(d["output"]["outline"]["thickness"] == 0, "no lines of the other monitor over the wallpaper")
+    ok(d["decorations"]["blur"] is False and {"blur": True, "title": "Rice Settings"} in [{k: v for k, v in r.items() if k in ("title", "blur")} for r in d["window_rules"]], "blur only behind what is see-through")
     o = d["outputs"][0]
     ok(o["name"] == "DP-1" and o["mode"] == "2560x1440@144" and o["scale"] == 1.25 and o["position"] == [0, 0], "and the screen")
     k = d["keybindings"]

@@ -298,7 +298,7 @@ PanelWindow {
                 t: ed.lockT
             } }
         }
-        NPal { id: lpal; theme: "shell"; alpha: 0.62 }
+        NPal { id: lpal; theme: "shell"; alpha: 0.62; soft: true }
         // the lock screen's own widgets
         Loader { anchors.fill: parent; active: lockL.active && ld.ready; opacity: lockL.opacity
             sourceComponent: LockWidgets { conf: ld.cfg.widgets; base: [ld.sw, ld.sh]; book: ld; soft: lockL.item ? lockL.item.frost : null; t: ed.lockT; enabled: false; live: opacity > 0.01 } }

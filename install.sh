@@ -1517,6 +1517,10 @@ reimagined_cleanup() {
   [ -e "$HOME/.cache/rice/vibe-border" ] && [ -x "$BIN/border-sync" ] && t "$BIN/border-sync"
   rm -f "$HOME/.cache/rice/lite" "$HOME/.cache/rice/vibe-border" "$HOME/.cache/rice/vibe-try" "$HOME/.config/rice/vibe.json" \
     "$HOME/.cache/rice/update.json"
+  # Desktop mode was in V10 for a day: who had it on gets the tiles and the window buttons back
+  [ -x "$BIN/rice-deskmode" ] && T=30 t "$BIN/rice-deskmode" off >/dev/null 2>&1
+  rm -f "$BIN/rice-deskmode" "$HOME/.cache/rice/deskmode.json" "$HOME/.cache/rice/.deskmode.lock" "$HOME/.config/quickshell/rice-desktop/DeskMode.qml" "$HOME/.config/quickshell/rice-desktop/DeskWindows.qml" \
+    "$HOME/.config/quickshell/rice-settings/DeskModePage.qml"
   for x in rice-eq rice-screentime rice-account rice-profile rice-explore rice-vibe rice-todo rice-infinite rice-canvasd rice-security \
     waybar-set waybar-preset waybar-reload waybar-autohide ws-watch ws-state peaclock-live; do rm -f "$BIN/$x"; done
   # Remove the retired dashboard and Waybar settings.

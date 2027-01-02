@@ -3,7 +3,8 @@ import QtQuick
 
 // Blur behind parts of a window on niri (26.04 and newer): the window asks niri to blur exactly behind `items`, through
 // Quickshell's BackgroundEffect (ext-background-effect, Quickshell 0.3 and newer). Put it straight into the window.
-// DriftWM knows the same words (V10). Hyprland blurs the shell's layers with its own rules, so this does nothing there; an older Quickshell has no
+// DriftWM knows the same words, but it makes a picture of everything behind the whole window for it, not only behind the part you
+// name: for a bar that is the top half of the screen, again at every step of the canvas. There the panels are solid. Hyprland blurs the shell's layers with its own rules, so this does nothing there; an older Quickshell has no
 // BackgroundEffect: then there is simply no blur, nothing breaks.
 //   NiriBlur { win: myWindow; items: [card] }
 //
@@ -22,7 +23,7 @@ Item {
     property var radii: []
     property bool on: true
     property bool fixed: false                 // keep the items' box (the blur does not scale or slide with them)
-    readonly property bool here: Wm.niri || Wm.drift
+    readonly property bool here: Wm.niri
     readonly property bool want: here && on && !Look.flat && win !== null && !!items && items.length > 0
     x: 0; y: 0; width: 0; height: 0
     enabled: false

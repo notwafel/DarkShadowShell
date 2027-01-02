@@ -13,11 +13,8 @@ Scope {
     property var dc: ({})
     // V4.89: how app icons look (Edit mode > Icons, desktop.json "icons") and the desktop shell (it opens Edit mode)
     property var ic: ({})
-    // V10: which part of desktop.json it is: "dock", or "deskbar", the taskbar of Desktop mode: the same dock with settings of its own
-    property string sect: "dock"
     // where the dock's window starts on the screen (the cards its modules open stand over them)
     readonly property real winX: !dockWin.screen || edge === "left" ? 0 : edge === "right" ? dockWin.screen.width - dockWin.width : (dockWin.screen.width - dockWin.width) / 2
-    readonly property bool taskbar: sect === "deskbar"
     property var desk: null
     function editDock(sec) { if (desk) desk.startEditing(sec) }
     property bool pinned: false
@@ -50,7 +47,7 @@ Scope {
     readonly property bool reserve: on && dc.reserve !== false && (!autoHide || pinned)
     readonly property string edge: dc.position === "left" || dc.position === "right" ? dc.position : "bottom"
     readonly property bool vert: edge === "left" || edge === "right"
-    readonly property real alpha: Look.flat ? 1 : (dc.opacity !== undefined ? Number(dc.opacity) : 0.78)
+    readonly property real alpha: Look.flat ? 1 : Look.firm(dc.opacity !== undefined ? Number(dc.opacity) : 0.78)
     // the app icons (AppIcon.qml): Edit mode > Icons, else Settings > Dock: in a neutral grey (Tint), in a shade of your
     // wallpaper (Match the wallpaper, the default) or as they come
     readonly property string look: {
@@ -134,7 +131,7 @@ Scope {
             n.hover = v !== "always"
         } else n[k] = k === "mods" ? (v === "none" ? [] : String(v).split(",")) : v
         dc = n                                                           // at once; desktop.json says the same a moment later
-        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" " + sect + " \"$1\" \"$2\"", "_", k, String(v === "" ? "none" : v)])
+        Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/desktop-set\" dock \"$1\" \"$2\"", "_", k, String(v === "" ? "none" : v)])
     }
     // while a slider in Edit mode moves: the dock follows at once, desktop.json only when it is let go (setKey)
     function preview(k, v) { const n = JSON.parse(JSON.stringify(dc)); n[k] = v; dc = n }
@@ -167,14 +164,6 @@ Scope {
     // (the app menu: it has told desktop-set already)
     function pinNow(id, on) {
         const n = JSON.parse(JSON.stringify(dc)); n.apps = on ? (n.apps || []).concat([id]) : (n.apps || []).filter(function(x) { return x !== id }); dc = n
-    }
-    // the apps of minimized windows (Desktop mode): their dot is a ring
-    readonly property var resting: {
-        if (!taskbar) return ({})
-        const up = {}, o = {}
-        for (const w of DeskMode.wins) up[Icons.appKey(w[1], w[2])] = true
-        for (const t of ToplevelManager.toplevels.values) { const k = tid(t); if (!up[k]) o[k] = true }
-        return o
     }
     function pin(it, on) {
         const id = idOf(it), l = (dc.apps || []).filter(function(x) { return x !== id })
@@ -532,15 +521,12 @@ Scope {
             Component { id: launcherC
                 Item {
                     id: appsB
-                    width: dock.tile + (dock.taskbar && !dock.vert ? 10 : 0); height: dock.tile
-                    DockTile { visible: !dock.taskbar; color: appsM.containsMouse ? pal.cardHi : pal.card }
-                    MIcon { visible: !dock.taskbar; anchors.centerIn: parent; name: "apps"; glyph: String.fromCodePoint(0xF003B); size: 18; color: pal.fg }
-                    // the taskbar: the shell's own sign on the color of your wallpaper
-                    Rectangle { visible: dock.taskbar; anchors.fill: parent; radius: Look.sq ? 0 : (apps.open || appsM.pressed ? 11 : height / 2); color: apps.open || appsM.containsMouse ? pal.primary : pal.container
-                        Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 180 } }
-                        AtomMark { readonly property color ink: apps.open || appsM.containsMouse ? pal.inkPrimary : pal.inkContainer
-                            anchors.centerIn: parent; size: Math.round(dock.tile * 0.74); extras: false; hot: ink; warm: ink; cool: ink; glowColor: ink; running: visible && (apps.open || appsM.containsMouse) && !Look.calm
-                            rotation: apps.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Look.ms(420); easing.type: Easing.OutBack } } } }
+                    width: dock.tile; height: dock.tile
+                    // (its shape closes in while the menu is out, and the menu grows out of it)
+                    Rectangle { anchors.fill: parent; visible: apps.open; radius: Look.sq ? 0 : 11; color: pal.primary }
+                    DockTile { visible: !apps.open; color: appsM.containsMouse ? pal.cardHi : pal.card }
+                    MIcon { anchors.centerIn: parent; name: "apps"; glyph: String.fromCodePoint(0xF003B); size: 18; color: apps.open ? pal.inkPrimary : pal.fg; rotation: apps.open ? 90 : 0
+                        Behavior on rotation { NumberAnimation { duration: Look.ms(380); easing.type: Easing.OutBack } } }
                     MouseArea { id: appsM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         // the dock's own app menu (Settings > Dock > App menu), else the launcher
                         onClicked: { const p = appsB.mapToItem(null, appsB.width / 2, appsB.height / 2); apps.bx = dock.vert ? p.y + (dockWin.screen.height - dockWin.height) / 2 : p.x + (dockWin.screen.width - dockWin.width) / 2; if (dock.dc.appMenu !== false) apps.open = !apps.open; else Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-launch\""]) } }
@@ -636,10 +622,8 @@ Scope {
                         Rectangle {
                             visible: app.running
                             radius: Look.sq ? 0 : (2)
-                            readonly property bool rest: dock.resting[app.modelData.tkey] === true
-                            color: rest ? "transparent" : app.act ? pal.primary : pal.fg
-                            border.width: rest ? 1 : 0; border.color: pal.fg
-                            opacity: app.act && !rest ? 1 : 0.5
+                            color: app.act ? pal.primary : pal.fg
+                            opacity: app.act ? 1 : 0.5
                             width: dock.vert ? 4 : (app.act ? 14 : 5)
                             height: dock.vert ? (app.act ? 14 : 5) : 4
                             x: dock.edge === "left" ? 0 : (dock.edge === "right" ? parent.width - width : (parent.width - width) / 2)
@@ -658,8 +642,7 @@ Scope {
                             onClicked: function(m) {
                                 if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); edit.menuAt(modelData, p.x, p.y, dockWin); return }
                                 const t = dock.tlOf(modelData), e = t ? null : dock.entryOf(modelData)
-                                if (t && dock.taskbar && !Wm.drift) DeskMode.task(t.appId || modelData.key)
-                                else if (t) t.activate()
+                                if (t) t.activate()
                                 else if (e) e.execute()
                                 else dock.runKey(modelData.key)
                             }

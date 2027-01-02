@@ -205,7 +205,7 @@ def data_niri():
             continue
         by_ws.setdefault(c["workspace_id"], []).append(c)
     for wid, lst in by_ws.items():
-        # a floating one says where it stands (Desktop mode)
+        # a floating one says where it stands
         for c in list(lst):
             lay = c.get("layout") or {}
             at, ts = lay.get("tile_pos_in_workspace_view"), lay.get("tile_size")

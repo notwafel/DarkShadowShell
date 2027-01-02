@@ -4,7 +4,7 @@ import Quickshell.Services.Pipewire
 import QtQuick
 
 // V10: the quick panel: what opens under the pill that is Wi-Fi and volume in one (Settings > Bar > Modules: Quick panel). The
-// brightness and the volume as two fat sliders, the network and Desktop mode as two wide buttons, and a grid of small ones: the pencil
+// brightness and the volume as two fat sliders, the network and Bluetooth as two wide buttons, and a grid of small ones: the pencil
 // lets you pick which (~/.config/rice/quick.json). The arrow beside the power button opens what it can do, in the same panel.
 Item {
     id: qk
@@ -42,12 +42,12 @@ Item {
     // ---------- the small ones ----------
     // [name, sign, a switch: it has a state]
     readonly property var all: ({
-        dnd: ["Do Not Disturb", "do_not_disturb_on", true], bluetooth: ["Bluetooth", "bluetooth", true], awake: ["Keep awake", "coffee", true], mic: ["Microphone", "mic", true],
+        dnd: ["Do Not Disturb", "do_not_disturb_on", true], awake: ["Keep awake", "coffee", true], mic: ["Microphone", "mic", true],
         shot: ["Screenshot", "screenshot_region"], picker: ["Color picker", "colorize"], clip: ["Clipboard", "content_paste"], spaces: ["All windows", "overview_key"],
         record: ["Record", "radio_button_checked"], airplane: ["Airplane", "airplanemode_active", true], vpn: ["VPN", "vpn_key", true], tone: ["Light mode", "light_mode", true],
         terminal: ["Terminal", "terminal"], files: ["Files", "folder"], wallpaper: ["Wallpaper", "wallpaper"], lock: ["Lock", "lock"]
     })
-    readonly property var stock: ["dnd", "bluetooth", "awake", "mic", "shot", "picker", "clip", "spaces"]
+    readonly property var stock: ["dnd", "awake", "mic", "record", "shot", "picker", "clip", "spaces"]
     property var mine: stock
     property bool edit: false
     FileView { id: file; path: qk.home + "/.config/rice/quick.json"; printErrors: false
@@ -62,7 +62,7 @@ Item {
         Sfx.play(all[k][2] ? (isOn(k) ? "switch-off" : "switch-on") : "click")
         switch (k) {
         case "mic": if (mic && source.audio) source.audio.muted = !source.audio.muted; return
-        case "dnd": case "bluetooth": case "awake": case "airplane": flip(k); return
+        case "dnd": case "awake": case "airplane": flip(k); return
         case "vpn": if (sv.have && sv.have.vpn === true) flip(k); else open("wifi", 2); return
         case "tone": bin(["rice-tone", "toggle"]); return
         }
@@ -207,8 +207,7 @@ Item {
                 sub: on ? Tr.t("Connected") : WifiSvc.radio ? Tr.t("Not connected") : Tr.t("Off")
                 onFlipped: WifiSvc.power(!WifiSvc.radio); onHit: qk.open("wifi")
             }
-            Wide { icon: DeskMode.on ? "desktop_windows" : "grid_view"; name: Tr.t("Desktop mode"); sub: DeskMode.on ? Tr.t("On") : Tr.t("Off"); on: DeskMode.on
-                onFlipped: DeskMode.flip(); onHit: { Sfx.play(on ? "switch-off" : "switch-on"); DeskMode.flip() } }
+            Wide { on: qk.isOn("bluetooth"); icon: on ? "bluetooth" : "bluetooth_disabled"; name: "Bluetooth"; sub: on ? Tr.t("On") : Tr.t("Off"); onFlipped: qk.flip("bluetooth"); onHit: qk.open("bluetooth") }
         }
         // ---------- the grid ----------
         Grid {
@@ -227,7 +226,7 @@ Item {
                     opacity: qk.edit && !have ? 0.45 : 1
                     Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } } Behavior on opacity { NumberAnimation { duration: 160 } }
                     MIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: qk.edit ? -8 : 0; size: 22; color: sq.on ? qk.bp.ink : qk.bp.fg; glyph: ""
-                        name: sq.modelData === "mic" && !qk.micOn ? "mic_off" : sq.modelData === "bluetooth" && !sq.on && !qk.edit ? "bluetooth_disabled" : qk.all[sq.modelData][1] }
+                        name: sq.modelData === "mic" && !qk.micOn ? "mic_off" : qk.all[sq.modelData][1] }
                     Text { visible: qk.edit; y: 36; x: 4; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: Tr.t(qk.all[sq.modelData][0]); color: qk.bp.dim; font.family: Fonts.main; font.pixelSize: 10 }
                     Rectangle { visible: qk.edit; anchors.right: parent.right; anchors.rightMargin: 5; y: 5; width: 16; height: 16; radius: Look.sq ? 0 : 8; color: sq.have ? qk.bp.acc : qk.bp.cont
                         MIcon { anchors.centerIn: parent; size: 12; name: sq.have ? "check" : "add"; glyph: ""; color: sq.have ? qk.bp.ink : qk.bp.inkCont } }

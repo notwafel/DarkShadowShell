@@ -243,10 +243,10 @@ FloatingWindow {
             if (!ok) continue
             if (e.kind === "page") score += 1
             if (L === q) score += 6
-            scored.push({ e: e, s: score })
+            scored.push({ e: e, s: score, i: scored.length })
         }
-        scored.sort((a, b) => (b.s - a.s) || (a.e.label.length - b.e.label.length))
-        results = scored.slice(0, 40).map(x => x.e)
+        scored.sort((a, b) => (b.s - a.s) || (a.e.label.length - b.e.label.length) || (a.i - b.i))
+        results = scored.slice(0, 24).map(x => x.e)
     }
     // the setting of a hit, on the page as it is now: the same name in the same section, else the first with that name
     function itemOf(slot, r) {
@@ -524,8 +524,7 @@ FloatingWindow {
         { name: "Apps and startup", icon: "\uf135" },      // 70
         { name: "Phone", icon: "\uf10b" },                 // 71
         { name: "Ease of use", icon: "\uf29a" },           // 72
-        { name: "Changes", icon: "\uf1da" },               // 73
-        { name: "Desktop mode", icon: "\uf108" }           // 74
+        { name: "Changes", icon: "\uf1da" }                // 73
     ]
 
 
@@ -543,12 +542,12 @@ FloatingWindow {
         55: "How this window moves", 56: "Stiffness and damping, the way things bounce", 57: "For changes with a fixed duration", 58: "From a quick tap to a whole screen", 59: "Throw the shape and let go",
         60: "Blur, color and the card on top", 61: "One click writes the report", 62: "Copies, packages and the way back", 63: "Lights, snow and a wallpaper for the season", 64: "A moving picture first, then the lock, then sleep", 65: "Where you sign in, before your desktop", 66: "The very first thing you see when the computer starts", 67: "Pick the shape used across the shell",
         69: "At the edge of the screen: calculator, timer, notes, drawing and more", 70: "What opens your files, and what starts with the computer", 71: "Its notifications, files, battery and screen",
-        72: "Contrast, less motion, a magnifier and keys that make a sound", 73: "What you changed lately, and one click back", 74: "Windows you move with the mouse, and a taskbar" })
+        72: "Contrast, less motion, a magnifier and keys that make a sound", 73: "What you changed lately, and one click back" })
     function subOf(i) { return pageSubs[i] ? I18n.t(pageSubs[i]) : (rail[railOf(i)].caption || "") }
     readonly property var pageSyms: ({ 0: "home", 1: "volume_up", 2: "toolbar", 4: "select_window", 5: "videocam", 6: "smart_display", 7: "apps", 8: "palette", 9: "arrow_selector_tool", 10: "notifications", 11: "lock", 12: "widgets",
         13: "blur_on", 14: "dock_to_bottom", 16: "sports_esports", 17: "info", 18: "wallpaper", 19: "text_fields", 20: "animation", 23: "keyboard", 25: "web_asset", 26: "public", 28: "monitor", 29: "tune", 30: "keyboard_command_key",
         31: "translate", 34: "style", 35: "system_update_alt", 36: "rule", 41: "health_and_safety", 42: "open_with", 43: "speed", 44: "keyboard", 45: "hourglass", 46: "extension", 47: "terminal", 48: "apps", 49: "stethoscope", 50: "devices",
-        51: "movie", 52: "folder", 53: "animation", 54: "tune", 55: "tune", 56: "vital_signs", 57: "show_chart", 58: "timer", 59: "pan_tool", 60: "format_paint", 61: "bug_report", 62: "history", 63: "ac_unit", 64: "hourglass", 65: "login", 66: "rocket_launch", 67: "category", 68: "tune", 69: "construction", 70: "rocket_launch", 71: "smartphone", 72: "accessibility_new", 73: "undo", 74: "desktop_windows" })
+        51: "movie", 52: "folder", 53: "animation", 54: "tune", 55: "tune", 56: "vital_signs", 57: "show_chart", 58: "timer", 59: "pan_tool", 60: "format_paint", 61: "bug_report", 62: "history", 63: "ac_unit", 64: "hourglass", 65: "login", 66: "rocket_launch", 67: "category", 68: "tune", 69: "construction", 70: "rocket_launch", 71: "smartphone", 72: "accessibility_new", 73: "undo" })
     function symOf(i) { return pageSyms[i] || rail[railOf(i)].sym }
 
     // the sidebar: Home, then groups with an arrow (touch one to see its pages)
@@ -558,7 +557,7 @@ FloatingWindow {
         { group: "wall", name: "Wallpaper", icon: "\uf03e", sym: "wallpaper", pages: [18, 51, 52, 53, 54], caption: I18n.t("Wallpaper and the colors it gives") },
         { group: "look", name: "Appearance", icon: "\udb80\udfd8", sym: "palette", pages: [34, 63, 8, 13, 60, 67, 19, 47, 9, 14], caption: I18n.t("Styles, colors, glass and blur, fonts, cursors and the dock") },
         { group: "motion", name: "Motion", icon: "\uf1e6", sym: "animation", pages: [20, 55, 56, 57, 58, 59], caption: I18n.t("How windows and Settings move") },
-        { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: Wmk.hypr ? [74, 29, 12, 25, 36, 4, 42] : [74, 29, 12, 25, 36, 4], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
+        { group: "desk", name: "Desktop", icon: "\uf108", sym: "desktop_windows", pages: Wmk.hypr ? [29, 12, 25, 36, 4, 42] : [29, 12, 25, 36, 4], caption: I18n.t("Look & feel, widgets, windows, window rules and %1", wmLabel) },
         { group: "lock", name: "Lock & login", icon: "\uf023", sym: "lock", pages: [11, 64, 65, 66], caption: I18n.t("The lock screen, the picture while you're away, the login screen and the boot animation") },
         { group: "bar", name: "Bar & launcher", icon: "\uf0c9", sym: "toolbar", pages: [2, 6, 7, 48], caption: I18n.t("The bar, the dynamic island and the launcher") },
         { group: "tools", name: "Tools", icon: "\uf0ad", sym: "construction", pages: [69], caption: I18n.t("At the edge of the screen: calculator, timer, notes, drawing and more") },
@@ -1034,7 +1033,6 @@ FloatingWindow {
             PageSlot { nav: win; idx: 70; cur: win.page; file: "StartupPage.qml" }
             PageSlot { nav: win; idx: 71; cur: win.page; file: "PhonePage.qml" }
             PageSlot { nav: win; idx: 72; cur: win.page; file: "EasePage.qml" }
-            PageSlot { nav: win; idx: 74; cur: win.page; file: "DeskModePage.qml" }
             PageSlot { nav: win; idx: 73; cur: win.page; file: "ChangesPage.qml" }
             PageSlot { nav: win; idx: 67; cur: win.page; file: "ShapesPage.qml" }
             PageSlot { nav: win; idx: 14; cur: win.page; file: "InterfacePage.qml" }
@@ -1255,20 +1253,14 @@ FloatingWindow {
             MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.IBeamCursor; onClicked: searchIn.forceActiveFocus() }
         }
 
-        // results: the setting, and where it is (page > section). V8.30: the list lives: what still fits glides to its new
-        // place, what does not slips away, new ones come in one after another, and the box grows with it
+        // results: the setting, and where it is (page > section). V10: every row stays where it is and only what it says changes (they
+        // used to travel to their new places: typing quickly, one over the other). New rows come in at the end, the box grows with them
         ListModel { id: found }
-        function keyOf(r) { return r.page + "|" + r.kind + "|" + r.label + "|" + (r.section || "") }
         function syncFound() {
-            const want = win.results.map(card.keyOf), has = {}
-            for (const k of want) has[k] = true
-            for (let i = found.count - 1; i >= 0; i--) if (!has[found.get(i).k]) found.remove(i)
-            let fresh = 0
-            for (let i = 0; i < want.length; i++) {
-                let at = -1
-                for (let j = i; j < found.count; j++) if (found.get(j).k === want[i]) { at = j; break }
-                if (at < 0) found.insert(i, { k: want[i], nth: fresh++ }); else if (at !== i) found.move(at, i, 1)
-            }
+            const n = win.results.length
+            if (found.count > n) found.remove(n, found.count - n)
+            for (let i = found.count, k = 0; i < n; i++, k++) found.append({ nth: k })
+            resultList.contentY = 0
         }
         Connections { target: win; function onResultsChanged() { card.syncFound() } }
         Rectangle {
@@ -1306,23 +1298,22 @@ FloatingWindow {
             highlightFollowsCurrentItem: false
             // the chosen one: a tonal pill that glides
             highlight: Rectangle { opacity: win.results.length > 0 ? 1 : 0; width: resultList.width; height: 54; radius: M3.sq ? 0 : 18; color: M3.secondaryContainer; y: Math.max(0, win.searchSel) * 56; Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1 } } }
-            add: Transition { id: addT
-                SequentialAnimation {
-                    PropertyAction { property: "opacity"; value: 0 }
-                    PauseAnimation { duration: Math.min(9, Math.max(0, addT.ViewTransition.index)) * 26 }
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 1; duration: 200 }
-                        NumberAnimation { property: "x"; from: 36; to: 0; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                        NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: 340; easing.type: Easing.OutCubic } } } }
-            remove: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; to: 0; duration: 130 } NumberAnimation { property: "scale"; to: 0.86; duration: 150; easing.type: Easing.InCubic } } }
-            displaced: Transition { NumberAnimation { property: "y"; duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } NumberAnimation { properties: "opacity,scale"; to: 1; duration: 200 } NumberAnimation { property: "x"; to: 0; duration: 200 } }
-            move: displaced
             delegate: Item {
                 id: hit
                 required property int index
-                required property string k
-                readonly property var r: { const l = win.results; for (let i = 0; i < l.length; i++) if (card.keyOf(l[i]) === k) { keep = l[i]; return l[i] } return keep || ({ label: "", kind: "" }) }
-                property var keep: null                     // while it slips away it keeps its words
+                required property int nth
+                readonly property var r: win.results[index] || keep || ({ label: "", kind: "" })
+                property var keep: null                     // while it goes away it keeps its words
+                onRChanged: { if (win.results[index]) keep = r; if (here) freshA.restart() }
+                // in: one after another; later, when it says something else, only the words come in
+                property bool here: false
+                property real come: 0
+                property real said: 1
+                Component.onCompleted: comeA.start()
+                SequentialAnimation { id: comeA; PauseAnimation { duration: Math.min(9, hit.nth) * 24 } ScriptAction { script: hit.here = true } NumberAnimation { target: hit; property: "come"; to: 1; duration: 300; easing.type: Easing.OutCubic } }
+                NumberAnimation { id: freshA; target: hit; property: "said"; from: 0.35; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                opacity: come
+                transform: Translate { y: (1 - hit.come) * 14 }
                 readonly property bool sel: index === win.searchSel
                 width: resultList.width; height: 54
                 Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: M3.sq ? 0 : (hit.sel ? 13 : 19); color: hit.sel ? M3.primary : M3.surfaceHighest
@@ -1330,7 +1321,7 @@ FloatingWindow {
                     Icon { anchors.centerIn: parent; size: 18; color: hit.sel ? M3.inkPrimary : M3.inkDim; glyph: "\uf002"
                         name: Symbols.of(I18n.en(hit.r.label || "")) || Symbols.of(I18n.en(hit.r.section || "")) || (win.pages[hit.r.page] ? Symbols.of(win.pages[hit.r.page].name) : "") || "tune" } }
                 Column {
-                    x: 58; width: parent.width - 70
+                    x: 58 + (1 - hit.said) * 8; width: parent.width - 70; opacity: hit.said
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
                     // what you typed stands out

@@ -171,16 +171,20 @@ t0 = time.time()
 idle0, tot0 = cpu_times()
 # V4.95: nvidia-smi is a heavy program (and wakes the card): with NVIDIA it is asked every third time only
 tick, g, gt = 0, 0, 0
+# V10: the first line comes at once (who asks is looking at an empty gauge): a short look at the processor, NVIDIA a round later
+first = True
 while True:
-    time.sleep(every)
+    time.sleep(0.2 if first else every)
     idle1, tot1 = cpu_times()
     dt = tot1 - tot0
     c = round(100 * (1 - (idle1 - idle0) / dt)) if dt > 0 else 0
     idle0, tot0 = idle1, tot1
     r, ru, rt = ram()
-    if gpu_enabled and (not NV or tick % 3 == 0):
+    if gpu_enabled and (not NV or (tick % 3 == 0 and not first)):
         g, gt = gpu()
-    tick += 1
+    if not first:
+        tick += 1
+    first = False
     s, su, stt = swap()
     dk, du, dt2 = disk()
     rx1, tx1 = net_bytes()

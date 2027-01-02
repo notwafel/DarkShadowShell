@@ -80,7 +80,7 @@ Item {
         id: body
         anchors.centerIn: parent
         sourceComponent: ({ clock: cClock, battery: cBatt, volume: cVol, network: cIcon, bluetooth: cIcon, weather: cWx,
-                            sysmon: cSys, search: cSearch, notifications: cIcon, power: cIcon, control: cIcon, spaces: cSpaces, quick: cQuick, desk: cIcon })[dm.kind] || null
+                            sysmon: cSys, search: cSearch, notifications: cIcon, power: cIcon, control: cIcon, spaces: cSpaces, quick: cQuick })[dm.kind] || null
     }
 
     MouseArea {
@@ -111,7 +111,6 @@ Item {
                 if (right) { if (dm.sink && dm.sink.audio) dm.sink.audio.muted = !dm.sink.audio.muted }
                 else dm.run("\"$HOME/.local/bin/rice-quick\" " + dm.sx() + dm.at())
                 break
-            case "desk": DeskMode.say("desk"); break
             case "control": dm.run("\"$HOME/.local/bin/rice-cc\" toggle"); break
             }
         }
@@ -153,9 +152,9 @@ Item {
                                        : (dm.kind === "notifications" ? dm.svc.dnd !== true : true))
             color: on ? (dm.kind === "power" ? dm.np.fg : dm.np.primary) : dm.np.dim
             name: ({ network: on ? "wifi" : "wifi_off", bluetooth: on ? "bluetooth" : "bluetooth_disabled",
-                     notifications: on ? "notifications" : "notifications_off", power: "power_settings_new", control: "tune", desk: "desktop_windows" })[dm.kind] || ""
+                     notifications: on ? "notifications" : "notifications_off", power: "power_settings_new", control: "tune" })[dm.kind] || ""
             glyph: String.fromCodePoint(({ network: on ? 0xF05A9 : 0xF05AA, bluetooth: on ? 0xF00AF : 0xF00B2,
-                     notifications: on ? 0xF009A : 0xF009B, power: 0xF0425, control: 0xF062E, desk: 0xF0379 })[dm.kind] || 0x20)
+                     notifications: on ? 0xF009A : 0xF009B, power: 0xF0425, control: 0xF062E })[dm.kind] || 0x20)
         }
     }
     // Wi-Fi and volume in one: it opens the quick panel (CardQuick.qml)

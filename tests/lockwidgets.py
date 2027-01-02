@@ -58,7 +58,7 @@ src = open(ROOT + "/bin/rice-lock").read()
 names = [set(re.findall(r'"(\w+)"', re.search(k + r" = \[(.*?)\]", src, re.S).group(1))) for k in ("SHARED", "SHARED_WIDGETS")]
 files = {f[:-4]: open(DESK + f).read() for f in os.listdir(DESK) if f.endswith(".qml")}
 # (WidgetLook.qml reads its Looks files by name)
-seen, todo = set(), ["LockWidgets"] + [f for f in files if f.startswith("Looks")]
+seen, todo = set(), ["LockWidgets"] + [f for f in files if f.startswith("Looks") and f != "LooksDesk"]      # (your tasks and notes are nobody else's business)
 while todo:
     f = todo.pop()
     if f in seen:
@@ -74,7 +74,7 @@ ok("none has the name of a file of its own: " + " ".join(names[1] & own), not na
 
 # every widget of the desktop, as big as there
 ids = re.search(r"WIDGETS = \[(.*?)\]", open(ROOT + "/bin/desktop-set").read(), re.S).group(1)
-ids = {i for i in re.findall(r'"(\w+)"', ids) if not i.startswith("term")} - {"dials", "switches", "apps"}      # (what runs or changes something never stands on a locked screen)
+ids = {i for i in re.findall(r'"(\w+)"', ids) if not i.startswith("term")} - {"dials", "switches", "apps", "todo", "note"}      # (what runs or changes something never stands on a locked screen)
 fresh = set(re.findall(r'\{ id: "(\w+)", name:', open(DESK + "Looks.js").read()))
 body, shell = files["WidgetBody"], files["shell"]
 sizes = {k: (int(a), int(b)) for k, a, b in re.findall(r"(\w+): \[(\d+), (\d+)\]", body)}

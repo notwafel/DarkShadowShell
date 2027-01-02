@@ -11,24 +11,19 @@ class CCanvas {
     void installHooks();
     ~CCanvas();
     bool isTransformed(PHLMONITOR monitor) const;
-    void selectMonitor(PHLMONITOR monitor);
-    PHLMONITORREF zoomMonitor;
-    Vector2D screenToCanvas(const Vector2D& screen) const;
-    Vector2D canvasToScreen(const Vector2D& canvas) const;
-    void applyZoom(double target, const Vector2D& pointer);
+    Vector2D offset(PHLMONITOR monitor) const;
+    void applyZoom(double target);
     void advanceZoom(std::chrono::steady_clock::time_point now);
 
     double zoom = 1.0, targetZoom = 1.0;
-    Vector2D offset = {};
     CFunctionHook *m_positionHook = nullptr,
-                  *m_popupPositionHook = nullptr,
+                  *m_windowRenderHook = nullptr,
                   *m_shouldRenderHook = nullptr, *m_renderPassHook = nullptr,
-                  *m_renderHook = nullptr, *m_waylandToXWCoordHook = nullptr;
+                  *m_renderHook = nullptr;
 
   private:
     CHyprSignalListener m_wheelListener;
     double startZoom = 1.0;
-    Vector2D fromOffset, targetOffset;
     std::chrono::steady_clock::time_point zoomStart;
 };
 

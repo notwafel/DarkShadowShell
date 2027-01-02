@@ -103,7 +103,8 @@ Scope {
     LazyLoader { active: Vol.look === "columns"; VolumeColumns { } }
     LazyPanel { id: gameP; name: "gamebar-open"; keep: 20000; GamePanel { bar: mainBar; gb: fr.cfg.gamebar ? fr.cfg.gamebar : ({}) } }
     Catch { on: gameP.item !== null && gameP.item.pre && !gameP.item.joined; dim: gameP.item && !gameP.item.hug ? 0.28 : 0; hole: gameP.item ? gameP.item.spot : Qt.rect(0, 0, 0, 0); onHit: gameP.item.hide() }
-    Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode }
+    Notifs { id: notifs; islandTakes: mainBar.islandNotifs && notifs.shellMode && !Wm.fullOn(fr.noteScreen) }      // (under a window on the whole screen nobody would see it)
+    readonly property var noteScreen: { const n = notificationOutput; return Quickshell.screens.find(function(s) { return s.name === n }) || mainBar.screen }
     property var controlRequest: null
     function startControlRequest() {
         if (!ccP.item || !controlRequest) return

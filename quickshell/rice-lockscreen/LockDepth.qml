@@ -26,13 +26,9 @@ Item {
     // ---------- the password view ----------
     property bool login: false
     property real q: login ? 1 : 0
-    // V9.7.2: the soft copies of the wallpaper (the Frost glass of the cards and digits, the blurred picture of the
-    // password view) are only read while something shows them; a plain lock face over the sharp wallpaper reads none
-    property bool frostWanted: false
-    readonly property bool faceGlass: face.clockGlass
-    onQChanged: wantFrost()
-    onFaceGlassChanged: wantFrost()
-    function wantFrost() { frostWanted = q > 0 || faceGlass || (wl.item !== null && wl.item.glassOn === true) }
+    // the small soft copy of the wallpaper: the glass under your name, the music and the notifications is cut out of it (without it
+    // they stood there see-through), and the glass of the widgets and of the Glass digits
+    readonly property bool frostWanted: true
     Behavior on q { NumberAnimation { duration: 560; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     readonly property string pass: root ? root.pass : ""
     readonly property string phase: root ? root.phase : "idle"
@@ -146,27 +142,12 @@ Item {
 
     // V9.1.7: your widgets, over the picture and under the password. Loaded on its own: should it fail, the lock works without them
     readonly property var cfg: lv ? lv.cfg : ({})
-    readonly property bool some: { const w = cfg.widgets || {}; for (const k in w) if (w[k] && w[k].enabled === true) return true; return false }
-    Loader {
+    LockLayer {
         id: wl
         anchors.fill: parent
-        active: d.some && d.scene === "" && !!d.lv && d.lv.first
-        source: active ? "LockWidgets.qml" : ""
+        cfg: d.cfg; wall: d.lv ? d.lv.v("wall", "") : ""; soft: face.frost; t: d.t
         opacity: (1 - d.q) * (1 - (d.lv ? d.lv.gone : 0)); visible: opacity > 0.01
         transform: Translate { y: -50 * d.k * d.q }
-        onStatusChanged: if (status === Loader.Error) console.warn("[lock] the widgets did not load; the lock screen goes on without them")
-        onLoaded: {
-            const o = d.cfg.wlook || {}
-            Look.locked = true; Look.widgetAlpha = o.alpha !== undefined ? o.alpha : 1; Look.adapt = o.adapt !== false; Look.blur = o.blur !== false
-            item.conf = Qt.binding(function() { return d.cfg.widgets || ({}) }); item.base = Qt.binding(function() { return d.cfg.wbase || [0, 0] })
-            item.wall = Qt.binding(function() { return d.lv ? d.lv.v("wall", "") : "" }); item.soft = Qt.binding(function() { return face.frost })
-            item.t = Qt.binding(function() { return d.t }); item.live = Qt.binding(function() { return wl.visible })
-            d.wantFrost()
-        }
-    }
-    Connections {
-        target: wl.item
-        function onGlassOnChanged() { d.wantFrost() }
     }
     // the soft picture: a small copy, blurred once, that fades in over the sharp one
     // V9.7.2: only read while the password view is there, not from the moment the lock screen opens

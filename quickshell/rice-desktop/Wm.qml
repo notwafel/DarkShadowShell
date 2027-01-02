@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import QtQuick
 
 // The window manager the shell runs in: Hyprland, niri, MangoWM, sway or DriftWM. The bar, the island and the game bar ask this for the
@@ -21,6 +22,14 @@ Singleton {
     property bool fx: false
     readonly property bool plain: sway && !fx
     readonly property bool hypr: !told
+    // the window you are in covers this whole screen (the bar too). One that is full screen on another screen, a film beside your
+    // work, does not count: with it the cards of this bar opened at the side, and its notifications took another way
+    function fullOn(screen) {
+        const t = ToplevelManager.activeToplevel
+        if (!t || !t.fullscreen) return false
+        const on = t.screens
+        return !screen || !on || on.length === 0 || Array.prototype.some.call(on, function(s) { return !!s && s.name === screen.name })
+    }
     readonly property string name: niri ? "niri" : mango ? "MangoWM" : drift ? "DriftWM" : sway ? (fx ? "SwayFX" : "sway") : "Hyprland"
 
     // ---------- niri: what the event stream says ----------

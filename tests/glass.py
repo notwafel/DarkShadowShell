@@ -42,8 +42,7 @@ ok(re.search(r"active: digits\.glass && \(f\.edit \|\| f\.frostWanted\)", face),
    "the Glass digits are only built when shown")
 
 lock = read("../rice-lockscreen/LockDepth.qml")
-ok(re.search(r"frostWanted = q > 0 \|\| faceGlass \|\| \(wl\.item !== null && wl\.item\.glassOn === true\)", lock),
-   "the lock screen wants the soft copy for the password view, Glass digits or a Frost widget")
+ok(re.search(r"frostWanted: true\b", lock), "the lock screen always has the soft copy: your name, the music and the notifications stand on glass")
 ok(re.search(r"frostWanted: d\.frostWanted", lock), "and tells the face")
 ok(re.search(r'Image \{ id: small;[^\n]*source: d\.q > 0\.01', lock),
    "the blurred password picture is only read while the password view is there")

@@ -18,8 +18,8 @@ QtObject {
     readonly property var iconCfg: ({})
     property string editSec: ""
     // (no terminal, no switches, no apps: nothing that runs or changes something stands on a locked screen)
-    readonly property var allWidgets: desk ? desk.allWidgets.filter(function(w) { return w.id !== "clock" && !w.term && !w.acts }) : []
-    readonly property var catalog: desk ? desk.catalog.filter(function(w) { return w.id !== "clock" && !w.term && !w.acts }) : []
+    readonly property var allWidgets: desk ? desk.allWidgets.filter(function(w) { return w.id !== "clock" && !w.term && (!w.acts || w.own === true) }) : []
+    readonly property var catalog: desk ? desk.catalog.filter(function(w) { return w.id !== "clock" && !w.term && (!w.acts || w.own === true) }) : []
     readonly property var families: desk ? desk.families : ({})
     function famOf(id) { return desk.famOf(id) }
     function infoOf(id) { return desk.infoOf(id) }
@@ -70,7 +70,8 @@ QtObject {
         o[key] = val === "on" ? true : val === "off" ? false : (key === "opacity" || key === "bg" ? Number(val) : val)
         patch(id, o)
     }
-    function setOpt(id, key, v) { const o = {}; o[key] = v; patch(id, o) }
+    // (what a widget of your own is made of belongs to the widget: the desktop has it)
+    function setOpt(id, key, v) { if (key === "make") desk.setOpt(id, key, v); const o = {}; o[key] = v; patch(id, o) }
     function setStyle(id, v) {
         const f = famOf(id)
         if (f === "") { patch(id, { style: v }); return id }
@@ -91,9 +92,10 @@ QtObject {
         if (!raw && families[id]) { if (memberOn(id) === "") addWidget(desk.memberOn(id) || families[id][0][1], true); return }
         const o = { enabled: true }, had = wc(id), d = desk.wc(id), dw = desk.wins[id]
         if (had.x === undefined && desk.on(id)) {
-            for (const k of ["x", "y", "scale", "w", "h", "style", "color", "bg", "opacity", "flip", "edge", "bars", "shape", "gap", "gain"]) if (d[k] !== undefined) o[k] = d[k]
+            for (const k of ["x", "y", "scale", "w", "h", "style", "color", "bg", "opacity", "flip", "edge", "bars", "shape", "gap", "gain", "mirror", "turn"]) if (d[k] !== undefined) o[k] = d[k]
             if (o.x === undefined && dw) { o.x = Math.round(dw.px); o.y = Math.round(dw.py) }
         }
+        for (const k of ["make", "photo", "cities", "day", "title"]) if (d[k] !== undefined && had[k] === undefined) o[k] = d[k]
         patch(id, o)
     }
     function removeWidget(id) {

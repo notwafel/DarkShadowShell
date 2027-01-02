@@ -273,9 +273,9 @@ hooks.SystemClock = (c, k) => {
 // ---------- the windows ----------
 start("ToplevelManager", () => {
     const tm = thing({ activeToplevel: null, toplevels: list() }), by = {}
-    __qt.tops((id, title, app, st) => {
+    __qt.tops((id, title, app, st, on) => {
         let t = by[id]; if (title === null) { if (!t) return; delete by[id]; if (tm.activeToplevel === t) tm.activeToplevel = null; tm.toplevels.values = tm.toplevels.values.filter(x => x !== t); soon(1000, () => __qt.drop(t)); return }
-        const v = { title: title, appId: app, maximized: (st & 1) !== 0, minimized: (st & 2) !== 0, activated: (st & 4) !== 0, fullscreen: (st & 8) !== 0 }
+        const v = { title: title, appId: app, maximized: (st & 1) !== 0, minimized: (st & 2) !== 0, activated: (st & 4) !== 0, fullscreen: (st & 8) !== 0, screens: on ? on.split("\n").map(n => ({ name: n })) : [] }
         if (!t) { t = by[id] = thing(v); t.__id = id; const go = w => () => __qt.top(id, w); t.activate = go("activate"); t.close = go("close"); t.setRectangle = () => { }; tm.toplevels.values = tm.toplevels.values.concat([t]) } else set(t, v)
         if (v.activated) { if (tm.activeToplevel !== t) tm.activeToplevel = t } else if (tm.activeToplevel === t) tm.activeToplevel = null
     }); return tm

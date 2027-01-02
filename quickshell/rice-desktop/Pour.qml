@@ -31,7 +31,7 @@ PanelWindow {
         if (pre || queued) return
         if (!showing) {
             host = bar ? bar.gameHost : null
-            hug = !!host && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+            hug = !!host && !Wm.fullOn(screen)
             up = hug && bar.atBottom
             edge = hug ? bar.pourEdge : 0
             hostCenter = hug ? host.hx + host.hw / 2 + bar.gap : screenW / 2

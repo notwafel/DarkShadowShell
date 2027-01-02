@@ -32,7 +32,7 @@ Item {
 
     readonly property bool waveVisible: playing && !ghost && on("island_audio_wave")
         && visible && bar && bar.shownBar && !Look.calm && !Look.locked && !Look.flat
-        && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+        && !Wm.fullOn(bar.screen)
     readonly property bool idleBeat: waveVisible && !bar.extra && faceNow === "idle"
     readonly property bool playerBeat: waveVisible && big && cardMode === "media" && card.t >= 0.99
     readonly property bool meterVisible: beatWindow.visible || expandedBeatWindow.visible

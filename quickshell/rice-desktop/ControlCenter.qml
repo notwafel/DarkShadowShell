@@ -35,7 +35,7 @@ PanelWindow {
             hide()
             releaseBar()
         }
-        const full = ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+        const full = Wm.fullOn(bar ? bar.screen : null)
         if (bar && bar.unifiedCards && bar.hostAt(x) && !full) {
             pendingBar = bar
             bar.switchCard(bar.controlCard, "control", function() {

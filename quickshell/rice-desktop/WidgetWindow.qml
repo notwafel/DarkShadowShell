@@ -261,7 +261,7 @@ PanelWindow {
                 readonly property real sk: 480 / Math.max(1, w.bw)
                 Image { id: si; visible: false; width: 480; height: Math.max(1, Math.round(w.bh * 480 / Math.max(1, w.bw))); source: "file://" + Look.wallPath; sourceSize.width: 480; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                 MultiEffect { id: se; visible: false; width: si.width; height: si.height; source: si; autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: 0.8; saturation: 0.2; layer.enabled: true }
-                ShaderEffectSource { id: om; anchors.fill: parent; visible: false; sourceItem: inner; live: true }
+                ShaderEffectSource { id: om; anchors.fill: parent; visible: false; sourceItem: whole; live: true }
                 ShaderEffectSource { id: op; anchors.fill: parent; visible: false; sourceItem: se
                     sourceRect: Qt.rect(w.px * parent.sk, w.py * parent.sk, Math.max(1, w.dispW * parent.sk), Math.max(1, w.dispH * parent.sk)) }
                 MultiEffect { anchors.fill: parent; visible: si.status === Image.Ready; source: op; autoPaddingEnabled: false; maskEnabled: true; maskSource: om; maskThresholdMin: 0.2; maskSpreadAtMin: 0.3 }
@@ -271,13 +271,16 @@ PanelWindow {
             active: w.full && Look.editSoft !== null && holder.Window.window !== null && holder.Window.window === Look.editSoft.Window.window && w.bgv * Look.widgetAlpha > 0.05
             z: -2; width: holder.width; height: holder.height
             sourceComponent: Item {
-                ShaderEffectSource { id: gm; anchors.fill: parent; visible: false; sourceItem: inner; live: true }
+                ShaderEffectSource { id: gm; anchors.fill: parent; visible: false; sourceItem: whole; live: true }
                 ShaderEffectSource { id: gp; anchors.fill: parent; visible: false; sourceItem: Look.editSoft
                     sourceRect: Qt.rect(w.px * Look.editSoftK, w.py * Look.editSoftK, Math.max(1, w.dispW * Look.editSoftK), Math.max(1, w.dispH * Look.editSoftK)) }
                 MultiEffect { anchors.fill: parent; source: gp; autoPaddingEnabled: false; maskEnabled: true; maskSource: gm; maskThresholdMin: 0.2; maskSpreadAtMin: 0.3 }
             }
         }
 
+        // (turned or mirrored inside of a plain one: the glass is cut out by what this shows, and a picture of an item leaves out
+        // how the item itself is turned)
+        Item { id: whole; anchors.fill: parent
         Item {
             id: inner
             width: w.free ? holder.width : w.cw
@@ -290,7 +293,7 @@ PanelWindow {
                 Scale { origin.x: inner.width * inner.scale / 2; xScale: w.mir ? -1 : 1 },
                 Rotation { origin.x: inner.width * inner.scale / 2; origin.y: inner.height * inner.scale / 2; angle: w.trn }
             ]
-        }
+        } }
 
         // a click on a part of the widget that is not a field ends the typing
         MouseArea { anchors.fill: parent; z: -1; onPressed: function(m) { w.releaseKeys(); m.accepted = false } }

@@ -493,7 +493,7 @@ PanelWindow {
     // V9.1.2: one piece with the bar (Flow, Floating, Notch; Settings > Launcher > Grows out of the bar): it starts right at the bar's edge
     readonly property bool atBarEdge: !!bar && where === (bar.atBottom ? "bottom" : "top")
     readonly property bool onFlow: !other && atBarEdge && bar.roots && bar.on && !bar.vertical && rs.from_bar !== false
-                                   && lay !== "side" && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+                                   && lay !== "side" && !Wm.fullOn(screen)
     // (it does not change its mind while it is on the screen)
     property bool hug: false
     property bool up: false

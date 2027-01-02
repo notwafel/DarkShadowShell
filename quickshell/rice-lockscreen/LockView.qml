@@ -270,6 +270,8 @@ FocusScope {
     // One column in the middle of the screen: the day, the clock, the greeting, the chips, the password and the
     // music. It stays together and centred on every screen size (the clock gets smaller on small screens).
     readonly property real k: Math.max(0.62, Math.min(1.12, lv.height / 1000))
+    // V10: your widgets, in the styles without the Depth face too
+    LockLayer { z: 4; anchors.fill: parent; visible: !lv.depth && opacity > 0.01; cfg: lv.depth ? ({}) : lv.cfg; wall: lv.v("wall", ""); mine: true; t: lv.t; opacity: 1 - lv.gone }
     Item {
         id: content
         anchors.fill: parent; z: 5

@@ -17,7 +17,7 @@ Scope {
     property bool gaming: false
     Trigger { path: hud.c.when === "gaming" ? Quickshell.env("HOME") + "/.config/rice/gaming-on" : ""; every: 4000
         onContent: function(t) { hud.gaming = t !== "" } }
-    readonly property bool now: moving || (c.when === "full" ? (ToplevelManager.activeToplevel !== null && ToplevelManager.activeToplevel.fullscreen) : c.when === "gaming" ? (gaming || Look.flat) : true)
+    readonly property bool now: moving || (c.when === "full" ? Wm.fullOn(null) : c.when === "gaming" ? (gaming || Look.flat) : true)
     readonly property bool perfOn: (c.perf || {}).on === true && now
     readonly property bool keysOn: (c.keys || {}).on === true && now
 

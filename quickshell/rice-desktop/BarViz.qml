@@ -18,7 +18,7 @@ Item {
     readonly property int step: 7
     property var levels: []
     readonly property bool listening: active && visible && !Look.locked
-        && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+        && !Wm.fullOn(Mon.screen)
         && Mpris.players.values.some(function(p) { return p.isPlaying })
     implicitWidth: vertical ? thick : count * step - (step - pw)
     implicitHeight: vertical ? count * step - (step - pw) : thick

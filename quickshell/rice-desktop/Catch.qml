@@ -12,7 +12,7 @@ PanelWindow {
     property real dim: 0                    // the rest of the screen steps back this much
     property rect hole: Qt.rect(0, 0, 0, 0)
     signal hit(var m)
-    readonly property bool full: !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+    readonly property bool full: Wm.fullOn(output)
     property var output: Mon.screen
     screen: output
     visible: on || shade.opacity > 0.01

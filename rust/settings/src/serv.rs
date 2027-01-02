@@ -81,7 +81,7 @@ f!(hypr_events, a, { let n = hold(a[0]); if std::env::var_os("HYPRLAND_INSTANCE_
 // ---------- windows, idle, apps, and what the shell says ----------
 f!(tops, a, { TOPS.with(|t| *t.borrow_mut() = Some(dup(a[0]))); crate::wl::tops_again(); js::UNDEF });
 /// a window changed (title: None: it is gone)
-pub fn told(id: u32, w: Option<(&str, &str, u32)>) { let Some(f) = TOPS.with(|t| t.borrow().clone()) else { return }; let v = match w { Some((t, a, s)) => vec![Jv(js::int(id as i32)), Jv(js::text(t)), Jv(js::text(a)), Jv(js::int(s as i32))], None => vec![Jv(js::int(id as i32)), Jv(q::JS_NULL)] }; run(&f, &v.iter().map(|v| v.0).collect::<Vec<_>>()) }
+pub fn told(id: u32, w: Option<(&str, &str, u32, &str)>) { let Some(f) = TOPS.with(|t| t.borrow().clone()) else { return }; let v = match w { Some((t, a, s, o)) => vec![Jv(js::int(id as i32)), Jv(js::text(t)), Jv(js::text(a)), Jv(js::int(s as i32)), Jv(js::text(o))], None => vec![Jv(js::int(id as i32)), Jv(q::JS_NULL)] }; run(&f, &v.iter().map(|v| v.0).collect::<Vec<_>>()) }
 f!(top, a, { let x = (arg(a, 0).num() as u32, arg(a, 1).s().to_string()); ASKS.with(|l| l.borrow_mut().push(x)); js::UNDEF });
 pub fn asked() -> Vec<(u32, String)> { ASKS.with(|a| std::mem::take(&mut *a.borrow_mut())) }
 f!(idle, a, { let (i, ms, r) = (arg(a, 0).o(), arg(a, 1).num() as u32, arg(a, 2).b()); let f = a.get(3).filter(|_| ms > 0).map(|f| dup(*f)); IDLE.with(|l| l.borrow_mut().push((i, ms, r, f))); js::UNDEF });

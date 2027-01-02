@@ -14,7 +14,10 @@ PanelWindow {
     property var root
     property string sel: ""
     // V9.1.7: whose widgets these are: the desktop's, or the lock screen's (LockDesk.qml)
-    LockDesk { id: ld; desk: ed.root; onTouched: if (ed.lockCfg.style !== "depth") ed.lset("style", "depth", false) }
+    LockDesk { id: ld; desk: ed.root; onTouched: if (ed.lockOld) ed.lset("style", "depth", false) }
+    // the lock screen's style: a scene is shown here as it is; Cards, Glance and Classic have no picture here, they become Depth
+    readonly property string lockScene: ["atom", "orbit", "horizon", "poster", "stage", "recap"].indexOf(lockCfg.style || "") >= 0 ? lockCfg.style : ""
+    readonly property bool lockOld: ["cards", "glance", "classic"].indexOf(lockCfg.style || "") >= 0
     readonly property var lockDesk: ld
     readonly property var book: mode === "lock" ? ld : root
     readonly property var cat: book ? book.allWidgets : []
@@ -68,7 +71,7 @@ PanelWindow {
     property string making: ""                 // V10: the widget of your own that lies on the sheet (OwnMaker.qml)
     property bool makeNew: false               // it was made just now with the button at the top: Cancel takes it away again
     readonly property var owns: ["own", "own2", "own3", "own4"]
-    readonly property string ownFree: { if (!book) return ""; const l = owns.filter(function(i) { return !book.enabledOf(i) }); return l.find(function(i) { return !book.wc(i).make }) || l[0] || "" }
+    readonly property string ownFree: { if (!book) return ""; const l = owns.filter(function(i) { return !book.enabledOf(i) && !root.enabledOf(i) }); return l.find(function(i) { return !book.wc(i).make }) || l[0] || "" }
     function create() {
         Sfx.play("select")
         if (ownFree === "") { makeNew = false; making = owns.indexOf(sel) >= 0 ? sel : "own"; return }
@@ -159,7 +162,7 @@ PanelWindow {
         const c = Object.assign({}, lockCfg); c[k] = v; lockCfg = c; lockRev++
         if (!live) Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/rice-lock", "set", k, v === true ? "on" : v === false ? "off" : String(v)])
         // what you change is what you see when it locks
-        if (!live && k !== "style" && lockCfg.style !== "depth") lset("style", "depth", false)
+        if (!live && k !== "style" && lockCfg.style !== "depth" && (lockOld || k === "depth" || (k.indexOf("d_") === 0 && k !== "d_side"))) lset("style", "depth", false)
     }
     readonly property var clockNames: ({ style: "d_look", size: "d_size", tall: "d_tall", stack: "d_stack", tint: "d_color", depth: "depth" })
     function clockGet(k, d) {
@@ -269,7 +272,21 @@ PanelWindow {
             opacity: ed.mode === "lock" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 320 } }
             readonly property bool glassOn: status === Loader.Ready && item.frostWanted && opacity > 0.01
-            sourceComponent: LockFace {
+            sourceComponent: Item {
+                readonly property alias frost: lface.frost; readonly property alias frostWanted: lface.frostWanted
+                readonly property var clockItem: ed.lockScene === "" ? lface.clockItem : null; readonly property alias sideItem: lface.sideItem; readonly property alias userItem: lface.userItem
+                Loader { anchors.fill: parent; active: ed.lockScene !== ""; sourceComponent: Scene {
+                    style: ed.lockScene || "atom"; live: lockL.opacity > 0.01; fps: 30; sq: Look.sq; hh: lface.hh; mm: lface.mm; dateText: lface.dateText
+                    font: Fonts.main; num: Fonts.numbers; shape: Look.shape; wall: lface.wall !== "" ? "file://" + String(lface.wall).split("/").map(encodeURIComponent).join("/") : ""
+                    primary: lpal.primary; inkPrimary: lpal.inkPrimary; container: lpal.container; inkContainer: lpal.inkContainer; surface: Qt.rgba(lpal.surface.r, lpal.surface.g, lpal.surface.b, 1); dim: lpal.dim
+                    t: ed.lockT; hasMusic: Player.has; title: Player.title; artist: Player.artist; art: Player.art; playing: Player.playing; frac: Player.frac
+                    items: ed.napps.slice(0, 3).map(function(a) { return { icon: "bell", img: a.icon ? "file://" + a.icon : "", title: a.app, sub: Tr.t("Notifications"), n: String(a.n) } })
+                    head: Tr.t("Since you left"); quiet: Tr.t("Nothing new. All quiet.")
+                    soft: Component { Item { property string src: ""
+                        Image { id: sim; anchors.fill: parent; visible: false; source: parent.src; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 480 }
+                        MultiEffect { anchors.fill: parent; source: sim; visible: sim.status === Image.Ready; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.1; saturation: 0.1 } } } } }
+                LockFace {
+                id: lface; anchors.fill: parent; bare: ed.lockScene !== ""; sided: ["atom", "orbit", "horizon"].indexOf(ed.lockScene) >= 0
                 edit: true; pal: lpal; cfg: ed.lockCfg; wall: ed.root ? ed.root.wallpaper : ""
                 cut: ed.lockCfg.depth !== false && Depth.on ? Depth.cut : ""
                 hh: ed.lockCfg.clock_24h === false ? String((ed.now.getHours() + 11) % 12 + 1) : ed.two(ed.now.getHours()); mm: ed.two(ed.now.getMinutes())
@@ -279,7 +296,7 @@ PanelWindow {
                 user: { const n = Quickshell.env("USER") || ""; return n.charAt(0).toUpperCase() + n.slice(1) }
                 faceSrc: ed.lockCfg.has_face ? "file://" + Quickshell.env("HOME") + "/.face" : ""
                 t: ed.lockT
-            }
+            } }
         }
         NPal { id: lpal; theme: "shell"; alpha: 0.62 }
         // the lock screen's own widgets
@@ -304,14 +321,113 @@ PanelWindow {
                     height: w ? w.dispH : 0
                     z: picked ? 5 : 1
 
-                    // the outline
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: -5
-                        radius: Look.sq ? 0 : 18
-                        color: fr.picked ? Qt.rgba(1, 1, 1, 0.04) : "transparent"
-                        border.width: (fr.picked ? 2 : 1) / ed.k
-                        border.color: Qt.rgba(1, 1, 1, fr.picked ? 0.9 : (body.containsMouse ? 0.55 : 0.2))
-                        Behavior on border.color { ColorAnimation { duration: 120 } }
+                    // V10: everything that lies on its edge turns with it. The outline is a wave in the color of your wallpaper that
+                    // runs around it (WavyFrame.qml): strong around the one you hold, a whisper around the others
+                    readonly property real trn: w && w.trn ? w.trn : 0
+                    readonly property bool strong: picked || body.containsMouse
+                    Item {
+                        id: tilt
+                        z: 2
+                        anchors.centerIn: parent; rotation: fr.trn
+                        width: !fr.w || fr.trn === 0 ? fr.width : fr.w.cw * fr.w.sc; height: !fr.w || fr.trn === 0 ? fr.height : fr.w.ch * fr.w.sc
+                        WavyFrame {
+                            anchors.fill: parent; anchors.margins: -6 / ed.k
+                            visible: fr.visible; r: Look.sq ? 0 : 20; z1: 1 / ed.k; phase: fr.picked ? ed.wave : ed.waveSlow
+                            amp: fr.strong ? 2.6 : 1.5; thick: fr.picked ? 3 : 1.8; wlen: fr.picked ? 26 : 22
+                            color: Qt.alpha(pal.primary, fr.picked ? 1 : body.containsMouse ? 0.85 : 0.5)
+                            Behavior on color { ColorAnimation { duration: 160 } }
+                            Behavior on thick { NumberAnimation { duration: 200 } }
+                        }
+                        // what holds the dot that turns it (the dot itself: further down, in the frame of the whole picture)
+                        Rectangle { visible: fr.picked && tb.turns; width: 2 / ed.k; height: 26 / ed.k; x: tilt.width / 2 - width / 2; y: tb.knobDown ? tilt.height + 6 / ed.k : -height - 6 / ed.k; color: pal.primary; opacity: 0.8 }
+                        // resize handles: corners (and edges for free-size widgets)
+                        Repeater {
+                            // (V9.1.3: the clock with drawn digits is pulled up and down by its edges: taller, not bigger)
+                            model: fr.picked ? (modelData.free ? ["tl", "tr", "bl", "br", "t", "b", "l", "r"] : fr.pull ? ["tl", "tr", "bl", "br", "t", "b"] : ["tl", "tr", "bl", "br"]) : []
+                            delegate: Rectangle {
+                                readonly property string h: modelData
+                                readonly property bool corner: h.length === 2
+                                readonly property bool grip: fr.pull && !corner
+                                width: corner ? 16 : grip ? 58 : (h === "t" || h === "b" ? 26 : 8)
+                                height: corner ? 16 : grip ? 16 : (h === "t" || h === "b" ? 8 : 26)
+                                radius: Look.sq ? 0 : (corner ? 8 : height / 2)
+                                color: pal.primary
+                                Rectangle { visible: parent.grip; anchors.centerIn: parent; width: 22; height: 3; radius: 1.5; color: pal.inkPrimary }
+                                border.width: 2
+                                border.color: pal.inkPrimary
+                                x: (h.indexOf("l") >= 0 ? 0 : (h.indexOf("r") >= 0 ? tilt.width : tilt.width / 2)) - width / 2
+                                y: (h.indexOf("t") >= 0 ? 0 : (h.indexOf("b") >= 0 ? tilt.height : tilt.height / 2)) - height / 2 - (grip && h === "t" ? 12 / ed.k : 0)       // (the date stays readable)
+                                scale: (hm.containsMouse || hm.pressed ? 1.25 : 1) / ed.k
+                                Behavior on scale { NumberAnimation { duration: 100 } }
+                                MouseArea {
+                                    id: hm
+                                    anchors.fill: parent
+                                    anchors.margins: -6
+                                    hoverEnabled: true
+                                    cursorShape: parent.h === "tl" || parent.h === "br" ? Qt.SizeFDiagCursor
+                                               : parent.h === "tr" || parent.h === "bl" ? Qt.SizeBDiagCursor
+                                               : parent.h === "t" || parent.h === "b" ? Qt.SizeVerCursor : Qt.SizeHorCursor
+                                    property real l0: 0
+                                    property real t0: 0
+                                    property real r0: 0
+                                    property real b0: 0
+                                    onPressed: {
+                                        Sfx.play("select")
+                                        const w = fr.w
+                                        l0 = w.px; t0 = w.py; r0 = w.px + w.dispW; b0 = w.py + w.dispH
+                                        w.dragging = true
+                                        if (parent.grip) { how = ed.pullOf(ed.root.styleOf("clock")); const c = ed.root.cfg.clock || {}; tall0 = c[how.key] !== undefined ? Number(c[how.key]) : how.at }
+                                    }
+                                    property real tall0: 2
+                                    property var how: null
+                                    onPositionChanged: function(m) {
+                                        if (!pressed) return
+                                        const w = fr.w, h = parent.h
+                                        const g = mapToItem(stage, m.x, m.y)
+                                        const SW = ed.pw, SH = ed.ph
+                                        if (parent.grip) {
+                                            // the other edge stays; the date over the digits keeps its size
+                                            const top = h === "t", d = how.rest * w.sc
+                                            const want = top ? b0 - Math.max(0, g.y) : Math.min(SH, g.y) - t0
+                                            const most = ((top ? b0 : SH - t0) - d) / Math.max(1, b0 - t0 - d) * tall0
+                                            const v = Math.max(how.lo, Math.min(how.hi, most, (want - d) / Math.max(1, b0 - t0 - d) * tall0))
+                                            const o = {}; o[how.key] = Math.round(v * 100) / 100; ed.root.patch("clock", o)
+                                            if (top) w.py = Math.max(0, b0 - w.dispH)
+                                        } else if (fr.modelFree) {
+                                            let l = l0, t = t0, r = r0, b = b0
+                                            if (h.indexOf("l") >= 0) l = Math.max(0, Math.min(r0 - 120, g.x))
+                                            if (h.indexOf("r") >= 0) r = Math.min(SW, Math.max(l0 + 120, g.x))
+                                            if (h.indexOf("t") >= 0) t = Math.max(0, Math.min(b0 - 40, g.y))
+                                            if (h.indexOf("b") >= 0) b = Math.min(SH, Math.max(t0 + 40, g.y))
+                                            w.px = l; w.py = t; w.fw = r - l; w.fh = b - t
+                                        } else if (w.trn) {
+                                            // turned: it grows out of its middle
+                                            const cx = (l0 + r0) / 2, cy = (t0 + b0) / 2
+                                            w.sc = Math.max(0.4, Math.min(3, Math.hypot(g.x - cx, g.y - cy) / (Math.hypot(w.cw, w.ch) / 2)))
+                                            w.px = Math.max(0, Math.min(SW - w.dispW, cx - w.dispW / 2)); w.py = Math.max(0, Math.min(SH - w.dispH, cy - w.dispH / 2))
+                                        } else {
+                                            // keep the opposite corner still, keep the shape
+                                            const ax = h.indexOf("l") >= 0 ? r0 : l0
+                                            const ay = h.indexOf("t") >= 0 ? b0 : t0
+                                            let s = Math.max(Math.abs(g.x - ax) / w.cw, Math.abs(g.y - ay) / w.ch)
+                                            const maxS = Math.min((h.indexOf("l") >= 0 ? ax : SW - ax) / w.cw, (h.indexOf("t") >= 0 ? ay : SH - ay) / w.ch)
+                                            s = Math.max(0.4, Math.min(3, Math.min(maxS, s)))
+                                            w.sc = s
+                                            w.px = h.indexOf("l") >= 0 ? ax - w.cw * s : ax
+                                            w.py = h.indexOf("t") >= 0 ? ay - w.ch * s : ay
+                                        }
+                                    }
+                                    onReleased: {
+                                        const w = fr.w
+                                        w.px = Math.round(w.px); w.py = Math.round(w.py)
+                                        w.fw = Math.round(w.fw); w.fh = Math.round(w.fh)
+                                        w.dragging = false
+                                        if (parent.grip) ed.root.wset("clock", how.key, ed.root.cfg.clock[how.key] !== undefined ? ed.root.cfg.clock[how.key] : how.at)
+                                        ed.book.saveGeom(fr.wid)
+                                    }
+                                }
+                            }
+                        }
                     }
                     // name tag
                     Rectangle {
@@ -366,89 +482,6 @@ PanelWindow {
                         }
                     }
 
-                    // resize handles: corners (and edges for free-size widgets)
-                    Repeater {
-                        // (V9.1.3: the clock with drawn digits is pulled up and down by its edges: taller, not bigger)
-                        model: fr.picked ? (modelData.free ? ["tl", "tr", "bl", "br", "t", "b", "l", "r"] : fr.pull ? ["tl", "tr", "bl", "br", "t", "b"] : ["tl", "tr", "bl", "br"]) : []
-                        delegate: Rectangle {
-                            readonly property string h: modelData
-                            readonly property bool corner: h.length === 2
-                            readonly property bool grip: fr.pull && !corner
-                            width: corner ? 14 : grip ? 58 : (h === "t" || h === "b" ? 26 : 8)
-                            height: corner ? 14 : grip ? 16 : (h === "t" || h === "b" ? 8 : 26)
-                            radius: Look.sq ? 0 : (corner ? 7 : height / 2)
-                            color: grip ? pal.primary : "#F6F5F4"
-                            Rectangle { visible: parent.grip; anchors.centerIn: parent; width: 22; height: 3; radius: 1.5; color: pal.inkPrimary }
-                            border.width: 2
-                            border.color: "#101012"
-                            x: (h.indexOf("l") >= 0 ? 0 : (h.indexOf("r") >= 0 ? fr.width : fr.width / 2)) - width / 2
-                            y: (h.indexOf("t") >= 0 ? 0 : (h.indexOf("b") >= 0 ? fr.height : fr.height / 2)) - height / 2 - (grip && h === "t" ? 12 / ed.k : 0)       // (the date stays readable)
-                            scale: (hm.containsMouse || hm.pressed ? 1.25 : 1) / ed.k
-                            Behavior on scale { NumberAnimation { duration: 100 } }
-                            MouseArea {
-                                id: hm
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                hoverEnabled: true
-                                cursorShape: parent.h === "tl" || parent.h === "br" ? Qt.SizeFDiagCursor
-                                           : parent.h === "tr" || parent.h === "bl" ? Qt.SizeBDiagCursor
-                                           : parent.h === "t" || parent.h === "b" ? Qt.SizeVerCursor : Qt.SizeHorCursor
-                                property real l0: 0
-                                property real t0: 0
-                                property real r0: 0
-                                property real b0: 0
-                                onPressed: {
-                                    Sfx.play("select")
-                                    const w = fr.w
-                                    l0 = w.px; t0 = w.py; r0 = w.px + w.dispW; b0 = w.py + w.dispH
-                                    w.dragging = true
-                                    if (parent.grip) { how = ed.pullOf(ed.root.styleOf("clock")); const c = ed.root.cfg.clock || {}; tall0 = c[how.key] !== undefined ? Number(c[how.key]) : how.at }
-                                }
-                                property real tall0: 2
-                                property var how: null
-                                onPositionChanged: function(m) {
-                                    if (!pressed) return
-                                    const w = fr.w, h = parent.h
-                                    const g = mapToItem(stage, m.x, m.y)
-                                    const SW = ed.pw, SH = ed.ph
-                                    if (parent.grip) {
-                                        // the other edge stays; the date over the digits keeps its size
-                                        const top = h === "t", d = how.rest * w.sc
-                                        const want = top ? b0 - Math.max(0, g.y) : Math.min(SH, g.y) - t0
-                                        const most = ((top ? b0 : SH - t0) - d) / Math.max(1, b0 - t0 - d) * tall0
-                                        const v = Math.max(how.lo, Math.min(how.hi, most, (want - d) / Math.max(1, b0 - t0 - d) * tall0))
-                                        const o = {}; o[how.key] = Math.round(v * 100) / 100; ed.root.patch("clock", o)
-                                        if (top) w.py = Math.max(0, b0 - w.dispH)
-                                    } else if (fr.modelFree) {
-                                        let l = l0, t = t0, r = r0, b = b0
-                                        if (h.indexOf("l") >= 0) l = Math.max(0, Math.min(r0 - 120, g.x))
-                                        if (h.indexOf("r") >= 0) r = Math.min(SW, Math.max(l0 + 120, g.x))
-                                        if (h.indexOf("t") >= 0) t = Math.max(0, Math.min(b0 - 40, g.y))
-                                        if (h.indexOf("b") >= 0) b = Math.min(SH, Math.max(t0 + 40, g.y))
-                                        w.px = l; w.py = t; w.fw = r - l; w.fh = b - t
-                                    } else {
-                                        // keep the opposite corner still, keep the shape
-                                        const ax = h.indexOf("l") >= 0 ? r0 : l0
-                                        const ay = h.indexOf("t") >= 0 ? b0 : t0
-                                        let s = Math.max(Math.abs(g.x - ax) / w.cw, Math.abs(g.y - ay) / w.ch)
-                                        const maxS = Math.min((h.indexOf("l") >= 0 ? ax : SW - ax) / w.cw, (h.indexOf("t") >= 0 ? ay : SH - ay) / w.ch)
-                                        s = Math.max(0.4, Math.min(3, Math.min(maxS, s)))
-                                        w.sc = s
-                                        w.px = h.indexOf("l") >= 0 ? ax - w.cw * s : ax
-                                        w.py = h.indexOf("t") >= 0 ? ay - w.ch * s : ay
-                                    }
-                                }
-                                onReleased: {
-                                    const w = fr.w
-                                    w.px = Math.round(w.px); w.py = Math.round(w.py)
-                                    w.fw = Math.round(w.fw); w.fh = Math.round(w.fh)
-                                    w.dragging = false
-                                    if (parent.grip) ed.root.wset("clock", how.key, ed.root.cfg.clock[how.key] !== undefined ? ed.root.cfg.clock[how.key] : how.at)
-                                    ed.book.saveGeom(fr.wid)
-                                }
-                            }
-                        }
-                    }
                     readonly property bool modelFree: modelData.free === true
                     readonly property bool pull: modelData.id === "clock" && ed.pullOf(ed.root.styleOf("clock")) !== null
                     readonly property string wid: modelData.id
@@ -456,7 +489,48 @@ PanelWindow {
             }
         }
     }
+    // V10: the dot over the widget you hold turns it: pull it round. It stands below where there is no room above
+    Rectangle {
+        id: knob
+        parent: frames; z: 9
+        readonly property var w: ed.selWin
+        readonly property real reach: 44 / ed.k
+        readonly property real far: w ? (w.ch * w.sc / 2 + reach) * (tb.knobDown ? -1 : 1) : 0
+        readonly property real rad: w ? (w.trn || 0) * Math.PI / 180 : 0
+        visible: !!w && tb.turns && ed.book.enabledOf(ed.sel)
+        width: 26; height: 26; radius: Look.sq ? 0 : 13
+        x: w ? w.px + w.dispW / 2 + Math.sin(rad) * far - 13 : 0; y: w ? w.py + w.dispH / 2 - Math.cos(rad) * far - 13 : 0
+        scale: (km.containsMouse || km.pressed ? 1.18 : 1) / ed.k
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+        color: pal.primary; border.width: 2; border.color: pal.inkPrimary
+        MIcon { anchors.centerIn: parent; name: "rotate_right"; glyph: ""; size: 15; color: pal.inkPrimary; rotation: knob.w ? knob.w.trn || 0 : 0 }
+        MouseArea {
+            id: km
+            anchors.fill: parent; hoverEnabled: true; cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            property real cx: 0
+            property real cy: 0
+            onPressed: { Sfx.play("select"); const w = knob.w; cx = w.px + w.dispW / 2; cy = w.py + w.dispH / 2; tb.turning = true; w.dragging = true }
+            onPositionChanged: function(m) {
+                if (!pressed) return
+                const g = mapToItem(stage, m.x, m.y)
+                let a = Math.atan2(g.x - cx, cy - g.y) * 180 / Math.PI + (tb.knobDown ? 180 : 0)
+                a = Math.round(a > 180 ? a - 360 : a)
+                for (const h of [-180, -135, -90, -45, 0, 45, 90, 135, 180]) if (Math.abs(a - h) < 4) a = h
+                tb.turn(a, cx, cy)
+            }
+            onReleased: { knob.w.dragging = false; tb.turning = false; ed.book.wset(ed.sel, "turn", knob.w.trn); ed.book.saveGeom(ed.sel) }
+            onDoubleClicked: { tb.turn(0); ed.book.wset(ed.sel, "turn", 0); ed.book.saveGeom(ed.sel) }
+        }
+        // how far, while you turn it
+        Rectangle { visible: km.pressed; x: 36; anchors.verticalCenter: parent.verticalCenter; width: kd.implicitWidth + 22; height: 30; radius: Look.sq ? 0 : 15; color: pal.primary
+            Text { id: kd; anchors.centerIn: parent; text: (knob.w ? knob.w.trn || 0 : 0) + "°"; color: pal.inkPrimary; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.Bold } }
+    }
     property real lockT: 0
+    // the waves around the widgets (30 pictures a second are plenty for them)
+    property real wave: 0
+    property real waveSlow: 0
+    Timer { interval: 33; repeat: true; running: ed.visible && frames.visible && !Look.calm && Look.wavy && ed.making === "" && !ed.leaving
+        onTriggered: { const n = Date.now(); ed.wave = n % 1600 / 1600 * Math.PI * 2; if (Math.floor(n / 33) % 2 === 0) ed.waveSlow = n % 3600 / 3600 * Math.PI * 2 } }
     NumberAnimation { id: lockIn; target: ed; property: "lockT"; from: 0; to: 1; duration: 1500 }
     Rectangle {
         id: previewMask
@@ -610,13 +684,20 @@ PanelWindow {
         readonly property real fy: ed.selWin ? ed.oy + ed.selWin.py * ed.k : 0
         readonly property real fw: ed.selWin ? ed.selWin.dispW * ed.k : 0
         readonly property real fh: ed.selWin ? ed.selWin.dispH * ed.k : 0
-        readonly property bool below: fy + fh + 16 + height < (ed.shelf ? ed.oy + ed.desktopH * ed.k + 4 : ed.height - 96)
+        readonly property bool below: fy + fh + 16 + height + (knobDown ? 48 : 0) < (ed.shelf ? ed.oy + ed.desktopH * ed.k + 4 : ed.height - 96)
         x: Math.max(12, Math.min(ed.width - (ed.tall || ed.home ? 12 + (ed.more !== "" ? ed.panelW + 28 : 0) : ed.sideW + 50) - width, fx + fw / 2 - width / 2))
-        y: below ? fy + fh + 16 : Math.max(12, fy - height - 16)
+        y: below ? Math.max(fy + fh, knobY) + 16 : Math.max(12, Math.min(fy, knobY) - height - 16)
+        // the dot that turns it: over the widget, below it where the edge of the screen is near (not while you hold it)
+        property bool turning: false
+        property bool knobDown: false
+        readonly property bool wantDown: !!ed.selWin && turns && ed.selWin.py * ed.k < 46
+        onWantDownChanged: if (!turning) knobDown = wantDown
+        onTurningChanged: if (!turning) knobDown = wantDown
+        readonly property real knobY: !turns || !ed.selWin ? (below ? fy + fh : fy) : fy + fh / 2 - Math.cos((ed.selWin.trn || 0) * Math.PI / 180) * (ed.selWin.ch * ed.selWin.sc * ed.k / 2 + 48) * (knobDown ? -1 : 1)
         Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         // V10: turned around its middle
         readonly property bool turns: !!ed.selWin && !ed.selWin.free
-        function turn(a) { const w = ed.selWin, cx = w.px + w.dispW / 2, cy = w.py + w.dispH / 2; w.trn = a; w.px = Math.round(Math.max(0, Math.min(ed.pw - w.dispW, cx - w.dispW / 2))); w.py = Math.round(Math.max(0, Math.min(ed.ph - w.dispH, cy - w.dispH / 2))) }
+        function turn(a, x, y) { const w = ed.selWin, cx = x !== undefined ? x : w.px + w.dispW / 2, cy = y !== undefined ? y : w.py + w.dispH / 2; w.trn = a; w.px = Math.round(Math.max(0, Math.min(ed.pw - w.dispW, cx - w.dispW / 2))); w.py = Math.round(Math.max(0, Math.min(ed.ph - w.dispH, cy - w.dispH / 2))) }
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -686,16 +767,6 @@ PanelWindow {
                 onMoved: function(v) { if (ed.selWin) ed.selWin.bgv = v }
                 onDone: function(v) { ed.book.wset(ed.sel, "bg", v.toFixed(2)) }
             }
-            EdSlider {
-                visible: tb.turns
-                icon: ""
-                tip: Tr.t("Turned by")
-                value: ed.selWin ? (ed.selWin.trn + 180) / 360 : 0.5
-                say: function(v) { return deg(v) + "°" }
-                function deg(v) { let a = Math.round(v * 360 - 180); for (const h of [-180, -90, -45, 0, 45, 90, 180]) if (Math.abs(a - h) < 5) a = h; return a }
-                onMoved: function(v) { if (ed.selWin) tb.turn(deg(v)) }
-                onDone: function(v) { ed.book.wset(ed.sel, "turn", deg(v)); ed.book.saveGeom(ed.sel) }
-            }
         }
     }
 
@@ -707,7 +778,7 @@ PanelWindow {
         property Item of: null
         readonly property bool on: ed.part === key
         property bool hot: false
-        visible: of !== null
+        visible: of !== null && of.visible
         x: of ? of.x - 12 : 0; y: of ? of.y - 12 : 0; width: of ? of.width + 24 : 0; height: of ? of.height + 24 : 0
         Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 26; color: "transparent"; border.width: (mk.on ? 2 : 1) / ed.k; border.color: mk.on ? pal.primary : Qt.rgba(1, 1, 1, mk.hot ? 0.6 : 0.22); Behavior on border.color { ColorAnimation { duration: 140 } } }
     }
@@ -800,7 +871,7 @@ PanelWindow {
                 readonly property bool main: modelData[0] === "done"
                 readonly property bool can: modelData[0] === "undo" ? ed.canUndo : modelData[0] === "redo" ? ed.canRedo : true
                 readonly property bool make: modelData[0] === "make"
-                visible: make ? ed.mode === "desktop" : modelData[0] === "shelf" ? ed.canShelf : modelData[2] !== "" || ed.mode !== "dock"
+                visible: make ? ed.mode !== "dock" : modelData[0] === "shelf" ? ed.canShelf : modelData[2] !== "" || ed.mode !== "dock"
                 width: modelData[2] === "" ? 46 : hr.implicitWidth + 40; height: 46; radius: Look.sq ? 0 : (hbm.pressed ? 14 : 23)
                 color: main ? pal.primary : make ? (hbm.containsMouse ? Qt.lighter(pal.container, 1.12) : pal.container) : (hbm.containsMouse && can ? pal.cardHi : pal.card); opacity: can ? 1 : 0.4
                 Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }

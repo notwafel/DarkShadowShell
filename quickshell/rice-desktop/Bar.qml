@@ -120,7 +120,7 @@ PanelWindow {
     readonly property bool shadowOn: bc.shadow !== false && Look.shadows && Look.shadowBar
     // auto-hide: shown while the pointer is on it (and a moment after it leaves)
     property bool peek: false
-    readonly property bool shownBar: (!hideOn || peek || !on || sticky || pourer !== null)
+    readonly property bool shownBar: (!hideOn || peek || !on || sticky || pourer !== null || isl.note !== null)       // (a notification brings a hidden bar with it)
     Timer { id: leaveT; interval: 700; onTriggered: bar.peek = false }
     readonly property bool floating: !flow && (!notch || lifted)
     // V3.36: the island is the clock (an old "clock" in the layout is the island now)

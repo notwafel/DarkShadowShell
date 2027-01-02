@@ -836,7 +836,7 @@ ShellRoot {
     // V9.6.1: the black hole on the way out, and New Year's Eve (never over a game or a film on the whole screen)
     LazyPanel { name: "bye"; keep: 20000; Bye { } }
     LazyPanel { name: "away"; keep: 20000; Away { wallpaper: root.wallpaper } }
-    readonly property bool wholeScreen: !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+    readonly property bool wholeScreen: Wm.fullOn(Mon.screen)
     LazyLoader { active: (Moments.close || Moments.show) && !root.wholeScreen && !Look.flat && !root.locked; NewYear { } }
     LazyPanel { name: "rec-card"; RecCard { } }
     // SUPER + /: every key on one sheet

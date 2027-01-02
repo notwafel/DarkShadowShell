@@ -35,10 +35,14 @@ Item {
     property real bgv: 1
     property string sty: ""
     property bool flp: false
+    property bool mir: false                    // V10: mirrored, and turned by so many degrees
+    property real trn: 0
+    readonly property real tsin: Math.abs(Math.sin(trn * Math.PI / 180))
+    readonly property real tcos: Math.abs(Math.cos(trn * Math.PI / 180))
     property string vcolor: ""
     property bool dragging: false
-    readonly property real dispW: free ? fw : cw * sc
-    readonly property real dispH: free ? fh : ch * sc
+    readonly property real dispW: free ? fw : trn === 0 ? cw * sc : Math.round((cw * tcos + ch * tsin) * sc)
+    readonly property real dispH: free ? fh : trn === 0 ? ch * sc : Math.round((ch * tcos + cw * tsin) * sc)
     function adopt() {
         if (dragging) return
         const c = wc || {}
@@ -51,6 +55,8 @@ Item {
         bgv = c.bg !== undefined ? c.bg : 1
         sty = c.style !== undefined ? c.style : ""
         flp = c.flip === true
+        mir = c.mirror === true
+        trn = free ? 0 : c.turn || 0
         vcolor = c.color !== undefined ? c.color : ""
         fit()
     }
@@ -88,7 +94,7 @@ Item {
         active: w.soft !== null && !w.free && w.bgv * Look.widgetAlpha > 0.05
         anchors.fill: parent; z: -1
         sourceComponent: Item {
-            ShaderEffectSource { id: gm; anchors.fill: parent; visible: false; sourceItem: inner; live: true }
+            ShaderEffectSource { id: gm; anchors.fill: parent; visible: false; sourceItem: whole; live: true }
             ShaderEffectSource { id: gp; anchors.fill: parent; visible: false; sourceItem: w.soft
                 readonly property real sw: w.width * w.ks
                 readonly property real sh: w.height * w.ks
@@ -96,10 +102,16 @@ Item {
             MultiEffect { anchors.fill: parent; source: gp; autoPaddingEnabled: false; maskEnabled: true; maskSource: gm; maskThresholdMin: 0.2; maskSpreadAtMin: 0.3 }
         }
     }
+    Item { id: whole; anchors.fill: parent
     Item {
         id: inner
         width: w.free ? w.width : w.cw; height: w.free ? w.height : w.ch
+        x: w.trn === 0 ? 0 : (w.width - w.cw * w.sc) / 2; y: w.trn === 0 ? 0 : (w.height - w.ch * w.sc) / 2
         scale: w.free ? 1 : w.sc; transformOrigin: Item.TopLeft
+        transform: [
+            Scale { origin.x: inner.width * inner.scale / 2; xScale: w.mir ? -1 : 1 },
+            Rotation { origin.x: inner.width * inner.scale / 2; origin.y: inner.height * inner.scale / 2; angle: w.trn }
+        ]
         WidgetBody { id: body; anchors.fill: parent; wid: w.wid; pal: wp; bg: w.bgv; sty: w.sty; conf: w.wc || ({}); running: w.running; color: w.vcolor; flip: w.flp }
-    }
+    } }
 }

@@ -7,7 +7,7 @@ import QtQuick
 Scope {
     readonly property var tp: ToolSvc
     // ---------- the edge ----------
-    readonly property bool busy: !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+    readonly property bool busy: Wm.fullOn(Mon.screen)
     PanelWindow {
         visible: tp.conf.edge === true && !tp.shown && !tp.busy
         screen: Mon.screen

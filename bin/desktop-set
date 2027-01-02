@@ -195,7 +195,7 @@ def load():
 
 # V10: a widget of your own (quickshell/rice-desktop/Own.js says what its pieces are)
 OWN_KINDS = ("text", "time", "date", "emoji", "icon", "shape", "photo", "data", "ring", "bar")
-OWN_BG = ("none", "card", "soft", "accent", "fade")
+OWN_BG = ("none", "card", "soft", "accent", "fade", "color", "photo")
 
 
 def clean_make(v):
@@ -209,6 +209,17 @@ def clean_make(v):
     num = lambda o, k, d, lo, hi: max(lo, min(hi, float(o[k]))) if isinstance(o.get(k), (int, float)) and not isinstance(o.get(k), bool) else d
     say = lambda s, n: "".join(ch for ch in str(s) if ch.isprintable() or ch == "\u200d")[:n]
     out = {"w": int(num(j, "w", 320, 60, 900)), "h": int(num(j, "h", 200, 40, 700)), "bg": j.get("bg") if j.get("bg") in OWN_BG else "soft", "r": int(num(j, "r", 40, 0, 200)), "el": []}
+    # what belongs to its background: colors, a picture, how dark and how solid it is, its edge
+    for k in ("bc", "bc2", "bo"):
+        if re.fullmatch(r"#[0-9a-fA-F]{6}|[a-z]+2?", str(j.get(k) or "")):
+            out[k] = str(j[k])
+    if j.get("bp"):
+        out["bp"] = say(j["bp"], 400)
+    for k, hi in (("bd", 90), ("bl", 20)):
+        if num(j, k, 0, 0, hi):
+            out[k] = int(num(j, k, 0, 0, hi))
+    if num(j, "ba", 1, 0.05, 1) < 1:
+        out["ba"] = round(num(j, "ba", 1, 0.05, 1), 2)
     for e in j["el"][:40]:
         if not isinstance(e, dict) or e.get("t") not in OWN_KINDS:
             continue

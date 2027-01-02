@@ -15,12 +15,7 @@ Item {
     readonly property real s: Math.max(6, e.s || 40)
     readonly property real wide: e.k || 1
     readonly property color ink: shade(e.c || (kind === "emoji" ? "fg" : "fg"))
-    function shade(c) {
-        if (c.charAt(0) === "#") return c
-        const q = pal
-        if (!q) return "#ffffff"
-        return ({ fg: q.fg, dim: q.fg3, acc: q.primary, ink: q.inkOn, acc2: q.tertiary, ink2: q.inkTertiary, soft: q.shapeFill, white: "#ffffff", black: "#101114" })[c] || q.fg
-    }
+    function shade(c) { return Own.shade(c, pal) }
     // 0 .. 1, for a ring or a bar
     function level(v) {
         if (v === "battery") return UPower.displayDevice ? UPower.displayDevice.percentage : 0
@@ -60,7 +55,7 @@ Item {
         readonly property bool plain: ["circle", "square", "pill"].indexOf(p.e.v) >= 0
         Rectangle { visible: parent.plain; anchors.fill: parent; color: p.ink; radius: p.e.v === "square" ? Math.min(width, height) * 0.16 : Math.min(width, height) / 2 }
         Blob { visible: !parent.plain; anchors.centerIn: parent; width: p.s; height: p.s; keepShape: true; kind: parent.plain ? "circle" : p.e.v || "cookie"; color: p.ink; SlowSpin { turn: 360; period: 60000; running: p.live && p.e.n === true } } } }
-    Component { id: cPhoto; ShapeImage { source: p.e.v ? "file://" + p.e.v.split("/").map(encodeURIComponent).join("/") : ""; kind: p.e.f || "cookie"; fallbackIcon: "image" } }
+    Component { id: cPhoto; ShapeImage { source: Own.file(p.e.v); kind: p.e.f || "cookie"; fallbackIcon: "image" } }
     Component { id: cRing; WavyArc { thick: Math.max(4, p.s * 0.085); waves: Math.round(8 + p.s / 14); moving: false; value: Math.max(0.01, p.level(p.e.v)); color: p.ink; track: p.pal ? p.pal.track : "#33ffffff" } }
     Component { id: cBar; WavyLine { thick: Math.max(4, p.s * 0.2); handle: false; moving: false; value: Math.max(0.01, p.level(p.e.v)); color: p.ink; track: p.pal ? p.pal.track : "#33ffffff" } }
 }

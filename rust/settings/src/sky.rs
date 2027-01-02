@@ -20,7 +20,7 @@ fn pt(i: Id, k: &str, d: f32) -> V2 { if let V::J(j) = get(i, at(k)) { V2(js::fr
 fn col(i: Id, k: &str) -> V3 { if let V::C(c) = get(i, at(k)) { V3(c[0], c[1], c[2]) } else { ONE } }
 fn n(i: Id, k: &str) -> f32 { num(i, at(k)) as f32 }
 /// every pixel by itself, some rows on every core
-fn shade(w: i32, h: i32, f: impl Fn(V2, usize) -> [f32; 4] + Sync) -> Img { let mut d = vec![0u32; (w * h) as usize]; let th = if w * h > 20_000 { std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(6) } else { 1 }; let rows = std::sync::Mutex::new(d.chunks_mut(w as usize * 8).enumerate().collect::<Vec<_>>()); let go = || loop { let Some((k, r)) = rows.lock().unwrap().pop() else { break }; for (q, p) in r.iter_mut().enumerate() { let (x, y) = (q % w as usize, k * 8 + q / w as usize); let c = f(V2((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32), y * w as usize + x); let u = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32; let a = u(c[3]); *p = pack([u(c[0]), u(c[1]), u(c[2]), a]) } }; std::thread::scope(|s| { for _ in 1..th { s.spawn(go); } go() }); drop(rows); Img { w, h, d } }
+fn shade(w: i32, h: i32, f: impl Fn(V2, usize) -> [f32; 4] + Sync) -> Img { let mut d = vec![0u32; (w * h) as usize]; let th = if w * h > 20_000 { crate::warp::cores().min(6) } else { 1 }; let rows = std::sync::Mutex::new(d.chunks_mut(w as usize * 8).enumerate().collect::<Vec<_>>()); let go = || loop { let Some((k, r)) = rows.lock().unwrap().pop() else { break }; for (q, p) in r.iter_mut().enumerate() { let (x, y) = (q % w as usize, k * 8 + q / w as usize); let c = f(V2((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32), y * w as usize + x); let u = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32; let a = u(c[3]); *p = pack([u(c[0]), u(c[1]), u(c[2]), a]) } }; std::thread::scope(|s| { for _ in 1..th { s.spawn(go); } go() }); drop(rows); Img { w, h, d } }
 
 struct Sky { t: f32, asp: f32, px: f32, amount: f32, low: f32, look: V2, glow: V3, fall: f32, near: f32, a: [[f32; 4]; 6] }
 struct Out { l: V3, s: [f32; 4] }
@@ -133,7 +133,7 @@ pub fn stage(i: Id, cv: &mut Canvas, w: f32, h: f32, k: f32) {
     struct Side { i: Arc<Img>, x: Vec<(u32, u32)>, y: Vec<(u32, u32)> } // for every column and line: the pixel before, and how far to the next (of 256)
     let side = |i: Arc<Img>, sc: V2, z: f32, sh: f32| { let f = |n: i32, size: i32, sc: f32, sh: f32| (0..n).map(|q| { let p = (((q as f32 + 0.5) / n as f32 - 0.5) / z + sh).clamp(-0.5, 0.5); let u = ((0.5 + p * sc) * size as f32 - 0.5).clamp(0.0, size as f32 - 1.0); let g = ((u * 256.0 + 0.5) as u32).min((size as u32 - 1) * 256); let g = g.min(((size as u32).max(2) - 2) * 256 + 256); let (a, b) = (g >> 8, g & 255); if a + 1 >= size as u32 { ((size as u32).max(2) - 2, 256) } else { (a, b) } }).collect::<Vec<_>>(); Side { x: f(pw, i.w, sc.0, sh), y: f(ph, i.h, sc.1, 0.0), i } };
     let o = draw::kept(key, || { let e = 1.0 - t; let one = |p, sc| vec![side(p, sc, zoom, 0.0)]; let sides = match b { Some((ib, _)) if t >= 1.0 => one(ib, sb), Some((ib, _)) if t > 0.0 => vec![side(ia, sa, zoom + 0.05 * t, 0.02 * t * dir), side(ib, sb, zoom + 0.07 * e, -0.03 * e * dir)], _ => one(ia, sa) };
-        let mut d = vec![0u32; (pw * ph) as usize]; let th = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(8); let rows = std::sync::Mutex::new(d.chunks_mut(pw as usize * 16).enumerate().collect::<Vec<_>>());
+        let mut d = vec![0u32; (pw * ph) as usize]; let th = crate::warp::cores().min(8); let rows = std::sync::Mutex::new(d.chunks_mut(pw as usize * 16).enumerate().collect::<Vec<_>>());
         let chance: Vec<u32> = { let mut h = 0x2545f491u32; (0..4096 + pw).map(|_| { h ^= h << 13; h ^= h >> 17; h ^= h << 5; h & 0xffff }).collect() };
         let go = || { let mut two = vec![0u32; pw as usize]; loop { let Some((q, band)) = rows.lock().unwrap().pop() else { break }; for (l, row) in band.chunks_mut(pw as usize).enumerate() { let y = q * 16 + l; let vy = (y as f32 + 0.5) / ph as f32;
             let line = |s: &Side, out: &mut [u32], from: usize, to: usize| { let (y0, fy) = s.y[y]; let w = s.i.w as usize; let (r0, r1) = (&s.i.d[y0 as usize * w..][..w], &s.i.d[(y0 as usize + 1).min(s.i.h as usize - 1) * w..][..w]); for (o, &(x, fx)) in out[from..to].iter_mut().zip(&s.x[from..to]) { let x = x as usize; let n = (x + 1).min(w - 1); let mix = |p: u32, q: u32, a: u32| { let rb = ((p & 0xff00ff) * (256 - a) + (q & 0xff00ff) * a + 0x800080) >> 8 & 0xff00ff; let g = ((p >> 8 & 0xff) * (256 - a) + (q >> 8 & 0xff) * a + 0x80) >> 8; rb | g << 8 }; *o = mix(mix(r0[x], r0[n], fx), mix(r1[x], r1[n], fx), fy) } };
@@ -150,11 +150,11 @@ fn io3(x: f32) -> f32 { let x = x.clamp(0.0, 1.0); if x < 0.5 { 4.0 * x * x * x 
 struct Fx { t: f32, s: i32, asp: f32, seed: f32, at: V2, sc: V2, glow: V3, rnd: f32 }
 pub fn shader(i: Id, name: &str, cv: &mut Canvas, w: f32, h: f32, k: f32) {
     if name.contains("glass.frag") { return pane(i, cv, w, h, k) }
-    let src = peek(i, at("source")).o(); if !alive(src) { return } let Some((im, sk)) = draw::picture(src, k).or_else(|| { let s = peek(src, crate::types::A().sitem).o(); draw::picture(s, k) }) else { return }; let (pw, ph) = ((w * k).round().max(1.0) as i32, (h * k).round().max(1.0) as i32); let f = ((pw * ph) as f32 / if name.contains("hole") { 400_000.0 } else { 500_000.0 }).sqrt().max(1.0); let (pw, ph) = ((pw as f32 / f) as i32, (ph as f32 / f) as i32); let mut key = sk ^ 0xf0f0;
+    let src = peek(i, at("source")).o(); if !alive(src) { return } let Some((im, sk)) = draw::picture(src, k).or_else(|| { let s = peek(src, crate::types::A().sitem).o(); draw::picture(s, k) }) else { return }; let (pw, ph) = ((w * k).round().max(1.0) as i32, (h * k).round().max(1.0) as i32); let f = ((pw * ph) as f32 / if name.contains("hole") && n(i, "pic") > 0.5 || name.contains("horizon") { (crate::warp::cores() as f32 * 450_000.0).clamp(900_000.0, 2_400_000.0) } else { 500_000.0 }).sqrt().max(1.0); let (pw, ph) = ((pw as f32 / f) as i32, (ph as f32 / f) as i32); let mut key = sk ^ 0xf0f0;
     if name.contains("wallfx") { let u = Fx { t: n(i, "t"), s: (n(i, "style") + 0.5) as i32, asp: n(i, "asp"), seed: n(i, "seed"), at: pt(i, "at", 0.5), sc: pt(i, "sc", 1.0), glow: col(i, "glow"), rnd: n(i, "rnd") }; for v in [u.t, u.s as f32, u.asp, u.seed, u.at.0, u.at.1, u.glow.0, u.glow.1, u.glow.2, u.rnd, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || shade(pw, ph, |uv, _| u.at_(&im, uv))); lit(cv, &o, key, w, h) }
-    else if name.contains("hole") { let u = Bye { t: n(i, "t"), asp: n(i, "asp"), pic: n(i, "pic"), glow: col(i, "glow") }; for v in [u.t, u.asp, u.pic, u.glow.0, u.glow.1, u.glow.2, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || shade(pw, ph, |uv, _| u.at_(&im, uv))); lit(cv, &o, key, w, h) }
+    else if name.contains("hole") { let u = Bye { t: n(i, "t"), asp: n(i, "asp"), pic: n(i, "pic"), glow: col(i, "glow") }; for v in [u.t, u.asp, u.pic, u.glow.0, u.glow.1, u.glow.2, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || if u.pic > 0.5 { u.screen(&im, pw, ph) } else { shade(pw, ph, |uv, _| u.at_(&im, uv)) }); cv.solid = u.pic > 0.5; lit(cv, &o, key, w, h) }
     else if name.contains("arrive") { let (t, asp, sc, glow) = (n(i, "t"), n(i, "asp"), pt(i, "sc", 1.0), col(i, "glow")); for v in [t, asp, sc.0, sc.1, glow.0, glow.1, glow.2, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || shade(pw, ph, |uv, _| arrive(&im, uv, t, asp, sc, glow))); lit(cv, &o, key, w, h) }
-    else if name.contains("horizon") { let u = Hole { t: n(i, "t"), asp: n(i, "asp"), size: n(i, "size"), pulse: n(i, "pulse"), dim: n(i, "dim"), pic: n(i, "pic"), mid: pt(i, "mid", 0.5), glow: col(i, "glow"), base: col(i, "base") }; for v in [u.t, u.asp, u.size, u.pulse, u.dim, u.pic, u.mid.0, u.mid.1, u.glow.0, u.glow.1, u.glow.2, u.base.0, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || shade(pw, ph, |uv, _| u.at_(&im, uv))); lit(cv, &o, key, w, h) }
+    else if name.contains("horizon") { let u = Hole { t: n(i, "t"), asp: n(i, "asp"), size: n(i, "size"), pulse: n(i, "pulse"), dim: n(i, "dim"), pic: n(i, "pic"), mid: pt(i, "mid", 0.5), glow: col(i, "glow"), base: col(i, "base") }; for v in [u.t, u.asp, u.size, u.pulse, u.dim, u.pic, u.mid.0, u.mid.1, u.glow.0, u.glow.1, u.glow.2, u.base.0, pw as f32, ph as f32] { hh(&mut key, (v * 8192.0) as i64 as u64) } let o = draw::kept(key, || crate::warp::screen(&u, &im, pw, ph)); cv.solid = true; lit(cv, &o, key, w, h) }
 }
 impl Fx {
     fn hash(&self, a: f32, b: f32) -> f32 { hs(V2(a, b), self.seed) } fn noise(&self, p: V2) -> f32 { ns(p, self.seed) } fn fbm(&self, p: V2) -> f32 { self.noise(p) * 0.55 + self.noise(V2(p.0 * 2.1 + 3.7, p.1 * 2.1 + 3.7)) * 0.29 + self.noise(V2(p.0 * 4.3 + 9.2, p.1 * 4.3 + 9.2)) * 0.16 }
@@ -176,20 +176,41 @@ impl Fx {
     }
 }
 struct Hole { t: f32, asp: f32, size: f32, pulse: f32, dim: f32, pic: f32, mid: V2, glow: V3, base: V3 }
+/// (d over its length r, turned by an angle)
+#[inline(always)] fn turned(d: V2, r: f32, by: f32) -> V2 { let (s, c) = by.sin_cos(); let k = 1.0 / r.max(1e-6); V2((d.0 * c - d.1 * s) * k, (d.1 * c + d.0 * s) * k) }
 impl Hole {
-    fn fire(&self, d: V2) -> f32 { let r = len(d); let a = d.1.atan2(d.0) + self.t * 0.42; let (p0, p1) = (fr(self.t * 0.11), fr(self.t * 0.11 + 0.5)); let look = |ph: f32, seed: f32| { let s = a + (ph - 0.5) * 5.0 / (0.35 + r * 5.0); let q = V2(s.cos(), s.sin()); 0.10 + 0.75 * noise(V2(q.0 * 2.6 + r * 26.0 + seed, q.1 * 2.6 + r * 26.0 + seed)) + 0.45 * noise(V2(q.0 * 7.0 + r * 60.0 + seed * 1.7, q.1 * 7.0 + r * 60.0 + seed * 1.7)) }; mx(look(p0, 3.0), look(p1, 11.0), (2.0 * p0 - 1.0).abs()) }
-    fn at_(&self, im: &Img, uv: V2) -> [f32; 4] {
-        let d = V2((uv.0 - self.mid.0) * self.asp, uv.1 - self.mid.1); let r = len(d).max(1e-4); let rh = 0.1 * self.size; let e = rh * 1.75; let p = d * (1.0 / r) * (r - e * e / r); let tw = 0.5 * (-r / (rh * 2.6 + 1e-4)).exp(); let (s, c) = tw.sin_cos(); let p = V2(c * p.0 - s * p.1, s * p.0 + c * p.1); let f = |v: f32| ((v + 1.0).rem_euclid(2.0) - 1.0).abs(); let su = V2(f(p.0 / self.asp + self.mid.0), f(p.1 + self.mid.1));
-        let mut o = mx3(self.base, if self.pic > 0.0 { sample(im, su) } else { self.base }, self.pic) * self.dim; o = o * mx(0.25, 1.0, smooth(rh * 1.2, rh * 5.0, r)) + self.glow * (0.10 * (-r * 2.6).exp()); o = o * smooth(rh * 0.985, rh * 1.03, r); let hot = mx3(V3(1.0, 0.95, 0.88), self.glow, 0.22); let warm = mx3(self.glow * self.glow * 1.25, V3(1.0, 0.55, 0.25), 0.26); let k = 0.092 / rh.max(1e-4); let w = r * k - 0.112;
-        let sharp = (-w * w * 9000.0).exp(); let halo = (sharp * 1.05 + (-w.abs() * (24.0 - 9.0 * self.pulse)).exp() * (0.40 + 0.5 * self.pulse) * step(0.0, w + 0.02)) * (0.6 + 0.4 * self.fire(d * (k * 1.6))); o = o + mx3(warm, hot, sharp * 0.8) * halo; let (st, ct) = (-0.16f32).sin_cos(); let q = V2(ct * d.0 - st * d.1, st * d.0 + ct * d.1) * k; let f = V2(q.0, q.1 / 0.20); let fr_ = len(f); let band = smooth(0.125, 0.165, fr_) * (-(fr_ - 0.16) * (7.5 - 2.0 * self.pulse)).exp();
-        let look = band * self.fire(f) * (1.0 + 0.75 * (-q.0 / fr_.max(0.01))) * (1.0 + 0.7 * self.pulse) * mx(smooth(0.088, 0.096, len(q)), 1.0, smooth(-0.004, 0.004, q.1)); o = o + mx3(warm * 1.15, hot, (band * band * 0.8).clamp(0.0, 1.0)) * (look * 1.6); [o.0.clamp(0.0, 1.0), o.1.clamp(0.0, 1.0), o.2.clamp(0.0, 1.0), 1.0]
+    fn fire(&self, d: V2) -> f32 { use crate::warp::noise; let r = len(d); let (p0, p1) = (fr(self.t * 0.11), fr(self.t * 0.11 + 0.5)); let look = |ph: f32, seed: f32| { let q = turned(d, r, self.t * 0.42 + (ph - 0.5) * 5.0 / (0.35 + r * 5.0)); let (a, b) = (r * 26.0 + seed, r * 60.0 + seed * 1.7); 0.10 + 0.75 * noise(q.0 * 2.6 + a, q.1 * 2.6 + a) + 0.45 * noise(q.0 * 7.0 + b, q.1 * 7.0 + b) }; mx(look(p0, 3.0), look(p1, 11.0), (2.0 * p0 - 1.0).abs()) }
+}
+/// how close the disk of fire comes to a round place around q (everything in the measure of the hole): the smallest and the largest ring there
+fn disk(q: V2, half: f32) -> (f32, f32) { let (x, y) = (q.0.abs(), q.1.abs()); (len(V2((x - half).max(0.0), (y - half).max(0.0) / 0.20)), len(V2(x + half, (y + half) / 0.20))) }
+fn lean(d: V2) -> V2 { let (s, c) = (-0.16f32).sin_cos(); V2(c * d.0 - s * d.1, s * d.0 + c * d.1) }
+impl crate::warp::Bend for Hole {
+    const MIRROR: bool = true;
+    fn cells(&self, uv: (f32, f32), half: f32) -> (usize, usize) {
+        let d = V2((uv.0 - self.mid.0) * self.asp, uv.1 - self.mid.1); let r = len(d); let rh = 0.1 * self.size; let k = 0.092 / rh.max(1e-4); if (r * k - 0.112).abs() < half * k + 0.035 { return (2, 2) }
+        let (a, b) = disk(lean(d) * k, half * k); if a < 0.24 && b > 0.12 { return (2, 1) } if a < 0.55 && b > 0.12 { return (4, 2) } if a < 0.95 && b > 0.12 { return (8, 4) } if r < rh * 3.0 + half { (4, 4) } else { (8, 8) }
+    }
+    fn node(&self, uv: (f32, f32)) -> crate::warp::Node {
+        let d = V2((uv.0 - self.mid.0) * self.asp, uv.1 - self.mid.1); let r = len(d).max(1e-4); let rh = 0.1 * self.size; let e = rh * 1.75; let p = turned(d, r, 0.5 * (-r / (rh * 2.6 + 1e-4)).exp()) * (r - e * e / r); let su = (p.0 / self.asp + self.mid.0, p.1 + self.mid.1);
+        let (near, edge) = (mx(0.25, 1.0, smooth(rh * 1.2, rh * 5.0, r)), smooth(rh * 0.985, rh * 1.03, r)); let m = self.pic * self.dim * near * edge; let mut o = (self.base * ((1.0 - self.pic) * self.dim * near) + self.glow * (0.10 * (-r * 2.6).exp())) * edge;
+        let hot = mx3(V3(1.0, 0.95, 0.88), self.glow, 0.22); let warm = mx3(self.glow * self.glow * 1.25, V3(1.0, 0.55, 0.25), 0.26); let k = 0.092 / rh.max(1e-4); let w = r * k - 0.112; let sharp = (-w * w * 9000.0).exp(); let halo = sharp * 1.05 + (-w.abs() * (24.0 - 9.0 * self.pulse)).exp() * (0.40 + 0.5 * self.pulse) * step(0.0, w + 0.02); if halo > 0.002 { o = o + mx3(warm, hot, sharp * 0.8) * (halo * (0.6 + 0.4 * self.fire(d * (k * 1.6)))) }
+        let q = lean(d) * k; let f = V2(q.0, q.1 / 0.20); let fl = len(f); let band = smooth(0.125, 0.165, fl) * (-(fl - 0.16) * (7.5 - 2.0 * self.pulse)).exp(); if band > 0.001 { let look = band * self.fire(f) * (1.0 + 0.75 * (-q.0 / fl.max(0.01))) * (1.0 + 0.7 * self.pulse) * mx(smooth(0.088, 0.096, len(q)), 1.0, smooth(-0.004, 0.004, q.1)); o = o + mx3(warm * 1.15, hot, (band * band * 0.8).clamp(0.0, 1.0)) * (look * 1.6) }
+        crate::warp::Node { su, mul: [m; 3], add: [o.0, o.1, o.2] }
     }
 }
 
 /// hole.frag: the black hole that pulls the desktop in when the computer goes off
 struct Bye { t: f32, asp: f32, pic: f32, glow: V3 }
 impl Bye {
-    fn fire(d: V2, turn: f32) -> f32 { let r = len(d); let s = d.1.atan2(d.0) + turn * 7.0 / (0.35 + r * 5.0); let q = V2(s.cos(), s.sin()); 0.45 + 0.75 * noise(V2(q.0 * 2.6 + r * 26.0, q.1 * 2.6 + r * 26.0)) + 0.45 * noise(V2(q.0 * 7.0 + r * 60.0 + 3.0, q.1 * 7.0 + r * 60.0 + 3.0)) - 0.35 }
+    fn fire(d: V2, turn: f32) -> f32 { use crate::warp::noise; let r = len(d); let q = turned(d, r, turn * 7.0 / (0.35 + r * 5.0)); let (a, b) = (r * 26.0, r * 60.0 + 3.0); 0.45 + 0.75 * noise(q.0 * 2.6 + a, q.1 * 2.6 + a) + 0.45 * noise(q.0 * 7.0 + b, q.1 * 7.0 + b) - 0.35 }
+    fn grows(&self) -> (f32, f32, f32, f32, f32) { let t = self.t; let (open, shut) = (smooth(0.0, 0.34, t), smooth(0.82, 0.97, t)); let size = 1.42 * open * (1.0 - shut * shut); (open, shut, size, smooth(0.08, 0.92, t).powf(1.8), smooth(0.06, 0.34, t) * (1.0 - smooth(0.86, 0.97, t))) }
+    fn spark(&self) -> f32 { smooth(0.85, 0.925, self.t) * (1.0 - smooth(0.925, 1.0, self.t)) }
+    /// the whole screen with the picture in it, and the stars where it is gone
+    fn screen(&self, im: &Img, pw: i32, ph: i32) -> Img {
+        let mut o = crate::warp::screen(self, im, pw, ph); let (_, shut, size, _, _) = self.grows(); let rh = 0.092 * size; let all = smooth(0.3, 0.6, self.t) * (1.0 - shut) * 0.8 * (1.0 - smooth(0.985, 1.0, self.t)); if all < 0.004 { return o } let (nx, ny) = ((self.asp * 23.0).ceil() as i32, 23); let h = ph as f32;
+        for y in -ny..=ny { for x in -nx..=nx { let id = V2(x as f32, y as f32); if h2(id) < 0.90 { continue } let c = V2(id.0 + 0.25 + 0.5 * h2(id + V2(7.1, 7.1)), id.1 + 0.25 + 0.5 * h2(id + V2(13.7, 13.7))) * (1.0 / 46.0); let uv = (c.0 / self.asp + 0.5, c.1 + 0.5); use crate::warp::Bend; let s = self.node(uv).su; let e = s.0.min(1.0 - s.0).min(s.1.min(1.0 - s.1)); let k = all * (1.0 - smooth(-0.002, 0.004, e)) * smooth(rh, rh * 2.0 + 0.0001, len(c)) * (0.4 + 0.6 * h2(id + V2(3.0, 3.0))); if k < 0.004 { continue }
+            let fall = mx(500.0, 130.0, h2(id + V2(5.0, 5.0))) * (46.0 / h) * (46.0 / h); crate::warp::spot(&mut o, uv.0 * pw as f32, uv.1 * h, (5.5 / fall).sqrt(), |x, y| { let v = (-(x * x + y * y) * fall).exp() * k; [0.8 * v, 0.88 * v, v] }) } } o
+    }
     fn at_(&self, im: &Img, uv: V2) -> [f32; 4] {
         let (t, asp) = (self.t, self.asp); let d = V2((uv.0 - 0.5) * asp, uv.1 - 0.5); let r = len(d); let far = len(V2(asp, 1.0)) * 0.5; let (open, shut) = (smooth(0.0, 0.34, t), smooth(0.82, 0.97, t)); let size = 1.42 * open * (1.0 - shut * shut); let rh = 0.092 * size;
         let g = smooth(0.08, 0.92, t).powf(1.8); let mut big = (r * r + g * far * far * 1.30).sqrt(); let turn = (2.6 * t.max(0.0).powf(1.6) + 3.4 * g) * (0.10 / (r + 0.10)) + g * 1.1 * (-r * 1.4).exp(); let a = d.1.atan2(d.0) - turn; if rh > 0.0 { big -= rh * rh * 1.15 / r.max(rh * 0.6) }
@@ -203,6 +224,23 @@ impl Bye {
             if band > 0.001 { let look = band * Self::fire(f, spin) * (1.0 + 0.75 * (-p.0 / fd.max(0.01))) * mx(smooth(0.088, 0.096, len(p)), 1.0, smooth(-0.004, 0.004, p.1)); c = c + mx3(warm * 1.15, hot, (band * band * 0.8).clamp(0.0, 1.0)) * (look * 1.6 * on) } }
         let sp = smooth(0.85, 0.925, t) * (1.0 - smooth(0.925, 1.0, t)); if sp > 0.0 { c = c + hot * (sp * ((-r * 44.0).exp() * 1.7 + (-d.1.abs() * 330.0).exp() * (-d.0.abs() * 5.0).exp() * 0.8 + (-r * 8.0).exp() * 0.12)) }
         al = al.max(smooth(0.3, 0.7, t)).max(c.0.max(c.1).max(c.2).clamp(0.0, 1.0)); al = mx(al, 1.0, self.pic); c = c * (1.0 - smooth(0.985, 1.0, t)); [c.0.clamp(0.0, 1.0), c.1.clamp(0.0, 1.0), c.2.clamp(0.0, 1.0), al]
+    }
+}
+impl crate::warp::Bend for Bye {
+    const MIRROR: bool = false;
+    fn cells(&self, uv: (f32, f32), half: f32) -> (usize, usize) {
+        let d = V2((uv.0 - 0.5) * self.asp, uv.1 - 0.5); let r = len(d); let (_, _, size, _, on) = self.grows(); if self.spark() > 0.0 { if r < 0.12 + half { return (2, 2) } if d.1.abs() < half + 0.015 { return (8, 1) } }
+        if size > 0.002 && on > 0.0 { let k = 1.0 / size; if (r * k - 0.112).abs() < half * k + 0.035 { return (2, 2) } let (a, b) = disk(lean(d) * k, half * k); if a < 0.24 && b > 0.12 { return (2, 1) } if a < 0.5 && b > 0.12 { return (4, 2) } if a < 0.85 && b > 0.12 { return (8, 4) } } if r < 0.25 { (4, 4) } else { (8, 8) }
+    }
+    fn streak(&self, uv: (f32, f32), su: (f32, f32)) -> (f32, f32) { let r = len(V2((uv.0 - 0.5) * self.asp, uv.1 - 0.5)); let s = V2((su.0 - 0.5) * self.asp, su.1 - 0.5); let k = (0.010 + 0.05 * self.grows().3) * (-r * 3.0).exp() / len(s).max(1e-5); (s.0 * k / self.asp, s.1 * k) }
+    fn node(&self, uv: (f32, f32)) -> crate::warp::Node {
+        let (t, asp) = (self.t, self.asp); let d = V2((uv.0 - 0.5) * asp, uv.1 - 0.5); let r = len(d); let (open, _, size, g, on) = self.grows(); let rh = 0.092 * size; let far2 = (asp * asp + 1.0) * 0.25;
+        let mut big = (r * r + g * far2 * 1.30).sqrt(); let turn = (2.6 * t.max(0.0).powf(1.6) + 3.4 * g) * (0.10 / (r + 0.10)) + g * 1.1 * (-r * 1.4).exp(); if rh > 0.0 { big -= rh * rh * 1.15 / r.max(rh * 0.6) } let s = turned(d, r, -turn) * big; let su = (s.0 / asp + 0.5, s.1 + 0.5); let end = 1.0 - smooth(0.985, 1.0, t);
+        let m = mx3(ONE, mx3(ONE, self.glow * 1.5, 0.55), g * (-r * 2.2).exp()) * ((1.0 - 0.55 * smooth(0.35, 0.8, t)) * mx(1.0, smooth(rh * 0.96, rh * 2.6 + 0.0001, r), open) * end); let mut c = V3(0.0, 0.0, 0.0); let hot = mx3(V3(1.0, 0.95, 0.88), self.glow, 0.25); let warm = mx3(self.glow * self.glow * 1.2, V3(1.0, 0.55, 0.25), 0.24);
+        if size > 0.002 && on > 0.0 { let (k, spin) = (1.0 / size, t * 5.0); let w = r * k - 0.112; let sharp = (-w * w * 9000.0).exp(); let halo = sharp * 1.05 + (-w.abs() * 24.0).exp() * 0.40 * step(0.0, w + 0.02); if halo > 0.002 { c = c + mx3(warm, hot, sharp * 0.8) * (halo * (0.55 + 0.45 * Self::fire(d * (k * 1.6), spin)) * on) }
+            let p = lean(d) * k; let f = V2(p.0, p.1 / 0.20); let fd = len(f); let band = smooth(0.125, 0.165, fd) * (-(fd - 0.16) * 7.5).exp(); if band > 0.001 { let look = band * Self::fire(f, spin) * (1.0 + 0.75 * (-p.0 / fd.max(0.01))) * mx(smooth(0.088, 0.096, len(p)), 1.0, smooth(-0.004, 0.004, p.1)); c = c + mx3(warm * 1.15, hot, (band * band * 0.8).clamp(0.0, 1.0)) * (look * 1.6 * on) } }
+        let sp = self.spark(); if sp > 0.0 { c = c + hot * (sp * ((-r * 44.0).exp() * 1.7 + (-d.1.abs() * 330.0).exp() * (-d.0.abs() * 5.0).exp() * 0.8 + (-r * 8.0).exp() * 0.12)) } c = c * end;
+        crate::warp::Node { su, mul: [m.0, m.1, m.2], add: [c.0, c.1, c.2] }
     }
 }
 /// glass.frag: the clear pane of Liquid Glass. It is worked out once and kept until it moves or the wallpaper changes
@@ -235,4 +273,16 @@ fn arrive(im: &Img, uv: V2, t: f32, asp: f32, sc: V2, glow: V3) -> [f32; 4] {
     let u = ((t - 0.24) / 0.76).clamp(0.0, 1.0); let u = mx(u * u * (3.0 - 2.0 * u), 1.0 - (1.0 - u).powf(2.4), 0.35); let frost = smooth(-0.30, 0.02, r - u * far * 1.5 * petal) * (1.0 - m); let lip = (-(-dist).max(0.0) * 16.0).exp(); let mut pane = V3(0.0, 0.0, 0.0);
     if frost > 0.0 { let w = V2(0.5 + (uv.0 - 0.5) * 0.86 + dir.0 * lip * 0.07 / asp, 0.5 + (uv.1 - 0.5) * 0.86 + dir.1 * lip * 0.07); pane = sample(im, V2(0.5 + (w.0.clamp(0.0, 1.0) - 0.5) * sc.0, 0.5 + (w.1.clamp(0.0, 1.0) - 0.5) * sc.1)); let b = |v: f32| (v * 1.55 + 0.03).min(1.0); let hi = 0.16 * lip * dot(dir, V2(-0.6, -0.8)).max(0.0); pane = mx3(V3(b(pane.0), b(pane.1), b(pane.2)), ONE, 0.10 + 0.10 * lip) + glow * 0.05 + ONE * hi; pane = V3(pane.0.min(1.0), pane.1.min(1.0), pane.2.min(1.0)) }
     let rim = (-dist.abs() * 110.0).exp() * 0.85 + (-(dist + 0.03).abs() * 60.0).exp() * 0.18; let gl = mx3(ONE, glow, 0.45); let al = (rim * live).clamp(0.0, 1.0) * (1.0 - m); let fa = frost * (1.0 - al); let o = mx3(c, gl, ((-dist.max(0.0) * 26.0).exp() * 0.35 * live).clamp(0.0, 1.0)) * m + pane * fa + gl * al; [o.0.min(1.0), o.1.min(1.0), o.2.min(1.0), (m + fa + al).clamp(0.0, 1.0)]
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// the way out, painted in cells, is the same picture as the shader, pixel by pixel (but for the streaks' softness)
+    #[test] fn the_hole_is_the_same() {
+        let (w, h) = (960, 540); let mut im = Img { w, h, d: vec![0; (w * h) as usize] }; for y in 0..h { for x in 0..w { im.d[(y * w + x) as usize] = 0xff000000 | (x * 255 / w) as u32 * 0x10000 | (y * 255 / h) as u32 * 0x100 | ((x as f32 / 30.0).sin() * 90.0 + 120.0) as u32 } }
+        for t in [0.02f32, 0.2, 0.4, 0.55, 0.7, 0.84, 0.92, 0.97, 0.999] {
+            let u = Bye { t, asp: w as f32 / h as f32, pic: 1.0, glow: V3(0.55, 0.7, 1.0) }; let a = shade(w, h, |uv, _| u.at_(&im, uv)); let at = std::time::Instant::now(); let b = u.screen(&im, w, h); let took = at.elapsed().as_secs_f64() * 1000.0; let (mut sum, mut bad) = (0u64, 0); for (p, q) in a.d.iter().zip(&b.d) { let d = [16, 8, 0].map(|k| ((p >> k & 255) as i32 - (q >> k & 255) as i32).unsigned_abs()).into_iter().max().unwrap(); sum += d as u64; if d > 24 { bad += 1 } }
+            let n = (w * h) as u64; eprintln!("t {t}: {took:.1} ms, mean {:.2}, far off {bad}", sum as f64 / n as f64); if let Ok(d) = std::env::var("HOLES") { let _ = crate::img::write(&a, &format!("{d}/a{t}.png")); let _ = crate::img::write(&b, &format!("{d}/b{t}.png")); } assert!(sum < n * 2 && bad < n / 40, "t {t}");
+        }
+    }
 }

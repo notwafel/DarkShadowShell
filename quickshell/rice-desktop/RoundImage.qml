@@ -5,6 +5,7 @@ Item {
     id: ri
     property string source: ""
     property real cornerRadius: width / 2
+    property int px: 256                     // how large it is read
     property color fallbackBackground: "#202022"
     readonly property alias emptyTile: placeholder
     property string fallback: ""
@@ -17,14 +18,16 @@ Item {
         visible: false
         asynchronous: true
         cache: false
-        sourceSize.width: 256
-        sourceSize.height: 256
+        sourceSize.width: ri.px
+        sourceSize.height: ri.px
     }
     Item {
         id: msk
         anchors.fill: parent
         visible: false
         layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: ri.px > 256 ? Qt.size(Math.ceil(width * 2.5), Math.ceil(height * 2.5)) : Qt.size(0, 0)
         Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : (ri.cornerRadius) }
     }
     MultiEffect {

@@ -5,7 +5,7 @@
 //! rice-settings-rs --app FILE.qml: the shell itself (rice-desktop/shell.qml); rice-desktop starts it and looks after it.
 //! rice-settings-rs --shot FILE.png PAGE WIDTH HEIGHT [SCALE [SECONDS [SCROLL]]]: a picture of it, without a window (tests).
 #![allow(static_mut_refs)]
-mod anim; mod bus; mod dir; mod draw; mod eng; mod fx; mod gfx; mod img; mod ink; mod input; mod io; mod js; mod layout; mod media; mod qml; mod qt; mod serv; mod sky; mod text; mod types; mod view; mod wl;
+mod anim; mod bus; mod dir; mod draw; mod eng; mod fx; mod gfx; mod img; mod ink; mod input; mod io; mod js; mod layout; mod media; mod qml; mod qt; mod serv; mod sky; mod text; mod types; mod view; mod warp; mod wl;
 use eng::{alive, e, num, ob, peek, put}; use js::{at, Id, V}; use types::{A, T};
 use std::time::{Duration, Instant};
 pub fn blink_on() -> bool { input::blink(anim::now()) }
@@ -66,6 +66,8 @@ mod tests {
     fn reads_the_files() { let d = concat!(env!("CARGO_MANIFEST_DIR"), "/../../quickshell"); let mut n = 0; for s in std::fs::read_dir(d).unwrap().flatten() { for f in std::fs::read_dir(s.path()).into_iter().flatten().flatten() { let p = f.path().to_string_lossy().into_owned(); if p.ends_with(".qml") { if let Err(m) = crate::qml::parse(&p, &std::fs::read_to_string(&p).unwrap()) { panic!("{m}") } n += 1 } } } assert!(n > 300, "{n} files") }
     #[test]
     fn reads_bindings() { let f = crate::qml::parse("x.qml", "import QtQuick\nItem { id: a; property int n: 2\n width: n\n * 3\n onNChanged: if (n > 1) b()\n else c()\n signal hit(int k)\n function b() { return /}/.test(\"}\") }\n Text { text: n ? \"a\" : \"b\" } }").unwrap(); assert_eq!((f.root.decls.len(), f.root.binds.len(), f.root.funcs.len(), f.root.kids.len(), f.root.sigs.len()), (1, 2, 1, 1, 1)) }
+    #[test]
+    fn two_on_a_line() { let f = crate::qml::parse("x.qml", "import QtQuick\nItem { a: function(v) { return v + 1 } onB: function(v) { c = v } d: f(2) e: [1, 2] g: \"x\" in h; k: 3 }").unwrap(); assert_eq!(f.root.binds.len(), 6) }
     #[test]
     fn colors() { assert_eq!(crate::js::color_text(crate::qt::color("#80ff0000").unwrap()), "#80ff0000"); assert_eq!(crate::qt::color("#fff"), Some([1.0; 4])); assert_eq!(crate::qt::color("nothing"), None) }
     #[test]

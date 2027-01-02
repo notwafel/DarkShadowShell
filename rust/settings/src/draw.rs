@@ -37,7 +37,7 @@ fn col(v: V) -> C { if let V::C(c) = v { c } else { [0.0; 4] } }
 #[derive(Default)]
 struct Kept { pics: HashMap<u64, (Arc<Img>, u32)>, fx: HashMap<Id, Id>, frame: u32, bytes: usize, /// the number of the last picture of an item (see `made`)
     before: HashMap<(Id, u8), u64>, /// how an item was turned and scaled the last time, and when it moved like that
-    lie: HashMap<Id, ([f32; 4], u32, u32)> }
+    lie: HashMap<Id, ([f32; 6], u32, u32)> }
 thread_local! { static KEPT: RefCell<Kept> = RefCell::new(Default::default()); }
 pub fn gone(i: Id) { let f = KEPT.with(|k| k.try_borrow_mut().ok().and_then(|mut k| { k.lie.remove(&i); for q in 0..6 { k.before.remove(&(i, q)); } k.fx.remove(&i) })); if let Some(f) = f { eng::kill(f) } }
 /// pictures nobody drew lately
@@ -75,12 +75,12 @@ fn kids(i: Id, cv: &mut Canvas, sc: f32, which: u8) { let k = ob(i).kids.clone()
 fn item(i: Id, cv: &mut Canvas, sc: f32) {
     let a = A(); let t = ob(i).ty; if t == T::Repeater || !yes(i, a.shown) { return } let op = num(i, a.opacity); if op < 0.002 { return } cv.save(); cv.st.op *= op.min(1.0) as f32; if let Some(m) = tilt(i) { if !cv.hidden() { tilted(i, m, cv, sc) } cv.restore(); return } cv.st.m = cv.st.m.pre_concat(matrix(i));
     if cv.st.m.sx.abs() + cv.st.m.kx.abs() < 1e-4 || cv.st.m.sy.abs() + cv.st.m.ky.abs() < 1e-4 { cv.restore(); return }
-    if yes(i, a.layer) && !cv.hidden() { layer(i, cv, sc) } else if !(moves(i) && !cv.hidden() && whirl(i, cv, sc)) { body(i, cv, sc) } cv.restore()
+    if yes(i, a.layer) && !cv.hidden() { layer(i, cv, sc) } else if !(moves(i, &cv.st.m) && !cv.hidden() && whirl(i, cv, sc)) { body(i, cv, sc) } cv.restore()
 }
-/// it was scaled or turned another way a moment ago (and there is something in it)
-fn moves(i: Id) -> bool {
+/// it was scaled or turned another way a moment ago, or it is turned and was somewhere else (and there is something in it)
+fn moves(i: Id, to: &Transform) -> bool {
     let a = A(); let o = ob(i); if num(i, a.scale) == 1.0 && num(i, a.rotation) == 0.0 && o.find(a.transform).is_none() && !KEPT.with(|k| k.borrow().lie.contains_key(&i)) { return false } if o.kids.is_empty() && !is(o.ty, T::Text) { return false }
-    let m = matrix(i); let m = [m.sx, m.kx, m.ky, m.sy]; KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; let (was, at, seen) = k.lie.get(&i).copied().unwrap_or((m, u32::MAX, f)); let other = was.iter().zip(&m).any(|(a, b)| (a - b).abs() > 1e-5); let at = if other && f - seen < 12 { f } else { at }; k.lie.insert(i, (m, at, f)); at != u32::MAX && f - at < 8 })
+    let m = matrix(i); let m = [m.sx, m.kx, m.ky, m.sy, if m.kx.abs() > 1e-3 { to.tx } else { 0.0 }, if m.kx.abs() > 1e-3 { to.ty } else { 0.0 }]; KEPT.with(|k| { let mut k = k.borrow_mut(); let f = k.frame; let (was, at, seen) = k.lie.get(&i).copied().unwrap_or((m, u32::MAX, f)); let other = was.iter().zip(&m).any(|(a, b)| (a - b).abs() > 1e-5); let at = if other && f - seen < 12 { f } else { at }; k.lie.insert(i, (m, at, f)); at != u32::MAX && f - at < 8 })
 }
 /// while it moves it is a picture that is laid down larger, smaller or turned (the letters are not cut out anew in every size); as soon as it stands it is drawn again
 fn whirl(i: Id, cv: &mut Canvas, sc: f32) -> bool {

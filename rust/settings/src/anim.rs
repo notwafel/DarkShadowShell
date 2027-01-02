@@ -25,6 +25,9 @@ pub fn now() -> f64 { all(|a| a.now) }
 pub fn still(b: bool) { all(|a| a.still = b) }
 /// a new window is not on the screen yet: everything waits for it
 pub fn hold(b: bool) { all(|a| a.held = b) }
+/// something is on its way to somewhere (what goes round for ever does not count)
+pub fn on_its_way() -> bool { all(|a| !a.slides.is_empty() || a.runs.iter().any(|r| !r.paused && !matches!(&r.n, Node::Loop { n, .. } if *n < 0))) }
+pub fn stands() -> bool { all(|a| a.still) }
 pub fn busy() -> bool { all(|a| a.runs.iter().any(|r| !r.paused) || !a.frames.is_empty() || !a.slides.is_empty()) }
 
 fn bez(x1: f64, y1: f64, x2: f64, y2: f64, t: f64) -> f64 { let f = |a: f64, b: f64, u: f64| { let v = 1.0 - u; 3.0 * v * v * u * a + 3.0 * v * u * u * b + u * u * u }; let (mut lo, mut hi) = (0.0, 1.0); for _ in 0..26 { let m = (lo + hi) / 2.0; if f(x1, x2, m) < t { lo = m } else { hi = m } } f(y1, y2, (lo + hi) / 2.0) }

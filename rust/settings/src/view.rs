@@ -3,7 +3,8 @@ use crate::{anim, eng::{self, alive, alloc, cell, e, emit, num, ob, peek, pr, pu
 use std::{cell::RefCell, collections::HashMap};
 
 #[derive(Default)]
-pub struct Rep { pub items: Vec<Id>, content: Id, mark: Id, head: Id, foot: Id, high: Vec<f64>, live: bool, fresh: Vec<Id>, turn: u32, /// where the list went by itself the last time, to keep its chosen row in place
+pub struct Rep { pub items: Vec<Id>, content: Id, mark: Id, head: Id, foot: Id, high: Vec<f64>, live: bool, fresh: Vec<Id>, turn: u32, /// what the list it was made from said (see `sign`)
+    from: (u64, Id), /// where the list went by itself the last time, to keep its chosen row in place
     went: f64, glide: Option<(f64, f64, f64)> }
 thread_local! { static VIEWS: RefCell<Vec<(Id, Id)>> = const { RefCell::new(vec![]) }; static LOADED: RefCell<HashMap<Id, (Id, String)>> = RefCell::new(HashMap::new()); static BOXES: RefCell<HashMap<Id, Id>> = RefCell::new(HashMap::new()); pub static NTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 fn rep(i: Id) -> &'static mut Rep { if let Nat::Rep(r) = &mut ob(i).n { r } else { Box::leak(Default::default()) } }
@@ -18,9 +19,16 @@ fn data(i: Id, m: &V, k: usize) -> Id {
     eng::say_prop(d, A().modelData, val); eng::say_prop(d, A().model, V::O(d)); d
 }
 fn model(i: Id) -> V { peek(i, A().model) }
+/// what an array says: everything in it, as Qt compares it; objects that are somebody (items, colors, functions) by who they are. 0: no array
+fn sign(m: &V) -> u64 {
+    let V::J(j) = m else { return 0 }; if !js::is_array(j.0) { return 0 } thread_local! { static ASK: Option<Jv> = js::eval("(function(){const who = new WeakMap(); let n = 0; const O = Object.prototype, A = Array.prototype, is = Array.isArray; const id = function(v) { let k = who.get(v); if (!k) who.set(v, k = ++n); return '\\u0001' + k }; const f = function(k, v) { if (v === undefined) return '\\u0002'; const t = typeof v; if (t === 'function') return id(v); if (t === 'number' && !isFinite(v)) return '\\u0003' + v; if (t !== 'object' || v === null || is(v)) return v; return Object.getPrototypeOf(v) === O ? v : id(v) }; return function(a) { try { return JSON.stringify(a, f) } catch (e) { return '' } } })()", "").ok() }
+    let Some(s) = ASK.with(|a| a.as_ref().and_then(|f| js::call(f.0, js::UNDEF, &[j.0]).ok())).map(|v| js::to_text(v.0)) else { return 0 }; if s.is_empty() { return 0 } use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); s.hash(&mut h); h.finish().max(1)
+}
 pub fn rep_changed(i: Id, a: Atom) {
     if !ob(i).done { return } if a != 0 && a != A().model && a != A().delegate { if a == A().cur || a == A().highlight { show_mark(i) } if a == A().cur && is(ob(i).ty, T::ListView) { chase(i) } if ob(i).ty != T::Repeater { eng::poke(i, at("@view")) } return }
     let m = model(i); if let V::O(o) = m { VIEWS.with(|v| { let mut v = v.borrow_mut(); v.retain(|x| x.0 != i); v.push((i, o)) }) }
+    // (a list that says the same as before is no new list: a binding may be asked sixty times a second)
+    let says = (sign(&m), peek(i, A().delegate).o()); if a == A().model && says.0 != 0 && says.0 == rep(i).from.0 && says.1 == rep(i).from.1 { return } rep(i).from = says;
     if ob(i).ty == T::Repeater { rebuild(i) } else { clear(i); if !alive(i) { return } let r = rep(i); r.items = vec![0; size(&m)]; r.high = vec![-1.0; r.items.len()]; let n = r.items.len(); set(i, A().count, n); if !r.live { r.live = true; let c = cell(i, at("@view")).unwrap(); pr(i, c).fl |= eng::LIVE; show_mark(i); ends(i) } eng::poke(i, at("@view")) }
 }
 /// the header and the footer of a list
@@ -123,8 +131,13 @@ pub fn script(m: Id) {
 }
 
 // ---------- Loader ----------
-pub fn loader(i: Id) {
-    if !ob(i).done { return } let a = A(); let lazy = ob(i).ty == T::LazyLoader; let on = yes(i, a.active) || lazy && yes(i, at("activeAsync")); let (c, s) = (peek(i, if lazy { at("component") } else { a.scomp }).o(), peek(i, a.source).s().to_string()); let want = if !on { (0, String::new()) } else if alive(c) { (c, String::new()) } else { (0, s) }; let have = LOADED.with(|l| l.borrow().get(&i).cloned()).unwrap_or_default(); if have == want { return }
+pub fn loader(i: Id) { load(i, false) }
+thread_local! { static WAIT: RefCell<Vec<(Id, f64)>> = const { RefCell::new(vec![]) }; }
+/// the asynchronous ones come one after the other, each between two pictures, and not before what moves has arrived (or after half a second)
+fn next_one() { let Some((i, t)) = WAIT.with(|w| w.borrow().first().copied()) else { return }; let wait = alive(i) && anim::on_its_way() && anim::now() - t < 0.5; if !wait { WAIT.with(|w| w.borrow_mut().remove(0)); if alive(i) { load(i, true) } } if WAIT.with(|w| !w.borrow().is_empty()) { crate::io::later_do(if wait { 20.0 } else { 8.0 }, Box::new(next_one)) } }
+fn load(i: Id, now: bool) {
+    if !ob(i).done { return } let a = A(); let lazy = ob(i).ty == T::LazyLoader; let on = yes(i, a.active) || lazy && yes(i, at("activeAsync")); let (c, s) = (peek(i, if lazy { at("component") } else { a.scomp }).o(), peek(i, a.source).s().to_string()); let want = if !on { (0, String::new()) } else if alive(c) { (c, String::new()) } else { (0, s) }; let have = LOADED.with(|l| l.borrow().get(&i).cloned()).unwrap_or_default(); if have == want { if !lazy && want.0 == 0 && want.1.is_empty() && num(i, a.status) == 2.0 { let c = cell(i, a.status).unwrap(); set_raw(i, c, V::F(0.0)) } return }
+    if !now && !lazy && (want.0 != 0 || !want.1.is_empty()) && have == Default::default() && yes(i, a.async_) && !anim::stands() { let c = cell(i, a.status).unwrap(); set_raw(i, c, V::F(2.0)); WAIT.with(|w| { let mut w = w.borrow_mut(); if w.iter().any(|x| x.0 == i) { return } if w.is_empty() { crate::io::later_do(0.0, Box::new(next_one)) } w.push((i, anim::now())) }); return }
     LOADED.with(|l| l.borrow_mut().insert(i, want.clone())); let ic = cell(i, a.item).unwrap(); let st = cell(i, if lazy { at("loading") } else { a.status }).unwrap(); let set_raw = |o: Id, c: u16, v: V| if !(lazy && o == i && c == st) { set_raw(o, c, v) }; let old = pr(i, ic).val.o(); if old != 0 { set_raw(i, ic, V::N); set_raw(i, st, V::F(0.0)); eng::kill(old) } if !alive(i) || (want.0 == 0 && want.1.is_empty()) { eng::flush_soon(); return }
     let comp = if want.0 != 0 { want.0 } else { let p = path(&want.1); let cx = ob(i).ctx.clone(); match eng::file_comp(&p, Some(cx)) { Ok(c) => { ob(i).own.push(c); c } Err(m) => { eng::say(&m); set_raw(i, st, V::F(3.0)); return } } };
     let props = PROPS.with(|p| p.borrow_mut().remove(&i)); let o = spawn(comp, i, 0, |o| { if let Some(p) = props { for (k, v) in pairs(p.0) { put(o, at(&k), v); } } let c = cell(i, a.item).unwrap(); set_raw(i, c, V::O(o)); if !lazy { for k in [a.width, a.height] { if let Some(c) = ob(o).find(k) { pr(o, c).fl |= eng::DIRTY } } } }); if !alive(i) { return } match o { Some(_) => { set_raw(i, st, V::F(1.0)); eng::flush_soon(); if !lazy { emit(i, at("loaded"), &[]) } } None => set_raw(i, st, V::F(3.0)) }

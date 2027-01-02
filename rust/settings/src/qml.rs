@@ -86,6 +86,8 @@ impl P<'_> {
         loop {
             let nl = self.ws(); let c = self.peek();
             if nl && end > 0 { let op = last.len() == 1 && b"+-*/%&|^<>=,?:!~([{.".contains(&last[0]) || matches!(last, b"typeof" | b"new" | b"in" | b"of" | b"else" | b"case" | b"return" | b"instanceof") || (stmt && last == b")c"); let go = b".?:+-*/%&|^<>=,)]".contains(&c) || self.s[self.i..].starts_with(b"instanceof ") || (stmt && self.s[self.i..].starts_with(b"else")) || (last == b"}" && (self.s[self.i..].starts_with(b"catch") || self.s[self.i..].starts_with(b"finally"))); if !op && !go { return Ok((end, stmt)) } }
+            // (something whole, and a name right behind it: that is the next property on the same line, "a: function() { } onB: ...")
+            if !stmt && word(c) && matches!(last, b"}" | b")" | b"]" | b"\"") && ![&b"in"[..], b"instanceof", b"of"].iter().any(|k| self.s[self.i..].starts_with(k) && !word(*self.s.get(self.i + k.len()).unwrap_or(&b' '))) { return Ok((end, stmt)) }
             match c {
                 0 | b'}' => return Ok((end, stmt)),
                 b';' => { let e = self.i; self.i += 1; let (i, l) = (self.i, self.line); self.ws(); if stmt && self.s[self.i..].starts_with(b"else") { last = b"("; end = self.i; continue } self.i = i; self.line = l; return Ok((e, stmt)) }

@@ -54,6 +54,11 @@ for f in ("shell.qml", "WidgetShelf.qml", "ClockWidget.qml", "WidgetBody.qml"):
 # V10: a widget of your own: the page that makes it and the one that checks it know the same pieces
 own, dset = read(Q + "Own.js"), read(ROOT + "/bin/desktop-set")
 ok(json.loads(re.search(r"KINDS = (\[.*?\])", own).group(1)) == list(ast.literal_eval(re.search(r"OWN_KINDS = (\(.*?\))", dset).group(1))), "the pieces of a widget of your own")
+ok(json.loads(re.search(r"BACKS = (\[.*?\])", own).group(1)) == list(ast.literal_eval(re.search(r"OWN_BG = (\(.*?\))", dset).group(1))), "the backgrounds of a widget of your own")
+ns = {"json": json, "re": re}
+exec(dset[dset.index("OWN_KINDS = "):dset.index("def clean_geom")], ns)
+made = ns["clean_make"]({"w": 300, "h": 9, "bg": "photo", "r": 30, "bp": "/a b/c.jpg", "bd": 200, "bc": "#6ea8ff", "bc2": "javascript:", "bo": "acc2", "bl": 4, "ba": 0.5, "x": 1, "el": []})
+ok(made == {"w": 300, "h": 40, "bg": "photo", "r": 30, "el": [], "bc": "#6ea8ff", "bo": "acc2", "bp": "/a b/c.jpg", "bd": 90, "bl": 4, "ba": 0.5}, "what belongs to its background is kept and checked")
 pets = set(re.findall(r'"pet-(\w+)"', read(Q + "LooksPets.qml")))
 ok(all(os.path.isfile(Q + "pets/%s-body.svg" % p) for p in pets), "every companion has its pictures")
 sys.exit(1 if bad else 0)

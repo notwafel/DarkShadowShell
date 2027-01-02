@@ -1197,13 +1197,11 @@
  "Drag a piece  ·  the corner makes it bigger  ·  the knob turns it  ·  arrows nudge  ·  Delete takes it away  ·  Ctrl+Z undoes": "Перетащите элемент  ·  угол увеличивает  ·  ручка поворачивает  ·  стрелки сдвигают  ·  Delete удаляет  ·  Ctrl+Z отменяет",
  "Add": "Добавить",
  "Start from": "Начать с",
- "The widget": "Виджет",
  "None": "Нет",
  "Soft": "Мягкий",
  "Key color": "Главный цвет",
  "Fade": "Переход",
  "Corners": "Углы",
- "Click a piece to change it, or add one on the left": "Нажмите на элемент, чтобы изменить его, или добавьте новый слева",
  "One more": "Ещё один",
  "To the front": "На передний план",
  "To the back": "На задний план",
@@ -1242,5 +1240,11 @@
  "Save this place under the number": "Сохранить это место под номером",
  "The canvas": "Холст",
  "Zoom": "Масштаб",
- "Zoom to 100%": "Масштаб 100%"
+ "Zoom to 100%": "Масштаб 100%",
+ "Create your own widget": "Создать свой виджет",
+ "Change your own widget": "Изменить свой виджет",
+ "Widget": "Виджет",
+ "Piece": "Элемент",
+ "Any color": "Любой цвет",
+ "Runs over into": "Переходит в"
 }

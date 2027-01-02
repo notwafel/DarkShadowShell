@@ -1198,13 +1198,11 @@
  "Drag a piece  ·  the corner makes it bigger  ·  the knob turns it  ·  arrows nudge  ·  Delete takes it away  ·  Ctrl+Z undoes": "Przeciągnij element  ·  róg powiększa  ·  gałka obraca  ·  strzałki przesuwają  ·  Delete usuwa  ·  Ctrl+Z cofa",
  "Add": "Dodaj",
  "Start from": "Zacznij od",
- "The widget": "Widżet",
  "None": "Brak",
  "Soft": "Miękkie",
  "Key color": "Kolor główny",
  "Fade": "Przejście",
  "Corners": "Rogi",
- "Click a piece to change it, or add one on the left": "Kliknij element, żeby go zmienić, albo dodaj nowy po lewej",
  "One more": "Jeszcze jeden",
  "To the front": "Na wierzch",
  "To the back": "Pod spód",
@@ -1243,5 +1241,11 @@
  "Save this place under the number": "Zapisz to miejsce pod numerem",
  "The canvas": "Płótno",
  "Zoom": "Przybliżenie",
- "Zoom to 100%": "Przybliż do 100%"
+ "Zoom to 100%": "Przybliż do 100%",
+ "Create your own widget": "Stwórz własny widżet",
+ "Change your own widget": "Zmień własny widżet",
+ "Widget": "Widżet",
+ "Piece": "Element",
+ "Any color": "Dowolny kolor",
+ "Runs over into": "Przechodzi w"
 }

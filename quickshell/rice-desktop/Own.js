@@ -1,11 +1,22 @@
 .pragma library
 // V10: a widget of your own (Edit mode > Your own): what it is made of. bin/desktop-set checks the same limits (tests/looks.py).
-//   { w, h, bg: none|card|soft|accent|fade, r: how round, el: [ ... ] }
+//   { w, h, bg: one of BACKS, r: how round, el: [ ... ] }, and what belongs to the background: bc its color, bc2 a second one (it runs
+//   over into it), bp a picture, bd how dark the picture is (0 .. 90), ba how solid, bl how thick its edge, bo the color of the edge
 // a piece: t its kind, x y its middle, s its size, c its color, and v (what it says or shows), f font, b thick letters, r turned by,
 // m mirrored, a how solid, k how wide (a shape), n it turns slowly
 const KINDS = ["text", "time", "date", "emoji", "icon", "shape", "photo", "data", "ring", "bar"]
+const BACKS = ["none", "card", "soft", "accent", "fade", "color", "photo"]
 const MAX = 40
 const COLORS = ["fg", "dim", "acc", "ink", "acc2", "ink2", "soft", "white", "black"]
+const FREE = ["#101114", "#ffffff", "#ff6b6b", "#ffb347", "#ffe66d", "#6bd68b", "#4ecdc4", "#6ea8ff", "#b18cff", "#ff8ac4"]
+// a color by its name, from the colors q of the desktop
+function shade(c, q) {
+    c = String(c || "fg")
+    if (c.charAt(0) === "#") return c
+    if (!q) return "#ffffff"
+    return ({ fg: q.fg, dim: q.fg3, acc: q.primary, ink: q.inkOn, acc2: q.tertiary, ink2: q.inkTertiary, soft: q.shapeFill, white: "#ffffff", black: "#101114" })[c] || q.fg
+}
+function file(p) { return p ? "file://" + String(p).split("/").map(encodeURIComponent).join("/") : "" }
 const TIMES = ["HH:mm", "HH", "mm", "h:mm AP", "HH:mm:ss"]
 const DATES = ["dddd", "d MMMM", "ddd d MMM", "d", "MMMM", "dd.MM.yyyy", "ddd"]
 const DATA = ["battery", "cpu", "ram", "gpu", "heat", "temp", "sky", "volume", "song", "artist", "up"]

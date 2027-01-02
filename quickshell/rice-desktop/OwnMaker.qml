@@ -11,7 +11,7 @@ FocusScope {
     required property var book                 // shell.qml: wc, setOpt
     required property var pal                  // the editor's colors
     property string wid: ""
-    signal done()
+    signal done(bool kept)
     property real t: 0
     opacity: t
     Component.onCompleted: { load(); t = 1; forceActiveFocus() }
@@ -20,11 +20,14 @@ FocusScope {
     // ---------- the design ----------
     property var d: Own.START
     property int at: -1                          // the piece you hold
+    property bool blank: false                   // a new one: whatever had this name before does not count
+    property bool paper: true                    // on the right: the widget itself, or the piece you hold
+    onAtChanged: paper = at < 0
     readonly property var e: at >= 0 && at < d.el.length ? d.el[at] : null
     property var past: []
     property var ahead: []
     function copy(o) { return JSON.parse(JSON.stringify(o)) }
-    function load() { d = copy(Own.read(book.wc(wid).make)); past = []; ahead = []; at = -1 }
+    function load() { d = copy(blank ? Own.START : Own.read(book.wc(wid).make)); past = []; ahead = []; at = -1 }
     function keep() { const l = past.slice(-60); l.push(JSON.stringify(d)); past = l; ahead = [] }
     function undo() { if (!past.length) return; const l = past.slice(), n = ahead.slice(); n.push(JSON.stringify(d)); d = JSON.parse(l.pop()); past = l; ahead = n; if (at >= d.el.length) at = -1 }
     function redo() { if (!ahead.length) return; const l = ahead.slice(), n = past.slice(); n.push(JSON.stringify(d)); d = JSON.parse(l.pop()); ahead = l; past = n; if (at >= d.el.length) at = -1 }
@@ -40,13 +43,13 @@ FocusScope {
     function kill() { if (!e) return; keep(); Sfx.play("remove"); const n = Object.assign({}, d); n.el = d.el.filter(function(x, i) { return i !== mk.at }); at = -1; d = n }
     function twin() { if (!e || d.el.length >= Own.MAX) return; keep(); const n = Object.assign({}, d), c = copy(e); c.x = Math.min(d.w, c.x + 16); c.y = Math.min(d.h, c.y + 16); n.el = d.el.concat([c]); d = n; at = n.el.length - 1 }
     function lift(by) { if (!e) return; const j = at + by; if (j < 0 || j >= d.el.length) return; keep(); const n = Object.assign({}, d), l = d.el.slice(), x = l[at]; l[at] = l[j]; l[j] = x; n.el = l; d = n; at = j }
-    function save() { Sfx.play("done"); book.setOpt(wid, "make", JSON.stringify(d)); mk.done() }
+    function save() { Sfx.play("done"); book.setOpt(wid, "make", JSON.stringify(d)); mk.done(true) }
     readonly property var news: [["text", "title", "Text", { v: "Hello" }], ["time", "schedule", "Time", { v: "HH:mm", b: true }], ["date", "calendar_month", "Date", { v: "dddd", s: 26 }], ["emoji", "mood", "Emoji", { v: "😎" }],
         ["icon", "star", "Sign", { v: "favorite", c: "acc" }], ["shape", "interests", "Shape", { v: "cookie", c: "acc" }], ["photo", "image", "Picture", { v: "", f: "cookie" }], ["data", "123", "Number", { v: "cpu", b: true }],
         ["ring", "donut_large", "Ring", { v: "cpu", c: "acc" }], ["bar", "horizontal_rule", "Line", { v: "day", c: "acc", s: 40 }]]
     readonly property var names: ({ battery: "Battery", cpu: "CPU", ram: "RAM", gpu: "GPU", heat: "Heat", temp: "Temperature", sky: "Weather", volume: "Volume", song: "Song", artist: "Artist", up: "Uptime", day: "The day" })
 
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: { mk.at = -1; mk.forceActiveFocus() } onWheel: {} }
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: { mk.at = -1; mk.paper = true; mk.forceActiveFocus() } onWheel: {} }
     Rectangle { anchors.fill: parent; color: Qt.darker(mk.pal.surface, Look.light ? 1.06 : 1.25) }
     WPal { id: wp; k: 1; wall: Look.light ? 0.9 : 0.1 }
 
@@ -57,7 +60,7 @@ FocusScope {
         else if (c && k.key === Qt.Key_Y) mk.redo()
         else if (c && k.key === Qt.Key_D) mk.twin()
         else if (c && k.key === Qt.Key_S) mk.save()
-        else if (k.key === Qt.Key_Escape) { if (mk.at >= 0) mk.at = -1; else mk.done() }
+        else if (k.key === Qt.Key_Escape) { if (mk.at >= 0) mk.at = -1; else if (!mk.paper) mk.paper = true; else mk.done(false) }
         else if (mk.e && (k.key === Qt.Key_Delete || k.key === Qt.Key_Backspace)) mk.kill()
         else if (mk.e && k.key === Qt.Key_Left) mk.put({ x: mk.e.x - n })
         else if (mk.e && k.key === Qt.Key_Right) mk.put({ x: mk.e.x + n })
@@ -104,7 +107,7 @@ FocusScope {
     Head { x: 34; y: 58; width: parent.width - 560; elide: Text.ElideRight; font.pixelSize: 13; font.weight: Font.Medium; text: Tr.t("Drag a piece  ·  the corner makes it bigger  ·  the knob turns it  ·  arrows nudge  ·  Delete takes it away  ·  Ctrl+Z undoes") }
     Row { anchors.right: parent.right; anchors.rightMargin: 28; y: 22; spacing: 8
         Btn_ { sym: "undo"; can: mk.past.length > 0; onHit: mk.undo() } Btn_ { sym: "redo"; can: mk.ahead.length > 0; onHit: mk.redo() }
-        Btn_ { sym: "close"; text: Tr.t("Cancel"); onHit: mk.done() } Btn_ { sym: "check"; text: Tr.t("Done"); main: true; onHit: mk.save() } }
+        Btn_ { sym: "close"; text: Tr.t("Cancel"); onHit: mk.done(false) } Btn_ { sym: "check"; text: Tr.t("Done"); main: true; onHit: mk.save() } }
 
     // ---------- left: what you can lay on it ----------
     readonly property real sideW: Math.min(310, width * 0.2)
@@ -139,7 +142,7 @@ FocusScope {
                     Rectangle { visible: pm.containsMouse && mk.at !== pc.index; anchors.fill: parent; anchors.margins: -3 / mid.k; color: "transparent"; border.width: 1.5 / mid.k; border.color: Qt.alpha(mk.pal.primary, 0.5); radius: 6 / mid.k }
                     MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                         property real ox: 0; property real oy: 0; property bool moved: false
-                        onPressed: function(m) { mk.forceActiveFocus(); mk.at = pc.index; const q = mapToItem(sh, m.x, m.y); ox = q.x - pc.e.x; oy = q.y - pc.e.y; moved = false }
+                        onPressed: function(m) { mk.forceActiveFocus(); mk.at = pc.index; mk.paper = false; const q = mapToItem(sh, m.x, m.y); ox = q.x - pc.e.x; oy = q.y - pc.e.y; moved = false }
                         onPositionChanged: function(m) { if (!pressed) return; const q = mapToItem(sh, m.x, m.y); let x = q.x - ox, y = q.y - oy; if (!moved) { if (Math.abs(x - pc.e.x) + Math.abs(y - pc.e.y) < 2) return; moved = true; mk.keep() }
                             sh.gx = sh.gy = -1
                             if (!(m.modifiers & Qt.AltModifier)) { const hold = 5 / mid.k * 1.4, xs = [mk.d.w / 2], ys = [mk.d.h / 2]; mk.d.el.forEach(function(o, i) { if (i !== mk.at) { xs.push(o.x); ys.push(o.y) } }); for (const v of xs) if (Math.abs(x - v) < hold) { x = v; sh.gx = v; break } for (const v of ys) if (Math.abs(y - v) < hold) { y = v; sh.gy = v; break } }
@@ -160,7 +163,7 @@ FocusScope {
                     function far(m) { const q = mapToItem(sh, m.x, m.y); return Math.max(4, Math.hypot(q.x - mk.e.x, q.y - mk.e.y)) } onPressed: function(m) { mk.keep(); d0 = far(m); s0 = mk.e.s }
                     onPositionChanged: function(m) { if (pressed) mk.put({ s: Math.round(Math.max(6, Math.min(600, s0 * far(m) / d0))) }, true) } } } }
             // the sheet's own corner
-            Rectangle { visible: mk.e === null; x: sh.width - width / 2; y: sh.height - height / 2; width: 20 / mid.k; height: width; radius: Look.sq ? 0 : width / 2; color: mk.pal.primary; border.width: 3 / mid.k; border.color: mk.pal.fg
+            Rectangle { visible: mk.paper; x: sh.width - width / 2; y: sh.height - height / 2; width: 20 / mid.k; height: width; radius: Look.sq ? 0 : width / 2; color: mk.pal.primary; border.width: 3 / mid.k; border.color: mk.pal.fg
                 MouseArea { anchors.fill: parent; anchors.margins: -8 / mid.k; cursorShape: Qt.SizeFDiagCursor; preventStealing: true; property real gx0; property real gy0; property real w0; property real h0; property real k0
                     onPressed: function(m) { mk.keep(); const q = mapToItem(mid, m.x, m.y); gx0 = q.x; gy0 = q.y; w0 = mk.d.w; h0 = mk.d.h; k0 = mid.k }
                     onPositionChanged: function(m) { if (!pressed) return; const q = mapToItem(mid, m.x, m.y); mk.sheet({ w: Math.round(Math.max(60, Math.min(900, w0 + 2 * (q.x - gx0) / k0))), h: Math.round(Math.max(40, Math.min(700, h0 + 2 * (q.y - gy0) / k0))) }, true) } } } }
@@ -170,28 +173,48 @@ FocusScope {
     Component { id: cSym; MIcon { name: parent ? parent.of : ""; glyph: ""; size: 20; color: parent ? parent.ink : "#fff" } }
     Component { id: cEmo; Text { text: parent ? parent.of : ""; font.family: "Noto Color Emoji"; font.pixelSize: 21 } }
     Component { id: cBlob; Blob { width: 24; height: 24; keepShape: true; kind: parent ? parent.of : "circle"; color: parent ? parent.ink : "#fff" } }
-    Component { id: cCol; Rectangle { width: 24; height: 24; radius: Look.sq ? 0 : 12; border.width: 1; border.color: Qt.alpha(mk.pal.fg, 0.3); color: face2.shade(parent ? parent.of : "fg") } }
-    OwnPiece { id: face2; visible: false; pal: wp; e: ({ t: "icon" }) }
+    Component { id: cCol; Rectangle { width: 24; height: 24; radius: Look.sq ? 0 : 12; border.width: 1; border.color: Qt.alpha(mk.pal.fg, 0.3); color: parent && parent.of === "" ? "transparent" : Own.shade(parent ? parent.of : "fg", wp); MIcon { visible: parent.parent !== null && parent.parent.of === ""; anchors.centerIn: parent; name: "block"; glyph: ""; size: 18; color: mk.pal.fg } } }
     // your newest pictures (a window to choose a file would open behind Edit mode)
     property var pics: []
-    Process { id: pick; running: mk.e !== null && mk.e.t === "photo" && mk.pics.length === 0
+    Process { id: pick; running: (mk.d.bg === "photo" || mk.e !== null && mk.e.t === "photo") && mk.pics.length === 0
         command: ["bash", "-c", "p=$(xdg-user-dir PICTURES 2>/dev/null); [ -d \"$p\" ] && [ \"$p\" != \"$HOME\" ] || p=$HOME/Pictures; find -L \"$p\" \"$HOME/Downloads\" -maxdepth 3 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) -size -30M -printf '%T@\\t%p\\n' 2>/dev/null | sort -rn | head -36 | cut -f2-"]
         stdout: StdioCollector { onStreamFinished: mk.pics = text.trim().split("\n").filter(function(l) { return l !== "" }) } }
+    component Pics: Grid { id: pg; property string cur: ""; property int most: 36; signal chosen(string v); columns: 4; spacing: 6; width: parent ? parent.width : 300; Repeater { model: pg.visible ? mk.pics.slice(0, pg.most) : []; RoundImage { required property string modelData; width: (pg.width - 18) / 4; height: width; cornerRadius: Look.sq ? 0 : 12; source: Own.file(modelData)
+        Rectangle { visible: pg.cur === parent.modelData; anchors.fill: parent; radius: Look.sq ? 0 : 12; color: "transparent"; border.width: 3; border.color: mk.pal.primary }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); pg.chosen(parent.modelData) } } } } }
+    component Inks: Column { id: ik; property string cur: ""; property bool none: false; signal chosen(string v); width: parent ? parent.width : 300; spacing: 8
+        Chips { of: (ik.none ? [""] : []).concat(["acc", "acc2", "soft", "fg"], Own.FREE); cur: ik.cur; sym: cCol; onChosen: function(v) { ik.chosen(v) } }
+        Field { value: ik.cur.charAt(0) === "#" ? ik.cur : ""; hint: "#ff8800"; onTyped: function(v) { if (/^#[0-9a-fA-F]{6}$/.test(v)) ik.chosen(v) } } }
     Rectangle { id: rp; anchors.right: parent.right; anchors.rightMargin: 24; y: 96; width: Math.min(360, parent.width * 0.235); height: parent.height - 120; radius: Look.sq ? 0 : 30; color: mk.pal.surface; border.width: 1; border.color: mk.pal.line
         MouseArea { anchors.fill: parent }
-        Flickable { id: rf; anchors.fill: parent; anchors.margins: 18; contentHeight: rc.height; clip: true; boundsBehavior: Flickable.StopAtBounds; SmoothWheel { flick: rf }
+        // the widget itself (its background, its size) | the piece you hold: always both there
+        Rectangle { id: sd; x: 14; y: 14; width: parent.width - 28; height: 48; radius: Look.sq ? 0 : 24; color: mk.pal.card
+            Rectangle { x: mk.paper ? 4 : sd.width / 2; y: 4; width: sd.width / 2 - 4; height: 40; radius: Look.sq ? 0 : 20; color: mk.pal.primary; Behavior on x { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.spatial } } }
+            Repeater { model: [["widgets", "Widget"], ["interests", "Piece"]]; Item { id: sg; required property var modelData; required property int index; readonly property bool on: mk.paper === (index === 0); x: index * sd.width / 2; width: sd.width / 2; height: 48; opacity: index === 0 || mk.d.el.length ? 1 : 0.4
+                Row { anchors.centerIn: parent; spacing: 8; MIcon { anchors.verticalCenter: parent.verticalCenter; name: sg.modelData[0]; glyph: ""; size: 18; color: sg.on ? mk.pal.inkPrimary : mk.pal.fg } Say { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(sg.modelData[1]); font.weight: Font.DemiBold; color: sg.on ? mk.pal.inkPrimary : mk.pal.fg } }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (sg.index === 1 && !mk.d.el.length) return; Sfx.play("click"); if (sg.index === 1 && mk.at < 0) mk.at = mk.d.el.length - 1; mk.paper = sg.index === 0 } } } } }
+        Flickable { id: rf; anchors.fill: parent; anchors.margins: 18; anchors.topMargin: 78; contentHeight: rc.height; clip: true; boundsBehavior: Flickable.StopAtBounds; SmoothWheel { flick: rf }
             Column { id: rc; width: parent.width; spacing: 12
-                // -- nothing held: the sheet
-                Column { visible: mk.e === null; width: parent.width; spacing: 12
-                    Say { text: Tr.t("The widget"); font.pixelSize: 19; font.weight: Font.Bold }
+                // -- the widget itself
+                Column { id: pw_; visible: mk.paper; width: parent.width; spacing: 12
+                    readonly property string bg: mk.d.bg || "soft"
                     Head { text: Tr.t("Background") }
-                    Chips { of: ["none", "card", "soft", "accent", "fade"]; cur: mk.d.bg; say: function(v) { return Tr.t({ none: "None", card: "Card", soft: "Soft", accent: "Key color", fade: "Fade" }[v]) } onChosen: function(v) { mk.sheet({ bg: v }) } }
-                    Slide { label: Tr.t("Corners"); lo: 0; hi: 200; value: mk.d.r || 0; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ r: v }, true) } }
+                    Chips { of: Own.BACKS; cur: pw_.bg; say: function(v) { return Tr.t({ none: "None", card: "Card", soft: "Soft", accent: "Key color", fade: "Fade", color: "Any color", photo: "Picture" }[v]) } onChosen: function(v) { const n = { bg: v }; if (v === "color" && !mk.d.bc) n.bc = "#6ea8ff"; mk.sheet(n) } }
+                    Head { visible: pw_.bg === "color"; text: Tr.t("Color") }
+                    Inks { visible: pw_.bg === "color"; cur: mk.d.bc || "acc"; onChosen: function(v) { mk.sheet({ bc: v }) } }
+                    Head { visible: pw_.bg === "color"; text: Tr.t("Runs over into") }
+                    Inks { visible: pw_.bg === "color"; none: true; cur: mk.d.bc2 || ""; onChosen: function(v) { mk.sheet({ bc2: v }) } }
+                    Pics { visible: pw_.bg === "photo"; most: 16; cur: mk.d.bp || ""; onChosen: function(v) { mk.sheet({ bp: v }) } }
+                    Field { visible: pw_.bg === "photo"; value: mk.d.bp || ""; hint: Tr.t("The path of a picture"); onTyped: function(v) { mk.sheet({ bp: v.replace(/^~/, Quickshell.env("HOME")) }) } }
+                    Slide { visible: pw_.bg === "photo"; label: Tr.t("Darker"); unit: " %"; lo: 0; hi: 90; value: mk.d.bd || 0; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ bd: v }, true) } }
+                    Slide { visible: pw_.bg !== "none"; label: Tr.t("Opacity"); unit: " %"; lo: 5; hi: 100; value: Math.round((mk.d.ba === undefined ? 1 : mk.d.ba) * 100); onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ ba: v / 100 }, true) } }
+                    Slide { visible: pw_.bg !== "none"; label: Tr.t("Corners"); lo: 0; hi: 200; value: mk.d.r || 0; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ r: v }, true) } }
+                    Slide { visible: pw_.bg !== "none"; label: Tr.t("Edge"); unit: " px"; lo: 0; hi: 20; value: mk.d.bl || 0; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ bl: v }, true) } }
+                    Inks { visible: pw_.bg !== "none" && (mk.d.bl || 0) > 0; cur: mk.d.bo || "acc"; onChosen: function(v) { mk.sheet({ bo: v }) } }
                     Slide { label: Tr.t("Width"); unit: " px"; lo: 60; hi: 900; value: mk.d.w; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ w: v }, true) } }
-                    Slide { label: Tr.t("Height"); unit: " px"; lo: 40; hi: 700; value: mk.d.h; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ h: v }, true) } }
-                    Head { width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.2; text: Tr.t("Click a piece to change it, or add one on the left") } }
+                    Slide { label: Tr.t("Height"); unit: " px"; lo: 40; hi: 700; value: mk.d.h; onBegun: mk.keep(); onMoved: function(v) { mk.sheet({ h: v }, true) } } }
                 // -- a piece
-                Column { visible: mk.e !== null; width: parent.width; spacing: 12
+                Column { visible: !mk.paper && mk.e !== null; width: parent.width; spacing: 12
                     readonly property string kind: mk.e ? mk.e.t : ""
                     id: pz
                     Row { spacing: 8; Btn_ { sym: "content_copy"; tip: Tr.t("One more"); onHit: mk.twin() } Btn_ { sym: "flip_to_front"; tip: Tr.t("To the front"); can: mk.at < mk.d.el.length - 1; onHit: mk.lift(1) } Btn_ { sym: "flip_to_back"; tip: Tr.t("To the back"); can: mk.at > 0; onHit: mk.lift(-1) } Btn_ { sym: "delete"; tip: Tr.t("Delete"); onHit: mk.kill() } }
@@ -204,16 +227,14 @@ FocusScope {
                     Loader { width: parent.width; active: pz.kind === "icon"; visible: active; sourceComponent: Chips { of: Own.ICONS; cur: mk.e ? mk.e.v || "" : ""; sym: cSym; onChosen: function(v) { mk.put({ v: v }) } } }
                     Loader { width: parent.width; active: pz.kind === "shape" || pz.kind === "photo"; visible: active; sourceComponent: Chips { of: Own.SHAPES; cur: mk.e ? (pz.kind === "photo" ? mk.e.f : mk.e.v) || "" : ""; sym: cBlob; onChosen: function(v) { mk.put(pz.kind === "photo" ? { f: v } : { v: v }) } } }
                     Field { visible: pz.kind === "photo"; value: visible && mk.e ? mk.e.v || "" : ""; hint: Tr.t("The path of a picture"); onTyped: function(v) { mk.put({ v: v.replace(/^~/, Quickshell.env("HOME")) }) } }
-                    Grid { visible: pz.kind === "photo"; columns: 4; spacing: 6; width: parent.width; Repeater { model: pz.kind === "photo" ? mk.pics : []; RoundImage { required property string modelData; width: (rc.width - 18) / 4; height: width; cornerRadius: Look.sq ? 0 : 12; source: "file://" + modelData.split("/").map(encodeURIComponent).join("/")
-                        Rectangle { visible: mk.e !== null && mk.e.v === parent.modelData; anchors.fill: parent; radius: Look.sq ? 0 : 12; color: "transparent"; border.width: 3; border.color: mk.pal.primary }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); mk.put({ v: parent.modelData }) } } } } }
+                    Pics { visible: pz.kind === "photo"; cur: mk.e ? mk.e.v || "" : ""; onChosen: function(v) { mk.put({ v: v }) } }
                     Slide { label: Tr.t("Size"); unit: " px"; lo: 6; hi: pz.kind === "shape" || pz.kind === "photo" || pz.kind === "ring" ? 600 : 300; value: mk.e ? mk.e.s : 40; onBegun: mk.keep(); onMoved: function(v) { mk.put({ s: v }, true) } }
                     Slide { visible: pz.kind === "shape" && ["circle", "square", "pill"].indexOf(mk.e ? mk.e.v : "") >= 0 || pz.kind === "bar"; label: Tr.t("How wide"); unit: " %"; lo: 25; hi: 600; holds: [100]; value: mk.e ? Math.round((mk.e.k || 1) * 100) : 100; onBegun: mk.keep(); onMoved: function(v) { mk.put({ k: v / 100 }, true) } }
                     Slide { label: Tr.t("Turned by"); unit: "°"; lo: -180; hi: 180; holds: [-180, -90, -45, 0, 45, 90, 180]; value: mk.e ? mk.e.r || 0 : 0; onBegun: mk.keep(); onMoved: function(v) { mk.put({ r: v }, true) } }
                     Flow { width: parent.width; spacing: 8; Btn_ { sym: "swap_horiz"; text: Tr.t("Mirror"); on: !!(mk.e && mk.e.m); onHit: mk.put({ m: !mk.e.m }) } Btn_ { sym: "swap_vert"; text: Tr.t("Upside down"); on: !!(mk.e && Math.abs(mk.e.r || 0) === 180); onHit: mk.put({ r: Math.abs(mk.e.r || 0) === 180 ? 0 : 180 }) }
                         Btn_ { visible: pz.kind === "shape"; sym: "sync"; text: Tr.t("Turns slowly"); on: !!(mk.e && mk.e.n); onHit: mk.put({ n: !mk.e.n }) } Btn_ { visible: ["text", "time", "date", "data"].indexOf(pz.kind) >= 0; sym: "format_bold"; text: Tr.t("Bold"); on: !!(mk.e && mk.e.b); onHit: mk.put({ b: !mk.e.b }) } }
                     Head { visible: pz.kind !== "emoji" && pz.kind !== "photo"; text: Tr.t("Color") }
-                    Chips { visible: pz.kind !== "emoji" && pz.kind !== "photo"; of: Own.COLORS.concat(["#ff6b6b", "#ffb347", "#ffe66d", "#6bd68b", "#4ecdc4", "#6ea8ff", "#b18cff", "#ff8ac4"]); cur: mk.e ? mk.e.c || "fg" : ""; sym: cCol; onChosen: function(v) { mk.put({ c: v }) } }
+                    Chips { visible: pz.kind !== "emoji" && pz.kind !== "photo"; of: Own.COLORS.concat(Own.FREE.slice(2)); cur: mk.e ? mk.e.c || "fg" : ""; sym: cCol; onChosen: function(v) { mk.put({ c: v }) } }
                     Field { visible: pz.kind !== "emoji" && pz.kind !== "photo"; value: mk.e && mk.e.c && mk.e.c.charAt(0) === "#" ? mk.e.c : ""; hint: "#ff8800"; onTyped: function(v) { if (/^#[0-9a-fA-F]{6}$/.test(v)) mk.put({ c: v }) } }
                     Head { visible: fcs.visible; text: Tr.t("Font") }
                     Chips { id: fcs; visible: ["text", "time", "date", "data"].indexOf(pz.kind) >= 0; readonly property var list: ["", Fonts.numbers, Fonts.mono, "Noto Serif", "Outfit", "Bebas Neue", "Orbitron", "Space Grotesk", "Unbounded", "Big Shoulders Display"]; of: list.filter(function(f, i) { return list.indexOf(f) === i && (f === "" || Qt.fontFamilies().indexOf(f) >= 0) }); cur: mk.e ? mk.e.f || "" : ""; say: function(v) { return v === "" ? Tr.t("Yours") : v } onChosen: function(v) { mk.put({ f: v }) } }

@@ -66,6 +66,21 @@ PanelWindow {
     // that has more to set (the clock, the visualizer, a terminal). sd: 1 while there is room for it beside the picture
     readonly property bool home: !tall && mode === "desktop"
     property string making: ""                 // V10: the widget of your own that lies on the sheet (OwnMaker.qml)
+    property bool makeNew: false               // it was made just now with the button at the top: Cancel takes it away again
+    readonly property var owns: ["own", "own2", "own3", "own4"]
+    readonly property string ownFree: { if (!book) return ""; const l = owns.filter(function(i) { return !book.enabledOf(i) }); return l.find(function(i) { return !book.wc(i).make }) || l[0] || "" }
+    function create() {
+        Sfx.play("select")
+        if (ownFree === "") { makeNew = false; making = owns.indexOf(sel) >= 0 ? sel : "own"; return }
+        const id = ownFree
+        makeNew = true; book.addWidget(id); sel = ""; making = id
+    }
+    function made() {
+        const id = making, gone = makeNew && !madeIt
+        making = ""; makeNew = false; madeIt = false; keys.forceActiveFocus()
+        if (gone) book.removeWidget(id); else sel = id
+    }
+    property bool madeIt: false
     readonly property string more: !home || sel === "" ? "" : sel === "clock" ? "clock" : sel === "visualizer" ? "visualizer" : ["term", "term2", "term3"].indexOf(sel) >= 0 ? "terminal" : ""
     property real sd: !home || more !== "" ? 1 : 0
     Behavior on sd { NumberAnimation { duration: Look.ms(480); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
@@ -778,21 +793,22 @@ PanelWindow {
         anchors.right: parent.right; anchors.rightMargin: 28 + ed.rightRoom; y: 22 + ed.topRoom - (1 - ed.ui) * 30; opacity: ed.ui; spacing: 8; z: 31
         layoutDirection: Qt.RightToLeft
         Repeater {
-            model: [["done", "check", Tr.t("Done")], ["cancel", "close", Tr.t("Cancel")], ["shelf", ed.home ? (ed.shelf ? "open_in_full" : "widgets") : ed.shelf ? "keyboard_arrow_down" : "add", ed.shelf ? (ed.home ? Tr.t("Bigger picture") : Tr.t("Close the gallery")) : Tr.t("Widget gallery")], ["redo", "redo", ""], ["undo", "undo", ""]]
+            model: [["done", "check", Tr.t("Done")], ["cancel", "close", Tr.t("Cancel")], ["shelf", ed.home ? (ed.shelf ? "open_in_full" : "widgets") : ed.shelf ? "keyboard_arrow_down" : "add", ed.shelf ? (ed.home ? Tr.t("Bigger picture") : Tr.t("Close the gallery")) : Tr.t("Widget gallery")], ["redo", "redo", ""], ["undo", "undo", ""], ["make", "brush", ed.width < 1560 ? "" : ed.ownFree === "" ? Tr.t("Change your own widget") : Tr.t("Create your own widget")]]
             delegate: Rectangle {
                 id: hb
                 required property var modelData
                 readonly property bool main: modelData[0] === "done"
                 readonly property bool can: modelData[0] === "undo" ? ed.canUndo : modelData[0] === "redo" ? ed.canRedo : true
-                visible: modelData[0] === "shelf" ? ed.canShelf : modelData[2] !== "" || ed.mode !== "dock"
+                readonly property bool make: modelData[0] === "make"
+                visible: make ? ed.mode === "desktop" : modelData[0] === "shelf" ? ed.canShelf : modelData[2] !== "" || ed.mode !== "dock"
                 width: modelData[2] === "" ? 46 : hr.implicitWidth + 40; height: 46; radius: Look.sq ? 0 : (hbm.pressed ? 14 : 23)
-                color: main ? pal.primary : (hbm.containsMouse && can ? pal.cardHi : pal.card); opacity: can ? 1 : 0.4
+                color: main ? pal.primary : make ? (hbm.containsMouse ? Qt.lighter(pal.container, 1.12) : pal.container) : (hbm.containsMouse && can ? pal.cardHi : pal.card); opacity: can ? 1 : 0.4
                 Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
                 Row { id: hr; anchors.centerIn: parent; spacing: 7
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; size: 19; name: hb.modelData[1]; glyph: ""; color: hb.main ? pal.inkPrimary : pal.fg }
-                    Text { visible: hb.modelData[2] !== ""; anchors.verticalCenter: parent.verticalCenter; text: hb.modelData[2]; color: hb.main ? pal.inkPrimary : pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold } }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; size: 19; name: hb.modelData[1]; glyph: ""; color: hb.main ? pal.inkPrimary : hb.make ? pal.inkContainer : pal.fg }
+                    Text { visible: hb.modelData[2] !== ""; anchors.verticalCenter: parent.verticalCenter; text: hb.modelData[2]; color: hb.main ? pal.inkPrimary : hb.make ? pal.inkContainer : pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold } }
                 MouseArea { id: hbm; anchors.fill: parent; hoverEnabled: true; cursorShape: hb.can ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: { const a = hb.modelData[0]; if (a === "shelf") { Sfx.play("click"); ed.shelf = !ed.shelf } else if (a === "done") { settleT.stop(); ld.flush(); ed.leave() } else if (a === "cancel") ed.cancel(); else if (a === "undo") ed.undo(); else ed.redo() } }
+                    onClicked: { const a = hb.modelData[0]; if (a === "shelf") { Sfx.play("click"); ed.shelf = !ed.shelf } else if (a === "done") { settleT.stop(); ld.flush(); ed.leave() } else if (a === "cancel") ed.cancel(); else if (a === "undo") ed.undo(); else if (a === "make") ed.create(); else ed.redo() } }
             }
         }
     }
@@ -1048,7 +1064,7 @@ PanelWindow {
     }
 
     // V10: the sheet on which you make a widget of your own
-    Loader { anchors.fill: parent; z: 70; active: ed.making !== ""; sourceComponent: OwnMaker { book: ed.book; pal: ed.epal; wid: ed.making; onDone: { ed.making = ""; keys.forceActiveFocus() } } }
+    Loader { anchors.fill: parent; z: 70; active: ed.making !== ""; sourceComponent: OwnMaker { book: ed.book; pal: ed.epal; wid: ed.making; blank: ed.makeNew; onDone: function(kept) { ed.madeIt = kept; ed.made() } } }
     // a soft click on every button here (Settings > Sfx & sounds)
     SfxTap { visible: ed.visible }
 }

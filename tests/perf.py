@@ -132,7 +132,7 @@ ok(all("running: " + name + ".contentActive" in desktop for name in ("mediaWin",
    and "moving: false" in read("MediaWidget.qml"),
    "covered media widgets suspend playback animations even when their surfaces stay mapped")
 viz = read("BarViz.qml")
-ok("activeToplevel.fullscreen" in viz and "now - bv.renderedAt < 55" in viz
+ok("!Wm.fullOn(Mon.screen)" in viz and "fullscreen" in read("Wm.qml") and "now - bv.renderedAt < 55" in viz
    and "out.some(" in viz, "the spectrum skips duplicate draws and pauses for fullscreen apps")
 tm = read("TrayMenu.qml")
 bar_pop = read("BarPop.qml")

@@ -145,7 +145,7 @@ Item {
     LockLayer {
         id: wl
         anchors.fill: parent
-        cfg: d.cfg; wall: d.lv ? d.lv.v("wall", "") : ""; soft: face.frost; t: d.t
+        cfg: d.cfg; wall: d.lv ? d.lv.v("wall", "") : ""; soft: d.scene === "poster" || d.scene === "stage" ? null : face.frost; t: d.t        // (on those two there is no wallpaper behind them)
         opacity: (1 - d.q) * (1 - (d.lv ? d.lv.gone : 0)); visible: opacity > 0.01
         transform: Translate { y: -50 * d.k * d.q }
     }

@@ -165,8 +165,10 @@ Singleton {
 
     function handle(ev) {
         if (ev.WorkspacesChanged) {
-            turned(ev.WorkspacesChanged.workspaces)
-            nWs = ev.WorkspacesChanged.workspaces
+            // (the one where minimized windows wait is no workspace of yours: rice-win)
+            const l = ev.WorkspacesChanged.workspaces.filter(w => w.name !== "minimized")
+            turned(l)
+            nWs = l
             gotWs = true
         } else if (ev.WorkspaceActivated) {
             const id = ev.WorkspaceActivated.id, foc = ev.WorkspaceActivated.focused

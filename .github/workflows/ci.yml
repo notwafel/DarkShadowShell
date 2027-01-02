@@ -66,6 +66,7 @@ jobs:
           python3 tests/niri.py
           python3 tests/mango.py
           python3 tests/sway.py
+          python3 tests/deskmode.py
           python3 tests/drift.py
           python3 tests/season.py
           python3 tests/styles.py

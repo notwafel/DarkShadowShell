@@ -57,6 +57,11 @@ state to `~/.config/rice/infinite.state`. The pointer timer sleeps while the can
 requires only Hyprland's Lua API at runtime. Settings reads the state and sends changes via `rice-canvas`
 and `hyprctl eval`. `SUPER + F` toggles the canvas.
 
+Desktop mode is `bin/rice-deskmode`. `on` / `off` write `desktop.json` and let the script of the window manager that runs write its rules again
+(every window floats); `serve` stays while it is on: it prints where the windows are, one line of JSON after every change, and reads what to do
+(`max ID`, `to ID X Y` ...). `DeskMode.qml` talks with it, `DeskWindows.qml` draws the title bars, and the taskbar is `Dock.qml` with the settings
+under `deskbar`.
+
 ## niri
 
 `rice-niri apply` writes `~/.config/niri/config.kdl` from the same settings, for the niri version it finds (a feature

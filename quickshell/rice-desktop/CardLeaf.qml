@@ -65,7 +65,7 @@ Item {
         // kept while the card folds away; nothing runs once it is closed
         active: (lf.pop.visible || (lf.open && (lf.clippedReveal || lf.pop.embeddedInto))) && lf.kind !== "" && lf.kind !== "control"
         asynchronous: lf.clippedReveal && lf.kind !== "tray"
-        sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray })[lf.kind] || null
+        sourceComponent: ({ music: cMusic, system: cSystem, weather: cWeather, calendar: cCal, sound: cSound, bluetooth: cBt, wifi: cWifi, battery: cBatt, power: cPower, tray: cTray, quick: cQuick })[lf.kind] || null
     }
     Component { id: cMusic; CardMusic { bp: lf } }
     Component { id: cSystem; CardSystem { bp: lf } }
@@ -76,6 +76,7 @@ Item {
     Component { id: cWifi; CardWifi { bp: lf } }
     Component { id: cBatt; CardBattery { bp: lf } }
     Component { id: cPower; CardPower { bp: lf } }
+    Component { id: cQuick; CardQuick { bp: lf } }
     Component {
         id: cTray
         TrayMenu { pal: lf.pal; item: lf.trayItem; enabled: lf.open; onClose: lf.close() }

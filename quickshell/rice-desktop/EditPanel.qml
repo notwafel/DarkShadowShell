@@ -627,7 +627,8 @@ Item {
                         model: [["pin", "Pin", "keep", 0xF0403], ["launcher", "All apps", "apps", 0xF003B], ["music", "Music", "music_note", 0xF075A], ["clock", "Clock", "schedule", 0xF0954], ["battery", "Battery", "battery_full", 0xF0079],
                                 ["volume", "Volume", "volume_up", 0xF057E], ["network", "Wi-Fi", "wifi", 0xF05A9], ["bluetooth", "Bluetooth", "bluetooth", 0xF00AF],
                                 ["weather", "Weather", "partly_cloudy_day", 0xF0595], ["sysmon", "CPU & RAM", "memory", 0xF035B], ["search", "App search", "search", 0xF0349],
-                                ["notifications", "Notifications", "notifications", 0xF009A], ["control", "Control center", "tune", 0xF062E], ["power", "Session", "power_settings_new", 0xF0425]]
+                                ["notifications", "Notifications", "notifications", 0xF009A], ["control", "Control center", "tune", 0xF062E], ["power", "Session", "power_settings_new", 0xF0425],
+                                ["spaces", "Workspaces", "view_carousel", 0xF0379], ["quick", "Quick panel", "tune", 0xF062E], ["desk", "Desktop", "desktop_windows", 0xF0379]]
                         delegate: Rectangle {
                             id: mt
                             required property var modelData
@@ -681,7 +682,8 @@ Item {
                             readonly property var info: ({ apps: ["Apps", 0xF003B, "apps"], pin: ["Pin", 0xF0403, "keep"], launcher: ["All apps", 0xF003B, "apps"], music: ["Music", 0xF075A, "music_note"],
                                 clock: ["Clock", 0xF0954, "schedule"], battery: ["Battery", 0xF0079, "battery_full"], volume: ["Volume", 0xF057E, "volume_up"], network: ["Wi-Fi", 0xF05A9, "wifi"],
                                 bluetooth: ["Bluetooth", 0xF00AF, "bluetooth"], weather: ["Weather", 0xF0595, "partly_cloudy_day"], sysmon: ["CPU & RAM", 0xF035B, "memory"], search: ["App search", 0xF0349, "search"],
-                                notifications: ["Notifications", 0xF009A, "notifications"], control: ["Control center", 0xF062E, "tune"], power: ["Session", 0xF0425, "power_settings_new"] })[modelData] || [modelData, 0x3F, "help"]
+                                notifications: ["Notifications", 0xF009A, "notifications"], control: ["Control center", 0xF062E, "tune"], power: ["Session", 0xF0425, "power_settings_new"],
+                                spaces: ["Workspaces", 0xF0379, "view_carousel"], quick: ["Quick panel", 0xF062E, "tune"], desk: ["Desktop", 0xF0379, "desktop_windows"] })[modelData] || [modelData, 0x3F, "help"]
                             height: 34
                             width: appsPart ? apT.implicitWidth + 44 : 34 + 30 + 30
                             radius: Look.sq ? 0 : (17)

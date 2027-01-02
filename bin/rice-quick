@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# rice-quick [X [dock:HEIGHT]]: the quick panel (brightness, volume, network, Desktop mode, a grid of buttons). Again: it closes.
+mkdir -p "$HOME/.cache/rice"
+printf '%s %s %s\n' "$(date +%s.%N)" "${1:-0}" "${2:-}" > "$HOME/.cache/rice/quick-open"

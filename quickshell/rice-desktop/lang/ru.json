@@ -1246,5 +1246,14 @@
  "Widget": "Виджет",
  "Piece": "Элемент",
  "Any color": "Любой цвет",
- "Runs over into": "Переходит в"
+ "Runs over into": "Переходит в",
+ "All windows": "Все окна",
+ "Desktop mode": "Режим рабочего стола",
+ "Enter copies it": "Enter копирует",
+ "Full screen": "На весь экран",
+ "No title bar for this app": "Без заголовка для этого приложения",
+ "Quick panel": "Быстрая панель",
+ "Search, or type a sum": "Найти или посчитать",
+ "To the middle": "В центр",
+ "Your buttons": "Ваши кнопки"
 }

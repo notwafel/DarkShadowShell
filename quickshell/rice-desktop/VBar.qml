@@ -274,6 +274,7 @@ PanelWindow {
         case "sysmon": return cSysmon
         case "date": return cDate
         case "music": return cMusic
+        case "quick": return cQuick
         }
         return null                     // the window title has no room standing up
     }
@@ -405,6 +406,17 @@ PanelWindow {
     Component { id: cNet
         Btn { id: nbtn; icon: vb.svc.network ? "wifi" : "wifi_off"; glyph: String.fromCodePoint(vb.svc.network ? 0xF05A9 : 0xF05AA); tint: vb.svc.network ? vb.fg : vb.dim
             onHit: function(m) { vb.run("\"$HOME/.local/bin/rice-wifi\" " + vb.menuAt(nbtn)) } }
+    }
+    Component { id: cQuick
+        Rectangle { id: qbtn; width: vb.barW - 10; height: qc.implicitHeight + 16; radius: Look.sq ? 0 : (qm.pressed ? 9 : width / 2); color: qm.containsMouse ? gp.primary : gp.container
+            Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 150 } }
+            readonly property color ink: qm.containsMouse ? gp.inkPrimary : gp.inkContainer
+            Column { id: qc; anchors.centerIn: parent; spacing: 7
+                MIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; color: qbtn.ink; name: vb.muted ? "volume_off" : (vb.vol < 0.34 ? "volume_mute" : (vb.vol < 0.67 ? "volume_down" : "volume_up")); glyph: "" }
+                MIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 17; color: qbtn.ink; opacity: vb.svc.network ? 1 : 0.6; name: vb.svc.network ? "wifi" : "wifi_off"; glyph: "" } }
+            MouseArea { id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: function(m) { if (m.button === Qt.LeftButton) { Sfx.play("click"); vb.pop("quick", qbtn) } else if (vb.sink && vb.sink.audio) vb.sink.audio.muted = !vb.sink.audio.muted }
+                onWheel: function(e) { Vol.nudge(vb.sink, Look.notches(e) * 0.04) } } }
     }
     Component { id: cBt
         Btn { id: bbtn; icon: vb.svc.bluetooth ? "bluetooth" : "bluetooth_disabled"; glyph: String.fromCodePoint(vb.svc.bluetooth ? 0xF00AF : 0xF00B2); tint: vb.svc.bluetooth ? vb.fg : vb.dim

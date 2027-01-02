@@ -304,6 +304,9 @@ def default_binds(f, term, files):
         ("Mod+WheelScrollLeft", "", "focus-column-or-monitor-left;"),
         ("Mod+Shift+WheelScrollDown", "", "focus-column-or-monitor-right;"),
         ("Mod+Shift+WheelScrollUp", "", "focus-column-or-monitor-left;"),
+        # minimizing (rice-win: niri has none of its own)
+        ("Mod+H", 'repeat=false hotkey-overlay-title="Minimize the window"', run(b + "rice-win", "minimize")),
+        ("Mod+Shift+H", 'repeat=false hotkey-overlay-title="Bring back the last minimized window"', run(b + "rice-win", "restore")),
         # overview and help
         # the shell's Task view (every workspace and its windows) and window switcher (rice-taskview); niri's own
         # overview stays on Mod + O
@@ -354,7 +357,7 @@ ACTION_KEYS = {
     "terminal": "Mod+Return", "launcher": "Mod+D", "launcher2": "Alt+Space", "settings": "Mod+U", "wallpaper": "Mod+W",
     "quick": "Mod+A", "cc": "Mod+N", "gamebar": "Mod+G", "hud": "Mod+Shift+G", "lens": "Mod+Shift+T", "emoji": "Mod+Shift+Period", "dashboard": "Mod+Alt+D", "lock": "Mod+L", "close": "Mod+Q",
     "float": "Mod+Shift+V", "clipboard": "Mod+V", "shot": "Print", "shotfull": "Shift+Print", "record": "Mod+Shift+R", "widgets": "Mod+Alt+W",
-    "taskview": "Mod+Tab", "switcher": "Alt+Tab", "keys": "Mod+Slash", "tools": "Mod+Shift+A", "board": "Mod+Shift+D", "clicker": "Mod+Shift+K", "osk": "Mod+Alt+K",
+    "minimize": "Mod+H", "restore": "Mod+Shift+H", "taskview": "Mod+Tab", "switcher": "Alt+Tab", "keys": "Mod+Slash", "tools": "Mod+Shift+A", "board": "Mod+Shift+D", "clicker": "Mod+Shift+K", "osk": "Mod+Alt+K",
 }
 
 
@@ -542,7 +545,9 @@ def input_section(s):
     tp.append("dwt")
     L = block("keyboard", kb) + block("mouse", mouse) + block("touchpad", tp)
     # like Hyprland's follow_mouse = 1 (off by default in niri: it is easy to lose focus by accident)
-    L += ["focus-follows-mouse max-scroll-amount=\"0%\"", "warp-mouse-to-focus"]
+    # (in Desktop mode a click picks the window: with windows over each other the pointer would pick them by accident)
+    if not deskmode():
+        L += ["focus-follows-mouse max-scroll-amount=\"0%\"", "warp-mouse-to-focus"]
     return block("input", L)
 
 
@@ -639,6 +644,12 @@ def outputs(s):
     return L
 
 
+def deskmode():
+    """Desktop mode (Settings > Desktop > Desktop mode, rice-deskmode): every window floats"""
+    d = jload(RICE + "/desktop.json", {}).get("deskmode")
+    return isinstance(d, dict) and d.get("enabled") is True
+
+
 def window_rules(f, s, flat):
     rad = int(clampf(opt(s, "decoration.rounding", 9), 0, 40, 9))
     mn = minimal()
@@ -665,6 +676,8 @@ def window_rules(f, s, flat):
                        block("background-effect", ["blur true"]))
             # the Settings app: frosted like on Hyprland, over the windows behind it (xray would show only the wallpaper)
             L += block("window-rule", ['match title="^Rice Settings$"'] + block("background-effect", ["blur true", "xray false"]))
+    if deskmode():
+        L += block("window-rule", ["open-floating true"])
     # pop-up apps float in the middle, like on Hyprland
     floats = [
         ('title="^Rice Settings$"', None),

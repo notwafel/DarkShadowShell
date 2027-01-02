@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rice-win: minimizing windows and stacking them (tabs), for the keys and the shell.
 
-  rice-win minimize            the window you are in goes away (Hyprland: to the hidden workspace "minimized")
+  rice-win minimize [ID]       the window you are in goes away (Hyprland: to the hidden workspace "minimized")
   rice-win restore [ADDRESS]   the last one you minimized (or that one) comes back to the workspace you are on
   rice-win restore-all         all of them come back
   rice-win list                JSON: the minimized windows, newest first [{address, title, class}]
@@ -10,7 +10,8 @@
   rice-win join left|right|up|down   put the window into the stack next to it (makes one when there is none)
   rice-win unjoin              take the window out of its stack
 
-MangoWM: minimizing is its own, and its groups are the stacks. niri has no minimizing; there the stack keys put the window into the column next to it (consume / expel) and
+minimize takes an id too (an address on Hyprland). MangoWM: minimizing is its own, and its groups are the stacks. niri has no minimizing:
+the window waits on a workspace of its own called "minimized", which the bar leaves out; there the stack keys put the window into the column next to it (consume / expel) and
 switch the column to tabs.
 """
 import json
@@ -116,12 +117,12 @@ def other_minimized():
     return l + [{"address": k, "title": x["title"], "class": x["app_id"]} for k, x in w.items() if k not in {y["address"] for y in l}]
 
 
-def other_minimize():
+def other_minimize(which=None):
     if other() == "drift":
         notify("DriftWM has no minimizing", "Super + H puts an app to sleep: it leaves a picture, a click starts it again")
         return
     old = other_minimized()
-    w = tool("sway").minimize()
+    w = tool("sway").minimize(which)
     if w:
         save(([{"address": str(w["id"]), "title": w["title"], "class": w["app_id"]}] + old)[:50])
 
@@ -155,8 +156,8 @@ def mango_minimized():
     return [{"address": i, "title": there[i].get("title", ""), "class": there[i].get("appid", "")} for i in ids]
 
 
-def mango_minimize():
-    f = next((c for c in mango_clients() if c.get("is_focused") and not c.get("is_minimized")), None)
+def mango_minimize(which=None):
+    f = next((c for c in mango_clients() if (str(c["id"]) == str(which) if which else c.get("is_focused")) and not c.get("is_minimized")), None)
     if f:
         old = [x["address"] for x in mango_minimized()]
         mango_act("minimized", f["id"])
@@ -173,15 +174,94 @@ def mango_restore(which=None):
     save(l)
 
 
-def minimize():
-    if other():
-        return other_minimize()
-    if mango():
-        return mango_minimize()
-    if niri():
-        notify("niri has no minimizing", "Move the window to another workspace instead (Super + Shift + a number)")
+# ---------------- niri has no minimizing either: the window goes to a workspace of its own at the end, called "minimized", which the
+# bar leaves out. It is there only while something is in it
+AWAY = "minimized"
+
+
+def nj(what):
+    try:
+        return json.loads(sh(["niri", "msg", "-j", what]) or "null")
+    except ValueError:
+        return None
+
+
+def niri_ask(*acts):
+    """a few actions over one connection: [how many were taken]"""
+    import socket
+    n = 0
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(3)
+        s.connect(os.environ["NIRI_SOCKET"])
+        f = s.makefile("rw")
+        for x in acts:
+            f.write(json.dumps({"Action": x}) + "\n")
+            f.flush()
+            n += '"Ok"' in f.readline()
+    except (OSError, KeyError, ValueError):
+        pass
+    return n
+
+
+def niri_minimized(wins=None, spaces=None):
+    """newest first: the order they went away in, from the list the shell keeps"""
+    there = {w["id"] for w in (spaces if spaces is not None else nj("workspaces")) or [] if w.get("name") == AWAY}
+    l = {str(w["id"]): w for w in (wins if wins is not None else nj("windows")) or [] if w.get("workspace_id") in there} if there else {}
+    try:
+        old = [str(x.get("address")) for x in json.load(open(STACK)) if isinstance(x, dict)]
+    except Exception:
+        old = []
+    ids = [i for i in old if i in l] + [i for i in l if i not in old]
+    return [{"address": i, "title": l[i].get("title") or "", "class": l[i].get("app_id") or ""} for i in ids]
+
+
+def niri_minimize(which=None):
+    wins, spaces = nj("windows") or [], nj("workspaces") or []
+    w = next((x for x in wins if (str(x["id"]) == str(which) if which else x.get("is_focused"))), None)
+    home = next((s for s in spaces if w and s["id"] == w.get("workspace_id")), None)
+    if not home or home.get("name") == AWAY:
         return
-    w = hj("activewindow") or {}
+    old = niri_minimized(wins, spaces)
+    to = next((s for s in spaces if s.get("name") == AWAY), None)
+    acts = []
+    if not to:
+        # the last one is always empty
+        to = max((s for s in spaces if s.get("output") == home.get("output")), key=lambda s: s.get("idx", 0))
+        if to["id"] == home["id"]:
+            return
+        acts.append({"SetWorkspaceName": {"name": AWAY, "workspace": {"Id": to["id"]}}})
+    acts.append({"MoveWindowToWorkspace": {"window_id": w["id"], "reference": {"Id": to["id"]}, "focus": False}})
+    if niri_ask(*acts) == len(acts):
+        save(([{"address": str(w["id"]), "title": w.get("title") or "", "class": w.get("app_id") or ""}] + old)[:50])
+
+
+def niri_restore(which=None):
+    wins, spaces = nj("windows") or [], nj("workspaces") or []
+    l = niri_minimized(wins, spaces)
+    here = next((s for s in spaces if s.get("is_focused") and s.get("name") != AWAY), None) or next((s for s in spaces if s.get("is_active") and s.get("name") != AWAY), None) \
+        or min((s for s in spaces if s.get("name") != AWAY), key=lambda s: s.get("idx", 0), default=None)
+    go = l if which == "all" else [x for x in l if x["address"] == str(which)] if which else l[:1]
+    if not go or not here:
+        return
+    acts = [{"MoveWindowToWorkspace": {"window_id": int(x["address"]), "reference": {"Id": here["id"]}, "focus": False}} for x in reversed(go)]
+    acts.append({"FocusWindow": {"id": int(go[0]["address"])}})
+    left = [x for x in l if x not in go]
+    if not left:
+        acts.append({"UnsetWorkspaceName": {"reference": {"Name": AWAY}}})
+    niri_ask(*acts)
+    save(left)
+
+
+def minimize(which=None):
+    """the window you are in, or the one with that id (an address on Hyprland)"""
+    if other():
+        return other_minimize(which)
+    if mango():
+        return mango_minimize(which)
+    if niri():
+        return niri_minimize(which)
+    w = next((c for c in hj("clients") or [] if c.get("address") == which), {}) if which else hj("activewindow") or {}
     a = addr(w.get("address"))
     if not a:
         return
@@ -197,6 +277,8 @@ def restore(which=None):
         return other_restore(which)
     if mango():
         return mango_restore(which)
+    if niri():
+        return niri_restore(which)
     l = still_minimized()
     if not l:
         return
@@ -231,13 +313,13 @@ def main(a):
     cmd = a[1] if len(a) > 1 else ""
     arg = a[2] if len(a) > 2 else ""
     if cmd == "minimize":
-        minimize()
+        minimize((arg if (mango() or other() or niri()) and arg.isdigit() else addr(arg)) or None)
     elif cmd == "restore":
-        restore((arg if (mango() or other()) and arg.isdigit() else addr(arg)) or None)
+        restore((arg if (mango() or other() or niri()) and arg.isdigit() else addr(arg)) or None)
     elif cmd == "restore-all":
         restore("all")
     elif cmd == "list":
-        print(json.dumps(other_minimized() if other() else [] if niri() else mango_minimized() if mango() else still_minimized()))
+        print(json.dumps(other_minimized() if other() else niri_minimized() if niri() else mango_minimized() if mango() else still_minimized()))
     elif cmd == "stack":
         if other():
             if other() == "sway":

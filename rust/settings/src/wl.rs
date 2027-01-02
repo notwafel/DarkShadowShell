@@ -91,7 +91,7 @@ fn apply(x: &Window, l: ((u32, u32), (u32, u32))) { x.set_min_size(if l.0 .0 > 0
 /// where a layer takes clicks: x, y, w, h and 1 for what is cut out of it
 fn holes(w: Id, ww: f64, wh: f64) -> Vec<i32> {
     let m = peek(w, A().mask).o(); if !alive(m) { return vec![0, 0, ww as i32, wh as i32, 0] } let mut v = vec![];
-    fn go(r: Id, v: &mut Vec<i32>) { let i = peek(r, A().item).o(); let cut = (num(r, at("intersection")) as i32 == 1) as i32; if alive(i) { let m = draw::scene(i); let c = crate::gfx::corners(&m, 0.0, 0.0, num(i, A().width) as f32, num(i, A().height) as f32); v.extend([c[0] as i32, c[1] as i32, (c[2] - c[0]) as i32, (c[3] - c[1]) as i32, cut]) } else { let b = [A().x, A().y, A().width, A().height].map(|k| num(r, k) as i32); if b[2] > 0 && b[3] > 0 { v.extend([b[0], b[1], b[2], b[3], cut]) } } for k in ob(r).own.clone() { if alive(k) && ob(k).ty == T::Region { go(k, v) } } }
+    fn go(r: Id, v: &mut Vec<i32>) { let i = peek(r, A().item).o(); let cut = (num(r, at("intersection")) as i32 == 1) as i32; if alive(i) { let m = draw::scene(i); let c = crate::gfx::corners(&m, 0.0, 0.0, num(i, A().width) as f32, num(i, A().height) as f32); v.extend([c[0] as i32, c[1] as i32, (c[2] - c[0]) as i32, (c[3] - c[1]) as i32, cut]) } else { let b = [A().x, A().y, A().width, A().height].map(|k| num(r, k) as i32); if b[2] > 0 && b[3] > 0 { v.extend([b[0], b[1], b[2], b[3], cut]) } } let mut kids = eng::list(&peek(r, at("regions"))); for k in ob(r).own.clone() { if alive(k) && ob(k).ty == T::Region && !kids.contains(&k) { kids.push(k) } } for k in kids { if alive(k) { go(k, v) } } }
     go(m, &mut v); if v.is_empty() { v = vec![0, 0, 0, 0, 0] } v
 }
 fn qt_key(s: u32, ch: Option<char>) -> i32 {

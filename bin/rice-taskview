@@ -196,7 +196,7 @@ def data_niri():
     o = outs.get(out, {}) if isinstance(outs, dict) else {}
     lg = o.get("logical") or {}
     lw, lh = lg.get("width", 1920), lg.get("height", 1080)
-    mine = sorted([w for w in wss if w.get("output") == out], key=lambda w: w.get("idx", 0))
+    mine = sorted([w for w in wss if w.get("output") == out and w.get("name") != "minimized"], key=lambda w: w.get("idx", 0))
     idx = {w["id"]: w.get("idx", 0) for w in mine}
     wins = []
     by_ws = {}
@@ -205,6 +205,14 @@ def data_niri():
             continue
         by_ws.setdefault(c["workspace_id"], []).append(c)
     for wid, lst in by_ws.items():
+        # a floating one says where it stands (Desktop mode)
+        for c in list(lst):
+            lay = c.get("layout") or {}
+            at, ts = lay.get("tile_pos_in_workspace_view"), lay.get("tile_size")
+            if c.get("is_floating") and at and ts:
+                lst.remove(c)
+                wins.append({"id": c["id"], "ws": idx[wid], "x": at[0] / lw, "y": at[1] / lh, "w": ts[0] / lw, "h": ts[1] / lh, "cls": c.get("app_id", "") or "", "title": c.get("title", "") or "",
+                             "order": ordkey(c), "float": True, "full": False})
         # the scrolling layout: columns side by side; each column's windows stacked. Squeezed to fit the card
         cols = {}
         for c in lst:

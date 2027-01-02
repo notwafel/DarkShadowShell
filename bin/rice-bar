@@ -41,7 +41,7 @@ BOOLS = ("seconds", "autohide", "shadow", "island_dynamic", "island_hover", "isl
 RANGES = {"height": (28, 56), "workspaces": (3, 10), "opacity": (0.3, 1.0), "tray_size": (12, 28), "island_close": (2, 10)}
 # V3.36: the island is the clock (the old "clock" module becomes the island)
 MODULES = ["launcher", "workspaces", "title", "island", "tray", "volume", "network", "bluetooth", "battery",
-           "notifications", "power", "visualizer", "weather", "sysmon", "music"]
+           "notifications", "power", "visualizer", "weather", "sysmon", "music", "quick"]
 DEFAULT_LAYOUT = {"left": ["launcher", "workspaces", "music"], "center": ["island"],
                   "right": ["weather", "sysmon", "tray", "volume", "bluetooth", "network", "battery", "notifications", "power"]}
 

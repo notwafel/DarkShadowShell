@@ -490,6 +490,7 @@ PanelWindow {
         case "weather": return mWeather
         case "sysmon": return mSysmon
         case "music": return mMusic
+        case "quick": return mQuick
         }
         return null
     }
@@ -739,6 +740,27 @@ PanelWindow {
                     Sfx.play("click"); bar.popAt(parent, "wifi")
                 } }
             HoverLine { on: nm.containsMouse && !bar.cardOpen; color: bar.fg }
+        }
+    }
+
+    // V10: Wi-Fi and volume in one pill, which opens the quick panel (CardQuick.qml). The wheel: louder, quieter; the right button: mute
+    Component { id: mQuick
+        Item { property bool shown: true; width: qp.width + 4; height: bar.barH
+            Rectangle {
+                id: qp
+                readonly property bool up: barPop.open && barPop.kind === "quick"
+                anchors.centerIn: parent; height: Math.min(30, bar.barH - 8); width: qr.implicitWidth + (up || qm.containsMouse ? 30 : 24)
+                radius: Look.sq ? 0 : (qm.pressed || up ? 10 : height / 2); color: up || qm.containsMouse ? gp.primary : gp.container
+                Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on radius { NumberAnimation { duration: 280; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
+                readonly property color ink: up || qm.containsMouse ? gp.inkPrimary : gp.inkContainer
+                Row { id: qr; anchors.centerIn: parent; spacing: 8
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; size: 18; color: qp.ink; name: bar.muted ? "volume_off" : (bar.vol < 0.34 ? "volume_mute" : (bar.vol < 0.67 ? "volume_down" : "volume_up"))
+                        glyph: String.fromCodePoint(bar.muted ? 0xF0581 : (bar.vol < 0.34 ? 0xF057F : (bar.vol < 0.67 ? 0xF0580 : 0xF057E))) }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; color: qp.ink; opacity: bar.svc.network ? 1 : 0.6; name: bar.svc.network ? "wifi" : "wifi_off"; glyph: String.fromCodePoint(bar.svc.network ? 0xF05A9 : 0xF05AA) } }
+            }
+            MouseArea { id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: function(m) { if (m.button === Qt.LeftButton) { Sfx.play("click"); bar.popAt(parent, "quick") } else if (bar.sink && bar.sink.audio) bar.sink.audio.muted = !bar.sink.audio.muted }
+                onWheel: function(e) { Vol.nudge(bar.sink, Look.notches(e) * 0.04) } }
         }
     }
 
@@ -1008,7 +1030,7 @@ PanelWindow {
     }
     function wideOf(h, right) { const v = right ? h.hx + h.hw : h.hx; return wide1(pourer, h, right, wide1(isl.joint, h, right, wide1(barPop.joint, h, right, v))) }
     // the module that shows this kind of card (a key opens it there too)
-    readonly property var modOf: ({ wifi: "network", sound: "volume", bluetooth: "bluetooth", battery: "battery", power: "power", weather: "weather", system: "sysmon", music: "music", calendar: "island" })
+    readonly property var modOf: ({ wifi: "network", sound: "volume", bluetooth: "bluetooth", battery: "battery", power: "power", weather: "weather", system: "sysmon", music: "music", calendar: "island", quick: "quick" })
     function slotOf(k) { for (const s of slots) if (s && s.visible && s.shown && s.mod === modOf[k]) return s; return null }
     // a bar on the side, or none: the card opens in a window of its own (shell.qml, BarMenus.qml)
     signal askCard(string kind, real y)

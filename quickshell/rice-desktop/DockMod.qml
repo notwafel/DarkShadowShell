@@ -24,7 +24,7 @@ Item {
 
     function run(c) { Quickshell.execDetached(["bash", "-c", c]) }
     // where the module is on the screen (the Wi-Fi, Bluetooth and session menus open there)
-    function sx() { const p = mapToItem(null, width / 2, 0); return Math.round(p.x) }
+    function sx() { const p = mapToItem(null, width / 2, 0); return Math.round(p.x + (host ? host.winX : 0)) }
     // V4.95: the menus open above a dock at the bottom (they opened up by the bar before)
     function at() { return host && host.edge === "bottom" ? " dock:" + Math.round(host.thick + 22) : "" }
 
@@ -33,8 +33,8 @@ Item {
     readonly property bool hasBatt: !!batt && batt.isPresent && batt.isLaptopBattery
     readonly property int battPct: batt ? Math.round(batt.percentage * 100) : 0
     readonly property bool charging: !!batt && (batt.state === UPowerDeviceState.Charging || batt.state === UPowerDeviceState.FullyCharged)
-    readonly property var sink: kind === "volume" ? Pipewire.defaultAudioSink : null
-    PwObjectTracker { objects: dm.kind === "volume" ? [dm.sink] : [] }
+    readonly property var sink: kind === "volume" || kind === "quick" ? Pipewire.defaultAudioSink : null
+    PwObjectTracker { objects: dm.sink ? [dm.sink] : [] }
     readonly property real vol: Vol.of(sink)
     readonly property bool muted: !!sink && !!sink.audio && sink.audio.muted
     readonly property var svc: BarSvc.state
@@ -69,7 +69,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Look.sq ? 0 : (Math.min(width, height) / 2 > 22 ? 22 : Math.min(width, height) / 2)
-        color: ma.containsMouse ? dm.np.cardHi : dm.np.card
+        visible: dm.kind !== "spaces"
+        color: dm.kind === "quick" ? (ma.containsMouse ? dm.np.primary : dm.np.container) : ma.containsMouse ? dm.np.cardHi : dm.np.card
         Behavior on color { ColorAnimation { duration: 140 } }
         scale: ma.pressed ? 0.94 : 1
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
@@ -79,13 +80,14 @@ Item {
         id: body
         anchors.centerIn: parent
         sourceComponent: ({ clock: cClock, battery: cBatt, volume: cVol, network: cIcon, bluetooth: cIcon, weather: cWx,
-                            sysmon: cSys, search: cSearch, notifications: cIcon, power: cIcon, control: cIcon })[dm.kind] || null
+                            sysmon: cSys, search: cSearch, notifications: cIcon, power: cIcon, control: cIcon, spaces: cSpaces, quick: cQuick, desk: cIcon })[dm.kind] || null
     }
 
     MouseArea {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
+        enabled: dm.kind !== "spaces"
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: function(m) {
@@ -105,10 +107,15 @@ Item {
             case "search": dm.run("\"$HOME/.local/bin/rice-launch\""); break
             case "notifications": dm.run(right ? "\"$HOME/.local/bin/rice-cc\" dnd toggle" : "\"$HOME/.local/bin/rice-cc\" toggle"); BarSvc.refreshSoon(); break
             case "power": dm.run("\"$HOME/.local/bin/rice-power\" " + dm.sx() + dm.at()); break
+            case "quick":
+                if (right) { if (dm.sink && dm.sink.audio) dm.sink.audio.muted = !dm.sink.audio.muted }
+                else dm.run("\"$HOME/.local/bin/rice-quick\" " + dm.sx() + dm.at())
+                break
+            case "desk": DeskMode.say("desk"); break
             case "control": dm.run("\"$HOME/.local/bin/rice-cc\" toggle"); break
             }
         }
-        onWheel: function(w) { if (dm.kind === "volume") Vol.nudge(dm.sink, w.angleDelta.y > 0 ? 0.05 : -0.05) }
+        onWheel: function(w) { if (dm.kind === "volume" || dm.kind === "quick") Vol.nudge(dm.sink, w.angleDelta.y > 0 ? 0.05 : -0.05) }
     }
 
     // ---------- the faces ----------
@@ -119,7 +126,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter; lineHeight: 0.9
                 color: dm.np.fg; font.family: Fonts.main; font.pixelSize: dm.vert ? 15 : Math.round(dm.tile * 0.4); font.weight: Font.DemiBold }
             Text { visible: !dm.vert && dm.tile >= 34; anchors.horizontalCenter: parent.horizontalCenter
-                text: Qt.formatDate(dm.now, "ddd d MMM"); color: dm.np.dim; font.family: Fonts.main; font.pixelSize: 10 }
+                text: dm.now.toLocaleDateString(Tr.loc, "ddd d MMM"); color: dm.np.dim; font.family: Fonts.main; font.pixelSize: 10 }
         }
     }
     Component { id: cBatt
@@ -146,9 +153,45 @@ Item {
                                        : (dm.kind === "notifications" ? dm.svc.dnd !== true : true))
             color: on ? (dm.kind === "power" ? dm.np.fg : dm.np.primary) : dm.np.dim
             name: ({ network: on ? "wifi" : "wifi_off", bluetooth: on ? "bluetooth" : "bluetooth_disabled",
-                     notifications: on ? "notifications" : "notifications_off", power: "power_settings_new", control: "tune" })[dm.kind] || ""
+                     notifications: on ? "notifications" : "notifications_off", power: "power_settings_new", control: "tune", desk: "desktop_windows" })[dm.kind] || ""
             glyph: String.fromCodePoint(({ network: on ? 0xF05A9 : 0xF05AA, bluetooth: on ? 0xF00AF : 0xF00B2,
-                     notifications: on ? 0xF009A : 0xF009B, power: 0xF0425, control: 0xF062E })[dm.kind] || 0x20)
+                     notifications: on ? 0xF009A : 0xF009B, power: 0xF0425, control: 0xF062E, desk: 0xF0379 })[dm.kind] || 0x20)
+        }
+    }
+    // Wi-Fi and volume in one: it opens the quick panel (CardQuick.qml)
+    Component { id: cQuick
+        Grid {
+            columns: dm.vert ? 1 : 2; spacing: 7
+            horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter
+            readonly property color ink: ma.containsMouse ? dm.np.inkPrimary : dm.np.inkContainer
+            MIcon { size: 18; color: parent.ink; name: dm.muted ? "volume_off" : (dm.vol < 0.34 ? "volume_mute" : (dm.vol < 0.67 ? "volume_down" : "volume_up")); glyph: "" }
+            MIcon { size: 18; color: parent.ink; opacity: dm.svc.network === true ? 1 : 0.6; name: dm.svc.network === true ? "wifi" : "wifi_off"; glyph: "" }
+        }
+    }
+    // the workspaces: the one you are on is a pill, the ones with windows are bright
+    Component { id: cSpaces
+        Grid {
+            id: sg
+            columns: dm.vert ? 1 : 12; spacing: 4
+            readonly property string out: Mon.screen ? Mon.screen.name : ""
+            readonly property int n: { Wm.tick; return Math.min(10, Math.max(Wm.maxWs(3, out), now)) }
+            readonly property int now: Wm.activeId(out)
+            Repeater {
+                model: sg.n
+                delegate: Rectangle {
+                    id: sb
+                    required property int index
+                    readonly property bool here: sg.now === index + 1
+                    readonly property bool full: { Wm.tick; return Wm.occupied(index + 1, sg.out) }
+                    readonly property real s: Math.round(dm.tile * 0.66)
+                    width: dm.vert ? s : here ? s * 1.5 : s; height: dm.vert && here ? s * 1.5 : s
+                    radius: Look.sq ? 0 : (here ? 9 : s / 2); color: here ? dm.np.primary : sm.containsMouse ? dm.np.cardHi : full ? dm.np.card : "transparent"
+                    Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
+                    Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } Behavior on color { ColorAnimation { duration: 160 } }
+                    Text { anchors.centerIn: parent; text: sb.index + 1; color: sb.here ? dm.np.inkPrimary : sb.full ? dm.np.fg : dm.np.dim; font.family: Fonts.numbers; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("workspace"); Wm.goWs(sb.index + 1) } onWheel: function(w) { Wm.goWs(w.angleDelta.y > 0 ? "e-1" : "e+1") } }
+                }
+            }
         }
     }
     Component { id: cWx

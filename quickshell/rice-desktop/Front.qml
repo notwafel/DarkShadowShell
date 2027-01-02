@@ -20,6 +20,16 @@ Scope {
     readonly property var dock: dockObj
     function hideAway() { mainBar.hideAway() }
     function comeBack() { mainBar.comeBack() }
+    // V10: Desktop mode: the dock is its taskbar then, with settings of its own; the pinned apps are the same
+    Binding { target: DeskMode; property: "cfg"; value: fr.cfg.deskmode ? fr.cfg.deskmode : ({}) }
+    readonly property var dockCfg: {
+        const d = cfg.dock ? cfg.dock : ({})
+        return DeskMode.on && cfg.deskbar ? Object.assign({}, cfg.deskbar, { apps: d.apps || [] }) : d
+    }
+    Variants {
+        model: DeskMode.bars ? Quickshell.screens : []
+        DeskWindows { required property var modelData; screen: modelData; host: fr }
+    }
     Binding { target: Look; property: "pins"; value: fr.cfg.dock && Array.isArray(fr.cfg.dock.apps) ? fr.cfg.dock.apps : [] }
     Binding { target: Look; property: "iconLook"; value: dockObj ? dockObj.look : "original" }
     Binding { target: Look; property: "iconShape"; value: dockObj ? dockObj.shape : "" }
@@ -95,6 +105,7 @@ Scope {
     Trigger { name: "wifi-open"; onFired: function(o) { fr.menu("wifi", o) } }
     Trigger { name: "bluetooth-open"; onFired: function(o) { fr.menu("bluetooth", o) } }
     Trigger { name: "volume-open"; onFired: function(o) { fr.menu("sound", o) } }
+    Trigger { name: "quick-open"; onFired: function(o) { fr.menu("quick", o) } }
     Trigger { name: "battery-open"; onFired: function(o) { fr.menu("battery", o) } }
     Trigger { name: "power-open"; onFired: function(o) { fr.menu("power", o) } }
     LazyLoader { id: menusL; active: false; BarMenus { bc: mainBar.bc } }
@@ -126,5 +137,5 @@ Scope {
         ControlCenter { nf: notifs; shortcutBar: mainBar }
     }
     Catch { on: ccP.item !== null && ccP.item.pre && !ccP.item.attached; dim: ccP.item && ccP.item.edit ? 0.45 : 0; hole: ccP.item ? Qt.rect(ccP.item.sw - ccP.item.implicitWidth, 0, ccP.item.implicitWidth, 9999) : Qt.rect(0, 0, 0, 0); onHit: ccP.item.away() }
-    Dock { id: dockObj; windowRects: fr.windowRects; windowGeometryReady: fr.windowGeometryReady; dc: fr.cfg.dock ? fr.cfg.dock : ({}); ic: fr.iconCfg; desk: fr; editing: fr.editing }
+    Dock { id: dockObj; windowRects: fr.windowRects; windowGeometryReady: fr.windowGeometryReady; sect: DeskMode.on ? "deskbar" : "dock"; dc: fr.dockCfg; ic: fr.iconCfg; desk: fr; editing: fr.editing }
 }

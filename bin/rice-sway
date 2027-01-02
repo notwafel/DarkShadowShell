@@ -580,7 +580,7 @@ def look(s, gaming, fxs, flat, fx):
                 L.append('layer_effects "rice-%s" blur enable; blur_ignore_transparent enable' % l)
         if opt(s, "decoration.dim_inactive", False) and not gaming:
             L.append("default_dim_inactive " + num(clampf(opt(s, "decoration.dim_strength", 0.5), 0, 1, 0.5)))
-    L += ["focus_follows_mouse yes", "mouse_warping output", "focus_on_window_activation focus", "popup_during_fullscreen smart", "workspace_layout default", "xwayland enable",
+    L += ["focus_follows_mouse " + ("no" if deskmode() else "yes"), "mouse_warping output", "focus_on_window_activation focus", "popup_during_fullscreen smart", "workspace_layout default", "xwayland enable",
           "tiling_drag enable"]
     return L
 
@@ -636,8 +636,15 @@ FLOATS = [('title="^Rice Settings$"', None), ('app_id="^org\\.pulseaudio\\.pavuc
           ('app_id="^rice-care$"', (900, 560)), ('window_role="pop-up"', None), ('window_type="dialog"', None)]
 
 
+def deskmode():
+    """Desktop mode (Settings > Desktop > Desktop mode, rice-deskmode): every window floats"""
+    return sibling("rice-deskmode").deskmode_on()
+
+
 def rules():
-    L = ["for_window [%s] floating enable%s" % (m, ", resize set width %d px height %d px, move position center" % sz if sz else "") for m, sz in FLOATS]
+    # (first, so that the size and the place of the rules after it count)
+    L = ['for_window [app_id=".*"] floating enable', 'for_window [class=".*"] floating enable'] if deskmode() else []
+    L += ["for_window [%s] floating enable%s" % (m, ", resize set width %d px height %d px, move position center" % sz if sz else "") for m, sz in FLOATS]
     L += ['for_window [title="^Picture.in.[Pp]icture$"] floating enable, sticky enable, border none, resize set width 24 ppt, move position 74 ppt 70 ppt',
           "for_window [shell=\".*\"] inhibit_idle fullscreen"]
     return L

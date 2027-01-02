@@ -72,7 +72,7 @@ PanelWindow {
     property int wait: 0                     // 0 | 3 | 5 | 10 (seconds)
     property int count: 0
     Timer { interval: 1000; repeat: true; running: sn.count > 0
-        onTriggered: { sn.count--; if (sn.count > 0) Sfx.play("click"); else { Sfx.play("select"); sn.later(0.15, "shot", sn.countMode) } } }
+        onTriggered: { sn.count--; if (sn.count > 0) Sfx.play("click"); else { Sfx.play("select"); sn.wait = 0; sn.later(0.15, "shot", sn.countMode) } } }
     property string countMode: "region"
     function countDown() {
         countMode = mode === "window" || mode === "region" ? mode : "full"; count = wait
@@ -106,10 +106,8 @@ PanelWindow {
         for (let i = 0; i < l.length; i++) if (l[i].name === sn.outName) return l[i]
         return Mon.screen
     }
-    visible: open || t > 0.01 || count > 0
-    color: rec || count > 0 ? "transparent" : "black"
-    mask: count > 0 ? nowhere : null
-    Region { id: nowhere }
+    visible: open || t > 0.01
+    color: rec ? "transparent" : "black"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
@@ -136,7 +134,7 @@ PanelWindow {
             recCfg.running = true
             sn.glide = false
             sn.fresh(); sn.count = 0
-            sn.sx = 0; sn.sy = 0; sn.sw = 0; sn.sh = 0
+            sn.setSel(0, 0, 0, 0)
             sn.wins = []; sn.hoverWin = -1; sn.busy = false
             sn.open = true; sn.t = 1
             ack.running = true
@@ -744,14 +742,28 @@ PanelWindow {
         font.family: Fonts.main; font.pixelSize: 12
     }
 
-    // ---- the seconds until the picture is taken
-    Rectangle {
-        visible: sn.count > 0
-        anchors.horizontalCenter: parent.horizontalCenter; y: 76
-        width: cntRow.implicitWidth + 40; height: 56; radius: Look.sq ? 0 : 28; color: sn.plate; border.width: 1; border.color: pal.line
-        Row { id: cntRow; anchors.centerIn: parent; spacing: 12
-            MIcon { anchors.verticalCenter: parent.verticalCenter; size: 22; name: "photo_camera"; glyph: ""; color: pal.primary }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: sn.count; color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 26; font.weight: Font.Bold } }
+    // ---- the seconds until the picture is taken: a small window of its own, so everything under it can be used
+    LazyLoader {
+        active: sn.count > 0
+        PanelWindow {
+            screen: sn.screen
+            color: "transparent"
+            anchors { top: true }
+            margins { top: 70 }
+            implicitWidth: 150; implicitHeight: 76
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "rice-snip-count"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region { }
+            Rectangle {
+                anchors.centerIn: parent
+                width: cntRow.implicitWidth + 40; height: 56; radius: Look.sq ? 0 : 28; color: sn.plate; border.width: 1; border.color: pal.line
+                Row { id: cntRow; anchors.centerIn: parent; spacing: 12
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; size: 22; name: "photo_camera"; glyph: ""; color: pal.primary }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: sn.count; color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 26; font.weight: Font.Bold } }
+            }
+        }
     }
 
     // ---------------- keys ----------------

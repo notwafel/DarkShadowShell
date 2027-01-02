@@ -11,7 +11,10 @@ say "a user with sudo, and what a container lacks"
 if command -v pacman >/dev/null; then pacman -Sy --noconfirm --needed sudo git python findutils tar >/dev/null
 elif command -v dnf >/dev/null; then dnf install -y -q sudo git python3 findutils tar procps-ng which >/dev/null
 elif command -v apt-get >/dev/null; then export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq sudo git python3 curl ca-certificates procps >/dev/null
-elif command -v zypper >/dev/null; then zypper --non-interactive --quiet install sudo git python3 curl findutils tar gzip procps which >/dev/null
+elif command -v zypper >/dev/null; then
+  # (the container has busybox in place of these, a real openSUSE does not)
+  zypper --non-interactive --quiet install --force-resolution gawk diffutils >/dev/null
+  zypper --non-interactive --quiet install sudo git python3 curl findutils tar gzip procps which >/dev/null
 elif command -v xbps-install >/dev/null; then
   xbps-install -Syu xbps >/dev/null; xbps-install -Suy >/dev/null; xbps-install -y bash sudo git python3 curl findutils tar procps-ng shadow >/dev/null
   mkdir -p /run/runit/runsvdir/current; [ -e /var/service ] || ln -s /run/runit/runsvdir/current /var/service       # (as a booted Void has it)

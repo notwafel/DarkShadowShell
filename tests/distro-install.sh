@@ -44,7 +44,7 @@ takes /home/tester/.local/bin/rice-check json
 ls /usr/share/wayland-sessions 2>/dev/null | tr '\n' ' '; echo
 grep -nE "^error|error:|rror: |ERROR|FAILED|could not|cannot find|No such file|No provider|nothing provides|ERROR:|No package|not found" /tmp/rice.log | grep -v dconf | tail -n 60 || true
 grep -A14 "^Problem: 1" /tmp/rice.log | head -40 || true
-if command -v rpm >/dev/null && command -v mango >/dev/null; then rpm -qi "$(rpm -qf "$(command -v mango)")" | grep -E "^(Name|Version|Vendor|Source)"; rpm -ql "$(rpm -qf "$(command -v mango)")" | head -20; command -v dnf >/dev/null && dnf -q provides "*/mmsg" 2>/dev/null | head -8; fi
+if command -v rpm >/dev/null && command -v mango >/dev/null; then rpm -qi "$(rpm -qf "$(command -v mango)")" | grep -E "^(Name|Version|Vendor|Source)"; rpm -ql "$(rpm -qf "$(command -v mango)")" | head -20; command -v dnf >/dev/null && dnf -q provides "*/mmsg" 2>/dev/null | head -8 || true; fi
 [ "$bad" = 0 ] || { echo; echo "the last lines of the log:"; grep -v "dconf\|^(Reading\|^$" /tmp/rice.log | tail -n 60; exit 1; }
 say "a second run is quiet and changes nothing that matters"
 run bash -c 'cd ~/shell && RICE_LOG=/tmp/rice2.log ./install.sh -y --classic --no-packages --update --pulled' 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | grep -E '✘|!|rror' | head -12 || true

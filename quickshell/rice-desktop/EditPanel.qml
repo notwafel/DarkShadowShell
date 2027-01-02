@@ -489,6 +489,10 @@ Item {
                         ep.root.wset("visualizer", "flip", w.flp ? "on" : "off")
                         viz.place(v, t); ep.root.saveGeom("visualizer")
                     } }
+                Switchy { visible: viz.edge === Look.barEdge; label: Tr.t("Start after the bar"); on: ep.root ? ep.root.optOf("visualizer", "clear", "on") !== "off" : true; onFlipped: function(v) { ep.root.setOpt("visualizer", "clear", v ? "on" : "off") } }
+                Slide { label: Tr.t("See-through"); unit: " %"; lo: 0; hi: 90; value: viz.w ? Math.round((1 - viz.w.op) * 100) : 0
+                    onMoved: function(v) { if (viz.w) viz.w.op = 1 - Math.round(v) / 100 }
+                    onDone: function(v) { ep.root.patch("visualizer", { opacity: 1 - Math.round(v) / 100 }); ep.root.wset("visualizer", "opacity", (1 - Math.round(v) / 100).toFixed(2)) } }
                 Label { text: Tr.t("Style") }
                 Pills { options: [["rounded", "Rounded"], ["bars", "Bars"], ["pills", "Pills"], ["blocks", "Blocks"], ["peaks", "Peaks"], ["echo", "Echo"], ["liquid", "Liquid"], ["hills", "Hills"], ["stems", "Stems"], ["steps", "Steps"]]; current: ep.root ? ep.root.styleOf("visualizer") : "rounded"
                     onChosen: function(v) { ep.root.setStyle("visualizer", v) } }
@@ -497,7 +501,7 @@ Item {
                     current: ep.root ? ep.root.optOf("visualizer", "color", "accent") : "accent"
                     onChosen: function(v) { ep.root.setOpt("visualizer", "color", v) } }
                 Label { text: Tr.t("Bars") }
-                Pills { options: [["16", "16"], ["32", "32"], ["48", "48"], ["64", "64"]]
+                Pills { options: [["16", "16"], ["32", "32"], ["48", "48"], ["64", "64"], ["96", "96"], ["128", "128"]]
                     current: ep.root ? String(ep.root.optOf("visualizer", "bars", 64)) : "64"
                     onChosen: function(v) { ep.root.setOpt("visualizer", "bars", v) } }
                 Label { text: Tr.t("How high they go") }

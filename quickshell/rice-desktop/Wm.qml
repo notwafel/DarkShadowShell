@@ -92,7 +92,14 @@ Singleton {
     }
     Timer { id: again2; interval: 1500; onTriggered: if (wm.sway || wm.drift) told2.running = true }
     property string wsWas: ""
+    // sway: where the windows are that you see (UnderGlass.qml)
+    property var boxes: []
+    property string boxWas: ""
     function heard(j) {
+        if (plain) {
+            const l = j.win.filter(w => w.visible && !w.minimized && !w.fullscreen && w.w > 4).map(w => ({ o: w.output, x: w.x, y: w.y, w: w.w, h: w.h })), t = JSON.stringify(l)
+            if (t !== boxWas) { boxWas = t; boxes = l }
+        } else if (boxes.length) { boxes = []; boxWas = "" }
         if (j.fx !== undefined) fx = j.fx === true
         const s = JSON.stringify(j.ws)
         if (s !== wsWas) { wsWas = s; turned(j.ws); nWs = j.ws; gotWs = true; bump() }

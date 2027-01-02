@@ -21,7 +21,7 @@ Scope {
     Connections { target: Look; function onSkChanged() { if (fw.given !== "") fw.setAccent(fw.given) } }
     function setAccent(ac) {
         if (!/^#[0-9a-fA-F]{6}$/.test(ac)) return
-        given = ac.toLowerCase()
+        given = ac.toLowerCase(); Look.seed = given
         // (a style with colors of its own: its key color, for everything that asks for the accent)
         const want = (Look.sk ? Look.sk.key : "") || given
         if (Look.accent.toString() !== want) Look.accent = want

@@ -113,6 +113,7 @@ PanelWindow {
         radius: Look.sq ? 0 : (32)
         color: pal.surface
         border.width: 1; border.color: pal.line
+        Fog { under: parent }
         Skin { r: parent.radius; live: true }
         opacity: cs.t
         scale: 0.96 + 0.04 * cs.t

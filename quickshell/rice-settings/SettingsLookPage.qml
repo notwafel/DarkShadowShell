@@ -33,6 +33,53 @@ Item {
     PageScroll {
         anchors.fill: parent
 
+        // V10: how the window is built
+        SectionTitle { text: I18n.t("The window"); sym: "web_asset"; topPadding: 4; fixed: true; sub: I18n.t("Two ways to build it. Every setting is in both.") }
+        Row {
+            width: parent.width; spacing: 10
+            Repeater {
+                model: [["", "Colorful", "Groups that open, every one in a color of its own"], ["dynamic", "Material", "Your account on top, every page in one calm list, a light pane on glass"]]
+                Rectangle {
+                    id: wk
+                    required property var modelData
+                    readonly property bool on: Prefs.winLook === modelData[0]
+                    readonly property bool mat: modelData[0] === "dynamic"
+                    width: (parent.width - 10) / 2; height: 232; radius: M3.sq ? 0 : (wm.pressed ? M3.rM : M3.rL)
+                    color: on ? M3.secondaryContainer : wm.containsMouse ? M3.cardHi : M3.card
+                    border.width: on ? 2 : 0; border.color: M3.primary
+                    Behavior on color { ColorAnimation { duration: 160 } }
+                    // a small one of it
+                    Rectangle {
+                        x: 14; y: 14; width: parent.width - 28; height: 146; radius: M3.sq ? 0 : 14; clip: true
+                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: M3.primary } GradientStop { position: 1; color: M3.tertiary } }
+                        Rectangle { anchors.fill: parent; anchors.margins: 9; radius: M3.sq ? 0 : 10; color: M3.alpha(M3.surface, 0.84)
+                            // the side
+                            Rectangle { visible: !wk.mat; x: 9; y: 9; width: 13; height: 13; radius: 6.5; color: M3.primary }
+                            Column { visible: wk.mat; x: 9; y: 9; spacing: 2; Repeater { model: 3; Rectangle { width: 9; height: 1.5; color: M3.ink } } }
+                            Rectangle { visible: wk.mat; x: 22; y: 9; width: 34; height: 5; radius: 2.5; color: M3.ink; opacity: 0.8 }
+                            Rectangle { visible: wk.mat; x: 7; y: 21; width: 66; height: 16; radius: M3.sq ? 0 : 7; color: M3.surfaceHighest; Rectangle { x: 4; y: 4; width: 8; height: 8; radius: 4; color: M3.primary } Rectangle { x: 16; y: 6; width: 26; height: 4; radius: 2; color: M3.ink; opacity: 0.7 } }
+                            Column { x: 9; y: wk.mat ? 44 : 30; spacing: wk.mat ? 6 : 5
+                                Repeater { model: wk.mat ? 6 : 5; Item { required property int index; width: 62; height: wk.mat ? 8 : 13
+                                    Rectangle { visible: !wk.mat; width: 13; height: 13; radius: M3.sq ? 0 : index === 1 ? 6.5 : 4; color: index < M3.tones.length ? (index === 1 ? M3.tones[index].c : M3.tones[index].box) : M3.primary }
+                                    Rectangle { visible: wk.mat && index === 1; x: -3; y: -3; width: 66; height: 14; radius: M3.sq ? 0 : 7; color: M3.secondaryContainer }
+                                    Rectangle { visible: wk.mat; x: 2; y: 1; width: 6; height: 6; radius: 2; color: M3.ink; opacity: 0.7 }
+                                    Rectangle { x: wk.mat ? 14 : 19; anchors.verticalCenter: parent.verticalCenter; width: [30, 38, 26, 34, 28, 36][index]; height: 4; radius: 2; color: M3.ink; opacity: 0.6 } } } }
+                            // the page
+                            Rectangle { x: 80; y: 6; width: parent.width - 86; height: parent.height - 12; radius: M3.sq ? 0 : 9; color: wk.mat ? M3.alpha(M3.light ? M3.surfaceLowest : M3.surfaceHigh, 0.75) : M3.alpha(M3.surfaceLow, 0.6); clip: true
+                                Rectangle { visible: !wk.mat; x: 6; y: 6; width: parent.width - 12; height: 26; radius: M3.sq ? 0 : 8; color: M3.primaryContainer; Rectangle { x: 7; y: 6; width: 14; height: 14; radius: 7; color: M3.primary } Rectangle { x: 28; y: 11; width: 40; height: 5; radius: 2.5; color: M3.ink } }
+                                Row { visible: wk.mat; x: 9; y: 8; spacing: 7; Repeater { model: 2; Rectangle { width: 6; height: 1.5; color: M3.ink; opacity: 0.7 } } }
+                                Rectangle { visible: wk.mat; x: 9; y: 19; width: 52; height: 7; radius: 3.5; color: M3.ink; opacity: 0.85 }
+                                Column { x: 6; y: 38; width: parent.width - 12; spacing: 4; Repeater { model: 3; Rectangle { required property int index; width: parent.width; height: 20; radius: M3.sq ? 0 : 6; color: M3.surfaceC; Rectangle { x: 7; anchors.verticalCenter: parent.verticalCenter; width: [44, 58, 38][index]; height: 4; radius: 2; color: M3.ink; opacity: 0.5 }
+                                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 9; radius: 4.5; color: M3.primary } } } } } }
+                    }
+                    Icon { visible: wk.on; anchors.right: parent.right; anchors.rightMargin: 14; y: 170; name: "check_circle"; glyph: "\uf00c"; size: 18; color: M3.primary; filled: true }
+                    T { x: 16; y: 169; text: I18n.t(wk.modelData[1]); font.pixelSize: 15; font.weight: Font.DemiBold }
+                    T { x: 16; y: 190; width: parent.width - 30; text: I18n.t(wk.modelData[2]); font.pixelSize: 12; color: M3.inkDim; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                    MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("select"); Prefs.setWinLook(wk.modelData[0]) } }
+                }
+            }
+        }
+
         SectionTitle { text: I18n.t("One press"); sym: "format_paint"; topPadding: 10; sub: I18n.t("Pick one, then change what you like below. You see it on this window at once.") }
         Grid {
             id: gr

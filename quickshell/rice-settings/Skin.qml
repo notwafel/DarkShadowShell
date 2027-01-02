@@ -4,7 +4,7 @@ import "Skins.js" as Skins
 
 // V10: what a style draws on a surface of the shell, above its color and below what is in it (Settings > Appearance > Styles): the
 // fibres of Paper, the scan lines of Terminal, the gel of Frutiger Aero, the gold lines of Luxe, the dots of Manga, the slow
-// light of Fluid, and the clear pane of Liquid Glass. Material draws nothing. Put it first into the card: Skin { r: 26 }
+// light of Fluid, the soft rim of Dynamic, and the clear pane of Liquid Glass. Material draws nothing. Put it first into the card: Skin { r: 26 }
 Item {
     id: sk
     property real r: 0                  // how round the surface is
@@ -25,7 +25,7 @@ Item {
     anchors.fill: parent
     visible: look !== "material" && k > 0.02 && width > 4 && height > 4
     opacity: Math.min(1, k)
-    Loader { anchors.fill: parent; active: sk.visible; sourceComponent: ({ paper: cPaper, terminal: cTerm, aero: cAero, luxe: cLuxe, manga: cManga, fluid: cFluid, liquid: cGlass })[sk.look] || null }
+    Loader { anchors.fill: parent; active: sk.visible; sourceComponent: ({ paper: cPaper, terminal: cTerm, aero: cAero, luxe: cLuxe, manga: cManga, fluid: cFluid, liquid: cGlass, dynamic: cMist })[sk.look] || null }
 
     component Tile: Image { anchors.fill: parent; fillMode: Image.Tile; horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop; smooth: false }
 
@@ -89,6 +89,13 @@ Item {
             Blob_ { a: 2.9; b: 3.7; source: Qt.resolvedUrl("skins/blob-blue.svg"); opacity: sk.day ? 0.36 : 0.34 }
             Blob_ { a: 4.8; b: 0.2; width: fl.s * 0.66; height: width; source: Qt.resolvedUrl("skins/blob-pink.svg"); opacity: sk.day ? 0.34 : 0.24 }
             Rectangle { anchors.fill: parent; visible: sk.edge; radius: sk.r; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, sk.day ? 0.6 : 0.14) }
+        }
+    }
+    Component { id: cMist
+        Item {
+            // light from above, and a rim that is brighter at the top, like the edge of a pane
+            Rectangle { anchors.fill: parent; radius: sk.r; visible: sk.edge; gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, sk.day ? 0.2 : 0.055) } GradientStop { position: sk.big ? 0.4 : 1; color: Qt.rgba(1, 1, 1, sk.day ? 0.03 : 0) } } }
+            Rectangle { anchors.fill: parent; visible: sk.edge; radius: sk.r; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, sk.day ? 0.36 : 0.09) }
         }
     }
     Component { id: cGlass

@@ -113,7 +113,7 @@ DEFAULTS = {
     "apps": [],
     "toggles": ["wifi", "bluetooth", "dnd", "gaming", "settings"],
     "width": 420, "radius": 26, "opacity": 0.9, "animation": "grow", "speed": 1.0,
-    "audio": False, "rec_sound": True, "rec_mic": False, "clipboard": True,
+    "audio": False, "rec_sound": True, "rec_mic": False, "clipboard": True, "snip_edit": True,
     "rec_quality": "high", "rec_res": "native", "rec_fps": "60", "rec_encoder": "cpu",
     "blur": True, "transparency": True, "card_alpha": 0.05, "tint": False, "scale": 1.0,
 }
@@ -122,7 +122,7 @@ FLOATS = {"opacity": (0.3, 1.0), "speed": (0.5, 2.0), "card_alpha": (0.0, 0.2), 
 CHOICES = {"corner": ["bottom-right", "bottom-left", "top-right", "top-left"], "animation": ["grow", "slide", "scale", "fade"],
            "rec_quality": ["best", "high", "balanced", "small"], "rec_res": ["native", "1440", "1080", "720"],
            "rec_fps": ["30", "60"], "rec_encoder": ["cpu", "gpu"]}
-BOOLS = ("enabled", "close_on_leave", "audio", "rec_sound", "rec_mic", "clipboard", "header", "blur", "transparency", "tint")
+BOOLS = ("enabled", "close_on_leave", "audio", "rec_sound", "rec_mic", "clipboard", "snip_edit", "header", "blur", "transparency", "tint")
 
 
 def die(m):

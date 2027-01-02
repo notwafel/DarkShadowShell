@@ -210,6 +210,10 @@ Item {
         }
 
         // ---------- recent ----------
+        SectionTitle { text: I18n.t("Screenshots"); sub: I18n.t("Print, or Super + Shift + S") }
+        ToggleRow { label: I18n.t("Draw on it first"); desc: I18n.t("The tools come up where you marked it: pen, arrow, text, numbers, blur. Off: it is saved at once"); dflt: true; checked: page.v("snip_edit", true) !== false; onToggled: function(x) { page.setv("snip_edit", x ? "on" : "off") } }
+        ToggleRow { label: I18n.t("Copy it too"); desc: I18n.t("Every saved screenshot is on the clipboard as well"); dflt: true; checked: page.v("clipboard", true) !== false; onToggled: function(x) { page.setv("clipboard", x ? "on" : "off") } }
+
         SectionTitle { text: I18n.t("Recent recordings"); sub: I18n.t("Click one to play it. They are saved in ") + (page.info.dir || "Videos/Recordings") + "." }
         Flow {
             id: flow

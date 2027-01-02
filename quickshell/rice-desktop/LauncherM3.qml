@@ -85,6 +85,7 @@ Item {
             bottomLeftRadius: m3.hug && m3.up ? 0 : r; bottomRightRadius: bottomLeftRadius
             color: m3.hug ? ln.hugFill : m3.pal.surface
             border.width: m3.hug ? 0 : 1; border.color: m3.pal.line
+            Fog { under: bg; r: bg.r; flatT: m3.hug && !m3.up; flatB: m3.hug && m3.up }
             Skin { r: bg.r; edge: !m3.hug; live: true }
             Frame { }
         }

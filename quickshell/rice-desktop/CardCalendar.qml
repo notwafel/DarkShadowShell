@@ -1,7 +1,7 @@
 import Quickshell
 import QtQuick
 
-// V8.10: the Date card of the bar: the month (the wheel or the arrows turn it, today in your shape), the holidays that
+// V8.10: the Date card of the bar: today (V10: CardToday.qml), the month (the wheel or the arrows turn it, today in your shape), the holidays that
 // come, and the whole year. Nothing is asked online: the holidays are worked out here.
 Item {
     id: ca
@@ -11,7 +11,7 @@ Item {
     readonly property date shown: new Date(now.getFullYear(), now.getMonth() + off, 1)
     readonly property int yearShown: now.getFullYear() + yoff
     property int yoff: 0
-    readonly property var ph: [month.implicitHeight, hol.implicitHeight, year.implicitHeight, usg.implicitHeight]
+    readonly property var ph: [tdy.implicitHeight, month.implicitHeight, hol.implicitHeight, year.implicitHeight, usg.implicitHeight]
     implicitHeight: ph[bp ? bp.tab : 0] || 260
     Timer { interval: 30000; running: true; repeat: true; onTriggered: ca.now = new Date() }
     function same(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate() }
@@ -20,9 +20,10 @@ Item {
     readonly property var here: holidays(shown.getFullYear())
     function holOn(d, list) { for (const h of list) if (same(h[0], d)) return h; return null }
 
+    CardToday { id: tdy; bp: ca.bp; nth: 0; ca: ca }
     CardPage {
         id: month
-        bp: ca.bp; nth: 0
+        bp: ca.bp; nth: 1
         implicitHeight: 66 + 22 + 6 * 34; height: implicitHeight
         WheelHandler { onWheel: function(e) { ca.off += e.angleDelta.y < 0 ? 1 : -1 } }
         Item { width: parent.width; height: 58
@@ -65,7 +66,7 @@ Item {
     }
     CardPage {
         id: hol
-        bp: ca.bp; nth: 1
+        bp: ca.bp; nth: 2
         readonly property var list: {
             const t = new Date(ca.now.getFullYear(), ca.now.getMonth(), ca.now.getDate())
             return ca.holidays(t.getFullYear()).concat(ca.holidays(t.getFullYear() + 1)).filter(function(h) { return h[0] >= t }).sort(function(a, b) { return a[0] - b[0] }).slice(0, 6)
@@ -91,7 +92,7 @@ Item {
     }
     CardPage {
         id: year
-        bp: ca.bp; nth: 2
+        bp: ca.bp; nth: 3
         implicitHeight: 44 + 4 * 76; height: implicitHeight
         WheelHandler { onWheel: function(e) { ca.yoff += e.angleDelta.y < 0 ? 1 : -1 } }
         Text { y: 4; text: ca.yearShown; color: ca.bp.fg; font.family: Fonts.numbers; font.pixelSize: 21; font.weight: Font.Bold }
@@ -125,13 +126,13 @@ Item {
                         }
                     }
                     MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { ca.off = (ca.yearShown - ca.now.getFullYear()) * 12 + mo.index - ca.now.getMonth(); ca.bp.setTab(0) } }
+                        onClicked: { ca.off = (ca.yearShown - ca.now.getFullYear()) * 12 + mo.index - ca.now.getMonth(); ca.bp.setTab(1) } }
                 }
             }
         }
     }
     // V9.1.6: which apps took your time today
-    CardUsage { id: usg; bp: ca.bp; nth: 3; live: on && !!ca.bp && ca.bp.open }
+    CardUsage { id: usg; bp: ca.bp; nth: 4; live: on && !!ca.bp && ca.bp.open }
     component Arrow: Rectangle {
         id: ar
         property string name: ""

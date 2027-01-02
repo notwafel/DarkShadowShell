@@ -2,28 +2,24 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import "Ink.js" as Ink
 
 // Screenshots (Print, the dashboard): the screen is frozen the moment you press the key, then you pick what to keep.
-//   Region   drag a box; move it by dragging inside, resize it by its corners; a loupe shows the pixels while you drag
-//   Window   point at a window, click it (Hyprland)
-//   Screen   the whole screen
-// Enter or the big button saves it (and copies it, Settings > Dashboard), Ctrl+C only copies, E opens it in an
-// editor (satty or swappy, when you have one), Esc cancels. 1 / 2 / 3 (or R / W / S) switch the mode.
-// More than a picture: T reads the text in the box (tesseract) and copies it, L translates that text to your language,
-// G looks the picture up on the web, and the Color mode (4 or C) copies the color of the pixel you click.
-// V6.55: Q reads a QR code (zbarimg), P pins the picture on top of everything (ShotPin.qml), E opens the shell's own
-// editor (ShotEditor.qml), and a saved one shows a preview card in the corner (ShotCard.qml).
-// The same tool is the record menu (SUPER + SHIFT + R, purpose "rec"): nothing is frozen, you choose a region, a
-// window or the screen, sound and microphone, and Record starts it (rice-hotcorner record geo).
-// rice-hotcorner takes the frozen picture with grim and writes "TIME PICTURE OUTPUT SCALE MODE PURPOSE X Y" to
-// ~/.cache/rice/snip-open; the crop is made here at full resolution and handed back to it (shot-done) to keep.
+//   Region   drag a box     Window   click one     Screen   the whole screen     Text   the text in a box is copied     Color   of one pixel
+// V10: then you draw on it right where it is (Ink.js): a bar with the tools comes up at the box. Pen, marker, arrow, box, circle, text,
+// numbers, blur and pixels (they hide what must not be seen), undo and redo; then the tick (Enter) saves it, or copy it, pin it, read its
+// text, translate it, look it up, read a QR code. With the pencil on the first bar off, a box is saved at once.
+// The timer on the first bar takes the picture a few seconds later. The same tool is the record menu (SUPER + SHIFT + R, purpose "rec"):
+// nothing is frozen, you choose a region, a window or the screen, sound and microphone, and Record starts it.
+// rice-hotcorner takes the frozen picture with grim and writes "TIME PICTURE OUTPUT SCALE MODE PURPOSE X Y" to ~/.cache/rice/snip-open; the
+// crop is made here at full resolution and handed back to it (shot-done) to keep.
 PanelWindow {
     id: sn
     property bool open: false
     property string pic: ""
     property string outName: ""
     property real dpr: 1
-    property string mode: "region"           // region | window | screen | color
+    property string mode: "region"           // region | window | screen | color | text
     property string purpose: "shot"          // shot | rec (the record menu)
     readonly property bool rec: purpose === "rec"
     // where this screen starts in the whole desktop (recording a part of it)
@@ -31,7 +27,9 @@ PanelWindow {
     property real oy: 0
     property bool recSound: true
     property bool recMic: false
-    property bool canEdit: false
+    property bool draws: true                // the tools come up when something is picked (else it is saved at once)
+    property bool picked: false              // the box is chosen
+    readonly property bool edit: open && picked && hasSel && !rec && !busy
     property bool busy: false
 
     // the selection, in logical pixels of this screen
@@ -40,6 +38,47 @@ PanelWindow {
     property real sw: 0
     property real sh: 0
     readonly property bool hasSel: sw >= 4 && sh >= 4
+
+    // ---------- what is drawn on it
+    property string tool: ""                 // "" (move and resize the box) | pen | mark | arrow | box | oval | text | step | blur | pixel
+    property int ci: 0
+    readonly property var inks: [hexOf(pal.primary), "#ff4d4d", "#ffb02e", "#3ddc84", "#4da3ff", "#ffffff", "#111214"]
+    readonly property string ink: tool === "mark" && ci === 0 ? "#ffe14d" : inks[ci]      // (a marker is yellow until you choose)
+    property int sz: 1
+    readonly property real lw: [3, 5, 9][sz]
+    property var shapes: []
+    property var undone: []
+    property var cur: null
+    property var typing: null                // { x, y } while a text is typed
+    function hexOf(c) { function h(v) { const s = Math.round(v * 255).toString(16); return s.length < 2 ? "0" + s : s } return "#" + h(c.r) + h(c.g) + h(c.b) }
+    function hides(s) { return s.t === "blur" || s.t === "pixel" }
+    function addShape(s) { shapes = shapes.concat([s]); undone = []; art.requestPaint() }
+    function undo() { if (!shapes.length) return; undone = undone.concat([shapes[shapes.length - 1]]); shapes = shapes.slice(0, -1); art.requestPaint() }
+    function redo() { if (!undone.length) return; shapes = shapes.concat([undone[undone.length - 1]]); undone = undone.slice(0, -1); art.requestPaint() }
+    function setTool(k) { commitText(); tool = tool === k && k !== "" ? "" : k; Sfx.play("click") }
+    function commitText() { if (typing && txt.text.trim() !== "") addShape({ t: "text", x: typing.x, y: typing.y, s: txt.text, c: ink, w: lw }); typing = null; txt.text = ""; keys.forceActiveFocus() }
+    function fresh() { shapes = []; undone = []; cur = null; typing = null; tool = ""; picked = false; pop = ""; art.requestPaint(); live.requestPaint() }
+    property string pop: ""                  // "" | color | more: what is open over the bar of tools
+    // something is picked: the tools, or it is saved
+    function pick() {
+        if (rec || !hasSel) return
+        if (mode === "text") { finish("ocr"); return }
+        if (!draws) { finish("save"); return }
+        if (mode !== "region") mode = "region"
+        glide = true; picked = true
+    }
+    function back() { fresh(); glide = true; setSel(0, 0, 0, 0) }
+    // ---------- a picture a few seconds later
+    property int wait: 0                     // 0 | 3 | 5 | 10 (seconds)
+    property int count: 0
+    Timer { interval: 1000; repeat: true; running: sn.count > 0
+        onTriggered: { sn.count--; if (sn.count > 0) Sfx.play("click"); else { Sfx.play("select"); sn.later(0.15, "shot", sn.countMode) } } }
+    property string countMode: "region"
+    function countDown() {
+        countMode = mode === "window" || mode === "region" ? mode : "full"; count = wait
+        const n = count; cancel(); count = n
+    }
+    function later(s, a, b) { Quickshell.execDetached(["bash", "-c", "sleep \"$1\"; exec \"$HOME/.local/bin/rice-hotcorner\" \"$2\" \"$3\"", "_", String(s), a, b]) }
     // what is drawn (glides when it jumps to a window or the whole screen, follows the mouse when you drag)
     property bool glide: false
     property real ax: sx
@@ -67,15 +106,18 @@ PanelWindow {
         for (let i = 0; i < l.length; i++) if (l[i].name === sn.outName) return l[i]
         return Mon.screen
     }
-    visible: open || t > 0.01
-    color: rec ? "transparent" : "black"
+    visible: open || t > 0.01 || count > 0
+    color: rec || count > 0 ? "transparent" : "black"
+    mask: count > 0 ? nowhere : null
+    Region { id: nowhere }
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rice-snip"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    NPal { id: pal; theme: "shell"; alpha: 0.94 }
+    NPal { id: pal; theme: "shell"; alpha: 0.98; noGlass: true }
+    readonly property color plate: Qt.alpha(pal.surface, Look.flat ? 1 : 0.95)
     readonly property string home: Quickshell.env("HOME")
     readonly property string outFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/rice-snip-out.png"
 
@@ -91,14 +133,14 @@ PanelWindow {
             sn.purpose = p[5] === "rec" ? "rec" : "shot"
             const px = parseFloat(p[6]), py = parseFloat(p[7])
             sn.ox = isNaN(px) ? 0 : px; sn.oy = isNaN(py) ? 0 : py
-            if (sn.rec) recCfg.running = true
+            recCfg.running = true
             sn.glide = false
+            sn.fresh(); sn.count = 0
             sn.sx = 0; sn.sy = 0; sn.sw = 0; sn.sh = 0
             sn.wins = []; sn.hoverWin = -1; sn.busy = false
             sn.open = true; sn.t = 1
             ack.running = true
             if (!Wm.niri) winsProc.running = true
-            editProc.running = true
             if (sn.mode === "screen") sn.pickScreen()
             focusT.restart()
         }
@@ -106,23 +148,18 @@ PanelWindow {
     Timer { id: focusT; interval: 30; onTriggered: keys.forceActiveFocus() }
     // tells rice-hotcorner the picture was taken in (else it falls back to the plain selection tool)
     Process { id: ack; command: ["bash", "-c", "printf '%s\\n' \"$(date +%s)\" > \"$HOME/.cache/rice/snip-ack\""] }
-    Process {
-        id: editProc
-        command: ["bash", "-c", "command -v satty >/dev/null || command -v swappy >/dev/null"]
-        // V6.55: the shell has its own editor (ShotEditor.qml), so Edit is always there
-        onExited: function(code) { sn.canEdit = true }
-    }
     // the record menu: sound and microphone as they are set (Settings > Dashboard > Recorder)
     Process {
         id: recCfg
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-hotcorner\" config"]
-        stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); sn.recSound = j.rec_sound === true; sn.recMic = j.rec_mic === true } catch (e) { } } }
+        stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); sn.recSound = j.rec_sound === true; sn.recMic = j.rec_mic === true; sn.draws = j.snip_edit !== false } catch (e) { } } }
     }
     function recSet(key, on) {
         Sfx.play("click")
         if (key === "rec_sound") recSound = on; else recMic = on
         Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-hotcorner\" set \"$1\" \"$2\"", "rec", key, on ? "true" : "false"])
     }
+    function setDraws(on) { Sfx.play("click"); draws = on; Quickshell.execDetached(["bash", "-c", "\"$HOME/.local/bin/rice-hotcorner\" set snip_edit \"$1\"", "_", on ? "true" : "false"]) }
     Process {
         id: winsProc
         command: Wm.sway || Wm.drift ? [Quickshell.env("HOME") + "/.local/bin/" + (Wm.drift ? "rice-drift" : "rice-sway"), "get"]
@@ -163,6 +200,7 @@ PanelWindow {
     }
 
     function setSel(x, y, w, h) { sx = x; sy = y; sw = w; sh = h; ax = x; ay = y; aw = w; ah = h }
+    readonly property bool boxes: mode === "region" || mode === "text"      // you drag a box
     function pickScreen() { glide = true; setSel(0, 0, width, height) }
     function hoverAt(x, y) {
         for (let i = 0; i < wins.length; i++) {
@@ -182,6 +220,7 @@ PanelWindow {
     function setMode(m) {
         if (m === "window" && Wm.niri) return
         if (m === "color" && rec) return
+        fresh()
         mode = m
         Sfx.play("click")
         if (m === "screen") pickScreen()
@@ -189,7 +228,7 @@ PanelWindow {
         else { glide = true; setSel(0, 0, 0, 0) }
     }
     function cancel() {
-        open = false; t = 0; busy = false
+        open = false; t = 0; busy = false; typing = null
         if (pic !== "-") Quickshell.execDetached(["rm", "-f", pic])
     }
     // the record menu: this part of the screen, in the whole desktop's pixels (the menu is gone before it starts)
@@ -208,42 +247,43 @@ PanelWindow {
         if (busy || rec || mx < 0) return
         busy = true
         Sfx.play("select")
-        crop.cx = Math.floor(mx); crop.cy = Math.floor(my); crop.width = 1; crop.height = 1
-        crop.grabToImage(function(r) {
+        dot.cx = Math.floor(mx); dot.cy = Math.floor(my)
+        dot.grabToImage(function(r) {
             const ok = r.saveToFile(sn.outFile)
             sn.open = false; sn.t = 0
             Quickshell.execDetached(["bash", "-c", "rm -f \"$1\"; " + (ok ? "\"$HOME/.local/bin/rice-hotcorner\" shot-done \"$2\" color" : "true"), "snip", sn.pic, sn.outFile])
         }, Qt.size(1, 1))
     }
-    // the crop at full resolution, handed to rice-hotcorner: save | copy | edit
-    function finish(what) {
+    // the crop at full resolution (with what is drawn on it), handed to rice-hotcorner: save | copy | edit ...
+    property string what: "save"
+    function finish(w) {
         if (rec) { startRec(); return }
         if (busy || !hasSel) return
-        busy = true
+        const wrote = typing !== null
+        commitText()
+        what = w; busy = true
         Sfx.play("select")
+        // (the last word you typed is drawn first)
+        if (wrote) grabT.restart(); else grab()
+    }
+    Timer { id: grabT; interval: 90; onTriggered: sn.grab() }
+    function grab() {
         const pw = Math.max(1, Math.round(sw * dpr)), ph = Math.max(1, Math.round(sh * dpr))
-        crop.cx = sx; crop.cy = sy; crop.width = sw; crop.height = sh
         crop.grabToImage(function(r) {
             const ok = r.saveToFile(sn.outFile)
             sn.open = false; sn.t = 0
             Quickshell.execDetached(["bash", "-c", "rm -f \"$1\"; " + (ok ? "\"$HOME/.local/bin/rice-hotcorner\" shot-done \"$2\" \"$3\""
-                : "notify-send -a \"DarkShadowShell Reimagined\" 'Screenshot failed' 'The picture could not be written'"), "snip", sn.pic, sn.outFile, what])
+                : "notify-send -a \"DarkShadowShell Reimagined\" 'Screenshot failed' 'The picture could not be written'"), "snip", sn.pic, sn.outFile, sn.what])
         }, Qt.size(pw, ph))
     }
 
-    // ---------------- the crop (drawn under everything, only ever grabbed) ----------------
+    // one pixel of it (the Color mode)
     Item {
-        id: crop
+        id: dot
         property real cx: 0
         property real cy: 0
-        z: -10
-        clip: true
-        Image {
-            x: -crop.cx; y: -crop.cy
-            width: sn.width; height: sn.height
-            source: frozen.source
-            smooth: true
-        }
+        z: -10; width: 1; height: 1; clip: true
+        Image { x: -dot.cx; y: -dot.cy; width: sn.width; height: sn.height; source: frozen.source; smooth: true }
     }
 
     // ---------------- the frozen screen ----------------
@@ -265,104 +305,193 @@ PanelWindow {
     Rectangle { visible: sn.hasSel; x: 0; y: sn.ay; width: sn.ax; height: sn.ah; color: sn.scrim }
     Rectangle { visible: sn.hasSel; x: sn.ax + sn.aw; y: sn.ay; width: Math.max(0, parent.width - sn.ax - sn.aw); height: sn.ah; color: sn.scrim }
 
+    // ---------------- what is kept: the piece of the picture, what is hidden in it, what is drawn on it ----------------
+    // a piece of the screen that nobody can read any more: the picture made tiny and big again, as soft clouds or as squares
+    component Veil: Item {
+        id: vl
+        property var s: null
+        readonly property bool soft: !!s && s.t === "blur"
+        readonly property real cell: soft ? 13 : 11
+        x: s ? Math.round(Math.min(s.x1, s.x2)) - crop.x : 0; y: s ? Math.round(Math.min(s.y1, s.y2)) - crop.y : 0
+        width: s ? Math.round(Math.abs(s.x2 - s.x1)) : 0; height: s ? Math.round(Math.abs(s.y2 - s.y1)) : 0
+        clip: true
+        Repeater {
+            model: vl.s ? (vl.soft ? 2 : 1) : 0
+            delegate: Image {
+                required property int index
+                // (the second cloud lies half a cell further over the first one: no squares can be seen in it)
+                readonly property real off: index * vl.cell / 2
+                x: -vl.x - crop.x + off; y: -vl.y - crop.y + off; width: sn.width; height: sn.height; opacity: index ? 0.5 : 1
+                source: frozen.source; sourceSize: Qt.size(Math.ceil(sn.width / vl.cell), Math.ceil(sn.height / vl.cell)); smooth: vl.soft; asynchronous: false
+            }
+        }
+    }
+    Item {
+        id: crop
+        visible: !sn.rec && sn.hasSel && sn.open
+        x: sn.sx; y: sn.sy; width: Math.max(1, sn.sw); height: Math.max(1, sn.sh)
+        clip: true
+        Image { x: -crop.x; y: -crop.y; width: sn.width; height: sn.height; source: frozen.source; smooth: true }
+        Repeater { model: sn.shapes.filter(sn.hides); delegate: Veil { required property var modelData; s: modelData } }
+        Veil { s: sn.cur && sn.hides(sn.cur) ? sn.cur : null; visible: s !== null }
+        Canvas {
+            id: art
+            anchors.fill: parent
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: { const c = getContext("2d"); c.reset(); if (!sn.shapes.length) return; c.translate(-crop.x, -crop.y); for (const s of sn.shapes) if (!sn.hides(s)) Ink.draw(c, s, Fonts.main, Look.sq) }
+        }
+        Connections { target: crop; function onXChanged() { art.requestPaint() } function onYChanged() { art.requestPaint() } }
+        // only the one you are drawing is drawn again while the mouse moves
+        Canvas { id: live; anchors.fill: parent
+            onPaint: { const c = getContext("2d"); c.reset(); if (!sn.cur || sn.hides(sn.cur)) return; c.translate(-crop.x, -crop.y); Ink.draw(c, sn.cur, Fonts.main, Look.sq) } }
+    }
+
     // ---------------- the mouse ----------------
     MouseArea {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape: sn.mode === "region" ? (inside(mouseX, mouseY) && !sn.dragging ? Qt.SizeAllCursor : Qt.CrossCursor) : (sn.mode === "color" ? Qt.CrossCursor : Qt.PointingHandCursor)
-        property string op: ""          // new | move | tl | tr | bl | br
+        cursorShape: sn.edit && sn.tool !== "" && inside(mouseX, mouseY) ? (sn.tool === "text" ? Qt.IBeamCursor : Qt.CrossCursor) : sn.boxes ? (inside(mouseX, mouseY) && !sn.dragging ? Qt.SizeAllCursor : Qt.CrossCursor) : (sn.mode === "color" ? Qt.CrossCursor : Qt.PointingHandCursor)
+        property string op: ""          // new | move | draw | t l b r and their pairs
         property real px: 0
         property real py: 0
         property var start: null
         function inside(x, y) { return sn.hasSel && x >= sn.sx && x <= sn.sx + sn.sw && y >= sn.sy && y <= sn.sy + sn.sh }
         function corner(x, y) {
             if (!sn.hasSel) return ""
-            const r = 18
-            const L = Math.abs(x - sn.sx) < r, R = Math.abs(x - sn.sx - sn.sw) < r
-            const T = Math.abs(y - sn.sy) < r, B = Math.abs(y - sn.sy - sn.sh) < r
-            return T && L ? "tl" : T && R ? "tr" : B && L ? "bl" : B && R ? "br" : ""
+            const r = 16, x2 = sn.sx + sn.sw, y2 = sn.sy + sn.sh
+            if (x < sn.sx - r || x > x2 + r || y < sn.sy - r || y > y2 + r) return ""
+            return (Math.abs(y - sn.sy) < r ? "t" : Math.abs(y - y2) < r ? "b" : "") + (Math.abs(x - sn.sx) < r ? "l" : Math.abs(x - x2) < r ? "r" : "")
+        }
+        // (a second move in the same frame changes nothing you could see)
+        function drawTo(X, Y) {
+            const s = sn.cur
+            if (!s) return
+            if (s.p) { const q = s.p[s.p.length - 1]; if (Math.hypot(X - q.x, Y - q.y) < 2) return; s.p.push({ x: X, y: Y }); live.requestPaint(); return }
+            sn.cur = Object.assign({}, s, { x2: X, y2: Y }); live.requestPaint()
         }
         onPositionChanged: function(m) {
             sn.mx = m.x; sn.my = m.y
             if (sn.mode === "window" && !pressed) { sn.hoverAt(m.x, m.y); return }
-            if (sn.mode !== "region" || !pressed) return
+            if (!sn.boxes || !pressed) return
             // (with two screens the mouse goes on past the edge: the box stays on this one, a recorder takes no part of two)
             const X = Math.max(0, Math.min(sn.width, m.x)), Y = Math.max(0, Math.min(sn.height, m.y)), dx = X - px, dy = Y - py
             const s = start
+            if (op === "draw") { drawTo(X, Y); return }
+            if (op === "") return
             if (op === "new") {
                 sn.setSel(Math.min(px, X), Math.min(py, Y), Math.abs(dx), Math.abs(dy))
             } else if (op === "move") {
                 sn.setSel(Math.max(0, Math.min(sn.width - s.w, s.x + dx)), Math.max(0, Math.min(sn.height - s.h, s.y + dy)), s.w, s.h)
             } else {
                 let x1 = s.x, y1 = s.y, x2 = s.x + s.w, y2 = s.y + s.h
-                if (op[1] === "l") x1 += dx; else x2 += dx
-                if (op[0] === "t") y1 += dy; else y2 += dy
+                if (op.indexOf("l") >= 0) x1 += dx; else if (op.indexOf("r") >= 0) x2 += dx
+                if (op.indexOf("t") >= 0) y1 += dy; else if (op.indexOf("b") >= 0) y2 += dy
                 sn.setSel(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1))
             }
         }
         onPressed: function(m) {
-            if (m.button === Qt.RightButton) { if (sn.hasSel && sn.mode === "region") { sn.glide = true; sn.setSel(0, 0, 0, 0) } else sn.cancel(); return }
+            if (m.button === Qt.RightButton) { if (sn.cur) { sn.cur = null; live.requestPaint(); op = "" } else if (sn.tool !== "") sn.setTool("") ; else if (sn.hasSel && sn.boxes) sn.back(); else sn.cancel(); return }
             sn.mx = m.x; sn.my = m.y
             if (sn.mode === "color") { sn.pickColor(); return }
-            if (sn.mode !== "region") return
+            if (sn.pop !== "") { sn.pop = ""; op = ""; return }
+            if (!sn.boxes) return
             sn.glide = false
             px = m.x; py = m.y
             start = { x: sn.sx, y: sn.sy, w: sn.sw, h: sn.sh }
+            if (sn.edit && sn.tool !== "") {
+                sn.commitText()
+                op = ""
+                if (!inside(m.x, m.y)) return
+                if (sn.tool === "step") { sn.addShape({ t: "step", x: m.x, y: m.y, n: sn.shapes.filter(function(s) { return s.t === "step" }).length + 1, c: sn.ink, w: sn.lw }); return }
+                if (sn.tool === "text") { sn.typing = { x: m.x, y: m.y - Ink.fontPx(sn.lw) * 0.6 }; txt.forceActiveFocus(); return }
+                op = "draw"
+                const b = { t: sn.tool, c: sn.ink, w: sn.lw }
+                sn.cur = sn.tool === "pen" || sn.tool === "mark" ? Object.assign(b, { p: [{ x: m.x, y: m.y }] }) : Object.assign(b, { x1: m.x, y1: m.y, x2: m.x, y2: m.y })
+                return
+            }
             const c = corner(m.x, m.y)
             op = c !== "" ? c : (inside(m.x, m.y) ? "move" : "new")
-            if (op === "new") sn.setSel(m.x, m.y, 0, 0)
+            if (op === "new") { if (sn.picked) sn.fresh(); sn.setSel(m.x, m.y, 0, 0) }
             sn.dragging = true
         }
         onReleased: function(m) {
             sn.dragging = false
             if (m.button !== Qt.LeftButton) return
-            if (sn.mode === "window" && sn.hasSel) sn.finish("save")
-            else if (sn.mode === "screen") sn.finish("save")
+            if (op === "draw") {
+                const s = sn.cur
+                sn.cur = null; op = ""; live.requestPaint()
+                if (s && (s.p ? s.p.length > 1 : Math.abs(s.x2 - s.x1) + Math.abs(s.y2 - s.y1) > 5)) sn.addShape(s)
+                return
+            }
+            const was = op
+            op = ""
+            if (sn.rec) { if (sn.mode !== "region" && sn.hasSel) sn.finish("save") }
+            else if (!sn.boxes ? sn.mode !== "color" : was === "new") sn.pick()
         }
-        onDoubleClicked: function(m) { if (sn.mode === "region" && inside(m.x, m.y)) sn.finish("save") }
+        onDoubleClicked: function(m) { if (sn.mode === "region" && sn.tool === "" && inside(m.x, m.y)) sn.finish("save") }
+    }
+
+    // the text you are typing, where you clicked
+    TextInput {
+        id: txt
+        visible: sn.typing !== null
+        x: sn.typing ? sn.typing.x : 0; y: sn.typing ? sn.typing.y : 0
+        color: sn.ink; font.family: Fonts.main; font.pixelSize: Ink.fontPx(sn.lw); font.bold: true; cursorVisible: true
+        onAccepted: sn.commitText()
+        Keys.onEscapePressed: { sn.typing = null; text = ""; keys.forceActiveFocus() }
+        Rectangle { z: -1; anchors.fill: parent; anchors.margins: -6; visible: parent.visible; radius: Look.sq ? 0 : 8; color: Qt.rgba(0, 0, 0, 0.28); border.width: 1; border.color: sn.ink }
     }
 
     // ---------------- the selection ----------------
     Item {
+        id: frame
         visible: sn.hasSel || sn.aw > 2
         x: sn.ax; y: sn.ay; width: sn.aw; height: sn.ah
         opacity: sn.t
-        Rectangle {
-            anchors.fill: parent; anchors.margins: -2
-            color: "transparent"; radius: Look.sq ? 0 : (3)
-            border.width: 2; border.color: pal.primary
-        }
-        // corner handles (region): a ring in your key color
+        readonly property bool grips: sn.boxes && !sn.busy && sn.tool === ""
+        Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.85) }
+        // round handles at the corners, a small bar in the middle of every side
         Repeater {
-            model: sn.mode === "region" && !sn.busy ? 4 : 0
+            model: 4
             delegate: Rectangle {
-                width: 14; height: 14; radius: Look.sq ? 0 : (7)
-                x: (index % 2 === 0 ? 0 : sn.aw) - 7
-                y: (index < 2 ? 0 : sn.ah) - 7
-                color: pal.primary
-                border.width: 3; border.color: pal.inkPrimary
+                required property int index
+                width: 14; height: 14; radius: Look.sq ? 0 : 7
+                scale: frame.grips ? 1 : 0; Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                x: (index % 2 === 0 ? 0 : sn.aw) - 7; y: (index < 2 ? 0 : sn.ah) - 7
+                color: pal.primary; border.width: 3; border.color: "white"
             }
         }
-        // its size, in real pixels (above it; inside when there is no room)
+        Repeater {
+            model: 4
+            delegate: Rectangle {
+                required property int index
+                readonly property bool flat: index < 2
+                visible: frame.grips && (flat ? sn.aw : sn.ah) > 90
+                width: flat ? 26 : 5; height: flat ? 5 : 26; radius: Look.sq ? 0 : 2.5; color: "white"
+                x: flat ? sn.aw / 2 - 13 : (index === 2 ? 0 : sn.aw) - 2.5; y: flat ? (index === 0 ? 0 : sn.ah) - 2.5 : sn.ah / 2 - 13
+            }
+        }
+        // its size, in real pixels: over the box (under its top edge when there is no room)
         Rectangle {
             id: sizePill
             visible: sn.hasSel
             readonly property bool above: sn.ay > 44
-            x: Math.max(-sn.ax, Math.min(0, sn.width - sn.ax - width))
+            x: Math.max(8 - sn.ax, Math.min(sn.width - sn.ax - width - 8, (sn.aw - width) / 2))
             y: above ? -height - 10 : 10
-            width: sizeRow.implicitWidth + 24; height: 30; radius: Look.sq ? 0 : (15)
-            color: pal.surface
+            width: sizeRow.implicitWidth + 22; height: 28; radius: Look.sq ? 0 : 14
+            color: pal.primary
             Row {
                 id: sizeRow
                 anchors.centerIn: parent
                 spacing: 8
-                Text { anchors.verticalCenter: parent.verticalCenter; visible: sn.mode === "window" && sn.hoverWin >= 0 && sn.wins[sn.hoverWin]
-                    text: visible ? sn.wins[sn.hoverWin].app : ""; color: pal.primary; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Text { anchors.verticalCenter: parent.verticalCenter; visible: sn.mode === "window" && sn.hoverWin >= 0 && !!sn.wins[sn.hoverWin]
+                    text: visible ? sn.wins[sn.hoverWin].app : ""; color: pal.inkPrimary; font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.DemiBold }
                 Text { anchors.verticalCenter: parent.verticalCenter
                     text: Math.round(sn.sw * sn.dpr) + " × " + Math.round(sn.sh * sn.dpr)
-                    color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 12; font.weight: Font.Medium }
+                    color: pal.inkPrimary; font.family: Fonts.numbers; font.pixelSize: 12; font.weight: Font.DemiBold }
             }
         }
     }
@@ -372,7 +501,7 @@ PanelWindow {
         id: loupe
         readonly property real size: 132
         readonly property real zoom: 6
-        visible: !sn.rec && sn.mx >= 0 && (sn.mode === "color" || (sn.dragging && sn.mode === "region"))
+        visible: !sn.rec && sn.mx >= 0 && (sn.mode === "color" || (sn.dragging && sn.boxes && ma.op !== "move"))
         x: Math.min(sn.width - size - 16, sn.mx + 24)
         y: sn.my + 24 + size > sn.height ? sn.my - size - 24 : sn.my + 24
         width: size; height: size
@@ -402,129 +531,227 @@ PanelWindow {
         }
     }
 
-    // ---------------- the toolbar ----------------
-    component ModeBtn: Rectangle {
-        id: mb
-        property string m: ""
-        property string label: ""
+    // ---------------- the bars ----------------
+    component Key: Rectangle {
+        id: kb
         property string icon: ""
-        property string glyph: ""
-        readonly property bool on: sn.mode === m
-        enabled: m !== "window" || !Wm.niri
-        opacity: enabled ? 1 : 0.35
-        height: 44; radius: Look.sq ? 0 : (22)
-        width: on ? mbRow.implicitWidth + 32 : 48
-        Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
-        color: on ? pal.container : (mbM.containsMouse ? pal.cardHi : "transparent")
+        property string label: ""            // with a word beside it
+        property string tip: ""
+        property bool on: false
+        property color onColor: pal.primary
+        property color onInk: pal.inkPrimary
+        property bool dim: false
+        signal hit()
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        width: label !== "" ? kbRow.implicitWidth + 32 : 42; height: 42
+        radius: Look.sq ? 0 : (label !== "" ? 21 : on || kbM.pressed ? 13 : 21)
+        Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        color: on ? onColor : kbM.containsMouse && !dim ? pal.cardHi : "transparent"
         Behavior on color { ColorAnimation { duration: 160 } }
-        clip: true
+        opacity: dim ? 0.35 : 1
+        scale: kbM.pressed ? 0.94 : 1; Behavior on scale { NumberAnimation { duration: 120 } }
         Row {
-            id: mbRow
+            id: kbRow
             anchors.centerIn: parent
             spacing: 8
-            MIcon { anchors.verticalCenter: parent.verticalCenter; size: 20; name: mb.icon; glyph: mb.glyph; color: mb.on ? pal.inkContainer : pal.fg }
-            Text { anchors.verticalCenter: parent.verticalCenter; visible: mb.on; text: mb.label; color: pal.inkContainer
-                font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
+            MIcon { anchors.verticalCenter: parent.verticalCenter; size: 20; name: kb.icon; glyph: ""; color: kb.on ? kb.onInk : pal.fg }
+            Text { visible: kb.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: kb.label; color: kb.on ? kb.onInk : pal.fg; font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
         }
-        MouseArea { id: mbM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sn.setMode(mb.m) }
-    }
-    component IconBtn: Rectangle {
-        id: ib
-        property string icon: ""
-        property string glyph: ""
-        property string tip: ""
-        property bool on: false               // a switch that is on (sound, microphone)
-        signal clicked()
-        width: 44; height: 44; radius: Look.sq ? 0 : (on ? 14 : 22)
-        Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        color: on ? (ibM.containsMouse ? Qt.lighter(pal.container, 1.15) : pal.container) : (ibM.containsMouse ? pal.cardHi : "transparent")
-        Behavior on color { ColorAnimation { duration: 160 } }
-        MIcon { anchors.centerIn: parent; size: 20; name: ib.icon; glyph: ib.glyph; color: ib.on ? pal.inkContainer : pal.fg }
-        MouseArea { id: ibM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.clicked() }
+        MouseArea { id: kbM; anchors.fill: parent; hoverEnabled: true; enabled: !kb.dim; cursorShape: Qt.PointingHandCursor; onClicked: kb.hit() }
         Rectangle {
-            visible: ibM.containsMouse && ib.tip !== ""
-            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.top; anchors.bottomMargin: 10
-            width: tipT.implicitWidth + 18; height: 26; radius: Look.sq ? 0 : (8); color: pal.fg
-            Text { id: tipT; anchors.centerIn: parent; text: ib.tip; color: pal.surface; font.family: Fonts.main; font.pixelSize: 12 }
+            visible: kbM.containsMouse && kb.tip !== "" && sn.pop === ""
+            anchors.horizontalCenter: parent.horizontalCenter; y: -height - 14
+            width: tipT.implicitWidth + 20; height: 28; radius: Look.sq ? 0 : 10; color: pal.fg
+            Text { id: tipT; anchors.centerIn: parent; text: kb.tip; color: Qt.alpha(pal.surface, 1); font.family: Fonts.main; font.pixelSize: 12; font.weight: Font.Medium }
+        }
+    }
+    component Cut: Rectangle { anchors.verticalCenter: parent ? parent.verticalCenter : undefined; width: 1; height: 24; color: pal.line }
+    component Plate: Rectangle {
+        height: 54; radius: Look.sq ? 0 : 27; color: sn.plate; border.width: 1; border.color: pal.line
+        Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        MouseArea { anchors.fill: parent }     // clicks on a bar never start a box
+    }
+    // the button that does it: a soft square beside the bar
+    component Do: Rectangle {
+        id: dob
+        property string icon: ""
+        property color base: pal.primary
+        property color inkc: pal.inkPrimary
+        signal hit()
+        width: 54; height: 54; radius: Look.sq ? 0 : (doM.pressed ? 27 : 18); color: doM.containsMouse ? Qt.lighter(base, 1.08) : base
+        Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: 160 } }
+        scale: doM.pressed ? 0.94 : 1; Behavior on scale { NumberAnimation { duration: 120 } }
+        MIcon { anchors.centerIn: parent; size: 24; name: dob.icon; glyph: ""; color: dob.inkc }
+        MouseArea { id: doM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dob.hit() }
+    }
+
+    // ---- the first one: what to take
+    Item {
+        id: bar
+        readonly property real k: sn.edit ? 0 : sn.t
+        visible: opacity > 0.01
+        opacity: k; Behavior on opacity { NumberAnimation { duration: 180 } }
+        enabled: !sn.edit
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height - 64 + (1 - k) * 40
+        width: barP.width + 10 + 54; height: 54
+        Shadow { anchors.fill: barP; radius: barP.radius; on: Look.shadows }
+        Plate {
+            id: barP
+            width: barRow.implicitWidth + 12
+            Row {
+                id: barRow
+                anchors.centerIn: parent
+                spacing: 3
+                Key { icon: "screenshot_region"; label: sn.rec ? "" : Tr.t("Screenshot"); tip: sn.rec ? Tr.t("Screenshot") : ""; on: !sn.rec && (sn.mode === "region" || sn.mode === "window" || sn.mode === "screen")
+                    onHit: if (sn.rec) { sn.cancel(); sn.later(0.3, "shot", "region") } else sn.setMode("region") }
+                Key { icon: "radio_button_checked"; label: sn.rec ? Tr.t("Record") : ""; tip: sn.rec ? "" : Tr.t("Record the screen"); on: sn.rec; onColor: "#ff6b6b"; onInk: "#2a0a0a"
+                    onHit: if (!sn.rec) { sn.cancel(); sn.later(0.3, "record", "region") } }
+                Key { visible: !sn.rec; icon: "text_fields"; label: sn.mode === "text" ? Tr.t("Text") : ""; tip: sn.mode === "text" ? "" : Tr.t("Copy the text") + "  T"; on: sn.mode === "text"; onHit: sn.setMode("text") }
+                Key { visible: !sn.rec; icon: "colorize"; label: sn.mode === "color" ? Tr.t("Color") : ""; tip: sn.mode === "color" ? "" : Tr.t("Copy a color") + "  C"; on: sn.mode === "color"; onHit: sn.setMode("color") }
+                Cut { }
+                Key { icon: "crop_free"; tip: Tr.t("Region") + "  1"; on: sn.mode === "region"; onColor: pal.container; onInk: pal.inkContainer; onHit: sn.setMode("region") }
+                Key { icon: "select_window"; tip: Tr.t("Window") + "  2"; dim: Wm.niri; on: sn.mode === "window"; onColor: pal.container; onInk: pal.inkContainer; onHit: sn.setMode("window") }
+                Key { icon: "monitor"; tip: Tr.t("Screen") + "  3"; on: sn.mode === "screen"; onColor: pal.container; onInk: pal.inkContainer; onHit: sn.setMode("screen") }
+                Cut { }
+                Key { visible: sn.rec; on: sn.recSound; onColor: pal.container; onInk: pal.inkContainer; icon: sn.recSound ? "volume_up" : "volume_off"; tip: Tr.t("Computer sound"); onHit: sn.recSet("rec_sound", !sn.recSound) }
+                Key { visible: sn.rec; on: sn.recMic; onColor: pal.container; onInk: pal.inkContainer; icon: sn.recMic ? "mic" : "mic_off"; tip: Tr.t("Microphone"); onHit: sn.recSet("rec_mic", !sn.recMic) }
+                Key { visible: !sn.rec; icon: "edit"; tip: sn.draws ? Tr.t("Draw on it first") : Tr.t("Save it at once"); on: sn.draws; onHit: sn.setDraws(!sn.draws) }
+                Key { visible: !sn.rec; icon: "timer"; label: sn.wait > 0 ? sn.wait + " s" : ""; tip: sn.wait > 0 ? "" : Tr.t("Take it a few seconds later"); on: sn.wait > 0; onColor: pal.container; onInk: pal.inkContainer
+                    onHit: { Sfx.play("click"); sn.wait = ({ 0: 3, 3: 5, 5: 10, 10: 0 })[sn.wait] } }
+                Key { icon: "settings"; tip: Tr.t("Settings"); onHit: { sn.cancel(); Quickshell.execDetached(["bash", "-c", "exec \"$HOME/.local/bin/rice-settings\" 5"]) } }
+                Key { icon: "close"; tip: Tr.t("Cancel") + "  Esc"; onHit: sn.cancel() }
+            }
+        }
+        Shadow { anchors.fill: shoot; radius: shoot.radius; on: Look.shadows }
+        Do { id: shoot; anchors.right: parent.right; icon: sn.rec ? "fiber_manual_record" : "photo_camera"; base: sn.rec ? "#ff6b6b" : pal.primary; inkc: sn.rec ? "#2a0a0a" : pal.inkPrimary; onHit: sn.shootNow() }
+    }
+    // the camera: what is marked, else the whole screen; with the timer on, later
+    function shootNow() {
+        if (rec) { finish("save"); return }
+        if (wait > 0) { Sfx.play("select"); countDown(); return }
+        if (!hasSel) { glide = true; setSel(0, 0, width, height) }
+        if (mode === "color" || mode === "text") mode = "screen"
+        pick()
+    }
+
+    // ---- the second one, at the box: what to draw on it and what to do with it
+    Item {
+        id: inkBar
+        readonly property real k: sn.edit ? 1 : 0
+        visible: opacity > 0.01
+        opacity: k * sn.t; Behavior on opacity { NumberAnimation { duration: 200 } }
+        enabled: sn.edit
+        width: inkP.width + 10 + 54; height: 54
+        readonly property bool under: sn.ay + sn.ah + 20 + height < sn.height - 8
+        readonly property bool over: !under && sn.ay - 54 - height > 8
+        x: Math.max(12, Math.min(sn.width - width - 12, sn.ax + (sn.aw - width) / 2))
+        y: (under ? sn.ay + sn.ah + 20 : over ? sn.ay - 54 - height : sn.ay + sn.ah - height - 28) + (1 - k) * 18
+        Shadow { anchors.fill: inkP; radius: inkP.radius; on: Look.shadows }
+        Plate {
+            id: inkP
+            width: inkRow.implicitWidth + 12
+            Row {
+                id: inkRow
+                anchors.centerIn: parent
+                spacing: 3
+                Key { icon: "arrow_back"; tip: Tr.t("Choose again"); onHit: { Sfx.play("click"); sn.back() } }
+                Cut { }
+                Repeater {
+                    model: [["", "crop_free", "Move and resize"], ["pen", "draw", "Pen"], ["mark", "ink_highlighter", "Marker"], ["arrow", "arrow_outward", "Arrow"], ["box", "rectangle", "Box"], ["oval", "circle", "Circle"],
+                            ["text", "title", "Text"], ["step", "counter_1", "Numbers"], ["blur", "blur_on", "Blur"], ["pixel", "grid_on", "Pixels"]]
+                    delegate: Key { required property var modelData; required property int index; icon: modelData[1]; tip: Tr.t(modelData[2]) + (index > 0 ? "  " + index : ""); on: sn.tool === modelData[0]; onHit: sn.setTool(modelData[0]) }
+                }
+                // the color and how thick it is
+                Item {
+                    id: inkDot
+                    anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42
+                    Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: Look.sq ? 0 : 12; color: sn.ink; border.width: 2; border.color: idM.containsMouse || sn.pop === "color" ? pal.fg : pal.line; Behavior on color { ColorAnimation { duration: 160 } } }
+                    MouseArea { id: idM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sn.pop = sn.pop === "color" ? "" : "color" } }
+                }
+                Cut { }
+                Key { icon: "undo"; tip: Tr.t("Undo") + "  Ctrl+Z"; dim: sn.shapes.length === 0; onHit: { Sfx.play("click"); sn.undo() } }
+                Key { icon: "redo"; tip: Tr.t("Redo") + "  Ctrl+Y"; dim: sn.undone.length === 0; onHit: { Sfx.play("click"); sn.redo() } }
+                Cut { }
+                Key { icon: "content_copy"; tip: Tr.t("Copy") + "  Ctrl+C"; onHit: sn.finish("copy") }
+                Key { icon: "push_pin"; tip: Tr.t("Pin it on the screen") + "  P"; onHit: sn.finish("pin") }
+                Key { icon: "document_scanner"; tip: Tr.t("Copy the text") + "  T"; onHit: sn.finish("ocr") }
+                Key { id: moreK; icon: "more_horiz"; tip: Tr.t("More"); on: sn.pop === "more"; onColor: pal.container; onInk: pal.inkContainer; onHit: { Sfx.play("click"); sn.pop = sn.pop === "more" ? "" : "more" } }
+            }
+        }
+        Shadow { anchors.fill: doneB; radius: doneB.radius; on: Look.shadows }
+        Do { id: doneB; anchors.right: parent.right; icon: "check"; onHit: sn.finish("save") }
+
+        // the colors and the three sizes
+        Plate {
+            id: colP
+            readonly property bool open: sn.pop === "color"
+            width: colRow.implicitWidth + 26; height: 50; radius: Look.sq ? 0 : 25
+            x: Math.max(0, Math.min(inkBar.width - width, inkRow.x + inkDot.x + 21 - width / 2)); y: inkBar.over || !inkBar.under ? -height - 10 : inkBar.height + 10
+            opacity: open ? 1 : 0; visible: opacity > 0.01; scale: open ? 1 : 0.94
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Row {
+                id: colRow
+                anchors.centerIn: parent
+                spacing: 4
+                Repeater { model: sn.inks
+                    delegate: Item { required property int index; required property string modelData; width: 34; height: 40
+                        Rectangle { anchors.centerIn: parent; width: sn.ci === parent.index ? 28 : 22; height: width; radius: Look.sq ? 0 : width / 2; color: parent.modelData; border.width: sn.ci === parent.index ? 3 : 1; border.color: sn.ci === parent.index ? pal.fg : pal.line
+                            Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sn.ci = parent.index } } } }
+                Cut { }
+                Repeater { model: 3
+                    delegate: Item { required property int index; width: 34; height: 40
+                        Rectangle { anchors.centerIn: parent; width: 7 + parent.index * 6; height: width; radius: Look.sq ? 0 : width / 2; color: sn.sz === parent.index ? pal.primary : pal.dim }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); sn.sz = parent.index } } } }
+            }
+        }
+        // what else can be done with it
+        Plate {
+            id: moreP
+            readonly property bool open: sn.pop === "more"
+            width: moreRow.implicitWidth + 12; height: 54
+            x: inkP.width - width; y: inkBar.over || !inkBar.under ? -height - 10 : inkBar.height + 10
+            opacity: open ? 1 : 0; visible: opacity > 0.01; scale: open ? 1 : 0.94
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Row {
+                id: moreRow
+                anchors.centerIn: parent
+                spacing: 3
+                Key { icon: "translate"; label: Tr.t("Translate"); onHit: sn.finish("translate") }
+                Key { icon: "image_search"; label: Tr.t("Search"); onHit: sn.finish("search") }
+                Key { icon: "qr_code_scanner"; label: Tr.t("QR code"); onHit: sn.finish("qr") }
+            }
         }
     }
 
-    Shadow { anchors.fill: bar; radius: Look.sq ? 0 : (bar.radius); opacity: bar.opacity; on: Look.shadows }
-    Rectangle {
-        id: bar
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - height - 36 + (1 - sn.t) * 40
-        opacity: sn.t
-        width: barRow.implicitWidth + 16; height: 60; radius: Look.sq ? 0 : (30)
-        color: pal.surface
-        border.width: 1; border.color: pal.line
-        // over the selection: it moves up out of the way
-        Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        MouseArea { anchors.fill: parent }     // clicks on the bar never start a box
-        Row {
-            id: barRow
-            anchors.centerIn: parent
-            spacing: 4
-            Row {
-                spacing: 2
-                anchors.verticalCenter: parent.verticalCenter
-                ModeBtn { m: "region"; label: Tr.t("Region"); icon: "crop_free"; glyph: String.fromCodePoint(0xF0489) }
-                ModeBtn { m: "window"; label: Tr.t("Window"); icon: "select_window"; glyph: String.fromCodePoint(0xF05AF) }
-                ModeBtn { m: "screen"; label: Tr.t("Screen"); icon: "fullscreen"; glyph: String.fromCodePoint(0xF0379) }
-                ModeBtn { visible: !sn.rec; m: "color"; label: Tr.t("Color"); icon: "colorize"; glyph: String.fromCodePoint(0xF020A) }
-            }
-            Rectangle { width: 1; height: 28; color: pal.line; anchors.verticalCenter: parent.verticalCenter }
-            // the record menu: what is recorded with the picture
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: sn.rec; on: sn.recSound; icon: sn.recSound ? "volume_up" : "volume_off"; glyph: String.fromCodePoint(sn.recSound ? 0xF057E : 0xF0581)
-                tip: Tr.t("Computer sound"); onClicked: sn.recSet("rec_sound", !sn.recSound) }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: sn.rec; on: sn.recMic; icon: sn.recMic ? "mic" : "mic_off"; glyph: String.fromCodePoint(sn.recMic ? 0xF036C : 0xF036D)
-                tip: Tr.t("Microphone"); onClicked: sn.recSet("rec_mic", !sn.recMic) }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: !sn.rec && sn.mode !== "color"; icon: "content_copy"; glyph: String.fromCodePoint(0xF018F); tip: Tr.t("Copy") + "  Ctrl+C"; onClicked: sn.finish("copy") }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: !sn.rec && sn.mode !== "color"; icon: "text_fields"; glyph: String.fromCodePoint(0xF0284); tip: Tr.t("Copy the text") + "  T"; onClicked: sn.finish("ocr") }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: !sn.rec && sn.mode !== "color"; icon: "translate"; glyph: String.fromCodePoint(0xF05CA); tip: Tr.t("Translate") + "  L"; onClicked: sn.finish("translate") }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: !sn.rec && sn.mode !== "color"; icon: "image_search"; glyph: String.fromCodePoint(0xF0349); tip: Tr.t("Search with the picture") + "  G"; onClicked: sn.finish("search") }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: !sn.rec && sn.mode !== "color"; icon: "qr_code_scanner"; glyph: String.fromCodePoint(0xF0432); tip: Tr.t("Read a QR code") + "  Q"; onClicked: sn.finish("qr") }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: !sn.rec && sn.mode !== "color"; icon: "push_pin"; glyph: String.fromCodePoint(0xF0403); tip: Tr.t("Pin it on the screen") + "  P"; onClicked: sn.finish("pin") }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; visible: sn.canEdit && !sn.rec; icon: "edit"; glyph: String.fromCodePoint(0xF03EB); tip: Tr.t("Edit") + "  E"; onClicked: sn.finish("edit") }
-            // the main action: a filled pill in your key color
-            Rectangle {
-                id: shoot
-                anchors.verticalCenter: parent.verticalCenter
-                height: 44; radius: Look.sq ? 0 : (22)
-                width: shootRow.implicitWidth + 36
-                opacity: sn.hasSel || sn.rec ? 1 : 0.4
-                readonly property color base: sn.rec ? "#ff6b6b" : pal.primary
-                visible: sn.mode !== "color"
-                color: shootM.pressed ? Qt.darker(base, 1.12) : (shootM.containsMouse ? Qt.lighter(base, 1.06) : base)
-                scale: shootM.pressed ? 0.96 : 1
-                Behavior on scale { NumberAnimation { duration: 120 } }
-                Row {
-                    id: shootRow
-                    anchors.centerIn: parent
-                    spacing: 8
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; size: 20; name: sn.rec ? "radio_button_checked" : "photo_camera"
-                        glyph: String.fromCodePoint(sn.rec ? 0xF044A : 0xF0100); color: sn.rec ? "#2a0a0a" : pal.inkPrimary }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: sn.rec ? (sn.hasSel ? Tr.t("Record") : Tr.t("Record the screen")) : Tr.t("Save"); color: sn.rec ? "#2a0a0a" : pal.inkPrimary
-                        font.family: Fonts.main; font.pixelSize: 14; font.weight: Font.DemiBold }
-                }
-                MouseArea { id: shootM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sn.finish("save") }
-            }
-            IconBtn { anchors.verticalCenter: parent.verticalCenter; icon: "close"; glyph: String.fromCodePoint(0xF0156); tip: Tr.t("Cancel") + "  Esc"; onClicked: sn.cancel() }
-        }
-    }
     Text {
-        anchors.horizontalCenter: bar.horizontalCenter
-        anchors.top: bar.bottom; anchors.topMargin: 8
-        opacity: 0.85 * sn.t
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: bar.y + bar.height + 14
+        opacity: 0.85 * bar.opacity; visible: opacity > 0.01
         text: sn.rec ? (sn.mode === "region" ? Tr.t("Drag to choose · Enter starts recording · Esc cancels")
                 : sn.mode === "window" ? Tr.t("Click a window to record it · Esc cancels")
                 : Tr.t("Click or Enter records the whole screen · Esc cancels"))
-            : sn.mode === "region" ? Tr.t("Drag to choose · Enter saves · Ctrl+C copies · Esc cancels")
-            : sn.mode === "window" ? Tr.t("Click a window to save it · Esc cancels")
+            : sn.mode === "text" ? Tr.t("Drag over a text to copy it · Esc cancels")
+            : sn.mode === "window" ? Tr.t("Click a window · Esc cancels")
             : sn.mode === "color" ? Tr.t("Click a pixel to copy its color · Esc cancels")
-            : Tr.t("Click or Enter saves the whole screen · Esc cancels")
+            : Tr.t("Drag to choose · the camera takes the whole screen · Esc cancels")
         color: "white"; style: Text.Outline; styleColor: Qt.rgba(0, 0, 0, 0.5)
         font.family: Fonts.main; font.pixelSize: 12
+    }
+
+    // ---- the seconds until the picture is taken
+    Rectangle {
+        visible: sn.count > 0
+        anchors.horizontalCenter: parent.horizontalCenter; y: 76
+        width: cntRow.implicitWidth + 40; height: 56; radius: Look.sq ? 0 : 28; color: sn.plate; border.width: 1; border.color: pal.line
+        Row { id: cntRow; anchors.centerIn: parent; spacing: 12
+            MIcon { anchors.verticalCenter: parent.verticalCenter; size: 22; name: "photo_camera"; glyph: ""; color: pal.primary }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: sn.count; color: pal.fg; font.family: Fonts.numbers; font.pixelSize: 26; font.weight: Font.Bold } }
     }
 
     // ---------------- keys ----------------
@@ -532,21 +759,27 @@ PanelWindow {
         id: keys
         focus: true
         Keys.onPressed: function(e) {
-            const k = e.key
-            if (k === Qt.Key_Escape) sn.cancel()
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) sn.finish("save")
-            else if (k === Qt.Key_C && (e.modifiers & Qt.ControlModifier)) { if (!sn.rec) sn.finish("copy") }
-            else if (k === Qt.Key_E && sn.canEdit && !sn.rec) sn.finish("edit")
-            else if (k === Qt.Key_T && !sn.rec) sn.finish("ocr")
+            const k = e.key, ctrl = (e.modifiers & Qt.ControlModifier) !== 0
+            const tools = ["pen", "mark", "arrow", "box", "oval", "text", "step", "blur", "pixel"]
+            if (k === Qt.Key_Escape) { if (sn.pop !== "") sn.pop = ""; else if (sn.tool !== "") sn.setTool(""); else sn.cancel() }
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { if (sn.rec || sn.hasSel) sn.finish(sn.mode === "text" ? "ocr" : "save"); else sn.shootNow() }
+            else if (ctrl && k === Qt.Key_C) { if (!sn.rec) sn.finish("copy") }
+            else if (ctrl && k === Qt.Key_S) { if (!sn.rec) sn.finish("save") }
+            else if (ctrl && (k === Qt.Key_Y || (k === Qt.Key_Z && (e.modifiers & Qt.ShiftModifier)))) sn.redo()
+            else if (ctrl && k === Qt.Key_Z) sn.undo()
+            else if (ctrl && k === Qt.Key_A) sn.setMode("screen")
+            else if (sn.edit && k >= Qt.Key_1 && k <= Qt.Key_9) sn.setTool(tools[k - Qt.Key_1])
+            else if (k === Qt.Key_E && !sn.rec && sn.hasSel) sn.finish("edit")
+            else if (k === Qt.Key_T && !sn.rec) { if (sn.hasSel) sn.finish("ocr"); else sn.setMode("text") }
             else if (k === Qt.Key_L && !sn.rec) sn.finish("translate")
             else if (k === Qt.Key_G && !sn.rec) sn.finish("search")
             else if (k === Qt.Key_Q && !sn.rec) sn.finish("qr")
             else if (k === Qt.Key_P && !sn.rec) sn.finish("pin")
+            else if (sn.edit) return
             else if (k === Qt.Key_4 || k === Qt.Key_C) sn.setMode("color")
             else if (k === Qt.Key_1 || k === Qt.Key_R) sn.setMode("region")
             else if (k === Qt.Key_2 || k === Qt.Key_W) sn.setMode("window")
             else if (k === Qt.Key_3 || k === Qt.Key_S || k === Qt.Key_F) sn.setMode("screen")
-            else if (k === Qt.Key_A && (e.modifiers & Qt.ControlModifier)) sn.setMode("screen")
             else return
             e.accepted = true
         }

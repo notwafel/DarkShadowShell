@@ -369,6 +369,23 @@ Item {
             current: page.wv("visualizer", "edge", (page.wv("visualizer", "flip", false) === true || page.wv("visualizer", "flip", false) === "on") ? "top" : "bottom")
             onChosen: function(v) { page.ctl.dwset("visualizer", "flip", v === "top" ? "on" : "off"); page.ctl.dwset("visualizer", "edge", v) }
         }
+        ToggleRow {
+            label: I18n.t("Start after the bar")
+            desc: I18n.t("On the edge your bar is on, the bars begin under it, so it covers none of them")
+            dflt: true; checked: page.wv("visualizer", "clear", "on") !== "off"
+            onToggled: function(v) { page.ctl.dwset("visualizer", "clear", v ? "on" : "off") }
+        }
+        SliderRow {
+            label: I18n.t("See-through"); from: 0; to: 90; step: 1; unit: "%"; dflt: 0
+            value: Math.round((1 - Number(page.wv("visualizer", "opacity", 1))) * 100)
+            onCommitted: function(v) { page.ctl.dwset("visualizer", "opacity", (1 - v / 100).toFixed(2)) }
+        }
+        SegRow {
+            label: I18n.t("Bars")
+            options: ["16", "32", "48", "64", "96", "128"].map(function(n) { return { label: n, value: n } })
+            dflt: "64"; current: String(page.wv("visualizer", "bars", "64"))
+            onChosen: function(v) { page.ctl.dwset("visualizer", "bars", v) }
+        }
 
         SectionTitle { text: I18n.t("Clock") }
 

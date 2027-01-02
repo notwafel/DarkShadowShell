@@ -17,7 +17,7 @@ PanelWindow {
     LockDesk { id: ld; desk: ed.root; onTouched: if (ed.lockOld) ed.lset("style", "depth", false) }
     // the lock screen's style: a scene is shown here as it is; Cards, Glance and Classic have no picture here, they become Depth
     readonly property string lockScene: ["atom", "orbit", "horizon", "poster", "stage", "recap"].indexOf(lockCfg.style || "") >= 0 ? lockCfg.style : ""
-    readonly property bool lockOld: ["cards", "glance", "classic"].indexOf(lockCfg.style || "") >= 0
+    readonly property bool lockOld: ["cards", "glance", "classic", "dynamic"].indexOf(lockCfg.style || "") >= 0
     readonly property var lockDesk: ld
     readonly property var book: mode === "lock" ? ld : root
     readonly property var cat: book ? book.allWidgets : []

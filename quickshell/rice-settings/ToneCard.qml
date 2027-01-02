@@ -5,7 +5,8 @@ import QtQuick.Shapes
 // land under them turns light and dark with them.
 Rectangle {
     id: tc
-    property string k: "dark"                 // dark | light | auto
+    property string k: "dark"                 // dark | light | auto | wall (by the wallpaper)
+    readonly property bool goes: k === "auto" || k === "wall"
     property string name: ""
     property string desc: ""
     property bool on: false
@@ -20,8 +21,8 @@ Rectangle {
     Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     // 0 night .. 1 day
     property real turn: k === "light" ? 0.5 : 0
-    Timer { interval: 40; repeat: true; running: tc.running && tc.k === "auto" && Prefs.moves && (tm.containsMouse || tc.on); onTriggered: tc.turn = (tc.turn + 0.0045) % 1 }
-    readonly property real day: k === "auto" ? Math.max(0, Math.min(1, 0.5 - 1.3 * Math.cos(turn * Math.PI * 2))) : (k === "light" ? 1 : 0)
+    Timer { interval: 40; repeat: true; running: tc.running && tc.goes && Prefs.moves && (tm.containsMouse || tc.on); onTriggered: tc.turn = (tc.turn + 0.0045) % 1 }
+    readonly property real day: goes ? Math.max(0, Math.min(1, 0.5 - 1.3 * Math.cos(turn * Math.PI * 2))) : (k === "light" ? 1 : 0)
     function c(sd, ld, sl, ll) { return M3.hsl(M3.hue, (sd + (sl - sd) * day) * M3.sat, ld + (ll - ld) * day) }
 
     Rectangle {
@@ -37,6 +38,7 @@ Rectangle {
         // the sun and the moon on one wheel
         Item {
             id: wheel
+            visible: tc.k !== "wall"
             width: 2; height: 2; x: sky.width * (tc.k === "auto" ? 0.5 : 0.72); y: tc.k === "auto" ? 122 : 108
             rotation: tc.k === "auto" ? tc.turn * 360 : (tc.k === "light" ? 180 : 0)
             Behavior on rotation { enabled: tc.k !== "auto"; NumberAnimation { duration: M3.d(600); easing.type: Easing.OutCubic } }
@@ -55,6 +57,10 @@ Rectangle {
             ShapePath { strokeWidth: -1; fillColor: tc.c(0.8, 0.14, 0.7, 0.58); startX: 0; startY: 122
                 PathCubic { x: sky.width; y: 112; control1X: sky.width * 0.35; control1Y: 134; control2X: sky.width * 0.7; control2Y: 92 }
                 PathLine { x: sky.width; y: 134 } PathLine { x: 0; y: 134 } PathLine { x: 0; y: 122 } }
+        }
+        // by the wallpaper: the picture itself changes, a bright one and a dark one
+        Item { anchors.fill: parent; visible: tc.k === "wall"
+            Rectangle { width: 74; height: 74; radius: 37; x: sky.width * 0.62; y: 34; color: Qt.rgba(1, 0.9 - 0.3 * (1 - tc.day), 0.72 + 0.2 * (1 - tc.day), 0.55 + 0.35 * tc.day) }
         }
         // the bar and a window
         Rectangle { x: 8; y: 8; width: parent.width - 16; height: 14; radius: M3.sq ? 0 : 7; color: tc.c(0.4, 0.09, 0.8, 0.975)

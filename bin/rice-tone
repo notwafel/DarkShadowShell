@@ -5,7 +5,9 @@
   rice-tone dark | light       that one, always
   rice-tone toggle             the other one
   rice-tone auto               light by day, dark by night
+  rice-tone wall               as bright as your wallpaper: a bright one makes everything light, a dark one dark
   rice-tone times 07:00 19:00  when the day starts and ends
+  rice-tone look FILE          (commands.sh, before the colors of a new wallpaper are made) decides it for this one
   rice-tone tick               auto: change over when it is time (the shell calls it)
 
 The shell, Settings, the lock screen and our apps watch ~/.config/rice/tone.json and change at once. The terminals, GTK and Qt apps
@@ -38,7 +40,7 @@ def load():
     d = dict(DEFAULT)
     try:
         j = json.load(open(FILE))
-        if j.get("mode") in ("dark", "light", "auto"):
+        if j.get("mode") in ("dark", "light", "auto", "wall"):
             d["mode"] = j["mode"]
         d["light"] = j.get("light") is True
         for k in ("from", "to"):
@@ -65,7 +67,39 @@ def is_day(d, now=None):
     return a <= now < b if a <= b else (now >= a or now < b)
 
 
+def bright(pic):
+    """how bright a picture is, 0 .. 1, the way the eye sees it; the middle of it counts a little more (None: nobody knows)"""
+    im = shutil.which("magick") or shutil.which("convert")
+    if not im or not pic or not os.path.isfile(pic):
+        return None
+    try:
+        r = subprocess.run([im, "-define", "jpeg:size=240x240", pic + "[0]", "-auto-orient", "-resize", "48x27!", "-colorspace", "Lab", "-channel", "R", "-separate", "-depth", "8", "gray:-"], capture_output=True, timeout=20)
+        v = r.stdout
+        if len(v) != 48 * 27:
+            return None
+        s = w = 0.0
+        for i, x in enumerate(v):
+            k = 1.35 if 8 <= i % 48 < 40 and 4 <= i // 48 < 23 else 0.8
+            s, w = s + k * x / 255.0, w + k
+        return s / w
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def by_wall(d, pic=None):
+    """light or dark for the wallpaper there is. In the middle it stays what it is, so two alike do not switch back and forth"""
+    if pic is None:
+        try:
+            pic = open(CURRENT).read().strip()
+        except OSError:
+            pic = ""
+    b = bright(pic)
+    return d["light"] if b is None else b > (0.53 if d["light"] else 0.57)
+
+
 def want(d, now=None):
+    if d["mode"] == "wall":
+        return by_wall(d)
     return is_day(d, now) if d["mode"] == "auto" else d["mode"] == "light"
 
 
@@ -100,7 +134,7 @@ def twin(theme, light):
     return pairs.get(theme, theme)
 
 
-def apps(light):
+def apps(light, colors=True):
     if shutil.which("gsettings"):
         k = "org.gnome.desktop.interface"
         run(["gsettings", "set", k, "color-scheme", "prefer-light" if light else "prefer-dark"])
@@ -116,7 +150,7 @@ def apps(light):
         cur = open(CURRENT).read().strip()
     except Exception:
         cur = ""
-    if cur and os.path.isfile(cur) and os.path.isfile(APPLY):
+    if colors and cur and os.path.isfile(cur) and os.path.isfile(APPLY):
         env = dict(os.environ, RICE_COLORS_ONLY="1")
         try:
             subprocess.run(["bash", APPLY, cur], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=90)
@@ -170,7 +204,7 @@ def main(a):
     d = load()
     if c == "state":
         print(json.dumps(d))
-    elif c in ("dark", "light", "auto"):
+    elif c in ("dark", "light", "auto", "wall"):
         d["mode"] = c
         change(d)
     elif c == "toggle":
@@ -182,7 +216,20 @@ def main(a):
         d["from"], d["to"] = ["%02d:%02d" % divmod(clock(x), 60) for x in a[2:4]]
         change(d)
     elif c == "tick":
-        change(d)
+        if d["mode"] != "wall":                 # (that one changes with the wallpaper, not with the clock)
+            change(d)
+    elif c == "look" and len(a) == 3:
+        # commands.sh makes the colors right after this: only the two switches of GTK are left to do here
+        if d["mode"] == "wall":
+            light = by_wall(d, a[2])
+            if light != d["light"]:
+                d["light"] = light
+                save(d)
+                mark = HOME + "/.cache/rice/tone-apps"
+                os.makedirs(os.path.dirname(mark), exist_ok=True)
+                with open(mark, "w") as f:
+                    f.write(str(int(light)))
+                apps(light, colors=False)
     elif c == "follow":
         follow()
     else:

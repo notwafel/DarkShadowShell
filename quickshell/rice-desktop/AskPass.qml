@@ -92,7 +92,7 @@ Scope {
             width: 460; height: col.implicitHeight + 48
             Behavior on height { enabled: win.t > 0.9; NumberAnimation { duration: Look.ms(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
             x: (win.width - width) / 2 + sx; y: (win.height - height) / 2 + (1 - win.soft) * 46
-            radius: Look.sq ? 0 : 36; color: pal.surface; border.width: 1; border.color: pal.line; opacity: Math.min(1, win.t * 2.2); Skin { r: parent.radius }
+            radius: Look.sq ? 0 : 36; color: pal.surface; border.width: 1; border.color: pal.line; opacity: Math.min(1, win.t * 2.2); Fog { under: parent } Skin { r: parent.radius }
             scale: (win.open ? 0.88 + 0.12 * win.soft : 0.94 + 0.06 * win.soft) + 0.012 * bump
             Frame { visible: Look.sq && Look.frameIn > 0 }
             MouseArea { anchors.fill: parent; onClicked: pw.forceActiveFocus() }

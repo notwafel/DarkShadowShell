@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rice-theme: the styles of the whole desktop, and your colors in your apps (Settings > Appearance > Styles).
 
-V10: a style is what everything is made of: material, fluid, paper, terminal, liquid, aero, luxe, manga (Skins.js and Skin.qml
+V10: a style is what everything is made of: material, dynamic, fluid, paper, terminal, liquid, aero, luxe, manga (Skins.js and Skin.qml
 draw it). Material is your own look: the first other style remembers it, Material gives it back. Your apps take the colors
 too: VSCodium / VS Code and Discord (Vesktop, Vencord, Equicord, BetterDiscord), every time the colors change.
 
@@ -54,6 +54,9 @@ SERIF = ("Source Serif 4", "Source Serif Pro", "Noto Serif", "Libertinus Serif",
 # tone: the side they start on ("" : the one you have; both sides work)
 STYLES = {
     "material": {"name": "Material", "desc": "Your own look, in the colors of your wallpaper", "tone": "", "look": {}},
+    "dynamic": {"name": "Dynamic", "desc": "Soft glass in the colors of your wallpaper, light or dark with it", "tone": "wall",
+                "look": {"colors": "auto", "corners": 1.1, "shape": "verysunny", "wavy": True, "bounce": 1.0, "rounding": 16, "border": 1,
+                         "bar": "dynamic", "clock": "soft", "lock": "dynamic", "window": "dynamic", "desk": "card"}},
     "fluid": {"name": "Fluid", "desc": "Soft light that drifts behind everything, big round corners", "tone": "",
               "look": {"colors": "orchid", "corners": 1.35, "shape": "puffy", "wavy": True, "bounce": 1.2, "rounding": 18}},
     "paper": {"name": "Paper", "desc": "A printed page: warm paper, thin rules and a book font", "tone": "light",
@@ -114,7 +117,7 @@ ANIMS = ["material", "stream", "drop", "bloom", "comet", "jelly", "feather",
          "calm", "emphasized", "expressive", "glide", "pop"]      # (the last five: themes from before V9.1.4, hypr-set knows what took their place)
 FRAMES = ["double", "single", "thin"]
 NOTIFY_COLORS = ["shell", "graphite", "black", "slate", "tinted", "white"]
-LOCK_STYLES = ["cards", "glance", "classic"]
+LOCK_STYLES = ["cards", "glance", "classic", "dynamic"]
 
 
 def clean_extra(e):
@@ -719,7 +722,12 @@ def look_now():
     w["font"] = fonts.get("main") or UI_FONT
     w["title"] = fonts.get("title") or w["font"]
     tn = jread(DIR + "/tone.json")
-    w["tone"] = tn["mode"] if tn.get("mode") in ("dark", "light", "auto") else "light" if tn.get("light") is True else "dark"
+    b, p = jread(DIR + "/bar.json"), jread(APPPREFS)
+    w["bar"], w["clock"] = b.get("style") or "flow", b.get("clock_look") or "line"
+    w["lock"] = jread(DIR + "/lock.json").get("style") or "cards"
+    w["window"] = p.get("window") or "classic"
+    w["desk"] = (jread(DIR + "/desktop.json").get("clock") or {}).get("style") or "expressive"
+    w["tone"] = tn["mode"] if tn.get("mode") in ("dark", "light", "auto", "wall") else "light" if tn.get("light") is True else "dark"
     return w
 
 
@@ -751,7 +759,10 @@ def style(key, colors=None):
     c["theme"] = key
     save(c)
     set_prefs({"skin": key, "skinWall": wall, "cornerScale": want["corners"], "accentShape": want["shape"], "wavy": want["wavy"],
-               "motion": want["motion"], "bounce": want["bounce"]})
+               "motion": want["motion"], "bounce": want["bounce"], "window": want["window"]})
+    for k, cmd in (("bar", ("rice-bar", "set", "style")), ("clock", ("rice-bar", "set", "clock_look")), ("lock", ("rice-lock", "set", "style")), ("desk", ("desktop-set", "clock", "style"))):
+        if want[k] != now[k]:
+            tool(*cmd, want[k])
     wave(key)
     tone = jread(DIR + "/tone.json")
     remade = False                        # rice-tone makes the colors again by itself

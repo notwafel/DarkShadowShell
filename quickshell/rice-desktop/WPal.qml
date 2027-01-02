@@ -79,7 +79,7 @@ QtObject {
         if (theme === "outline") return "transparent"
         const a = k > 0.02 ? 1 : 0
         if (clear) return "transparent"
-        if (sk) return Qt.alpha(sk.card, Look.flat ? a : (Look.skin === "aero" ? 0.6 : Look.skin === "manga" || Look.skin === "paper" ? 1 : 0.92) * k)
+        if (sk) return Qt.alpha(sk.card, Look.flat ? a : (sk.glass ? (glass || Look.fogged ? 0.62 : 0.94) : Look.skin === "aero" ? 0.6 : Look.skin === "manga" || Look.skin === "paper" ? 1 : 0.92) * k)
         if (theme === "google") {
             if (light) return Qt.hsla(hue, sat < 0.08 ? sat : sat * 0.6, 0.91, Look.flat ? a : (glass ? 0.78 * k : 0.92 * k))
             return Qt.hsla(hue, sat < 0.08 ? sat : sat * 0.34, 0.15, Look.flat ? a : (glass ? 0.66 * k : 0.88 * k))

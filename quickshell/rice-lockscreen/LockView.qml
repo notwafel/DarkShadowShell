@@ -27,7 +27,8 @@ FocusScope {
     // V9.8.0: or one of the scenes (Scene.qml), which LockDepth.qml shows the same way
     readonly property string scene: ["atom", "orbit", "horizon", "poster", "stage", "recap"].indexOf(v("style", "depth")) >= 0 ? v("style", "depth") : ""
     readonly property bool depth: v("style", "depth") === "depth" || scene !== ""
-    readonly property bool classic: !cards && !glance && !depth
+    readonly property bool dynamic: v("style", "depth") === "dynamic"       // V10 (LockDynamic.qml)
+    readonly property bool classic: !cards && !glance && !depth && !dynamic
     readonly property string userName: { const n = (Quickshell.env("USER") || ""); return n.charAt(0).toUpperCase() + n.slice(1) }
     // the finger (shell.qml checks it): shown in the preview too when it is on
     readonly property bool fpShown: !!root && (root.fpOn === true || (isPreview && v("fingerprint", false) === true))
@@ -83,8 +84,8 @@ FocusScope {
     Process { id: nProc; running: lv.v("notifications", true) !== false; command: ["bash", "-c", "\"$HOME/.local/bin/rice-lock\" notif-count"]
         stdout: StdioCollector { onStreamFinished: lv.notifs = text.trim() } }
     Timer { interval: 15000; running: lv.v("notifications", true) !== false; repeat: true
-        onTriggered: { if (!nProc.running) nProc.running = true; if ((lv.glance || lv.depth) && !aProc.running) aProc.running = true } }
-    Process { id: aProc; running: (lv.glance || lv.depth) && lv.first && lv.v("notifications", true) !== false
+        onTriggered: { if (!nProc.running) nProc.running = true; if ((lv.glance || lv.depth || lv.dynamic) && !aProc.running) aProc.running = true } }
+    Process { id: aProc; running: (lv.glance || lv.depth || lv.dynamic) && lv.first && lv.v("notifications", true) !== false
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-lock\" notif-apps"]
         stdout: StdioCollector { onStreamFinished: { try { lv.napps = JSON.parse(text) } catch (e) { lv.napps = [] } } } }
     Process { running: lv.v("greeting", true) !== false; command: ["bash", "-c", "\"$HOME/.local/bin/rice-lock\" greet"]
@@ -151,13 +152,13 @@ FocusScope {
         blurMax: 64
         // the wallpaper comes in slowly, a little larger at first
         opacity: lv.ease(lv.t * 1.4)
-        scale: (lv.cards ? 1.14 - 0.14 * lv.ease(lv.t) : 1.06 - 0.06 * lv.ease(lv.t)) + 0.05 * lv.gone
+        scale: (lv.cards ? 1.14 - 0.14 * lv.ease(lv.t) : 1.06 - 0.06 * lv.ease(lv.t)) + 0.05 * lv.gone + (lv.dynamic ? 0.08 : 0)
     }
     // a solid color background in your theme (Background: Color)
     Rectangle { anchors.fill: parent; visible: lv.bgKind === "color" && !lv.depth
         gradient: Gradient { GradientStop { position: 0; color: Qt.darker(pal.container, 1.6) } GradientStop { position: 1; color: "#0b0c0e" } } }
     // darker, so the text stays readable (Dim)
-    Rectangle { anchors.fill: parent; visible: !lv.depth; color: "black"; opacity: Math.max(0, Math.min(0.85, 1 - lv.v("dim", 0.5))) * 0.9 * (1 - lv.gone) }
+    Rectangle { anchors.fill: parent; visible: !lv.depth; color: "black"; opacity: lv.dynamic ? 0.12 : Math.max(0, Math.min(0.85, 1 - lv.v("dim", 0.5))) * 0.9 * (1 - lv.gone) }
 
     // Christmas: it snows on it (Fest.qml)
     Loader { z: lv.depth ? 6 : 0; anchors.fill: parent; active: Fest.lock && Fest.snow !== ""; sourceComponent: Snowfall { opacity: lv.ease(lv.t) * (1 - lv.gone); strong: 0.85 } }
@@ -595,6 +596,8 @@ FocusScope {
 
     LockCards { anchors.fill: parent; visible: lv.cards; lv: lv; pal: lv.npal }
     Loader { anchors.fill: parent; active: lv.glance; sourceComponent: Component { LockGlance { } }
+        onLoaded: { item.pal = lv.npal; item.lv = lv } }
+    Loader { anchors.fill: parent; active: lv.dynamic; sourceComponent: Component { LockDynamic { } }
         onLoaded: { item.pal = lv.npal; item.lv = lv } }
     Loader { id: dl; anchors.fill: parent; active: lv.depth && !!lv.root && lv.root.ready; sourceComponent: Component { LockDepth { } }
         onLoaded: { item.pal = lv.npal; item.lv = lv; lv.keysFocus() } }

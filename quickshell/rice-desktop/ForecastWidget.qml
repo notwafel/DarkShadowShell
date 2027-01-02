@@ -57,7 +57,7 @@ Item {
         id: hrs
         x: 14; y: fw.height - height - 14
         spacing: 6
-        readonly property var list: fw.w && fw.w.hours ? fw.w.hours : []
+        readonly property var list: fw.w && fw.w.hours ? fw.w.hours.slice(0, 5) : []
         readonly property real cw: list.length ? (fw.width - 28 - spacing * (list.length - 1)) / list.length : 0
         Repeater {
             model: hrs.list

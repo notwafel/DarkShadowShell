@@ -30,7 +30,7 @@ ShellRoot {
         command: ["bash", "-c", "\"$HOME/.local/bin/rice-lock\" state 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: {
             try { lockShell.cfg = JSON.parse(text) } catch (e) { lockShell.cfg = {} }
-            if (/^#[0-9a-fA-F]{6}$/.test(lockShell.cfg.accent || "")) Look.accent = lockShell.cfg.accent
+            if (/^#[0-9a-fA-F]{6}$/.test(lockShell.cfg.accent || "")) { Look.accent = lockShell.cfg.accent; Look.seed = lockShell.cfg.accent }
             lockShell.ready = true
         } }
     }

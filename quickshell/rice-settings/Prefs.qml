@@ -70,6 +70,10 @@ Singleton {
     function setWithGlass(v) { withGlass = v; save("withGlass", v) }
     function setHero(v) { hero = v; save("hero", v) }
     function setShapes(v) { shapes = v; save("shapes", v) }
+    property string winLook: ""           // V10 how the window is built: "" the colorful one, "dynamic" the Material one (rice-theme: "window")
+    property bool folded: false           // its side is only the signs
+    function setWinLook(v) { winLook = v; save("window", v) }
+    function setFolded(v) { folded = v; save("sideFolded", v) }
     property bool stars: true             // V9.5.0: the sky behind the pages (Sky.qml)
     function setStars(v) { stars = v; save("stars", v) }
     function setFold(k, v) { const f = Object.assign({}, folds); if (v) f[k] = true; else delete f[k]; folds = f; foldT.restart() }
@@ -125,6 +129,8 @@ Singleton {
                     if (typeof j.clear === "number") prefs.clear = Math.max(0, Math.min(75, Math.round(j.clear)))
                     if (j.withGlass !== undefined) prefs.withGlass = j.withGlass === true
                     if (["soft", "color", "plain"].indexOf(j.hero) >= 0) prefs.hero = j.hero
+                    prefs.winLook = j.window === "dynamic" ? "dynamic" : ""
+                    if (j.sideFolded !== undefined) prefs.folded = j.sideFolded === true
                     if (j.stars !== undefined) prefs.stars = j.stars !== false
                     if (j.shapes !== undefined) prefs.shapes = j.shapes !== false
                     if (j.folds && typeof j.folds === "object" && !Array.isArray(j.folds)) prefs.folds = j.folds

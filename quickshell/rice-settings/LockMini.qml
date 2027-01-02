@@ -13,6 +13,7 @@ Rectangle {
     readonly property color acc: M3.primary
     readonly property bool cards: style === "cards"
     readonly property bool glance: style === "glance"
+    readonly property bool dynamic: style === "dynamic"
     readonly property string bg: page.v("background", "screenshot")
 
     // the background: your wallpaper, the screen (a stand-in here) or a plain color; blurred and dimmed
@@ -156,6 +157,28 @@ Rectangle {
                 Blob { x: 9 * frame.s; anchors.verticalCenter: parent.verticalCenter; width: 40 * frame.s; height: width; kind: Prefs.accentShape; color: frame.acc } }
             Rectangle { visible: page.v("fingerprint", false) === true; width: 58 * frame.s; height: width; radius: M3.sq ? 0 : (width / 2); color: M3.surfaceC; border.width: 2; border.color: frame.acc }
         }
+    }
+    // ---- Dynamic: the song in its ring, the big clock, one row along the bottom
+    Item {
+        visible: frame.dynamic; anchors.fill: parent
+        Rectangle { x: 115 * frame.s; y: 300 * frame.s; width: 390 * frame.s; height: width; radius: width / 2; color: "transparent"; border.width: Math.max(1, 8 * frame.s); border.color: Qt.rgba(1, 1, 1, 0.2)
+            Blob { anchors.centerIn: parent; width: parent.width * 0.86; height: width; kind: "cookie"; color: M3.primaryContainer }
+            Rectangle { x: parent.width * 0.44; y: 0; width: 60 * frame.s; height: Math.max(1, 10 * frame.s); radius: height / 2; color: frame.acc } }
+        Column { x: 570 * frame.s; y: 390 * frame.s; spacing: 16 * frame.s
+            Rectangle { width: 180 * frame.s; height: 10 * frame.s; radius: height / 2; color: frame.acc }
+            Rectangle { width: 420 * frame.s; height: 44 * frame.s; radius: height / 2; color: "#F6F5F4" }
+            Rectangle { width: 240 * frame.s; height: 16 * frame.s; radius: height / 2; color: "#F6F5F4"; opacity: 0.6 }
+            Row { spacing: 16 * frame.s
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 66 * frame.s; height: width; radius: width / 2; color: M3.surfaceC }
+                Blob { width: 100 * frame.s; height: width; kind: "cookie"; color: frame.acc }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 66 * frame.s; height: width; radius: width / 2; color: M3.surfaceC } } }
+        Column { x: frame.width - 400 * frame.s; y: 280 * frame.s; spacing: -50 * frame.s
+            T { scaled: false; text: page.hh(); font.family: page.clockFam(); font.pixelSize: 200 * frame.s; font.bold: true; color: "#F6F5F4" }
+            T { scaled: false; text: page.mm(); font.family: page.clockFam(); font.pixelSize: 200 * frame.s; font.bold: true; color: frame.acc } }
+        Row { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.rightMargin: 70 * frame.s; anchors.bottomMargin: 62 * frame.s; spacing: 12 * frame.s
+            Repeater { model: 3; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 46 * frame.s; height: width; radius: width / 2; color: index === 2 ? "#8a4b46" : M3.surfaceC } }
+            Blob { width: 56 * frame.s; height: width; kind: Prefs.accentShape; color: M3.primaryContainer }
+            Rectangle { width: 330 * frame.s; height: 58 * frame.s; radius: height / 2; color: M3.surfaceC } }
     }
     // ---- Classic: one column (the clock in your style, the greeting, the password)
     Column {

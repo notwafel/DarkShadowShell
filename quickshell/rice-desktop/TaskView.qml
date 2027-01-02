@@ -219,6 +219,7 @@ PanelWindow {
         opacity: tv.t
         width: 460; height: 50; radius: Look.sq ? 0 : (25)
         color: pal.surface
+        Fog { under: search; r: search.radius }
         border.width: 1; border.color: pal.line
         Row {
             anchors.verticalCenter: parent.verticalCenter; x: 8; spacing: 10

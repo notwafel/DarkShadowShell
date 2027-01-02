@@ -32,7 +32,9 @@ Item {
     Canvas {
         id: cv
         anchors.fill: parent
-        visible: si.loaded !== "" && si.loaded === si.source
+        // (never hidden: a canvas that is not shown does not read its picture, and the cover stayed a note)
+        opacity: si.loaded !== "" && si.loaded === si.source ? 1 : 0
+        onAvailableChanged: if (available && si.source !== "" && si.loaded !== si.source) { if (isImageLoaded(si.source)) si.loaded = si.source; else loadImage(si.source); requestPaint() }
         renderStrategy: Canvas.Cooperative
         onImageLoaded: { if (isImageLoaded(si.source)) { si.loaded = si.source; requestPaint() } }
         onPaint: {

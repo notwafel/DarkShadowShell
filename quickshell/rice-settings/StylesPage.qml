@@ -49,13 +49,24 @@ Item {
         nameF.text = ""
     }
 
+    // a piece of it: a plate in the material of the style
+    component Plate: Item {
+        id: pl
+        property var of: null
+        property real r: 20 * pl.of.k
+        default property alias inside: body.data
+        Skin { z: -2; visible: false; look: pl.of.s.key }
+        Rectangle { anchors.fill: parent; radius: pl.r; color: Qt.alpha(pl.of.base, pl.of.glass ? 0.14 : pl.of.s.key === "aero" ? 0.66 : pl.of.s.key === "dynamic" ? 0.74 : pl.of.pal ? 0.96 : 0.9); border.width: 0 }
+        Skin { look: pl.of.s.key; day: pl.of.day; pal: pl.of.pal; r: pl.r; spot: ({ x: pl.x / pl.of.width, y: pl.y / pl.of.height, w: pl.width / pl.of.width, h: pl.height / pl.of.height, a: pl.of.width / pl.of.height }); tint: pl.of.day ? "#40ffffff" : "#2a0c0e14" }
+        Item { id: body; anchors.fill: parent }
+    }
     // a small desktop made of a style: your wallpaper, a bar, a clock and a player
     component Scene: ClippingRectangle {
         id: sc
         property var s: ({ key: "material", tone: "", shape: "", font: "" })
         readonly property real k: width / 400
-        readonly property bool day: s.tone === "light" || (s.tone === "" && M3.light)
-        readonly property var pal: Skins.of(s.key, day)
+        readonly property bool day: s.tone === "light" || ((s.tone === "" || s.tone === "wall") && M3.light)
+        readonly property var pal: Skins.of(s.key, day, M3.seed)
         readonly property bool sq: Skins.square(s.key)
         readonly property bool glass: s.key === "liquid"
         readonly property color base: glass ? Qt.alpha(day ? "#ffffff" : "#0c0e14", 0.001) : pal ? pal.card : day ? M3.hsl(M3.hue, 0.3, 0.93) : M3.hsl(M3.hue, 0.2, 0.15)
@@ -66,28 +77,19 @@ Item {
         function rr(n) { return sq ? 0 : n * k * (s.key === "fluid" || glass ? 1.25 : s.key === "luxe" ? 0.6 : 1) }
         color: M3.surfaceHighest
         Image { anchors.fill: parent; source: Prefs.wall !== "" ? "file://" + Prefs.wall.split("/").map(encodeURIComponent).join("/") : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 960 }
-        component Plate: Item {
-            id: pl
-            property real r: 20 * sc.k
-            default property alias inside: body.data
-            Skin { z: -2; visible: false; look: sc.s.key }
-            Rectangle { anchors.fill: parent; radius: pl.r; color: Qt.alpha(sc.base, sc.glass ? 0.14 : sc.s.key === "aero" ? 0.66 : sc.pal ? 0.96 : 0.9); border.width: 0 }
-            Skin { look: sc.s.key; day: sc.day; pal: sc.pal; r: pl.r; spot: ({ x: pl.x / sc.width, y: pl.y / sc.height, w: pl.width / sc.width, h: pl.height / sc.height, a: sc.width / sc.height }); tint: sc.day ? "#40ffffff" : "#2a0c0e14" }
-            Item { id: body; anchors.fill: parent }
-        }
-        Plate { x: 12 * sc.k; y: 12 * sc.k; width: parent.width - 2 * x; height: 26 * sc.k; r: sc.rr(13)
+        Plate { of: sc; x: 12 * sc.k; y: 12 * sc.k; width: parent.width - 2 * x; height: 26 * sc.k; r: sc.rr(13)
             Row { x: 10 * sc.k; anchors.verticalCenter: parent.verticalCenter; spacing: 5 * sc.k
                 Repeater { model: 4; Rectangle { required property int index; width: (index === 0 ? 20 : 9) * sc.k; height: 9 * sc.k; radius: sc.sq ? 0 : height / 2; color: index === 0 ? sc.key : Qt.alpha(sc.fg, 0.4) } } }
             T { scaled: false; anchors.centerIn: parent; text: "12:45"; font.family: sc.face; font.pixelSize: 13 * sc.k; font.weight: Font.Bold; color: sc.fg }
             Row { anchors.right: parent.right; anchors.rightMargin: 11 * sc.k; anchors.verticalCenter: parent.verticalCenter; spacing: 8 * sc.k
                 Repeater { model: ["wifi", "volume_up", "notifications"]; Icon { required property var modelData; name: modelData; glyph: ""; size: 13 * sc.k; color: sc.fg } } }
         }
-        Plate { x: 20 * sc.k; y: 56 * sc.k; width: 150 * sc.k; height: parent.height - y - 20 * sc.k; r: sc.rr(26)
+        Plate { of: sc; x: 20 * sc.k; y: 56 * sc.k; width: 150 * sc.k; height: parent.height - y - 20 * sc.k; r: sc.rr(26)
             T { scaled: false; x: 16 * sc.k; y: 12 * sc.k; text: "12"; font.family: sc.face; font.pixelSize: 58 * sc.k; font.weight: Font.Bold; lineHeight: 0.8; color: sc.fg }
             T { scaled: false; x: 16 * sc.k; y: 62 * sc.k; text: "45"; font.family: sc.face; font.pixelSize: 58 * sc.k; font.weight: Font.Bold; lineHeight: 0.8; color: sc.key }
             Blob { anchors.right: parent.right; anchors.rightMargin: 14 * sc.k; y: 18 * sc.k; width: 26 * sc.k; height: width; kind: sc.s.shape || Prefs.accentShape; color: sc.key }
         }
-        Plate { x: 184 * sc.k; y: 56 * sc.k; width: parent.width - x - 20 * sc.k; height: (parent.height - 56 * sc.k - 20 * sc.k - 12 * sc.k) * 0.62; r: sc.rr(26)
+        Plate { of: sc; x: 184 * sc.k; y: 56 * sc.k; width: parent.width - x - 20 * sc.k; height: (parent.height - 56 * sc.k - 20 * sc.k - 12 * sc.k) * 0.62; r: sc.rr(26)
             Blob { id: cov; x: 13 * sc.k; anchors.verticalCenter: parent.verticalCenter; width: parent.height - 30 * sc.k; height: width; kind: sc.sq ? "square" : sc.s.shape || Prefs.accentShape; color: sc.pal ? sc.pal.soft : Qt.alpha(sc.key, 0.3)
                 Icon { anchors.centerIn: parent; name: "music_note"; glyph: ""; size: parent.width * 0.42; color: sc.pal ? sc.pal.inkSoft : sc.fg } }
             Column { x: cov.x + cov.width + 12 * sc.k; anchors.verticalCenter: parent.verticalCenter; spacing: 7 * sc.k; width: parent.width - x - 14 * sc.k
@@ -96,7 +98,7 @@ Item {
                 Rectangle { width: 40 * sc.k; height: 22 * sc.k; radius: sc.sq ? 0 : height / 2; color: sc.key; Icon { anchors.centerIn: parent; name: "play_arrow"; glyph: ""; size: 15 * sc.k; color: sc.onKey } }
             }
         }
-        Plate { x: 184 * sc.k; y: parent.height - height - 20 * sc.k; width: parent.width - x - 20 * sc.k; height: (parent.height - 56 * sc.k - 20 * sc.k - 12 * sc.k) * 0.38; r: sc.rr(22)
+        Plate { of: sc; x: 184 * sc.k; y: parent.height - height - 20 * sc.k; width: parent.width - x - 20 * sc.k; height: (parent.height - 56 * sc.k - 20 * sc.k - 12 * sc.k) * 0.38; r: sc.rr(22)
             Row { anchors.centerIn: parent; spacing: 9 * sc.k
                 Repeater { model: ["light_mode", "cloud", "bolt", "favorite"]; Rectangle { required property var modelData; required property int index; width: 30 * sc.k; height: width; radius: sc.sq ? 0 : width / 2; color: index === 0 ? sc.key : sc.pal ? sc.pal.cardHi : Qt.alpha(sc.fg, 0.14)
                     Icon { anchors.centerIn: parent; name: modelData; glyph: ""; size: 15 * sc.k; color: index === 0 ? sc.onKey : sc.fg } } } }
@@ -133,7 +135,7 @@ Item {
                 }
             }
         }
-        ToggleRow { visible: Skins.of(Prefs.skin, false) !== null; height: visible ? implicitHeight_ : 0; readonly property real implicitHeight_: cardHeight - squeeze
+        ToggleRow { visible: Skins.of(Prefs.skin, false) !== null && Prefs.skin !== "dynamic"; height: visible ? implicitHeight_ : 0; readonly property real implicitHeight_: cardHeight - squeeze
             sym: "wallpaper"; label: I18n.t("In the colors of my wallpaper"); desc: I18n.t("Off: the style brings colors of its own"); checked: Prefs.skinWall
             onToggled: function(v) { Prefs.skinWall = v; page.tool(["colors", v ? "wall" : "own"], "") } }
 

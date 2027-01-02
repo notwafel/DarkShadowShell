@@ -61,6 +61,7 @@ PanelWindow {
         property real oy: 0
         x: Math.max(0, Math.min(parent.width - width, (parent.width - width) / 2 + ox)); y: Math.max(0, parent.height - height - 20 + oy) + (1 - ok.t) * 320
         radius: Look.sq ? 0 : 30; color: pal.surface; border.width: 1; border.color: pal.line
+        Fog { under: parent }
         Skin { r: parent.radius }
         Frame { }
         Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 60; height: 5; radius: 3; color: pal.dim }

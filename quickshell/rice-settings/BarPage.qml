@@ -400,7 +400,7 @@ Item {
         SegRow {
             label: I18n.t("The clock")
             desc: I18n.t("How the island shows the time. Bubbles: one for the hours, one for the minutes")
-            options: [{ label: I18n.t("One line"), value: "line" }, { label: I18n.t("Bubbles"), value: "bubbles" }, { label: I18n.t("Two lines"), value: "stack" }, { label: I18n.t("Big"), value: "big" }]
+            options: [{ label: I18n.t("One line"), value: "line" }, { label: I18n.t("Soft"), value: "soft" }, { label: I18n.t("Bubbles"), value: "bubbles" }, { label: I18n.t("Two lines"), value: "stack" }, { label: I18n.t("Big"), value: "big" }]
             dflt: "line"; current: page.v("clock_look", "line")
             onChosen: function(x) { page.setv("clock_look", x) }
         }

@@ -18,7 +18,7 @@ Singleton {
     property string skin: "material"
     property bool skinWall: false
     property bool light: false
-    readonly property var sk: skinWall ? null : Skins.of(skin, light)
+    readonly property var sk: skinWall ? null : Skins.of(skin, light, seed)
     readonly property var skRoles: !sk ? null : ({ primary: sk.key, on_primary: sk.ink, primary_container: sk.soft, on_primary_container: sk.inkSoft, secondary: hex(mix(sk.key, sk.dim, 0.4)), secondary_container: sk.cardHi, tertiary: sk.warm,
         surface: sk.surface, surface_low: hex(mix(sk.surface, sk.card, 0.5)), surface_container: sk.card, surface_high: hex(mix(sk.card, sk.cardHi, 0.5)), surface_highest: sk.cardHi, on_surface: sk.fg, on_surface_variant: sk.dim,
         outline: hex(mix(sk.dim, sk.surface, 0.25)), outline_variant: sk.line })

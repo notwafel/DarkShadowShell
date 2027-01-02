@@ -9,7 +9,7 @@ import "pour.js" as P
 //   music     the player, the whole lyrics, the volume of every app, the visualizer (CardMusic.qml)
 //   weather   today, the next days, the sun and the moon (CardWeather.qml)
 //   system    now, the last two minutes, what works the most (CardSystem.qml)
-//   calendar  the month, the holidays, the year (CardCalendar.qml)
+//   calendar  today, the month, the holidays, the year (CardCalendar.qml)
 //   sound, bluetooth, wifi, battery, power   what were menus of their own until V8.20 (CardSound.qml ...)
 // hug: the card is one piece with the part of the bar it comes from (V9.1.7: in every style; Joint.qml), else it floats below it.
 // It closes with Esc, a click outside or the same module again.
@@ -55,7 +55,7 @@ Item {
     readonly property var pages: ({
         music: [["graphic_eq", Tr.t("Player")], ["lyrics", Tr.t("Lyrics")], ["tune", Tr.t("Apps")], ["instant_mix", Tr.t("Equalizer")], ["equalizer", Tr.t("Sound")]],
         system: [["speed", Tr.t("Now")], ["monitoring", Tr.t("Graphs")], ["list", Tr.t("Processes")]],
-        calendar: [["calendar_month", Tr.t("Month")], ["celebration", Tr.t("Holidays")], ["calendar_view_month", Tr.t("Year")], ["timelapse", Tr.t("Screen time")]],
+        calendar: [["light_mode", Tr.t("Today")], ["calendar_month", Tr.t("Month")], ["celebration", Tr.t("Holidays")], ["calendar_view_month", Tr.t("Year")], ["timelapse", Tr.t("Screen time")]],
         weather: [["partly_cloudy_day", Tr.t("Today")], ["date_range", Tr.t("Days")], ["wb_twilight", Tr.t("Sun and moon")]],
         sound: [["volume_up", Tr.t("Volume")], ["speaker", Tr.t("Devices")], ["tune", Tr.t("Apps")]],
         bluetooth: [["bluetooth", Tr.t("My devices")], ["bluetooth_searching", Tr.t("Nearby")]],
@@ -63,7 +63,7 @@ Item {
         battery: [["battery_full", Tr.t("Battery")], ["bolt", Tr.t("Power")], ["mouse", Tr.t("Devices")]],
         power: [], quick: []
     })
-    function cardW(k) { return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : (k === "system" || k === "bluetooth" || k === "wifi" || k === "quick" ? 400 : (k === "sound" ? 390 : 372)) }
+    function cardW(k) { return k === "tray" ? Math.min(264, areaW - 16) : k === "control" ? Math.min(580, areaW - 16) : k === "music" ? 420 : k === "calendar" ? Math.min(600, areaW - 16) : (k === "system" || k === "bluetooth" || k === "wifi" || k === "quick" ? 400 : (k === "sound" ? 390 : 372)) }
 
     // the two that take turns
     property Item leaf: la
@@ -261,6 +261,7 @@ Item {
             radius: Look.sq ? 0 : Math.min(height / 2, width / 2, 28)
             color: pop.hugFill
             border.width: 1; border.color: pop.edge
+            Fog { under: parent }
             Skin { r: parent.radius }
             Frame { visible: Look.sq && Look.frameIn > 0 }
         }
@@ -271,6 +272,7 @@ Item {
             host: pop.hug ? pop.host : null; roundedJoin: pop.joinSpan > 0
             stitchShoulders: true
             revealRounding: pop.joinSpan > 0 ? 1 - P.smooth(pop.t) : 0; progress: P.clamp(pop.t / (pop.joinSpan || 0.6)) }
+        Fog { under: shape; on: pop.hug; r: Look.sq ? 0 : Math.min(28, height / 2); flatT: pop.down && jt.tl < 6 && jt.tr < 6; flatB: !pop.down && jt.tl < 6 && jt.tr < 6 }
         Skin { k: pop.hug ? Math.min(1, pop.t * 3) : 0; r: Look.sq ? 0 : Math.min(28, height / 2); edge: false; live: pop.t > 0.99 }
         MouseArea { anchors.fill: parent }        // clicks inside do not fall through to the desktop
         CardReveal {

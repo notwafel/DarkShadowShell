@@ -48,12 +48,18 @@ LookBase {
             Repeater { model: [["skip_previous", 0], [Player.playing ? "pause" : "play_arrow", 1], ["skip_next", 2]]; Btn { required property var modelData; width: 40; height: 40; sign: modelData[0]; can: Player.has; tint: w.a(w.ink, modelData[1] === 1 ? 1 : 0.14); paint: modelData[1] === 1 ? w.acc : w.ink; onHit: modelData[1] === 0 ? Player.prev() : modelData[1] === 1 ? Player.toggle() : Player.next() } } } } }
 
     // ---------- only the cover ----------
-    Component { id: cover; Item { implicitWidth: 280; implicitHeight: 280
-        Art { anchors.fill: parent; cornerRadius: 44; fallbackBackground: w.soft }
-        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : 44; gradient: Gradient { GradientStop { position: 0.4; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.72) } } }
-        T { x: 22; y: 206; width: 162; elide: Text.ElideRight; text: Player.title; font.pixelSize: 18; font.weight: Font.Bold; color: "white" } T { x: 22; y: 232; width: 162; elide: Text.ElideRight; text: Player.has ? Player.artist : Tr.t("Start some music"); font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.8) }
-        Item { x: 196; y: 196; width: 66; height: 66; Blob { anchors.fill: parent; kind: Player.playing ? Look.shape : "circle"; color: w.acc; scale: cvm.pressed ? 0.88 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } } SlowSpin { turn: 360; period: 16000; running: w.live && Player.playing } }
-            MIcon { anchors.centerIn: parent; size: 32; name: Player.playing ? "pause" : "play_arrow"; glyph: ""; color: w.ink } MouseArea { id: cvm; anchors.fill: parent; enabled: Player.has; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); Player.toggle() } } } } }
+    // the whole card is the cover: the song at the bottom, a round button, and a thin line that fills as it plays
+    Component { id: cover; Item { id: cv; implicitWidth: 280; implicitHeight: 280
+        readonly property bool mist: !!Look.sk && Look.sk.glass === true
+        readonly property real r: Look.sq ? 0 : mist ? 30 : 44
+        Art { anchors.fill: parent; cornerRadius: cv.r; fallbackBackground: w.soft }
+        Rectangle { anchors.fill: parent; radius: cv.r; gradient: Gradient { GradientStop { position: 0.45; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.74) } } }
+        Rectangle { visible: cv.mist; anchors.fill: parent; radius: cv.r; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16) }
+        T { x: 22; y: 202; width: 166; elide: Text.ElideRight; text: Player.title; font.pixelSize: 18; font.weight: Font.Bold; color: "white" } T { x: 22; y: 227; width: 166; elide: Text.ElideRight; text: Player.has ? Player.artist : Tr.t("Start some music"); font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.8) }
+        Item { x: 200; y: 192; width: 60; height: 60; Blob { anchors.fill: parent; kind: Player.playing && !cv.mist ? Look.shape : "circle"; color: cv.mist ? Qt.rgba(0.09, 0.1, 0.11, 0.66) : w.acc; scale: cvm.pressed ? 0.88 : cvm.containsMouse ? 1.06 : 1; Behavior on scale { NumberAnimation { duration: Look.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.quick } } SlowSpin { turn: 360; period: 16000; running: w.live && Player.playing && !cv.mist } }
+            MIcon { anchors.centerIn: parent; size: 30; name: Player.playing ? "pause" : "play_arrow"; glyph: ""; color: cv.mist ? "white" : w.ink } MouseArea { id: cvm; anchors.fill: parent; hoverEnabled: true; enabled: Player.has; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); Player.toggle() } } }
+        Rectangle { visible: Player.has; x: 22; y: 260; width: 236; height: 4; radius: Look.sq ? 0 : 2; color: Qt.rgba(1, 1, 1, 0.26)
+            Rectangle { width: Math.max(4, parent.width * Math.max(0, Math.min(1, Player.frac))); height: 4; radius: parent.radius; color: "white" } } } }
 
     Component { id: mring; Item { implicitWidth: 250; implicitHeight: 344
         WavyArc { width: 250; height: 250; thick: 10; waves: 22; moving: Player.playing && w.live; value: Math.max(0.01, Player.frac); color: w.acc; track: w.track }

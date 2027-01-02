@@ -92,7 +92,8 @@ else
   cmd=(matugen image "$src" --source-color-index 0)
 fi
 
-# V9.2.2: the light desktop (rice-tone)
+# V9.2.2: the light desktop (rice-tone). V10: it may go by the wallpaper: a bright one makes everything light
+[ -x "$HOME/.local/bin/rice-tone" ] && "$HOME/.local/bin/rice-tone" look "$src" 2>>"$log"
 grep -q '"light": *true' "$HOME/.config/rice/tone.json" 2>/dev/null && cmd+=(-m light)
 
 mat="$(command -v matugen 2>/dev/null)"

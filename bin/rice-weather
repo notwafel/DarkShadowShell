@@ -98,7 +98,7 @@ out = {"temp": t(c, "temp_"), "feels": t(c, "FeelsLike"), "cond": (c.get("weathe
        "hum": int(c.get("humidity", 0)), "wind": int(c.get("windspeedMiles" if f else "windspeedKmph", 0)),
        "unit": "F" if f else "C", "place": place, "country": country,
        "hi": t(days[0], "maxtemp") if days else 0, "lo": t(days[0], "mintemp") if days else 0,
-       "hours": hours[:5], "press": int(float(c.get("pressure", 0) or 0)), "uv": int(float(c.get("uvIndex", 0) or 0)),
+       "hours": hours[:8], "press": int(float(c.get("pressure", 0) or 0)), "uv": int(float(c.get("uvIndex", 0) or 0)),
        "sunrise": ((days[0].get("astronomy") or [{}])[0].get("sunrise", "") if days else ""), "sunset": ((days[0].get("astronomy") or [{}])[0].get("sunset", "") if days else ""),
        "days": [{"d": x["date"], "hi": t(x, "maxtemp"), "lo": t(x, "mintemp"),
                  "c": ((x.get("hourly") or [{}]*5)[4].get("weatherDesc") or [{}])[0].get("value", "").strip()} for x in days[:3]]}

@@ -61,7 +61,7 @@ Singleton {
         onLoaded: { try { m.light = JSON.parse(text()).light === true } catch (e) { } }
     }
     // V10: a style with colors of its own (Skins.js). Liquid Glass and Material take the wallpaper's
-    readonly property var sk: Prefs.skinWall ? null : Skins.of(Prefs.skin, light)
+    readonly property var sk: Prefs.skinWall ? null : Skins.of(Prefs.skin, light, seed)
     readonly property bool clear: Prefs.skin === "liquid"
     readonly property color line: sk ? sk.line : outlineVariant
     readonly property int edge: ["terminal", "manga", "luxe", "paper", "aero"].indexOf(Prefs.skin) >= 0 || clear ? 1 : 0      // rows and cards with an outline

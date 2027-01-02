@@ -304,9 +304,20 @@ Item {
     readonly property bool playing: Player.playing
 
     // ---------- the looks of the time ----------
-    readonly property string look: ["bubbles", "stack", "big"].indexOf(cfg.clock_look) >= 0 ? cfg.clock_look : "line"
+    readonly property string look: ["bubbles", "stack", "big", "soft"].indexOf(cfg.clock_look) >= 0 ? cfg.clock_look : "line"
     readonly property var parts: { const t = bar ? bar.now : new Date(), two = function(n) { return (n < 10 ? "0" : "") + n }, l = String(bar ? bar.timeText : "").match(/\d+/g) || ["0", "00"]
         return { h: l[0], m: l[1] || "00", s: cfg.seconds === true ? two(t.getSeconds()) : "", day: Tr.loc.dayName(t.getDay(), Locale.LongFormat), date: t.getDate() + " " + Tr.loc.monthName(t.getMonth(), Locale.ShortFormat) } }
+    // (Dynamic with the song on the bar: it shows the cover and the button itself)
+    readonly property bool quiet: !!bar && bar.split === true && bar.slots.some(function(s) { return s && s.mod === "music" && s.shown })
+    // V10: the time strong, the day after it, quiet
+    Component { id: ckSoft
+        Row { spacing: 7
+            Text { anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText.replace(/ [AP]M$/, "") : ""; color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.numbers; font.pixelSize: 15; font.weight: Font.Bold }
+            Text { visible: !!isl.bar && isl.bar.h12; anchors.verticalCenter: parent.verticalCenter; text: isl.bar ? isl.bar.timeText.slice(-2) : ""; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.DemiBold }
+            Rectangle { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 3; radius: 1.5; color: isl.pal ? isl.pal.dim : "#aaa" }
+            Text { visible: isl.showDate; anchors.verticalCenter: parent.verticalCenter; text: isl.parts.day.slice(0, 3) + " " + (isl.bar ? isl.bar.now.getDate() : ""); color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 13; font.weight: Font.DemiBold }
+        }
+    }
     component Two: Column { visible: isl.showDate; anchors.verticalCenter: parent ? parent.verticalCenter : undefined; spacing: -1
         Text { text: isl.parts.day.charAt(0).toUpperCase() + isl.parts.day.slice(1); color: isl.pal ? isl.pal.fg : "white"; font.family: Fonts.main; font.pixelSize: 11; font.weight: Font.Medium }
         Text { text: isl.parts.date; color: isl.pal ? isl.pal.dim : "#aaa"; font.family: Fonts.main; font.pixelSize: 10 } }
@@ -357,6 +368,7 @@ Item {
         readonly property bool blurThrough: !isl.flatRest && isl.bar && isl.bar.hostPainted(isl)
         color: isl.flatRest || blurThrough ? "transparent" : isl.fill
         clip: true
+        Fog { under: bg; r: bg.radius; on: !isl.flatRest && !bg.blurThrough; flatB: isl.down && bg.oL < 4; flatT: !isl.down && bg.oL < 4 }
         Skin { r: bg.radius; k: isl.flatRest || bg.blurThrough ? 0 : 1; edge: bg.oL === bg.radius && bg.oR === bg.radius }
         // the whole island: left click the month, right click the system, the wheel the volume;
         // it works whatever the island shows (the recording's buttons and the volume line sit on top of it)
@@ -386,13 +398,13 @@ Item {
                 // on whole pixels, so the time is sharp and sits straight in the middle
                 x: Math.round((parent.width - width) / 2); y: Math.round((parent.height - height) / 2)
                 spacing: 9
-                ShapeImage { visible: Player.playing; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
+                ShapeImage { visible: Player.playing && !isl.quiet; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
                     kind: Look.shape; source: Player.art; empty: isl.pal ? isl.pal.container : "#333"; fallbackColor: isl.pal ? isl.pal.inkContainer : "#ccc"
                 }
                 // V10: other looks of the time (Settings > Bar > The clock): bubbles, one for each part; two lines; big
                 Loader {
                     active: isl.look !== "line"; visible: active; anchors.verticalCenter: parent.verticalCenter
-                    sourceComponent: isl.look === "bubbles" ? ckBubbles : isl.look === "stack" ? ckStack : ckBig
+                    sourceComponent: isl.look === "bubbles" ? ckBubbles : isl.look === "stack" ? ckStack : isl.look === "soft" ? ckSoft : ckBig
                 }
                 Rectangle {
                     visible: isl.showDate && isl.look === "line"
@@ -432,7 +444,7 @@ Item {
                     id: idleMark
                     bars: 5; barWidth: 3; spacing: 1.75
                     interpolateBands: true
-                    visible: Player.playing
+                    visible: Player.playing && !isl.quiet
                     anchors.verticalCenter: parent.verticalCenter
                     h: 14
                     opacity: beatWindow.visible ? 0 : 1
@@ -723,6 +735,7 @@ Item {
                 revealRounding: card.joinSpan > 0 ? 1 - P.smooth(card.t) : 0
                 progress: P.clamp(card.t / (card.joinSpan || 0.6))
                 wallL: 0; wallR: 0 }
+            Fog { under: jt; r: Look.sq ? 0 : Math.min(28, height / 2); flatT: isl.down && jt.tl < 6 && jt.tr < 6; flatB: !isl.down && jt.tl < 6 && jt.tr < 6 }
             HoverHandler { id: hovC }
             CardReveal {
               glass: jt

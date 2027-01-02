@@ -18,7 +18,7 @@ Item {
     readonly property string toneBin: Quickshell.env("HOME") + "/.local/bin/rice-tone"
     FileView { path: Quickshell.env("HOME") + "/.config/rice/tone.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
         onLoaded: { try { page.tone = JSON.parse(text()) } catch (e) { } } }
-    function setTone(m) { const n = Object.assign({}, tone); n.mode = m; tone = n; if (m !== "auto") M3.light = m === "light"; Quickshell.execDetached([toneBin, m]); ctl.status = I18n.t("Applied") }
+    function setTone(m) { const n = Object.assign({}, tone); n.mode = m; tone = n; if (m === "dark" || m === "light") M3.light = m === "light"; Quickshell.execDetached([toneBin, m]); ctl.status = I18n.t("Applied") }
     function mins(s) { const p = String(s).split(":"); return Number(p[0]) * 60 + Number(p[1]) }
     function hm(n) { n = Math.round(n); return (n < 600 ? "0" : "") + Math.floor(n / 60) + ":" + (n % 60 < 10 ? "0" : "") + n % 60 }
     function setTimes(a, b) { if (a === b) return; const n = Object.assign({}, tone); n.from = hm(a); n.to = hm(b); tone = n; Quickshell.execDetached([toneBin, "times", n.from, n.to]) }
@@ -39,10 +39,10 @@ Item {
             id: tones
             width: parent.width; spacing: 10
             Repeater {
-                model: [{ k: "dark", n: "Dark", d: "Easy on the eyes at night" }, { k: "light", n: "Bright", d: "Paper and daylight, for bright rooms" }, { k: "auto", n: "By the clock", d: "Light by day, dark by night" }]
+                model: [{ k: "dark", n: "Dark", d: "Easy on the eyes at night" }, { k: "light", n: "Bright", d: "Paper and daylight, for bright rooms" }, { k: "auto", n: "By the clock", d: "Light by day, dark by night" }, { k: "wall", n: "By the wallpaper", d: "A bright one makes everything light, the terminal too" }]
                 delegate: ToneCard {
                     required property var modelData
-                    width: (tones.width - 20) / 3
+                    width: (tones.width - 30) / 4
                     k: modelData.k; name: I18n.t(modelData.n); desc: I18n.t(modelData.d)
                     on: (page.tone.mode || "dark") === modelData.k; running: page.visible
                     onPicked: page.setTone(modelData.k)

@@ -5,7 +5,7 @@ import QtQuick
 // Day, Year and Timer (Looks.js has their names).
 LookBase {
     id: w
-    parts: ({ "clock-flip": flip, "clock-pair": pair, "clock-rings": rings, "clock-orbit": orbit, "clock-ruler": ruler, "clock-matrix": matrix, "clock-binary": binary,
+    parts: ({ "clock-card": ccard, "clock-flip": flip, "clock-pair": pair, "clock-rings": rings, "clock-orbit": orbit, "clock-ruler": ruler, "clock-matrix": matrix, "clock-binary": binary,
         "date-leaf": leaf, "date-line": dline, "date-arc": darc, "week-dots": wdots, "week-bars": wbars, "week-wide": wwide, "month-plain": mplain, "month-dots": mdots, "month-ring": mring,
         "count-number": cnum, "count-bar": cbar, "world-list": wlist, "world-lines": wlines, "focus-ring": fring, "focus-bar": fbar,
         "hello-big": hbig, "hello-middle": hbig, "hello-pill": hpill, "day-glass": dglass, "day-line": dayline, "day-ring": dayring,
@@ -23,6 +23,32 @@ LookBase {
     component Num: T { kind: "number"; color: w.fg; font.weight: Font.Bold }
 
     // ================= the clock =================
+    // the hours lie over the minutes on a card in the color of your theme; what changes slides up into its place
+    component Slip: Item {
+        id: sl
+        property string t: ""
+        property string old: t
+        property string cur: t
+        property real k: 1
+        property color color: "white"
+        property real px: 150
+        width: 236; height: px * 0.98; clip: true
+        onTChanged: { old = cur; cur = t; k = 0; sa.restart() }
+        NumberAnimation { id: sa; target: sl; property: "k"; from: 0; to: 1; duration: Look.ms(620); easing.type: Easing.OutCubic }
+        Num { visible: sl.k < 1; opacity: 1 - sl.k; anchors.horizontalCenter: parent.horizontalCenter; y: (sl.height - implicitHeight) / 2 - sl.k * sl.height * 0.7; text: sl.old; font.pixelSize: sl.px; font.weight: Font.Black; color: sl.color }
+        Num { opacity: sl.k; anchors.horizontalCenter: parent.horizontalCenter; y: (sl.height - implicitHeight) / 2 + (1 - sl.k) * sl.height * 0.7; text: sl.cur; font.pixelSize: sl.px; font.weight: Font.Black; color: sl.color }
+    }
+    Component { id: ccard; Item { id: cc; implicitWidth: 268; implicitHeight: 292
+        readonly property var sk: Look.sk
+        readonly property color fill: sk && sk.tile ? sk.tile : w.acc
+        readonly property color on: sk && sk.inkTile ? sk.inkTile : w.ink
+        Card { anchors.fill: parent; k: w.bg; pal: w.pal }
+        Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : w.pal ? w.pal.radius : 26; opacity: w.bg
+            gradient: Gradient { GradientStop { position: 0; color: w.a(cc.fill, cc.sk && cc.sk.glass ? 0.74 : 1) } GradientStop { position: 1; color: w.a(Qt.darker(cc.fill, 1.1), cc.sk && cc.sk.glass ? 0.82 : 1) } }
+            border.width: cc.sk && cc.sk.glass ? 1 : 0; border.color: Qt.rgba(1, 1, 1, 0.16) }
+        Slip { anchors.horizontalCenter: parent.horizontalCenter; y: 106; t: w.mm; color: w.a(cc.on, 0.34) }
+        Slip { anchors.horizontalCenter: parent.horizontalCenter; y: 6; t: w.hh; color: cc.on }
+        T { anchors.horizontalCenter: parent.horizontalCenter; y: 250; text: w.dateSay; font.pixelSize: 18; font.weight: Font.DemiBold; color: w.a(cc.on, 0.92) } } }
     // two cards that fold over, like the boards of a railway station
     component Half: Item {
         property var fo: null

@@ -24,18 +24,30 @@ Singleton {
     // their own (the clipboard, the keys, the Task view, the volume pill ...). Without blur they stay nearly solid
     property real glass: 0.76
     property bool wantBlur: true                // Settings > Blur
-    readonly property bool glassBlur: wantBlur && !cannotBlur
+    readonly property bool glassBlur: wantBlur && (!cannotBlur || fogged)
     property bool cannotBlur: false             // plain sway and DriftWM: the panels are solid there (shell.qml says it)
+    // V10: our own glass where it cannot: a soft piece of the wallpaper under every panel, widget and see-through window (Fog.qml)
+    readonly property bool fogged: cannotBlur && wantBlur && !flat && !Ease.contrast
+    // where a window of the shell stands on its screen (what it holds on to says it)
+    function spotOf(w) {
+        if (!w || !w.anchors || !w.screen) return Qt.point(0, 0)
+        const a = w.anchors, m = w.margins || ({}), s = w.screen
+        return Qt.point(a.left ? (m.left || 0) : a.right ? s.width - w.width - (m.right || 0) : (s.width - w.width) / 2,
+                        a.top ? (m.top || 0) : a.bottom ? s.height - w.height - (m.bottom || 0) : (s.height - w.height) / 2)
+    }
     // how solid something really gets: see-through without blur behind it, the wallpaper stood between the letters (less than half: you want it clear)
-    function firm(a) { return cannotBlur && a > 0.5 ? Math.max(0.97, a) : a }
+    function firm(a) { return cannotBlur && !fogged && a > 0.5 ? Math.max(0.97, a) : a }
     readonly property real panel: Ease.contrast ? 1 : glassBlur ? glass : Math.max(0.97, glass)
-    readonly property real tiles: glassBlur && !flat && !Ease.contrast ? 0.7 : 1          // the cards that lie on them
+    readonly property real tiles: glassBlur && !flat && !Ease.contrast ? (sk && sk.glass ? 0.52 : 0.7) : 1          // the cards that lie on them
     // V9.1.7: this is the lock screen: its widgets may show things and play music, but change no setting
     property bool locked: false
     // V10: the apps pinned to the dock and how their icons look (the widget Apps)
     property var pins: []
     property string iconLook: "original"
     property string iconShape: ""
+    // the edge of the screen the bar is on ("" : none), and how much of it it takes (shell.qml): the visualizer can start after it
+    property string barEdge: ""
+    property real barRoom: 0
     // no blur and no transparency at all (gaming mode, or Minimal mode with solid windows)
     property bool flat: false
     // windows cover the desktop (rice-busy): the widgets' decorative motion pauses (nobody sees it, and the
@@ -95,7 +107,15 @@ Singleton {
     // picture (the glass of Liquid Glass bends it)
     property string skin: "material"
     property bool skinWall: false       // the style in the colors of the wallpaper
-    readonly property var sk: skinWall ? null : Skins.of(skin, light)
+    property string seed: "#9ec9bd"     // the color the wallpaper gave (Follow.qml), for the style that is made from it
+    readonly property var skTo: skinWall ? null : Skins.of(skin, light, seed)
+    // Dynamic: another wallpaper, or the light side: the colors of everything flow over
+    property var skWas: null
+    property var skLast: null
+    property int skStep: 16
+    onSkToChanged: { if (accentReady && skTo && skTo.glass && skLast && skLast.glass) { skWas = skLast; skA.restart() } skLast = skTo }
+    NumberAnimation { id: skA; target: look; property: "skStep"; from: 0; to: 16; duration: 420 }
+    readonly property var sk: skStep >= 16 || !skWas || !skTo || !skTo.glass ? skTo : Skins.blend(skWas, skTo, skStep / 16)
     readonly property bool clear: skin === "liquid" && !flat && !Ease.contrast
     property string wall: ""
     // progress lines and rings: wavy or flat, and how thick (the theme; settings-app.json)

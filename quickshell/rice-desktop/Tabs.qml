@@ -19,8 +19,27 @@ Item {
     property real ap: at
     Behavior on ap { enabled: ts.moves; NumberAnimation { duration: Look.ms(440); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.emph } }
     clip: true
+    // Dynamic, and room for it: every name is there, and a line under the open one
+    readonly property bool line: !!Look.sk && Look.sk.glass === true && tabs.length > 0 && width / tabs.length >= 92
+    readonly property real col: width / Math.max(1, tabs.length)
+    Rectangle { visible: ts.line; x: ts.ap * ts.col + (ts.col - width) / 2; y: ts.height - 3; width: ts.col * 0.5 * (1 + 0.5 * Math.min(1, Math.abs(ts.at - ts.ap))); height: 3; radius: 1.5; color: ts.acc }
     Repeater {
-        model: ts.tabs
+        model: ts.line ? ts.tabs : []
+        delegate: Item {
+            id: tl
+            required property var modelData
+            required property int index
+            readonly property bool on: ts.at === index
+            x: index * ts.col; width: ts.col; height: ts.height
+            Rectangle { anchors.fill: parent; anchors.margins: 2; anchors.bottomMargin: 6; radius: Look.sq ? 0 : 12; color: ts.chip; opacity: tlm.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
+            Row { anchors.centerIn: parent; anchors.verticalCenterOffset: -2; spacing: 7
+                MIcon { anchors.verticalCenter: parent.verticalCenter; size: 17; name: tl.modelData[0]; glyph: ""; filled: tl.on; color: tl.on ? ts.acc : ts.dim }
+                Text { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, ts.col - 34); elide: Text.ElideRight; text: tl.modelData[1]; color: tl.on ? ts.acc : ts.dim; font.family: Fonts.main; font.pixelSize: 13; font.weight: tl.on ? Font.Bold : Font.DemiBold } }
+            MouseArea { id: tlm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Sfx.play("click"); ts.picked(tl.index) } }
+        }
+    }
+    Repeater {
+        model: ts.line ? [] : ts.tabs
         delegate: Item {
             id: tb
             required property var modelData
@@ -31,9 +50,9 @@ Item {
             Rectangle { anchors.fill: parent; radius: Look.sq ? 0 : height / 2; color: ts.chip; opacity: ts.over === tb.index ? 1 : 0.7; Behavior on opacity { NumberAnimation { duration: 180 } } }
         }
     }
-    Rectangle { height: parent.height; radius: Look.sq ? 0 : height / 2; color: ts.acc; x: ts.ap * (ts.small + 6); width: ts.big }
+    Rectangle { visible: !ts.line; height: parent.height; radius: Look.sq ? 0 : height / 2; color: ts.acc; x: ts.ap * (ts.small + 6); width: ts.big }
     Repeater {
-        model: ts.tabs
+        model: ts.line ? [] : ts.tabs
         delegate: Item {
             id: tn
             required property var modelData

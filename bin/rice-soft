@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""rice-soft: a wallpaper, small and soft: the glass of the shell where the window manager cannot blur (sway, DriftWM).
+
+  rice-soft FILE     prints the soft picture (~/.cache/rice/soft); it is made once for every wallpaper
+
+The shell lays the piece of it that is behind a panel, a widget or a see-through window under that one. It is only a picture, so it
+costs nothing while it is there.
+"""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+
+OUT = os.path.expanduser("~/.cache/rice/soft")
+KEEP = 24
+VIDEO = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
+
+
+def made(src):
+    st = os.stat(src)
+    f = "%s/%s.jpg" % (OUT, hashlib.sha1(("%s %d %d 2" % (src, st.st_mtime_ns, st.st_size)).encode()).hexdigest()[:20])
+    if os.path.exists(f):
+        os.utime(f)
+        return f
+    os.makedirs(OUT, exist_ok=True)
+    im = shutil.which("magick") or shutil.which("convert")
+    tmp, pic = "%s.%d.tmp.jpg" % (f, os.getpid()), src
+    frame = ""
+    if src.lower().endswith(VIDEO) and shutil.which("ffmpeg"):
+        frame = tmp + ".png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-frames:v", "1", "-vf", "scale=480:-2", frame], timeout=20)
+        pic = frame
+    try:
+        if not im:
+            return ""
+        # (read small: a 4K picture is not decoded whole for this)
+        r = subprocess.run([im, "-define", "jpeg:size=960x960", pic + "[0]", "-auto-orient", "-resize", "384x384>", "-blur", "0x9", "-modulate", "100,118", "-quality", "92", tmp], timeout=30)
+        if r.returncode == 0 and os.path.exists(tmp):
+            os.replace(tmp, f)
+    finally:
+        for x in (tmp, frame):
+            if x and os.path.exists(x):
+                os.remove(x)
+    old = sorted((os.path.join(OUT, x) for x in os.listdir(OUT)), key=os.path.getmtime)
+    for x in old[:-KEEP]:
+        os.remove(x)
+    return f if os.path.exists(f) else ""
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or not os.path.isfile(sys.argv[1]):
+        sys.exit(__doc__)
+    try:
+        print(made(sys.argv[1]))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        sys.exit("rice-soft: %s" % e)

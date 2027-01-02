@@ -1252,5 +1252,16 @@
  "Full screen": "На весь экран",
  "Quick panel": "Быстрая панель",
  "Search, or type a sum": "Найти или посчитать",
- "Your buttons": "Ваши кнопки"
+ "Your buttons": "Ваши кнопки",
+ "Choose again": "Выбрать заново",
+ "Click a window · Esc cancels": "Нажмите на окно · Esc отменяет",
+ "Copy a color": "Скопировать цвет",
+ "Drag over a text to copy it · Esc cancels": "Выделите текст, чтобы скопировать · Esc отменяет",
+ "Drag to choose · the camera takes the whole screen · Esc cancels": "Выделите область · камера снимает весь экран · Esc отменяет",
+ "Draw on it first": "Сначала рисовать",
+ "Save it at once": "Сохранять сразу",
+ "Move and resize": "Двигать и менять размер",
+ "Start after the bar": "Начинать после панели",
+ "Take it a few seconds later": "Снять через несколько секунд",
+ "Now playing": "Сейчас играет"
 }

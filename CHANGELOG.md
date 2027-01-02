@@ -1,6 +1,14 @@
 # Changelog
 
 ## V10: a gallery for widgets and wallpapers, 12 new widgets, and tools
+- **Dynamic, a new style** (Settings > Appearance > Styles): soft glass in the colors of your wallpaper. It brings a bar of small pills with your song in it, a clock card with the day, the weather and the next holiday, its own lock screen and its own Settings window. Another style gives you your look back. The idea came from films of the Lucid shell (MIT); the code and the drawings are ours.
+- **A bright wallpaper makes everything light** (Settings > Appearance > Color theme > By the wallpaper): the shell, Settings, kitty and your GTK and Qt apps. A dark one makes them dark again.
+- **Blur on sway.** sway itself has none, so the shell makes it: a soft copy of your wallpaper lies behind the bar, every panel, the widgets and see-through windows such as kitty. It is a picture, so it costs next to nothing. On DriftWM the panels have it too.
+- **The screenshot tool is new:** mark something and the tools come up right there: pen, marker, arrow, box, circle, text, numbers, soft blur and pixels for what nobody should read, undo and redo. Then the tick saves it, or copy, pin, read its text. A timer of 3, 5 or 10 seconds, and a switch for saving at once.
+- **Settings has a second window** (Appearance > Look of Settings > Material): your account on top, every page in one calm list, back and forward, and a side that folds to signs.
+- **The visualizer** has a slider for how see-through it is, up to 128 thin bars, and at the top it starts under the bar instead of behind it.
+- **Nicer widgets:** a clock on a card, a music card that is all cover with a line that fills as it plays, a clearer player.
+- **Pull on the empty desktop** and a clear blue frame follows the mouse, like in Windows 11.
 - **The app menu of the dock is new:** it grows out of its button. Your pinned apps on top, all the others under them, as a grid or a list, the arrow keys, and a search that works out sums ("12*3+4"). At the bottom Settings and the power buttons.
 - **Quick panel, a new module for the bar** (Settings > Bar > Modules): Wi-Fi and volume in one pill. It opens brightness, volume, the network, Bluetooth and a grid of buttons; the pencil says which. The arrow beside the power button opens lock, sleep, log out, restart and shut down. Also on the dock.
 - **Minimize on niri:** SUPER + H puts a window away, SUPER + SHIFT + H brings it back. niri has no minimizing of its own: the window waits on a workspace that the bar does not show.

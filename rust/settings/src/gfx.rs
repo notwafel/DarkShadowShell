@@ -48,7 +48,8 @@ pub fn changed(tiles: &[u64], old: &[u64], pw: i32, ph: i32) -> Vec<[i32; 4]> {
 }
 #[derive(Default)]
 pub struct Canvas { pub items: Vec<Item>, pub st: St, stack: Vec<St>, pub pw: i32, pub ph: i32, /// the next picture has no holes
-    pub solid: bool, /// its edges are clear: they need no smoothing
+    pub solid: bool, /// it is drawn in squares when it is bigger than it is (smooth: false); in the command its op has 2 more
+    pub sharp: bool, /// its edges are clear: they need no smoothing
     pub bare: bool }
 impl Default for St { fn default() -> Self { St { m: Transform::identity(), op: 1.0, clip: [0.0; 4] } } }
 
@@ -59,7 +60,7 @@ fn hc(h: &mut u64, c: C) { for v in c { hh(h, (v * 255.0 + 0.5) as u64) } }
 fn full(c: &Cmd, solid: bool, clip: [i32; 4]) -> [i32; 4] {
     let within = |l: f32, t: f32, r: f32, b: f32| inter([l.ceil() as i32, t.ceil() as i32, r.floor() as i32, b.floor() as i32], clip); match c {
         Cmd::Rect { r, rad, fill, to: None, bw, bc } if fill[3] >= 0.999 => { let q = rad.iter().fold(0.0f32, |a, b| a.max(*b)); let e = if *bw > 0.0 && bc[3] < 0.999 { *bw } else { 0.0 }; if r[3] - r[1] >= r[2] - r[0] { within(r[0] + e, r[1] + q.max(e), r[2] - e, r[3] - q.max(e)) } else { within(r[0] + q.max(e), r[1] + e, r[2] - q.max(e), r[3] - e) } }
-        Cmd::Img { i, inv, see, op, exact, tile: false } if solid && *op >= 0.999 && inv[1].abs() < 1e-6 && inv[3].abs() < 1e-6 && inv[0] > 0.0 && inv[4] > 0.0 => if *exact && see.is_none() { within(-inv[2], -inv[5], i.w as f32 - inv[2], i.h as f32 - inv[5]) } else { match see { Some((r, rad, m)) if m[1].abs() < 1e-6 && m[3].abs() < 1e-6 && m[0] > 0.0 && m[4] > 0.0 => { let q = rad[0]; within((r[0] + q - m[2]) / m[0] + 1.0, (r[1] - m[5]) / m[4] + 1.0, (r[0] + r[2] - q - m[2]) / m[0] - 1.0, (r[1] + r[3] - m[5]) / m[4] - 1.0) } _ => [0; 4] } },
+        Cmd::Img { i, inv, see, op, exact, tile: false } if solid && *op % 2.0 >= 0.999 && inv[1].abs() < 1e-6 && inv[3].abs() < 1e-6 && inv[0] > 0.0 && inv[4] > 0.0 => if *exact && see.is_none() { within(-inv[2], -inv[5], i.w as f32 - inv[2], i.h as f32 - inv[5]) } else { match see { Some((r, rad, m)) if m[1].abs() < 1e-6 && m[3].abs() < 1e-6 && m[0] > 0.0 && m[4] > 0.0 => { let q = rad[0]; within((r[0] + q - m[2]) / m[0] + 1.0, (r[1] - m[5]) / m[4] + 1.0, (r[0] + r[2] - q - m[2]) / m[0] - 1.0, (r[1] + r[3] - m[5]) / m[4] - 1.0) } _ => [0; 4] } },
         _ => [0; 4] }
 }
 fn inter(a: [i32; 4], b: [i32; 4]) -> [i32; 4] { [a[0].max(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].min(b[3])] }
@@ -143,10 +144,11 @@ impl Canvas {
     /// a picture laid over x y w h of the item, `part` of it (in its pixels), seen through round corners
     #[allow(clippy::too_many_arguments)]
     pub fn img(&mut self, i: &Arc<Img>, key: u64, x: f32, y: f32, w: f32, h: f32, part: [f32; 4], see: Option<([f32; 4], f32)>, tile: bool) {
-        let bare = std::mem::take(&mut self.bare); let solid = std::mem::take(&mut self.solid); let op = self.st.op; if op < 0.002 || w <= 0.0 || h <= 0.0 || self.hidden() || i.w == 0 || i.h == 0 { return } let bb = corners(&self.st.m, x, y, w, h);
+        let bare = std::mem::take(&mut self.bare); let solid = std::mem::take(&mut self.solid); let sharp = std::mem::take(&mut self.sharp); let op = self.st.op; if op < 0.002 || w <= 0.0 || h <= 0.0 || self.hidden() || i.w == 0 || i.h == 0 { return } let bb = corners(&self.st.m, x, y, w, h);
         let to = Transform::from_row(w / part[2], 0.0, 0.0, h / part[3], x - part[0] * w / part[2], y - part[1] * h / part[3]).post_concat(self.st.m); let Some(inv) = to.invert() else { return }; let mut inv = inv; let near = |a: f32, b: f32| (a - b).abs() < 0.02;
         // the same size as it is shown: every pixel goes to one pixel of the window
         let exact = !tile && self.upright() && near(to.sx, 1.0) && near(to.sy, 1.0) && (to.sx - 1.0).abs() * (i.w as f32) < 0.6 && (to.sy - 1.0).abs() * (i.h as f32) < 0.6; if exact { inv = Transform::from_translate(-to.tx.round(), -to.ty.round()) }
+        let op = if sharp && !exact && !tile { op + 2.0 } else { op };
         let see2 = see.or(Some(([x, y, w, h], 0.0))).and_then(|(r, rad)| self.st.m.invert().map(|v| (r, [rad; 4], arr(&v)))); let plain = exact && see.is_none(); let mut base = 4u64; hf(&mut base, op * 4.0); for v in arr(&inv) { hf(&mut base, v * 64.0) } if let Some((r, q)) = see { for v in r { hf(&mut base, v) } hf(&mut base, q) } let mut k = base; hh(&mut k, key); let fine = if !tile && inv.kx.abs() < 1e-6 && inv.ky.abs() < 1e-6 && inv.sx > 0.0 && inv.sy > 0.0 { fine(key).filter(|f| f.len() == (((i.w + TILE - 1) / TILE) * ((i.h + TILE - 1) / TILE)) as usize).map(|f| (f, base)) } else { None };
         let bb = if plain { let (tx, ty) = (-inv.tx, -inv.ty); [bb[0].round().max(tx), bb[1].round().max(ty), bb[2].round().min(tx + i.w as f32), bb[3].round().min(ty + i.h as f32)] } else { bb };
         self.solid = solid; self.push_fine(Cmd::Img { i: i.clone(), inv: arr(&inv), see: if plain || bare && see.is_none() { None } else { see2 }, op, exact, tile }, bb, k, fine)
@@ -230,6 +232,7 @@ impl Canvas {
 }
 #[allow(clippy::too_many_arguments)]
 #[inline(always)] fn image(buf: &mut [u32], up: usize, w: usize, c: [i32; 4], im: &Img, inv: &[f32; 6], see: Option<&([f32; 4], [f32; 4], [f32; 6])>, op: f32, exact: bool, tile: bool) {
+    let sharp = op >= 2.0; let op = if sharp { op - 2.0 } else { op }; let near = |f: u32| if !sharp { f } else if f >= 128 { 256 } else { 0 };
     let k0 = (op.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
     if exact { if see.is_none() { let (ox, oy) = (inv[2] as i32, inv[5] as i32); for y in c[1]..c[3] { let sy = y + oy; if sy < 0 || sy >= im.h { continue } let (a, b) = (c[0].max(-ox), c[2].min(im.w - ox)); if a >= b { continue } let src = &im.d[(sy * im.w + a + ox) as usize..][..(b - a) as usize]; let dst = &mut buf[(y as usize - up) * w + a as usize..][..(b - a) as usize]; line(dst, src, k0) } return } }
     // turned, with nothing around it: straight through the picture
@@ -243,7 +246,7 @@ impl Canvas {
     let at = |x: i32, y: i32| -> [u32; 4] { if tile { split(im.d[(y.rem_euclid(im.h) * im.w + x.rem_euclid(im.w)) as usize]) } else { split(im.d[(y.clamp(0, im.h - 1) * im.w + x.clamp(0, im.w - 1)) as usize]) } };
     let up_ = sc.as_ref().is_none_or(|s| s.1[1].abs() < 1e-6 && s.1[3].abs() < 1e-6 && s.1[0] > 0.0); let same = exact && !tile && up_; let plain = !exact && up_ && inv[1].abs() < 1e-6 && inv[3].abs() < 1e-6 && im.w > 1 && im.h > 1;
     let turns: Vec<(u32, u32, u32)> = if plain && tile { (c[0]..c[2]).map(|x| { let u = inv[0] * (x as f32 + 0.5) + inv[2] - 0.5; let f = u.floor(); let i = (f as i32).rem_euclid(im.w); (i as u32, if i + 1 == im.w { 0 } else { i as u32 + 1 }, ((u - f) * 256.0) as u32) }).collect() } else { vec![] };
-    let cols: Vec<(u32, u32)> = if plain && !tile { (c[0]..c[2]).map(|x| { let u = (inv[0] * (x as f32 + 0.5) + inv[2] - 0.5).clamp(0.0, im.w as f32 - 1.0); let i = (u as i32).min(im.w - 2); (i as u32, ((u - i as f32) * 256.0) as u32) }).collect() } else { vec![] };
+    let cols: Vec<(u32, u32)> = if plain && !tile { (c[0]..c[2]).map(|x| { let u = (inv[0] * (x as f32 + 0.5) + inv[2] - 0.5).clamp(0.0, im.w as f32 - 1.0); let i = (u as i32).min(im.w - 2); (i as u32, near(((u - i as f32) * 256.0) as u32)) }).collect() } else { vec![] };
     struct Held(i32, i32, Vec<u32>, Vec<u32>); impl Held { fn swap(&mut self) { std::mem::swap(&mut self.0, &mut self.1); std::mem::swap(&mut self.2, &mut self.3) } } let mut held = Held(-9, -9, vec![], vec![]);
     for y in c[1]..c[3] { let mut skip = (0, 0);
         if plain || same { let py = y as f32 + 0.5; let (l, r) = match &sc { Some((s, m, q)) => { let yy = (m[4] * py + m[5]) * q; let (l, r) = s.inner(yy); (((l + 0.5) / q - m[2]) / m[0] - 0.5, ((r - 0.5) / q - m[2]) / m[0] - 0.5) } None => (c[0] as f32, c[2] as f32) }; let (a, b) = ((l.ceil().max(c[0] as f32)) as i32, ((r.floor() + 1.0).min(c[2] as f32)) as i32);
@@ -251,14 +254,14 @@ impl Canvas {
             } else if b > a && tile { skip = (a, b); let v = inv[4] * py + inv[5] - 0.5; let f = v.floor(); let j = (f as i32).rem_euclid(im.h) as usize; let fv = ((v - f) * 256.0) as u32; let iw = im.w as usize; let (r0, r1) = (&im.d[j * iw..][..iw], &im.d[(if j + 1 == im.h as usize { 0 } else { j + 1 }) * iw..][..iw]); let row = &mut buf[(y as usize - up) * w + a as usize..(y as usize - up) * w + b as usize];
                 // (most of a picture that repeats is empty: snow)
                 for (d, &(i, n, fu)) in row.iter_mut().zip(&turns[(a - c[0]) as usize..]) { let (p, q, r, t) = (r0[i as usize], r0[n as usize], r1[i as usize], r1[n as usize]); if p | q | r | t != 0 { lay(d, mix4(p, q, r, t, fu, fv), k0) } }
-            } else if b > a { skip = (a, b); let v = (inv[4] * py + inv[5] - 0.5).clamp(0.0, im.h as f32 - 1.0); let j = (v as i32).min(im.h - 2); let fv = ((v - j as f32) * 256.0) as u32; let iw = im.w as usize; let row = &mut buf[(y as usize - up) * w + a as usize..(y as usize - up) * w + b as usize];
+            } else if b > a { skip = (a, b); let v = (inv[4] * py + inv[5] - 0.5).clamp(0.0, im.h as f32 - 1.0); let j = (v as i32).min(im.h - 2); let fv = near(((v - j as f32) * 256.0) as u32); let iw = im.w as usize; let row = &mut buf[(y as usize - up) * w + a as usize..(y as usize - up) * w + b as usize];
                 // a line of the picture is stretched once, and serves as long as it is one of the two around y
                 if held.1 == j { held.swap() } for (n, (l, h)) in [(&mut held.2, &mut held.0), (&mut held.3, &mut held.1)].into_iter().enumerate() { let j = j + n as i32; if *h != j { *h = j; let r = &im.d[j as usize * iw..][..iw]; l.resize(cols.len(), 0); for (o, &(i, fu)) in l.iter_mut().zip(&cols) { let i = (i as usize).min(iw - 2); *o = mix(r[i], r[i + 1], fu) } } }
                 let (p, q) = (&held.2[(a - c[0]) as usize..][..row.len()], &held.3[(a - c[0]) as usize..][..row.len()]); if k0 >= 255 { for ((d, p), q) in row.iter_mut().zip(p).zip(q) { *d = lays(*d, mix(*p, *q, fv)) } } else { for ((d, p), q) in row.iter_mut().zip(p).zip(q) { lay(d, mix(*p, *q, fv), k0) } } } }
         let mut x = c[0] - 1; loop { x += 1; if x == skip.0 && skip.1 > skip.0 { x = skip.1 } if x >= c[2] { break }
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5); let mut k = k0;
         if let Some((s, m, q)) = &sc { let v = s.cov_at((m[0] * px + m[1] * py + m[2]) * q, (m[3] * px + m[4] * py + m[5]) * q); if v <= 0.0 { continue } k = (v * op * 255.0 + 0.5) as u32 }
-        let (u, v) = (inv[0] * px + inv[1] * py + inv[2] - 0.5, inv[3] * px + inv[4] * py + inv[5] - 0.5); let (fu, fv) = (u.floor(), v.floor()); let (a, b) = (((u - fu) * 256.0) as u32, ((v - fv) * 256.0) as u32); let (ix, iy) = (fu as i32, fv as i32);
+        let (u, v) = (inv[0] * px + inv[1] * py + inv[2] - 0.5, inv[3] * px + inv[4] * py + inv[5] - 0.5); let (fu, fv) = (u.floor(), v.floor()); let (a, b) = (near(((u - fu) * 256.0) as u32), near(((v - fv) * 256.0) as u32)); let (ix, iy) = (fu as i32, fv as i32);
         let s = if exact { at((px + inv[2]) as i32, (py + inv[5]) as i32) } else if a == 0 && b == 0 { at(ix, iy) } else { let (p, q, r, t) = (at(ix, iy), at(ix + 1, iy), at(ix, iy + 1), at(ix + 1, iy + 1)); std::array::from_fn(|i| ((p[i] * (256 - a) + q[i] * a) * (256 - b) + (r[i] * (256 - a) + t[i] * a) * b + 32768) >> 16) };
         if s[3] > 0 { let d = &mut buf[(y as usize - up) * w + x as usize]; *d = over(*d, s, k) }
     } }

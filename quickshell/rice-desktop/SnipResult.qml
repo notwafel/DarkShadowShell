@@ -84,6 +84,7 @@ PanelWindow {
         height: col.height + 32
         radius: Look.sq ? 0 : (28)
         color: pal.surface
+        Fog { under: card; r: card.radius }
         border.width: 1; border.color: pal.line
         opacity: sr.t
         HoverHandler { id: hover }

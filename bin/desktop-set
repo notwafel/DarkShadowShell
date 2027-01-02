@@ -25,13 +25,13 @@ WIDGETS = ["media", "resources", "visualizer", "battery", "focus", "date", "sky"
 MERGED = {"weather": "sky", "wpills": "sky", "nowring": "player", "playpill": "player", "lyrics": "player"}
 FAMILY = {"sky": ("sky", "forecast"), "player": ("media", "music", "player")}
 # what the widget editor stores per widget (Settings > Desktop > Edit widgets, or SUPER+ALT+W)
-GEOM = ("output", "x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "words",
+GEOM = ("output", "x", "y", "scale", "w", "h", "opacity", "bg", "style", "flip", "color", "font", "focus", "bars", "shape", "gap", "gain", "edge", "clear", "words",
         "stack", "tall", "lift", "tint", "depth", "cities", "day", "title", "photo", "every", "cmd", "px", "frame", "make", "mirror", "turn")
 # the visualizer's bars (Edit mode > Visualizer)
-VIZ = {"bars": ["16", "32", "48", "64"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
-       "edge": ["bottom", "top", "left", "right"]}
+VIZ = {"bars": ["16", "32", "48", "64", "96", "128"], "shape": ["square", "rounded", "pill"], "gap": ["thin", "normal", "wide"], "gain": ["1", "1.4", "2", "2.8"],
+       "edge": ["bottom", "top", "left", "right"], "clear": ["on", "off"]}
 STYLES = {"visualizer": ["rounded", "bars", "pills", "blocks", "peaks", "echo", "liquid", "hills", "stems", "steps"],
-          "clock": ["expressive", "stacked", "shape", "analog", "pen", "bubble", "glass", "fine", "rail", "beads", "digital", "line", "cookie", "pixel", "flip", "pair", "rings", "orbit", "ruler", "matrix", "binary", "bloom", "quad", "pills", "watch", "duo", "tide", "arch", "dial"],
+          "clock": ["expressive", "stacked", "shape", "analog", "pen", "bubble", "glass", "fine", "rail", "beads", "digital", "line", "cookie", "pixel", "flip", "pair", "rings", "orbit", "ruler", "matrix", "binary", "card", "bloom", "quad", "pills", "watch", "duo", "tide", "arch", "dial"],
           "date": ["flower", "cookie", "clover", "sun", "square", "circle", "leaf", "line", "arc", "heart", "softburst", "gem", "puffy", "arch", "verysunny", "pixelcircle"],
           "words": ["left", "middle", "line", "stack", "card"],
           "count": ["auto", "flower", "cookie", "clover", "sun", "square", "circle", "number", "bar", "heart", "softburst", "gem", "puffy", "arch", "verysunny", "pixelcircle"],

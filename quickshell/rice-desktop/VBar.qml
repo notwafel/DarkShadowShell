@@ -185,6 +185,7 @@ PanelWindow {
             visible: vb.zoned && z.mods.length > 0
             radius: Look.sq ? 0 : (vb.notch ? 20 : vb.barW / 2)
             color: vb.bg
+            Fog { under: zbg; r: zbg.radius; flatL: vb.notch && !vb.atRight; flatR: vb.notch && vb.atRight; flatT: vb.notch && z.side < 0; flatB: vb.notch && z.side > 0 }
             // a notch: straight at the edge, soft corners above and below it
             topLeftRadius: vb.notch && (!vb.atRight || z.side < 0) ? 0 : radius; bottomLeftRadius: vb.notch && (!vb.atRight || z.side > 0) ? 0 : radius
             topRightRadius: vb.notch && (vb.atRight || z.side < 0) ? 0 : radius; bottomRightRadius: vb.notch && (vb.atRight || z.side > 0) ? 0 : radius
@@ -229,6 +230,7 @@ PanelWindow {
             visible: vb.one
             radius: Look.sq || vb.flow ? 0 : vb.barW / 2
             color: vb.bg
+            Fog { under: panel; r: panel.radius }
         }
         // the screen looks rounded beside it
         Ear { id: footT; visible: vb.flow && !Look.sq; r: 20; fill: vb.bg; turn: vb.atRight ? 1 : 0; x: vb.atRight ? -r : parent.width; y: 0 }

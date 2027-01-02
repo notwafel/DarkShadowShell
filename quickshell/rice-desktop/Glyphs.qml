@@ -5,6 +5,7 @@ import QtQuick
 // places name only the Material icon and were empty then
 QtObject {
     readonly property var map: ({
+        "circle": 0xF0766, "rectangle": 0xF05C6, "grid_on": 0xF02C1, "document_scanner": 0xF0113, "counter_1": 0xF0CA0, "ink_highlighter": 0xF0652, "draw": 0xF0F49, "title": 0xF0284, "fiber_manual_record": 0xF044A, "arrow_outward": 0xF005C,
         "account_circle": 0xF0009, "add": 0xF0415, "air": 0xF059D, "airplanemode_active": 0xF001D, "apps": 0xF003B, "arrow_back": 0xF004D, "arrow_downward": 0xF0045, "arrow_drop_down": 0xF035D,
         "arrow_forward": 0xF0054, "arrow_upward": 0xF005D, "aspect_ratio": 0xF0A24, "auto_awesome": 0xF0674, "autorenew": 0xF006A, "balance": 0xF05D1, "battery_full": 0xF0079, "battery_horiz_075": 0xF0079,
         "battery_saver": 0xF032A, "bedtime": 0xF0594, "bluetooth": 0xF00AF, "bluetooth_disabled": 0xF00B2, "bluetooth_searching": 0xF00B1, "blur_on": 0xF00B5, "bolt": 0xF140B, "brightness_5": 0xF00DE,

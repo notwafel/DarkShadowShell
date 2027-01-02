@@ -1253,5 +1253,16 @@
  "Full screen": "Pełny ekran",
  "Quick panel": "Szybki panel",
  "Search, or type a sum": "Szukaj albo wpisz działanie",
- "Your buttons": "Twoje przyciski"
+ "Your buttons": "Twoje przyciski",
+ "Choose again": "Wybierz jeszcze raz",
+ "Click a window · Esc cancels": "Kliknij okno · Esc anuluje",
+ "Copy a color": "Skopiuj kolor",
+ "Drag over a text to copy it · Esc cancels": "Zaznacz tekst, żeby go skopiować · Esc anuluje",
+ "Drag to choose · the camera takes the whole screen · Esc cancels": "Przeciągnij, aby zaznaczyć · aparat robi cały ekran · Esc anuluje",
+ "Draw on it first": "Najpierw rysowanie",
+ "Save it at once": "Zapisz od razu",
+ "Move and resize": "Przesuń i zmień rozmiar",
+ "Start after the bar": "Zaczynaj za paskiem",
+ "Take it a few seconds later": "Zrób kilka sekund później",
+ "Now playing": "Teraz gra"
 }

@@ -39,7 +39,7 @@ def shown(name):
     return re.findall(r'\{ k: "(\w+)"', part)
 
 
-want(shown("locks") == ["depth"] + scenes + ["cards", "glance", "classic"], "Settings shows the looks of the lock screen: %s" % shown("locks"))
+want(shown("locks") == ["depth", "dynamic"] + scenes + ["cards", "glance", "classic"], "Settings shows the looks of the lock screen: %s" % shown("locks"))
 want(shown("aways") == ["off"] + away, "Settings shows the pictures: %s" % shown("aways"))
 login = re.search(r"case \"\$v\" in ([\w|]+)\)", sddm).group(1).split("|")
 want(set(shown("logins")) == set(login) | {"depth"}, "Settings shows the looks of the login screen: %s" % shown("logins"))

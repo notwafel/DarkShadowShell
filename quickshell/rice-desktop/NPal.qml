@@ -18,7 +18,7 @@ QtObject {
     readonly property bool light: !dark && (theme === "white" || Look.light)
     readonly property real a: Look.flat || Ease.contrast ? 1 : soft ? alpha : Look.firm(alpha)
     // V10: a style with its own colors (Skins.js)
-    readonly property var sk: Look.skinWall ? null : Skins.of(Look.skin, light)
+    readonly property var sk: Look.skinWall ? null : light === Look.light ? Look.sk : Skins.of(Look.skin, light, Look.seed)
     property bool soft: false               // a soft picture of our own lies behind it already
     property bool noGlass: false            // it has to cover what is behind it (Edit mode)
     readonly property bool clear: Look.clear && Look.glassBlur && !noGlass
@@ -30,7 +30,7 @@ QtObject {
     // the surface and the cards on it
     // V5.02 Minimal mode: the shell theme takes the bar's surface (menus, the control center and pop-ups were near
     // black next to a tinted bar); a theme you picked (graphite, black ...) stays as it is
-    readonly property color surface: clear ? (light ? Qt.rgba(1, 1, 1, 0.66) : Qt.rgba(0.05, 0.055, 0.07, 0.36)) : sk ? Qt.alpha(sk.surface, Look.flat || Ease.contrast ? 1 : Math.max(sk.a, a)) : (theme === "shell" && Look.sq ? minSurface : baseSurface)
+    readonly property color surface: clear ? (light ? Qt.rgba(1, 1, 1, 0.66) : Qt.rgba(0.05, 0.055, 0.07, 0.36)) : sk ? Qt.alpha(sk.surface, Look.flat || Ease.contrast ? 1 : sk.glass ? Math.max(0.3, Math.min(1, a * 0.8)) : Math.max(sk.a, a)) : (theme === "shell" && Look.sq ? minSurface : baseSurface)
     readonly property color baseSurface: {
         if (light) switch (theme) {
         case "black": return Qt.rgba(1, 1, 1, a)

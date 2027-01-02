@@ -13,6 +13,8 @@ Item {
     property real topPadding: 22
     property bool fixed: false                    // true: this one cannot be folded
     readonly property string pick: sym.length ? sym : Symbols.of(I18n.en(text))
+    readonly property bool plain: Prefs.winLook === "dynamic"      // V10, the Material window: only the words
+    onPlainChanged: nameT.basePx = plain ? 15 : 19          // (T.qml keeps the size it began with)
     property bool any: false                      // something stands under it (a title alone has nothing to fold)
     function count() { any = members().some(function(x) { return x.visible || st.folded }) }
     readonly property bool can: !fixed && any && !!parent && parent.foldable === true && text !== ""
@@ -57,6 +59,7 @@ Item {
     // the symbol in a tonal circle; one with no symbol of its own gets a spark, never an empty circle (V8.30)
     Rectangle {
         id: badge
+        visible: !st.plain
         x: 4; y: st.topPadding
         width: 44; height: 44; radius: M3.sq ? 0 : (15 * M3.shapeK)
         color: M3.tone.box
@@ -64,11 +67,11 @@ Item {
     }
     Column {
         id: col
-        x: badge.x + badge.width + 14
-        y: st.topPadding + (st.sub.length && !st.folded ? 0 : 10)
+        x: st.plain ? 18 : badge.x + badge.width + 14
+        y: st.topPadding + (st.sub.length && !st.folded ? 0 : st.plain ? 14 : 10)
         width: st.width - x - (st.can ? 56 : 4)
         spacing: 2
-        T { kind: "title"; text: st.text; font.pixelSize: 19; font.weight: Font.DemiBold; color: M3.ink; width: parent.width; elide: Text.ElideRight }
+        T { id: nameT; kind: "title"; text: st.text; font.pixelSize: st.plain ? 15 : 19; font.weight: Font.DemiBold; color: st.plain ? M3.inkDim : M3.ink; width: parent.width; elide: Text.ElideRight }
         T { kind: "reading"; visible: st.sub.length > 0 && !st.folded; text: st.sub; color: M3.inkDim; font.pixelSize: 12; width: parent.width; wrapMode: Text.WordWrap }
     }
     Rectangle {

@@ -150,6 +150,7 @@ PanelWindow {
         radius: Look.sq ? 0 : Math.min(width / 2, height / 2, 34)
         color: pal.surface
         border.width: 1; border.color: pal.line
+        Fog { under: parent }
         Skin { r: parent.radius }
         opacity: Math.min(1, am.t * 5)
         clip: true

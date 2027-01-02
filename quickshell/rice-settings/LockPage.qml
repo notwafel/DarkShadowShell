@@ -15,6 +15,7 @@ Item {
     // the looks: the scenes (Scene.qml), and the ones from before them
     readonly property var locks: [
         { k: "depth", n: "Depth", d: "A big clock behind the person in your wallpaper, your music and notifications at the side", old: "lock", scene: false },
+        { k: "dynamic", n: "Dynamic", d: "Your music in a cookie with a ring round it, a big clock, and everything else in one quiet row", old: "lock", scene: false },
         { k: "atom", n: "Atom", d: "The time is the nucleus. Every letter of your password is one more electron" },
         { k: "orbit", n: "Orbit", d: "Three planets are the hours, the minutes and the seconds. Your picture is the sun" },
         { k: "horizon", n: "Horizon", d: "A black hole bends the light of your wallpaper, and what you type falls in" },
@@ -90,7 +91,7 @@ Item {
     Process { id: depGet; command: ["bash", "-c", "\"$HOME/.local/bin/rice-depth\" setup"]; stdout: SplitParser { onRead: function(l) { page.ctl.status = l } }
         onExited: function(c) { page.depBusy = false; page.ctl.status = c === 0 ? I18n.t("Ready") : I18n.t("That did not work: is there a connection?"); depP.running = true; refresh.restart() } }
     readonly property bool classic: v("style", "depth") === "classic"
-    readonly property bool glance: v("style", "depth") === "glance"
+    readonly property bool glance: v("style", "depth") === "glance" || v("style", "depth") === "dynamic"
     // V5.03: unlock with a finger (rice-lock fingerprint: is there a reader with a finger enrolled)
     property var fpInfo: ({ ok: false, why: "" })
     Process {
@@ -353,7 +354,7 @@ Item {
 
             SectionTitle { text: I18n.t("What it shows"); sub: page.depth || page.sceneOn ? I18n.t("Notifications show only which app and how many, never what they say.") : page.classic ? I18n.t("Small lines at the bottom of the lock screen.") : (page.glance ? I18n.t("Glance shows the apps with notifications (only their icons), your music and the week.") : I18n.t("Cards shows your music on its own card.")) }
             ToggleRow { label: I18n.t("Media"); desc: I18n.t("What is playing right now"); dflt: true; checked: page.v("media", true) === true; onToggled: function(x) { page.setv("media", x ? "on" : "off") } }
-            ToggleRow { visible: page.classic || page.glance; label: I18n.t("Resources"); desc: I18n.t("CPU, RAM and GPU usage"); dflt: false; checked: page.v("resources", false) === true; onToggled: function(x) { page.setv("resources", x ? "on" : "off") } }
+            ToggleRow { visible: page.classic || page.v("style", "depth") === "glance"; label: I18n.t("Resources"); desc: I18n.t("CPU, RAM and GPU usage"); dflt: false; checked: page.v("resources", false) === true; onToggled: function(x) { page.setv("resources", x ? "on" : "off") } }
             ToggleRow { visible: page.v("style", "depth") !== "cards"; label: I18n.t("Notifications"); desc: I18n.t("How many notifications are waiting"); dflt: true; checked: page.v("notifications", true) === true; onToggled: function(x) { page.setv("notifications", x ? "on" : "off") } }
             ToggleRow { visible: page.classic || page.glance; label: I18n.t("Weather"); desc: I18n.t("Current weather from wttr.in"); dflt: false; checked: page.v("weather", false) === true; onToggled: function(x) { page.setv("weather", x ? "on" : "off") } }
             Row {

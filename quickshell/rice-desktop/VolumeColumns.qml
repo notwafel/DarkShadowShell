@@ -134,6 +134,7 @@ PanelWindow {
         width: row.width + 32; height: 340
         radius: Look.sq ? 0 : 34
         color: pal.surface
+        Fog { under: card; r: card.radius }
         border.width: 1; border.color: pal.line
         y: (parent.height - height) / 2
         // it comes out of its edge

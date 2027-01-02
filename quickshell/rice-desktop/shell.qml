@@ -353,8 +353,11 @@ ShellRoot {
     Binding { target: Desk; property: "edge"; value: root.barRef.bc.position || "top" }
     Binding { target: Look; property: "cannotBlur"; value: Wm.plain || Wm.drift }
     Binding { target: Look; property: "blursAll"; value: (Wm.mango || (Wm.sway && Wm.fx)) && Look.glassBlur && !Look.flat }
+    Binding { target: Look; property: "barEdge"; value: root.barRef.bc.enabled === false || root.barRef.bc.autohide === true ? "" : root.barRef.bc.position || "top" }
+    Binding { target: Look; property: "barRoom"; value: root.barRef.barH + root.barRef.gap }
+    Binding { target: Walls; property: "current"; value: root.wallpaper }
     Binding { target: Look; property: "wall"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return /\.(png|jpe?g|webp|bmp)$/i.test(p) ? p : "" } }
-    Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return (Wm.mango || Wm.sway) && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
+    Binding { target: Look; property: "wallPath"; value: { const p = (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; return (Wm.mango || Wm.sway || Wm.drift) && /\.(png|jpe?g|webp|gif|bmp)$/i.test(p) ? p : "" } }
     readonly property bool covered: (!Desk.awake || root.editing || (Wm.hypr && root.busy)) && !root.locked
     Binding { target: Look; property: "covered"; value: root.covered }
     // V9.8.1: the bar and the island keep running while the lock screen is up, but nothing behind it is seen
@@ -391,6 +394,7 @@ ShellRoot {
     Timer { id: watchT; interval: 3000; onTriggered: busyProc.running = true }
 
     // ---- the desktop menu (right-click the desktop). Made before the widgets, so they stay on top of its catcher
+    UnderGlass { }
     DeskMenu { editing: root.editing; onEditRequested: output => root.startEditing("", output); wallpaper: (Mon.widgetScreen ? Walls.of(Mon.widgetScreen.name) : "") || root.wallpaper; holes: Object.keys(root.wins).map(function(k) { return root.wins[k] }).filter(function(w) { return w && w.passive !== true }) }
 
     // a screen that is plugged in gets its wallpaper back
@@ -777,8 +781,12 @@ ShellRoot {
                 vizWin.px = want[0]; vizWin.py = want[1]; vizWin.fw = want[2]; vizWin.fh = want[3]
                 root.saveGeom("visualizer")
             }
+            // (on the edge the bar is on it starts behind the bar, unless you let it go under it: "clear")
+            readonly property real off: edge === Look.barEdge && root.optOf("visualizer", "clear", "on") !== "off" ? Look.barRoom : 0
             VizWidget { anchors.centerIn: parent
-                width: vizWin.side ? parent.height : parent.width; height: vizWin.side ? parent.width : parent.height
+                anchors.horizontalCenterOffset: vizWin.edge === "left" ? vizWin.off / 2 : vizWin.edge === "right" ? -vizWin.off / 2 : 0
+                anchors.verticalCenterOffset: vizWin.edge === "top" ? vizWin.off / 2 : vizWin.edge === "bottom" ? -vizWin.off / 2 : 0
+                width: vizWin.side ? parent.height : parent.width; height: Math.max(20, (vizWin.side ? parent.width : parent.height) - vizWin.off)
                 rotation: !vizWin.side ? 0 : (vizWin.edge === "left" ? 90 : -90)
                 running: vizWin.contentActive && !root.wholeScreen; style: vizWin.style0; flip: vizWin.edge === "top"; pal: vizWin.pal; colorMode: vizWin.vcolor !== "" ? vizWin.vcolor : "accent"
                 nBars: Number(root.optOf("visualizer", "bars", 64)); shape: root.optOf("visualizer", "shape", "square"); spacing: root.optOf("visualizer", "gap", "normal")

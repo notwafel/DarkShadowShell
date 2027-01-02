@@ -221,7 +221,7 @@ def with_parent():
         pass
 
 
-def watch(say, whole=True):
+def watch(say, tick=0):
     """say(snapshot) now and after every change; many changes in a row are one"""
     while True:
         try:
@@ -229,7 +229,13 @@ def watch(say, whole=True):
             ev.ask(SUB, json.dumps(["workspace", "window", "output"]))
             say(snapshot(c))
             while True:
-                ev.read()
+                if tick:                               # (sway says nothing about a window that is pulled bigger)
+                    ev.s.settimeout(tick)
+                try:
+                    ev.read()
+                except (socket.timeout, TimeoutError):
+                    say(snapshot(c))
+                    continue
                 ev.s.settimeout(0.012)                 # (one switch is three or four events)
                 try:
                     for _ in range(40):
@@ -255,7 +261,7 @@ def watch_out():
             sys.stdout.write(j + "\n")
             sys.stdout.flush()
     with_parent()
-    watch(say)
+    watch(say, 0 if fancy() else 0.8)
 
 
 def tile():

@@ -3,7 +3,7 @@
 // LooksFun.qml, by the key "widget-look". bin/desktop-set has the same names (tests/looks.py compares the two).
 // widget: [[look, name], ...]   the looks that came in V10
 const MORE = {
-    clock: [["flip", "Flip"], ["pair", "Pair"], ["rings", "Rings"], ["orbit", "Orbit"], ["ruler", "Ruler"], ["matrix", "Matrix"], ["binary", "Binary"], ["bloom", "Bloom"], ["quad", "Four shapes"], ["pills", "Two pills"], ["watch", "Watch"], ["duo", "Giant"], ["tide", "Tide"], ["arch", "Arch"], ["dial", "Discs"]],
+    clock: [["card", "Card"], ["flip", "Flip"], ["pair", "Pair"], ["rings", "Rings"], ["orbit", "Orbit"], ["ruler", "Ruler"], ["matrix", "Matrix"], ["binary", "Binary"], ["bloom", "Bloom"], ["quad", "Four shapes"], ["pills", "Two pills"], ["watch", "Watch"], ["duo", "Giant"], ["tide", "Tide"], ["arch", "Arch"], ["dial", "Discs"]],
     date: [["leaf", "Calendar page"], ["line", "One line"], ["arc", "Month ring"]],
     week: [["dots", "Dots"], ["bars", "Bars"], ["wide", "One pill"]],
     month: [["plain", "Without a card"], ["dots", "Dots"], ["ring", "Ring"]],

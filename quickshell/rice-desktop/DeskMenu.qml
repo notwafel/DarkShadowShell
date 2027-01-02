@@ -174,12 +174,34 @@ Scope {
             }
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             MouseArea {
+                id: deskM
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton | Qt.LeftButton
+                property real x0: 0
+                property real y0: 0
                 onPressed: function(m) {
-                    if (m.button === Qt.RightButton) dm.show(desktop.modelData, m.x, m.y)
-                    else if (dm.shown) dm.close()
+                    if (m.button === Qt.RightButton) { band.on = false; dm.show(desktop.modelData, m.x, m.y); return }
+                    if (dm.shown) dm.close()
+                    x0 = m.x; y0 = m.y
                 }
+                // (a few pixels first: a click that trembles draws nothing)
+                onPositionChanged: function(m) {
+                    if (!(pressedButtons & Qt.LeftButton)) return
+                    const X = Math.max(0, Math.min(width, m.x)), Y = Math.max(0, Math.min(height, m.y))
+                    if (!band.on && Math.abs(X - x0) + Math.abs(Y - y0) < 6) return
+                    band.x = Math.min(x0, X); band.y = Math.min(y0, Y); band.width = Math.abs(X - x0); band.height = Math.abs(Y - y0); band.on = true
+                }
+                onReleased: band.on = false
+                onCanceled: band.on = false
+            }
+            // V10: hold the left button on the desktop and pull: a clear blue frame follows the mouse, and fades when you let go
+            Rectangle {
+                id: band
+                property bool on: false
+                visible: opacity > 0.01; opacity: on ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: band.on ? 60 : 200; easing.type: Easing.OutCubic } }
+                radius: Look.sq ? 0 : Math.min(7, width / 2, height / 2)
+                color: Qt.rgba(0.2, 0.56, 0.95, 0.27); border.width: 1; border.color: Qt.rgba(0.42, 0.74, 1, 0.95)
             }
         }
     }
@@ -235,6 +257,7 @@ Scope {
             color: pal.surface
             border.width: 1
             border.color: pal.line
+            Fog { under: parent }
             Skin { r: parent.radius }
             opacity: dm.fade
             transform: Scale {

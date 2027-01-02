@@ -303,6 +303,7 @@ PanelWindow {
             radius: Look.sq ? 0 : Math.min(28, width / 2, height / 2)
             color: cc.surface
             border.width: 1; border.color: pal.line
+            Fog { under: parent }
             Skin { r: parent.radius; live: true }
             Frame { }
         }

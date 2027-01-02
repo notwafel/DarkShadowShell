@@ -71,7 +71,7 @@ DIGITS = ["line", "bubble", "glass", "fine", "rail", "beads"]
 CLOCK_FONTS = {"default": "", "bebas": "Bebas Neue", "orbitron": "Orbitron", "outfit": "Outfit",
                "grotesk": "Space Grotesk", "unbounded": "Unbounded", "shoulders": "Big Shoulders Display"}
 CHOICES = {"d_look": DIGITS, "d_color": ["accent", "full", "white"], "d_side": ["left", "right"], "away": AWAY,
-           "style": ["depth"] + SCENES + ["cards", "glance", "classic"], "layout": ["center", "left"], "clock": ["big", "stacked", "minimal", "shape"], "clock_font": list(CLOCK_FONTS),
+           "style": ["depth", "dynamic"] + SCENES + ["cards", "glance", "classic"], "layout": ["center", "left"], "clock": ["big", "stacked", "minimal", "shape"], "clock_font": list(CLOCK_FONTS),
            "input": ["pill", "box", "line"], "background": ["screenshot", "wallpaper", "color"]}
 
 
@@ -82,7 +82,7 @@ LOCK_WIDGETS = ("visualizer", "media", "resources", "battery", "focus", "date", 
 W_NUM = {"x": (-4000, 16000), "y": (-4000, 16000), "w": (40, 16000), "h": (20, 16000), "scale": (0.2, 4), "opacity": (0.05, 1), "bg": (0, 1),
          "focus": (1, 240), "every": (0, 1440), "turn": (-180, 180)}
 W_BOOL = ("enabled", "flip", "words", "mirror")
-W_TEXT = ("style", "color", "edge", "bars", "shape", "gap", "gain", "cities", "day", "title", "photo")
+W_TEXT = ("style", "color", "edge", "bars", "shape", "gap", "gain", "clear", "cities", "day", "title", "photo")
 # what a widget shows, not how it looks: the same as on the desktop unless it says something else
 W_SAME = ("photo", "every", "cities", "day", "title", "words", "focus", "make")
 

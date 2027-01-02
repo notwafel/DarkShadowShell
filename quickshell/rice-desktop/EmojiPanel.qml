@@ -135,6 +135,7 @@ PanelWindow {
         anchors.verticalCenterOffset: (1 - ep.t) * 34
         radius: Look.sq ? 0 : (30)
         color: pal.surface; border.width: 1; border.color: pal.line
+        Fog { under: parent }
         Skin { r: parent.radius }
         opacity: Math.min(1, ep.t * 1.4)
         scale: 0.94 + 0.06 * ep.t

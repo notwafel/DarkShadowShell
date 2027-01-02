@@ -77,6 +77,8 @@ thread_local! { static SOON: std::cell::Cell<bool> = const { std::cell::Cell::ne
 /// something was drawn in a hurry (another size, a picture of a picture): it wants a few more turns, until it stands and is drawn as sharp as it should be
 pub fn hurried() -> bool { SOON.with(|s| s.replace(false)) }
 pub fn hurry() { SOON.with(|s| s.set(true)) }
+/// a picture outside of the loop of windows (--check, --shot, --bench): a turn of its own
+pub fn alone(win: Id, cv: &mut Canvas, w: f64, h: f64, scale: f32) { turn_begins(); frame(win, cv, w, h, scale) }
 pub fn frame(win: Id, cv: &mut Canvas, w: f64, h: f64, scale: f32) {
     cv.begin((w * scale as f64).round() as i32, (h * scale as f64).round() as i32, Transform::from_scale(scale, scale)); let c = col(peek(win, A().color)); if c[3] > 0.0 { cv.rect(0.0, 0.0, w as f32, h as f32, [0.0; 4], c, None, 0.0, [0.0; 4]) } kids(win, cv, scale, 2)
 }
